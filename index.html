@@ -22,27 +22,27 @@ const tracks = [
     palette:['#151325','#26203b','#483052','#774263','#e36a52','#ffad66','#ffdf9b','#8edac4'],
     lanes:[1,0,1,2,1,2,1,0], sync:[0,4,8,12], kick:[0,6,8,11,14], snare:[4,12,15],
     roots:[45,41,43,40,45,38,41,40], harmony:['m','M','D','D','m','m','M','D'],
-    bass:[0,0,12,null,3,0,7,null,0,7,12,0,null,7,3,-2], voice:'sawtooth', lift:[2,7,10,14]},
+    bass:[0,0,12,null,3,0,7,null,0,7,12,0,null,7,3,-2], voice:'sawtooth', lift:[2,7,10,14], swing:0.16, drum:138, hats:[2,6,7,10,14,15], tap:'triangle'},
   {id:'tidal', name:'TIDAL WIRE', route:'HARBOR WAVE', bpm:116,
     palette:['#101b2c','#163047','#23566a','#387789','#3788a0','#f2b582','#f9f0cd','#79f0dd'],
     lanes:[1,2,2,1,0,0,1,1], sync:[0,5,8,13], kick:[0,7,10,13], snare:[4,12],
     roots:[38,43,48,45,38,41,43,45], harmony:['m','m','D','m','m','M','m','D'],
-    bass:[0,null,7,12,null,0,3,7,0,null,10,7,null,12,7,3], voice:'triangle', lift:[3,6,11,15]},
+    bass:[0,null,7,12,null,0,3,7,0,null,10,7,null,12,7,3], voice:'triangle', lift:[3,6,11,15], swing:0.24, drum:105, hats:[2,5,8,10,13,15], tap:'sine'},
   {id:'chrome', name:'CHROME FEVER', route:'FOUNDRY STEPS', bpm:132,
     palette:['#20121b','#391c27','#63323d','#894a43','#d75846','#fca654','#fff0c3','#bde16e'],
     lanes:[1,0,1,0,1,2,1,2], sync:[0,3,8,12], kick:[0,4,7,8,12,15], snare:[4,11,12],
     roots:[40,40,36,38,40,43,36,35], harmony:['m','m','M','D','m','M','M','D'],
-    bass:[0,0,null,0,12,7,0,null,0,0,10,null,7,0,12,7], voice:'square', lift:[1,5,9,13]},
+    bass:[0,0,null,0,12,7,0,null,0,0,10,null,7,0,12,7], voice:'square', lift:[1,5,9,13], swing:0.04, drum:156, hats:[1,2,6,9,10,14], tap:'square'},
   {id:'glass', name:'GLASS ECHO', route:'TOWER SWITCHBACK', bpm:128,
     palette:['#171326','#2e1e45','#513273','#794b9d','#b05bb2','#f692d4','#fbe5f5','#82e8ee'],
     lanes:[1,1,0,1,2,1,0,1], sync:[0,4,9,12], kick:[0,5,9,12], snare:[4,10,12],
     roots:[42,38,45,40,42,45,47,37], harmony:['m','M','M','D','m','M','m','D'],
-    bass:[0,12,null,7,0,null,14,12,0,7,null,10,0,null,7,3], voice:'sine', lift:[2,5,8,13]},
+    bass:[0,12,null,7,0,null,14,12,0,7,null,10,0,null,7,3], voice:'sine', lift:[2,5,8,13], swing:0.20, drum:116, hats:[2,3,6,10,11,14], tap:'triangle'},
   {id:'eclipse', name:'ECLIPSE CODE', route:'CORE ZIGZAG', bpm:144,
     palette:['#111727','#212544','#363964','#56568e','#696ad3','#ef9057','#fff0a7','#a1ff8b'],
     lanes:[1,2,1,0,1,0,1,2], sync:[0,4,7,12], kick:[0,3,6,8,10,14], snare:[4,12,14],
     roots:[36,39,41,31,36,44,34,31], harmony:['m','M','m','D','m','M','m','D'],
-    bass:[0,0,7,null,0,12,0,10,0,null,7,0,12,0,7,null], voice:'sawtooth', lift:[3,7,11,14]}
+    bass:[0,0,7,null,0,12,0,10,0,null,7,0,12,0,7,null], voice:'sawtooth', lift:[3,7,11,14], swing:0.08, drum:166, hats:[2,5,6,9,10,13,14,15], tap:'sawtooth'}
 ];
 const laneHeights = [48, 84, 120];
 const W = 320, H = 180;
@@ -94,11 +94,11 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const mod = (value, period) => ((value % period) + period) % period;
 const hash = n => ((Math.imul(n ^ 0x9e3779b9, 1597334677) >>> 0) % 997) / 997;
 
-let audio, master, music, noise, startTime, nextStep;
+let audio, master, music, bed, noise, startTime, nextStep;
 let state = 'title', player, gates, notes, particles, score, combo, hits, best = 0;
 let lastFrame = 0, previousBeat = 0, frameBeat = 0, lastTrack = 0, nextGateBar, nextNoteBar;
 let shake = 0, deathTime = 0;
-let routeStep, recording, recordedCount;
+let routeStep, recording, recordedCount, recordedMoves, tapFeedback;
 try {
   for (const id of JSON.parse(localStorage.getItem('moonybaboon.recovered') || '[]')) recovered.add(id);
 } catch {}
@@ -135,12 +135,12 @@ function tone(time, freq, end, duration, gain, wave, output, cutoff = 0, attack 
   osc.stop(time + duration);
 }
 
-function lowNoise(time, duration, gain, frequency, output) {
+function noiseHit(time, duration, gain, frequency, output, filterType = 'lowpass') {
   const source = audio.createBufferSource();
   const filter = audio.createBiquadFilter();
   const env = audio.createGain();
   source.buffer = noise;
-  filter.type = 'lowpass';
+  filter.type = filterType;
   filter.frequency.value = frequency;
   source.connect(filter).connect(env).connect(output);
   env.gain.setValueAtTime(gain, time);
@@ -173,6 +173,32 @@ function playPickup(note, time) {
     pickups[note.degree].wave, music, 3000);
 }
 
+function audibleTime(now = performance.now()) {
+  const stamp = audio.getOutputTimestamp?.();
+  if (!stamp?.performanceTime) return audio.currentTime;
+  const elapsed = clamp((now - stamp.performanceTime) / 1000, 0, 0.12);
+  return Math.min(audio.currentTime, stamp.contextTime + elapsed);
+}
+
+function connectMusic() {
+  music?.disconnect();
+  music = audio.createGain();
+  bed = audio.createGain();
+  bed.connect(music).connect(master);
+}
+
+function playMove(move, time) {
+  const chord = chordAt(move.beat);
+  const rising = move.direction < 0;
+  const from = hz(chord[rising ? 0 : 2]);
+  const to = hz(chord[rising ? 2 : 0]);
+  const gain = move.perfect ? 0.13 : 0.092;
+  tone(time, from, from, 0.075, gain * 0.7, trackConfig.tap, music, 2100);
+  const answer = time + beatLength / 8;
+  tone(answer, to, to, beatLength / 3, gain, trackConfig.tap, music, 2500);
+  if (move.perfect) tone(answer + beatLength / 4, to, to, 0.13, 0.032, 'triangle', music);
+}
+
 // Sixteenth-note accents within each four-beat bar.
 function gatePattern(barBeat) {
   if (barBeat < firstStageBeat) return [];
@@ -194,13 +220,38 @@ function noteRadius(beat) {
   return 16 - (stageAt(beat) - 1);
 }
 
+function playGroove(time, step, bar, parts) {
+  const tail = bar % 4 === 3;
+  const transition = mod((bar + 1) * 4 - firstStageBeat, stageLength) === 0;
+  if (step === 0 || step === 8 || (trackConfig.id === 'eclipse' && step === 12)) {
+    bed.gain.setValueAtTime(step === 0 ? 0.49 : 0.63, time);
+    bed.gain.exponentialRampToValueAtTime(1, time + beatLength * 0.44);
+    tone(time, trackConfig.drum, 38, 0.16, step === 0 ? 0.48 : 0.33, 'sine', music);
+    noiseHit(time, 0.022, 0.085, 1700, music, 'highpass');
+  }
+  if (step === 4 || step === 12) {
+    tone(time, trackConfig.drum + 32, 96, 0.094, 0.135, 'triangle', music, 550);
+    noiseHit(time, 0.09, step === 12 ? 0.18 : 0.13, 1250, music, 'bandpass');
+  }
+  if (trackConfig.hats.includes(step)) {
+    const swung = time + (step % 2 ? trackConfig.swing * beatLength / 4 : 0);
+    noiseHit(swung, step === 14 ? 0.063 : 0.024, step % 2 ? 0.040 : 0.078, 6100, music, 'highpass');
+  }
+  if ((tail || transition) && [11, 13, 15].includes(step)) {
+    tone(time, 163 - step * 4, 58, 0.092, transition ? 0.15 : 0.095, 'sine', music);
+    if (parts >= 2 && step === 15) noiseHit(time, 0.09, 0.075, 2800, music, 'bandpass');
+  }
+}
+
 const arrangement = [
-  {name: 'KICK', play(t, step) {
-    if (trackConfig.kick.includes(step)) tone(t, 126, 35, 0.17, 0.56, 'sine', music);
+  {name: 'BREAK KICK', play(t, step) {
+    if (step !== 0 && step !== 8 && trackConfig.kick.includes(step)) {
+      tone(t, trackConfig.drum, 35, 0.14, 0.40, 'sine', music);
+    }
   }},
   {name: 'SNARE', play(t, step) {
     if (trackConfig.snare.includes(step)) {
-      lowNoise(t, step === 15 ? 0.044 : 0.091, 0.21, 650, music);
+      noiseHit(t, step === 15 ? 0.044 : 0.091, 0.15, 1000, music, 'bandpass');
       tone(t, 109, 59, 0.079, 0.18, 'triangle', music, 180);
     }
   }},
@@ -211,7 +262,7 @@ const arrangement = [
   }},
   {name: 'CLAPS', play(t, step) {
     if (step === 4 || step === 12) {
-      for (const delay of [0, 0.013, 0.025]) lowNoise(t + delay, 0.057, 0.074, 1500, music);
+      for (const delay of [0, 0.013, 0.025]) noiseHit(t + delay, 0.057, 0.074, 1500, music);
     }
   }},
   {name: 'SUB PULSE', play(t, step, chord) {
@@ -250,7 +301,7 @@ const arrangement = [
   {name: 'IMPACTS', play(t, step, chord, bar) {
     if (step === 0 && bar % 2 === 0) {
       tone(t, 82, 30, 0.62, 0.30, 'sine', music);
-      lowNoise(t, 0.19, 0.22, 2400, music);
+      noiseHit(t, 0.19, 0.22, 2400, music);
     }
     if (step === 12 && bar % 2 === 1) {
       const f = hz(chord[3]);
@@ -270,47 +321,65 @@ function scheduleMusic() {
     const step = nextStep++;
     const time = startTime + step * stepLength;
     if (time < audio.currentTime - 0.025) continue;
-    if (state === 'complete' && recording.has(step)) {
-      playPickup(recording.get(step), Math.max(audio.currentTime, time));
+    if (state === 'complete') {
+      const note = recording.get(step);
+      if (note) playPickup(note, Math.max(audio.currentTime, time));
+      for (const subdivision of [step, step + 0.5]) {
+        const move = recordedMoves.get(subdivision);
+        if (move) playMove(move, Math.max(audio.currentTime, startTime + subdivision * stepLength));
+      }
     }
     const playing = step >= dropBeat * 4;
     const barStep = mod(step - (playing ? dropBeat * 4 : 0), 16);
-    const chord = chordAt(playing ? (step - dropBeat * 4) / 4 : 0);
+    const flightStep = step - dropBeat * 4;
+    const barBeat = (flightStep - barStep) / 4;
+    const bar = Math.floor(barBeat / 4);
+    const parts = playing ? state === 'complete' ? arrangement.length : unlockedParts(flightStep / 4) : 0;
+    const chord = chordAt(playing ? flightStep / 4 : 0);
+    if (playing) playGroove(time, barStep, bar, parts);
+
     const interval = trackConfig.bass[barStep];
     if (interval !== null) {
+      const swing = playing && barStep % 2 ? trackConfig.swing * stepLength : 0;
       const note = hz(chord[0] - 24 + interval);
-      tone(time, note, note * 0.998, barStep % 4 === 0 ? 0.18 : 0.084, 0.22,
-        trackConfig.voice, music, playing ? 310 : 180);
-      tone(time, note / 2, note / 2, 0.10, 0.105, 'sine', music);
+      const downbeat = barStep % 4 === 0;
+      const phraseEnd = playing && bar % 4 === 3;
+      tone(time + swing, note, note * (phraseEnd && barStep === 14 ? 1.055 : 0.998),
+        downbeat ? 0.19 : 0.079, downbeat ? 0.25 : 0.16, trackConfig.voice, bed, playing ? 520 : 180);
+      tone(time + swing, note / 2, note / 2, 0.11, 0.125, 'sine', bed);
     }
     // The same eighth-note rotor pulse becomes part of the drum break.
     if (step % 2 === 0) {
       const lift = Math.min(1, step / (dropBeat * 4));
-      lowNoise(time, 0.073, playing ? 0.10 : 0.14, 95 + lift * 70, music);
+      noiseHit(time, 0.073, playing ? 0.10 : 0.14, 95 + lift * 70, music);
       tone(time, 49 + lift * 9, 38, 0.083, playing ? 0.08 : 0.15, 'triangle', music, 180);
     }
     if (!playing) continue;
-    const flightStep = step - dropBeat * 4;
-    const barBeat = (flightStep - barStep) / 4;
     if (flightStep === 0 || gatePattern(barBeat).includes(barStep)) {
       tone(time, 112, 64, 0.07, 0.19, 'sine', music);
     }
     if (state === 'flight') {
-      const cue = gates.find(gate => gate.move && gate.move.beat * 4 === flightStep)?.move;
+      const cue = gates.find(gate => gate.move && Math.floor(gate.move.beat * 4) === flightStep)?.move;
+      const upcoming = gates.find(gate => gate.move && Math.floor(gate.move.beat * 4) === flightStep + 2)?.move;
+      if (upcoming) {
+        const leadTime = startTime + (dropBeat + upcoming.beat - 0.5) * beatLength;
+        noiseHit(leadTime, 0.041, 0.047, 2400, music, 'bandpass');
+      }
       if (cue) {
-        const pitch = cue.direction < 0 ? 392 : 262;
-        tone(time, pitch, pitch * 0.985, 0.075, 0.19, 'triangle', music);
+        const cueTime = startTime + (dropBeat + cue.beat) * beatLength;
+        const pitch = hz(chord[cue.direction < 0 ? 2 : 0]);
+        tone(cueTime, pitch * 1.49, pitch, 0.105, 0.13, 'triangle', music, 1800);
+        noiseHit(cueTime, 0.038, 0.09, 2100, music, 'bandpass');
       }
     }
-    const parts = state === 'complete' ? arrangement.length : unlockedParts(flightStep / 4);
     for (let i = 0; i < parts; i++) {
       arrangement[i].play(time, barStep, chord, barBeat / 4);
     }
-    const section = Math.floor(barBeat / 8);
+    const section = Math.floor(bar / 2);
     const accent = trackConfig.lift.indexOf(barStep);
     if (parts >= 4 && accent >= 0) {
       const pitch = hz(chord[(accent + section) % 4] + (parts >= 8 && accent === 2 ? 12 : 0));
-      tone(time, pitch, pitch * 0.999, 0.10 + 0.04 * (section % 3), 0.043, trackConfig.voice, music, 1300);
+      tone(time, pitch, pitch * 0.999, 0.10 + 0.04 * (section % 3), 0.053, trackConfig.voice, bed, 1600);
       if (parts >= 7) tone(time + stepLength * 1.5, pitch, pitch, 0.09, 0.020, 'triangle', music, 1000);
     }
 
@@ -323,7 +392,7 @@ async function start() {
     if (!audio) {
       audio = new AudioContext();
       master = audio.createGain();
-      master.gain.value = 0.42;
+      master.gain.value = 0.64;
       const compressor = audio.createDynamicsCompressor();
       compressor.threshold.value = -16;
       compressor.ratio.value = 3;
@@ -337,14 +406,14 @@ async function start() {
     state = 'title';
     return;
   }
-  music?.disconnect();
-  music = audio.createGain();
-  music.connect(master);
+  connectMusic();
   player = { x: beatLine, y: laneHeights[1], lane: 1, vy: 0, invulnerable: 0 };
   gates = [];
   notes = [];
   recording = new Map();
   recordedCount = 0;
+  recordedMoves = new Map();
+  tapFeedback = null;
   particles = [];
   hits = score = combo = shake = 0;
   routeStep = 0;
@@ -376,7 +445,7 @@ window.addEventListener('keydown', event => {
     if (code === 'Enter' || code === 'Space') start();
   } else if (state === 'flight') {
     if (code === 'ArrowUp' || code === 'ArrowDown') {
-      const beat = (audio.currentTime - startTime) / beatLength - dropBeat;
+      const beat = (audibleTime() - startTime) / beatLength - dropBeat;
       requestMove(code === 'ArrowUp' ? -1 : 1, beat);
     }
   } else if ((state === 'over' || state === 'complete') && code === 'Space') {
@@ -384,18 +453,35 @@ window.addEventListener('keydown', event => {
   }
 });
 
-function nextMove(beat) {
-  return gates.find(gate => gate.move && !gate.obstacle && !gate.move.used &&
-    beat <= gate.move.beat + timingWindow(gate.move.beat))?.move;
-}
-
 function requestMove(direction, beat) {
   const lane = clamp(player.lane + direction, 0, laneHeights.length - 1);
   if (lane === player.lane) return;
   player.lane = lane;
-  const move = nextMove(beat);
-  if (move && Math.abs(beat - move.beat) <= timingWindow(move.beat) &&
-      direction === move.direction && lane === move.lane) move.used = true;
+  let move;
+  for (const gate of gates) {
+    const cue = gate.move;
+    if (!cue || cue.used || gate.obstacle || gate.scored || cue.lane !== lane ||
+        cue.direction !== direction || Math.abs(cue.beat - beat) > 0.5) continue;
+    if (!move || Math.abs(cue.beat - beat) < Math.abs(move.beat - beat)) move = cue;
+  }
+  const time = audio.currentTime;
+  const error = move ? beat - move.beat : Infinity;
+  const matched = move && Math.abs(error) <= timingWindow(move.beat);
+  const perfect = matched && Math.abs(error * beatLength) <= 0.043;
+  tapFeedback = {
+    lane, beat, matched, perfect,
+    label: perfect ? 'PERFECT' : matched ? 'ON BEAT' : move ? (error < 0 ? 'EARLY' : 'LATE') : ''
+  };
+  burst(player.x, player.y, direction < 0 ? 7 : 5, matched ? 11 : 5, 0.35, matched ? 68 : 39);
+  tone(time, direction < 0 ? 230 : 159, direction < 0 ? 290 : 108, 0.046, 0.058,
+    'triangle', music, 620);
+  if (matched) {
+    move.used = true;
+    const step = (dropBeat + move.beat) * 4;
+    const performance = {beat: move.beat, direction, perfect};
+    recordedMoves.set(step, performance);
+    playMove(performance, Math.max(time, startTime + step * beatLength / 4));
+  }
 }
 
 function trackAtPointer(event) {
@@ -434,7 +520,10 @@ function generate(beat) {
       const difficulty = stageAt(target) - 1;
       const lane = trackConfig.lanes[routeStep % trackConfig.lanes.length];
       const previousLane = routeStep ? trackConfig.lanes[(routeStep - 1) % trackConfig.lanes.length] : 1;
-      const move = lane === previousLane ? null : {beat: target - 0.5, direction: lane - previousLane, lane, used: false};
+      const previousGate = gates.at(-1);
+      // Short gaps cue the change at the midpoint to clear both buildings.
+      const lead = previousGate && target - previousGate.beat === 0.75 ? 0.375 : 0.5;
+      const move = lane === previousLane ? null : {beat: target - lead, direction: lane - previousLane, lane, used: false};
       gates.push({
         beat: target, lane, move, center: laneHeights[lane], gap: 63 - difficulty * 3.7,
         width: 13 + (difficulty % 4), type: (routeStep + trackIndex) % 3,
@@ -490,7 +579,7 @@ function crash(beat, gate) {
   shake = 0.24;
   burst(player.x, player.y, 4, 27, 0.32, 118);
   const time = audio.currentTime;
-  lowNoise(time, 0.18, 0.34, 180, master);
+  noiseHit(time, 0.18, 0.34, 180, master);
   tone(time, 118, 27, 0.22, 0.39, 'sawtooth', master, 190);
   if (hits < 3) return;
   music.gain.cancelScheduledValues(time);
@@ -514,9 +603,7 @@ function finishRun() {
   saveBest();
   recovered.add(trackConfig.id);
   try { localStorage.setItem('moonybaboon.recovered', JSON.stringify([...recovered])); } catch {}
-  music.disconnect();
-  music = audio.createGain();
-  music.connect(master);
+  connectMusic();
   state = 'complete';
   startTime = audio.currentTime + 0.35 - (dropBeat + firstStageBeat) * beatLength;
   nextStep = (dropBeat + firstStageBeat) * 4;
@@ -733,6 +820,40 @@ function drawNotes(beat) {
   }
 }
 
+function drawBeatRail(beat) {
+  const active = tapFeedback && beat - tapFeedback.beat < 0.57;
+  const beatPulse = mod(beat, 1) < 0.13;
+  box(0, 159, W, 21, 0);
+  box(0, 159, W, 1, 2);
+  box(10, 166, 299, 1, 2);
+  box(10, 175, 299, 1, 2);
+  const scale = 76;
+  for (let tick = Math.floor(beat) - 1; tick <= beat + 3; tick++) {
+    const x = beatLine + (tick - beat) * scale;
+    if (x < 68 || x > 306) continue;
+    box(x, 162, 1, 16, tick % 4 === 0 ? 5 : 3);
+  }
+  box(beatLine - 3, 161, 7, 18, active && tapFeedback.matched ? 7 : beatPulse ? 6 : 3);
+  box(beatLine - 1, 162, 3, 16, 0);
+  for (const gate of gates) {
+    const cue = gate.move;
+    if (!cue || gate.obstacle || Math.abs(cue.beat - beat) > 2.5) continue;
+    const x = beatLine + (cue.beat - beat) * scale;
+    if (x < 68 || x > 304) continue;
+    const y = cue.direction < 0 ? 166 : 175;
+    const windowOpen = Math.abs(cue.beat - beat) <= timingWindow(cue.beat);
+    const color = cue.used || windowOpen ? 6 : cue.direction < 0 ? 7 : 5;
+    box(x - 5, y - 4, 11, 9, 0);
+    for (let n = 0; n < 4; n++) {
+      box(x - n, y + (n - 2) * -cue.direction, 1, 1, color);
+      box(x + n, y + (n - 2) * -cue.direction, 1, 1, color);
+    }
+  }
+  box(0, 160, 66, 20, 0);
+  label(active && tapFeedback.label ? tapFeedback.label : 'UP / DOWN', 7, 167,
+    active && tapFeedback.matched ? 7 : 5);
+}
+
 function draw(now, beat) {
   const live = state === 'flight';
   const inGame = live || state === 'fall' || state === 'over' || state === 'complete';
@@ -795,22 +916,12 @@ function draw(now, beat) {
     box(155 + i * 9, 6, 6, 3, i === Math.floor(mod(beat, 4)) ? (pulse ? 7 : 5) : 2);
   }
   for (let i = 0; i < 3; i++) box(292 + i * 8, 5, 5, 5, i < 3 - hits ? 4 : 2);
-  if (live) {
-    const struck = gates.find(gate => gate.move?.used &&
-      beat >= gate.move.beat && beat - gate.move.beat < 0.16)?.move;
-    const cue = struck || nextMove(beat);
-    box(beatLine - 1, 15, 3, 3, 5);
-    if (cue && cue.beat - beat <= 1.5) {
-      const remaining = cue.beat - beat;
-      const ready = Math.abs(remaining) <= timingWindow(cue.beat);
-      const color = ready || struck ? 7 : 5;
-      const y = laneHeights[cue.lane];
-      const x = beatLine + 70 * clamp(remaining / 1.5, 0, 1);
-      box(x - 7, y - 19, 15, 12, 0);
-      box(x - 7, y - 8, 15, 1, color);
-      label(cue.direction < 0 ? 'UP' : 'DN', x, y - 16, color, 1, 'center');
-      if (ready) box(beatLine - 2, 15, 5, 5, color);
-    }
+  if (live || state === 'intro') drawBeatRail(beat);
+  if (live && tapFeedback && beat - tapFeedback.beat < 0.22) {
+    const y = laneHeights[tapFeedback.lane];
+    const color = tapFeedback.matched ? 7 : 5;
+    box(beatLine - 18, y - 1, 7, 2, color);
+    box(beatLine + 11, y - 1, 7, 2, color);
   }
   if (live || state === 'intro') {
     label('STAGE ' + stageAt(beat) + '/' + stageCount, 229, 5, 7);
@@ -836,7 +947,7 @@ function draw(now, beat) {
     label('TRACK RECOVERED', 160, 54, 7, 3, 'center');
     label(replayBeat < finishBeat ? 'PLAYBACK  ' + stageAt(replayBeat) + '/' + stageCount : 'PLAYBACK COMPLETE',
       160, 81, 5, 1, 'center');
-    label('10 PARTS   ' + recordedCount + ' NOTES', 160, 95, 6, 1, 'center');
+    label('10 PARTS   ' + recordedCount + ' NOTES   ' + recordedMoves.size + ' TAPS', 160, 95, 6, 1, 'center');
     label('SCORE ' + score + '    BEST ' + best, 160, 109, 6, 1, 'center');
     label('SPACE RETRY   ESC TRACKS', 160, 129, 5, 1, 'center');
   }
@@ -848,7 +959,7 @@ function frame(ms) {
   lastFrame = now;
   if (state === 'intro' || state === 'flight') {
     scheduleMusic();
-    frameBeat = Math.max(0, (audio.currentTime - startTime) / beatLength);
+    frameBeat = Math.max(0, (audibleTime(ms) - startTime) / beatLength);
   }
   const beat = Math.max(0, frameBeat - dropBeat);
   if (state === 'intro' && frameBeat >= dropBeat) {
