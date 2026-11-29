@@ -11,7 +11,7 @@
 </style>
 </head>
 <body>
-<canvas width="320" height="180" aria-label="Drop the Beat. Select a track with the arrow keys. Enter or Space starts. Press Space when the countdown reaches zero. The arrow keys let you drift. Escape returns to the track menu."></canvas>
+<canvas width="320" height="180" aria-label="Drop the Beat. Select a track with the arrow keys. Press Enter to start. Fly with the four arrow keys and stay above the water. Escape returns to the track menu."></canvas>
 <script>
 'use strict';
 
@@ -22,27 +22,27 @@ const tracks = [
     palette:['#151325','#26203b','#483052','#774263','#e36a52','#ffad66','#ffdf9b','#8edac4'],
     sync:[0,4,8,12], kick:[0,6,8,11,14], snare:[4,12,15],
     roots:[45,41,43,40,45,38,41,40], harmony:['m','M','D','D','m','m','M','D'],
-    bass:[0,0,12,null,3,0,7,null,0,7,12,0,null,7,3,-2], voice:'sawtooth', lift:[2,7,10,14], swing:0.16, drum:138, hats:[2,6,7,10,14,15], tap:'triangle'},
+    bass:[0,0,12,null,3,0,7,null,0,7,12,0,null,7,3,-2], voice:'sawtooth', lift:[2,7,10,14], swing:0.16, drum:138, hats:[2,6,7,10,14,15]},
   {id:'tidal', name:'TIDAL WIRE', style:'SWUNG BREAKS', bpm:116,
     palette:['#101b2c','#163047','#23566a','#387789','#3788a0','#f2b582','#f9f0cd','#79f0dd'],
     sync:[0,5,8,13], kick:[0,7,10,13], snare:[4,12],
     roots:[38,43,48,45,38,41,43,45], harmony:['m','m','D','m','m','M','m','D'],
-    bass:[0,null,7,12,null,0,3,7,0,null,10,7,null,12,7,3], voice:'triangle', lift:[3,6,11,15], swing:0.24, drum:105, hats:[2,5,8,10,13,15], tap:'sine'},
+    bass:[0,null,7,12,null,0,3,7,0,null,10,7,null,12,7,3], voice:'triangle', lift:[3,6,11,15], swing:0.24, drum:105, hats:[2,5,8,10,13,15]},
   {id:'chrome', name:'CHROME FEVER', style:'INDUSTRIAL ELECTRO', bpm:132,
     palette:['#20121b','#391c27','#63323d','#894a43','#d75846','#fca654','#fff0c3','#bde16e'],
     sync:[0,3,8,12], kick:[0,4,7,8,12,15], snare:[4,11,12],
     roots:[40,40,36,38,40,43,36,35], harmony:['m','m','M','D','m','M','M','D'],
-    bass:[0,0,null,0,12,7,0,null,0,0,10,null,7,0,12,7], voice:'square', lift:[1,5,9,13], swing:0.04, drum:156, hats:[1,2,6,9,10,14], tap:'square'},
+    bass:[0,0,null,0,12,7,0,null,0,0,10,null,7,0,12,7], voice:'square', lift:[1,5,9,13], swing:0.04, drum:156, hats:[1,2,6,9,10,14]},
   {id:'glass', name:'GLASS ECHO', style:'DREAM SYNTH', bpm:128,
     palette:['#171326','#2e1e45','#513273','#794b9d','#b05bb2','#f692d4','#fbe5f5','#82e8ee'],
     sync:[0,4,9,12], kick:[0,5,9,12], snare:[4,10,12],
     roots:[42,38,45,40,42,45,47,37], harmony:['m','M','M','D','m','M','m','D'],
-    bass:[0,12,null,7,0,null,14,12,0,7,null,10,0,null,7,3], voice:'sine', lift:[2,5,8,13], swing:0.20, drum:116, hats:[2,3,6,10,11,14], tap:'triangle'},
+    bass:[0,12,null,7,0,null,14,12,0,7,null,10,0,null,7,3], voice:'sine', lift:[2,5,8,13], swing:0.20, drum:116, hats:[2,3,6,10,11,14]},
   {id:'eclipse', name:'ECLIPSE CODE', style:'DARK BREAKBEAT', bpm:144,
     palette:['#111727','#212544','#363964','#56568e','#696ad3','#ef9057','#fff0a7','#a1ff8b'],
     sync:[0,4,7,12], kick:[0,3,6,8,10,14], snare:[4,12,14],
     roots:[36,39,41,31,36,44,34,31], harmony:['m','M','m','D','m','M','m','D'],
-    bass:[0,0,7,null,0,12,0,10,0,null,7,0,12,0,7,null], voice:'sawtooth', lift:[3,7,11,14], swing:0.08, drum:166, hats:[2,5,6,9,10,13,14,15], tap:'sawtooth'}
+    bass:[0,0,7,null,0,12,0,10,0,null,7,0,12,0,7,null], voice:'sawtooth', lift:[3,7,11,14], swing:0.08, drum:166, hats:[2,5,6,9,10,13,14,15]}
 ];
 const flightKeys = new Set();
 const W = 320, H = 180;
@@ -94,10 +94,10 @@ const mod = (value, period) => ((value % period) + period) % period;
 const hash = n => ((Math.imul(n ^ 0x9e3779b9, 1597334677) >>> 0) % 997) / 997;
 
 let audio, master, music, bed, noise, startTime, nextStep;
-let state = 'title', player, particles, score, combo, best = 0;
+let state = 'title', player, particles, score, best = 0;
 let lastFrame = 0, frameBeat = 0;
 let shake = 0;
-let targets, targetIndex, lastTargetBeat, feedback, recording;
+let wakeLift = 0;
 try {
   for (const id of JSON.parse(localStorage.getItem('moonybaboon.recovered') || '[]')) recovered.add(id);
 } catch {}
@@ -108,7 +108,7 @@ function selectTrack(index) {
   C = trackConfig.palette;
   beatLength = 60 / trackConfig.bpm;
   best = 0;
-  try { best = Number(localStorage.getItem('moonybaboon.best.' + trackConfig.id)) || 0; } catch {}
+  try { best = Number(localStorage.getItem('moonybaboon.water.best.' + trackConfig.id)) || 0; } catch {}
   document.body.style.backgroundColor = C[0];
 }
 selectTrack(0);
@@ -150,17 +150,9 @@ function noiseHit(time, duration, gain, frequency, output, filterType = 'lowpass
 
 const hz = note => 440 * 2 ** ((note - 69) / 12);
 const chordShapes = {m:[0,3,7,10], M:[0,4,7,11], D:[0,4,7,10]};
-const tapVoices = ['triangle', 'square', 'sine', 'sawtooth'];
-const melodyContours = [[0, 1, 2, 3, 2, 1], [2, 3, 2, 1, 3, 0]];
-
 function chordAt(barBeat) {
   const bar = Math.floor(barBeat / 4) % trackConfig.roots.length;
   return chordShapes[trackConfig.harmony[bar]].map(interval => trackConfig.roots[bar] + 12 + interval);
-}
-
-function playTap(note, time) {
-  tone(time, note.frequency, note.frequency, note.duration, 0.11,
-    tapVoices[note.degree], music, 3200);
 }
 
 function audibleTime(now = performance.now()) {
@@ -178,7 +170,7 @@ function connectMusic() {
 }
 
 // Sixteenth-note accents within each four-beat bar.
-function tapPattern(barBeat) {
+function accentPattern(barBeat) {
   if (barBeat < firstStageBeat) return [];
   const stage = stageAt(barBeat);
   const pattern = trackConfig.sync;
@@ -188,10 +180,6 @@ function tapPattern(barBeat) {
     return [0, pattern[1], pattern[3]];
   }
   return pattern;
-}
-
-function timingWindow(beat) {
-  return 0.23 - (stageAt(beat) - 1) * 0.014;
 }
 
 function playGroove(time, step, bar, parts) {
@@ -295,10 +283,6 @@ function scheduleMusic() {
     const step = nextStep++;
     const time = startTime + step * stepLength;
     if (time < audio.currentTime - 0.025) continue;
-    if (state === 'complete') {
-      const note = recording.get(step);
-      if (note) playTap(note, Math.max(audio.currentTime, time));
-    }
     const playing = step >= dropBeat * 4;
     const barStep = mod(step - (playing ? dropBeat * 4 : 0), 16);
     const flightStep = step - dropBeat * 4;
@@ -325,7 +309,7 @@ function scheduleMusic() {
       tone(time, 49 + lift * 9, 38, 0.083, playing ? 0.08 : 0.15, 'triangle', music, 180);
     }
     if (!playing) continue;
-    if (flightStep === 0 || tapPattern(barBeat).includes(barStep)) {
+    if (flightStep === 0 || accentPattern(barBeat).includes(barStep)) {
       tone(time, 112, 64, 0.07, 0.19, 'sine', music);
     }
     for (let i = 0; i < parts; i++) {
@@ -365,12 +349,7 @@ async function start() {
   connectMusic();
   player = { x: 112, y: 78, vx: 0, vy: 0 };
   particles = [];
-  score = combo = shake = 0;
-  targets = makeTargets();
-  targetIndex = 0;
-  lastTargetBeat = 0;
-  feedback = null;
-  recording = new Map();
+  score = shake = wakeLift = 0;
   frameBeat = 0;
   nextStep = 0;
   startTime = audio.currentTime + 0.055;
@@ -387,7 +366,7 @@ function openMenu() {
 
 window.addEventListener('keydown', event => {
   const {code} = event;
-  if (code.startsWith('Arrow') || code === 'Space') event.preventDefault();
+  if (code.startsWith('Arrow') || code === 'Enter') event.preventDefault();
   if ((state === 'intro' || state === 'flight') && code.startsWith('Arrow')) flightKeys.add(code);
   if (event.repeat) return;
   if (code === 'Escape' && state !== 'starting' && state !== 'title') {
@@ -397,63 +376,14 @@ window.addEventListener('keydown', event => {
   if (state === 'title') {
     if (code === 'ArrowLeft' || code === 'ArrowUp') selectTrack(trackIndex - 1);
     if (code === 'ArrowRight' || code === 'ArrowDown') selectTrack(trackIndex + 1);
-    if (code === 'Enter' || code === 'Space') start();
-  } else if (state === 'flight' && code === 'Space') {
-    strike((audibleTime() - startTime) / beatLength - dropBeat);
-  } else if (state === 'complete' && code === 'Space') {
+    if (code === 'Enter') start();
+  } else if ((state === 'complete' || state === 'over') && code === 'Enter') {
     start();
   }
 });
 
 window.addEventListener('keyup', event => flightKeys.delete(event.code));
 window.addEventListener('blur', () => flightKeys.clear());
-
-function makeTargets() {
-  const chart = [];
-  for (let bar = firstStageBeat; bar < finishBeat; bar += 4) {
-    const pattern = tapPattern(bar);
-    const contour = melodyContours[(Math.floor(bar / 8) + trackIndex) % 2];
-    const chord = chordAt(bar);
-    pattern.forEach((step, i) => {
-      const degree = contour[i];
-      chart.push({
-        beat: bar + step / 4,
-        frequency: hz(chord[degree] + 24),
-        duration: Math.min(0.22, ((pattern[i + 1] ?? 16) - step) * beatLength * 0.16),
-        degree
-      });
-    });
-  }
-  return chart;
-}
-
-function advanceTargets(beat) {
-  while (targets[targetIndex] && beat > targets[targetIndex].beat + timingWindow(targets[targetIndex].beat)) {
-    lastTargetBeat = targets[targetIndex++].beat;
-    combo = 0;
-    feedback = {text: 'MISS', beat, color: 4};
-  }
-}
-
-function strike(beat) {
-  advanceTargets(beat);
-  const target = targets[targetIndex];
-  if (!target) return;
-  const offset = beat - target.beat;
-  if (offset < -timingWindow(target.beat)) {
-    feedback = {text: 'EARLY', beat, color: 4};
-    return;
-  }
-  const perfect = Math.abs(offset) * beatLength <= 0.045;
-  combo++;
-  score += (perfect ? 100 : 65) * Math.min(8, combo);
-  feedback = {text: perfect ? 'PERFECT' : 'ON BEAT', beat, color: 7};
-  burst(160, 48, 7, perfect ? 18 : 12, 75);
-  recording.set((dropBeat + target.beat) * 4, target);
-  playTap(target, audio.currentTime);
-  lastTargetBeat = target.beat;
-  targetIndex++;
-}
 
 function trackAtPointer(event) {
   const rect = canvas.getBoundingClientRect();
@@ -492,7 +422,7 @@ function burst(x, y, color, count, force) {
 function saveBest() {
   if (score <= best) return;
   best = score;
-  try { localStorage.setItem('moonybaboon.best.' + trackConfig.id, String(best)); } catch {}
+  try { localStorage.setItem('moonybaboon.water.best.' + trackConfig.id, String(best)); } catch {}
 }
 
 function stageAt(beat) {
@@ -509,12 +439,48 @@ function finishRun() {
   nextStep = (dropBeat + firstStageBeat) * 4;
 }
 
-function drift(dt) {
+const waterline = 125;
+
+function stillWater(x, beat) {
+  const strength = 1.2 + (stageAt(beat) - 1) * 0.29;
+  return waterline + strength * (Math.sin(x * 0.074 + beat * 0.91) +
+    0.36 * Math.sin(x * 0.147 - beat * 0.57));
+}
+
+// The collision check and every painted column sample this same surface.
+function waterSurface(x, beat, wake) {
+  const offset = wake ? (x - player.x) / 19 : 0;
+  const bulge = wake ? wakeLift * Math.exp(-offset * offset) : 0;
+  return Math.round(stillWater(x, beat) - bulge);
+}
+
+function updateWater(dt, beat) {
+  const distance = stillWater(player.x, beat) - (player.y + 4);
+  const desired = 14 * clamp(1 - distance / 28, 0, 1);
+  wakeLift += (desired - wakeLift) * (1 - Math.exp(-16 * dt));
+  const tilt = Math.sign(player.vy);
+  const wingY = Math.round(player.y + 4 - tilt);
+  const bodyY = Math.round(player.y + 3);
+  if (wingY < waterSurface(player.x - 2, beat, true) &&
+      bodyY < waterSurface(player.x + 2, beat, true)) return;
+
+  state = 'over';
+  flightKeys.clear();
+  saveBest();
+  shake = 0.43;
+  const y = waterSurface(player.x, beat, true);
+  burst(player.x, y, 7, 36, 120);
+  music.gain.setTargetAtTime(0, audio.currentTime, 0.06);
+  noiseHit(audio.currentTime, 0.34, 0.36, 1900, master, 'bandpass');
+  tone(audio.currentTime, 147, 39, 0.23, 0.23, 'sine', master);
+}
+
+function drift(dt, beat) {
   const dx = Number(flightKeys.has('ArrowRight')) - Number(flightKeys.has('ArrowLeft'));
   const dy = Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp'));
   const drag = Math.exp(-10 * dt);
   player.vx = player.vx * drag + dx * 114 * (1 - drag);
-  player.vy = player.vy * drag + dy * 111 * (1 - drag);
+  player.vy = player.vy * drag + (dy * 111 + 7 + stageAt(beat) * 0.6) * (1 - drag);
   player.x = clamp(player.x + player.vx * dt, 27, 293);
   player.y = clamp(player.y + player.vy * dt, 28, 149);
 }
@@ -526,7 +492,7 @@ function disk(x, y, radius, color) {
   }
 }
 
-function horizon(track, pulse) {
+function horizon(track, pulse, beat, wake) {
   box(0, 0, W, H, 2);
   box(0, 0, W, 42, 1);
   box(0, 42, W, 27, 2);
@@ -541,13 +507,35 @@ function horizon(track, pulse) {
     box(x, y, i % 7 === 0 ? 2 : 1, 1, i % 8 === 0 && pulse ? 6 : 3);
   }
 
-  box(0, 116, W, 64, 1);
-  box(0, 115, W, 1, pulse ? 6 : 5);
+  for (let x = 0; x < W; x++) {
+    const y = waterSurface(x, beat, wake);
+    box(x, y, 1, H - y, 1);
+    box(x, y, 1, 1, pulse ? 6 : 5);
+    box(x, y + 1, 1, 3, 2);
+  }
+
+  // Horizontal fragments widen further from the reflected sun.
+  for (let i = 0; i < 17; i++) {
+    const depth = i * 3;
+    const width = 12 + depth * 1.3;
+    const x = 244 + Math.sin(i * 1.31 + beat * 2) * (4 + depth * 0.22);
+    const y = waterline + 4 + depth;
+    box(x - width / 2, Math.max(y, waterSurface(x, beat, wake) + 3), width, i % 4 === 0 ? 2 : 1, i < 5 ? 5 : 3);
+  }
   for (let row = 0; row < 6; row++) {
-    const y = 120 + row * row * 2;
-    for (let i = 0; i < 13; i++) {
+    const y = waterline + 8 + row * row * 2;
+    for (let i = 0; i < 12; i++) {
       const x = mod(i * 31 - track * (0.28 + row * 0.07), W);
-      box(x, y, 12 + row * 2, 1, row % 2 ? 3 : 2);
+      box(x, y, 9 + row * 2, 1, row % 2 ? 3 : 2);
+    }
+  }
+  if (wake && wakeLift > 1) {
+    for (let i = -2; i <= 2; i++) {
+      const x = player.x + i * (7 + wakeLift / 2);
+      const y = waterSurface(x, beat, true);
+      const ripple = 2 + mod(i + beat * 12, 6);
+      box(x - ripple / 2, y + 3 + Math.abs(i), ripple, 1, 7);
+      if (wakeLift > 5) box(x + Math.sin(beat * 11 + i) * 4, y - 2 - mod(i + beat * 9, 5), 2, 1, 6);
     }
   }
 }
@@ -586,45 +574,31 @@ function pilot(x, y, deployed, tilt = 0) {
   box(x, y, 3, 2, 4);
 }
 
-function drawTimer(beat) {
-  const target = targets[targetIndex];
-  const remaining = target ? target.beat - beat : 0;
-  const ready = target && Math.abs(remaining) <= timingWindow(target.beat);
-  const span = target ? Math.min(2, target.beat - lastTargetBeat) : 1;
-  const progress = target ? 1 - clamp(remaining / span, 0, 1) : 1;
-  const recent = feedback && beat - feedback.beat < 0.55;
-  const color = ready ? 7 : 5;
-
-  disk(160, 87, 38, 0);
-  for (let tick = 0; tick < 36; tick++) {
-    const angle = tick / 36 * Math.PI * 2 - Math.PI / 2;
-    const x = 160 + Math.cos(angle) * 34;
-    const y = 87 + Math.sin(angle) * 34;
-    box(x - 1, y - 1, 3, 3, tick / 36 < progress ? color : 3);
-  }
-  label('SPACE', 160, 72, ready ? 7 : 6, 2, 'center');
-  if (target) {
-    const seconds = Math.max(0, remaining * beatLength).toFixed(2);
-    label(ready ? 'NOW' : seconds, 160, 93, color, 2, 'center');
-  } else {
-    label('DONE', 160, 93, 7, 2, 'center');
-  }
-  if (recent) {
-    box(133, 130, 54, 11, 0);
-    label(feedback.text, 160, 133, feedback.color, 1, 'center');
-  }
+function drawPilotReflection(beat) {
+  const x = player.x;
+  const surface = waterSurface(x, beat, true);
+  const offset = Math.sin(beat * 3 + x * 0.1) * 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x - 10, surface + 1, 20, H - surface);
+  ctx.clip();
+  ctx.globalAlpha = 0.38;
+  ctx.translate(offset, 2 * surface);
+  ctx.scale(1, -1);
+  pilot(x, player.y, true, Math.sign(player.vy));
+  ctx.restore();
 }
 
 function draw(now, beat) {
   const live = state === 'flight';
-  const inGame = live || state === 'complete';
+  const inGame = live || state === 'complete' || state === 'over';
   const title = state === 'title' || state === 'starting';
   const pulse = mod(title ? now / beatLength : frameBeat, 1) < 0.15;
   const track = title ? now * 31 : frameBeat * 29;
   box(0, 0, W, H, 0);
   ctx.save();
   if (shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 13 * shake), Math.round((Math.random() - 0.5) * 13 * shake));
-  horizon(track, pulse);
+  horizon(track, pulse, title ? now : beat, live || state === 'over');
   if (title) {
     helicopter(80 + Math.sin(now * 0.83) * 32, 62 + Math.sin(now * 3) * 3, now);
   } else if (state === 'intro') {
@@ -637,7 +611,10 @@ function draw(now, beat) {
     if (live && beat < 2) {
       helicopter(112 + beat * 125, 56 - beat * 20, now);
     }
-    if (live) pilot(player.x, player.y, beat >= 0.12, Math.sign(player.vy));
+    if (live) {
+      drawPilotReflection(beat);
+      pilot(player.x, player.y, beat >= 0.12, Math.sign(player.vy));
+    }
     for (const part of particles) box(part.x, part.y, part.life > 0.24 ? 2 : 1, 1, part.color);
   }
   ctx.restore();
@@ -661,20 +638,26 @@ function draw(now, beat) {
   }
 
   box(0, 0, W, 15, 0);
-  label('SCORE ' + String(score).padStart(6, '0'), 7, 5);
-  label('X' + (combo + 1), 137, 5, combo ? 7 : 5);
+  label('TIME ' + (score / 10).toFixed(1) + 'S', 7, 5);
   for (let i = 0; i < 4; i++) {
     box(155 + i * 9, 6, 6, 3, i === Math.floor(mod(beat, 4)) ? (pulse ? 7 : 5) : 2);
   }
-  if (live) drawTimer(beat);
   if (live || state === 'intro') {
     label('STAGE ' + stageAt(beat) + '/' + stageCount, 229, 5, 7);
-    if (state === 'intro') label('SPACE ON THE BEAT', 160, 142, 6, 1, 'center');
+    if (state === 'intro') label('ARROWS TO FLY', 160, 142, 6, 1, 'center');
     const parts = unlockedParts(beat);
     for (let i = 0; i < stageCount; i++) box(151 + i * 5, 6, 3, 3, i < parts ? 7 : 2);
     if (parts > 0 && beat - firstStageBeat - parts * stageLength < 3) {
       label('+' + arrangement[parts - 1].name, 87, 5, 5);
     }
+  }
+  if (state === 'over') {
+    box(42, 40, 236, 89, 0);
+    box(42, 40, 236, 1, 7);
+    label('GAME OVER', 160, 52, 6, 3, 'center');
+    label('SPLASH   STAGE ' + stageAt(beat) + '/' + stageCount, 160, 77, 7, 1, 'center');
+    label('TIME ' + (score / 10).toFixed(1) + 'S   BEST ' + (best / 10).toFixed(1) + 'S', 160, 93, 6, 1, 'center');
+    label('ENTER RETRY   ESC TRACKS', 160, 113, 5, 1, 'center');
   }
   if (state === 'complete') {
     const replayBeat = (audio.currentTime - startTime) / beatLength - dropBeat;
@@ -684,9 +667,9 @@ function draw(now, beat) {
     label('TRACK RECOVERED', 160, 54, 7, 3, 'center');
     label(replayBeat < finishBeat ? 'PLAYBACK  ' + stageAt(replayBeat) + '/' + stageCount : 'PLAYBACK COMPLETE',
       160, 81, 5, 1, 'center');
-    label('10 PARTS   ' + recording.size + ' HITS', 160, 95, 6, 1, 'center');
-    label('SCORE ' + score + '    BEST ' + best, 160, 109, 6, 1, 'center');
-    label('SPACE RETRY   ESC TRACKS', 160, 129, 5, 1, 'center');
+    label('10 PARTS UNLOCKED', 160, 95, 6, 1, 'center');
+    label('TIME ' + (score / 10).toFixed(1) + 'S', 160, 109, 6, 1, 'center');
+    label('ENTER RETRY   ESC TRACKS', 160, 129, 5, 1, 'center');
   }
 }
 
@@ -706,11 +689,10 @@ function frame(ms) {
     burst(player.x, player.y, 7, 12, 65);
   }
   if (state === 'flight') {
-    if (beat >= finishBeat) finishRun();
-    else {
-      drift(dt);
-      advanceTargets(beat);
-    }
+    score = Math.floor(10 * Math.min(beat, finishBeat) * beatLength);
+    drift(dt, beat);
+    updateWater(dt, beat);
+    if (state === 'flight' && beat >= finishBeat) finishRun();
   }
   if (state === 'complete' && nextStep < (dropBeat + finishBeat) * 4) scheduleMusic();
   if (particles) {
