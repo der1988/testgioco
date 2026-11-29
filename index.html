@@ -165,6 +165,12 @@ function scheduleMusic() {
         'sawtooth', music, playing ? 480 : 330);
       tone(time, note / 2, note / 2, 0.10, 0.11, 'sine', music);
     }
+    // The same eighth-note rotor pulse becomes part of the drum break.
+    if (step % 2 === 0) {
+      const lift = Math.min(1, step / (dropBeat * 4));
+      hiss(time, 0.073, playing ? 0.10 : 0.14, 190 + lift * 240, music);
+      tone(time, 49 + lift * 9, 38, 0.083, playing ? 0.08 : 0.15, 'triangle', music, 450);
+    }
     if (!playing) continue;
     const flightStep = step - dropBeat * 4;
     const barBeat = (flightStep - barStep) / 4;
@@ -173,6 +179,9 @@ function scheduleMusic() {
     }
     if ([0, 6, 8, 11, 14].includes(barStep)) {
       tone(time, 148, 38, 0.16, 0.65, 'sine', music);
+    }
+    if (barStep === 10 || (barStep === 14 && barBeat % 8 === 4)) {
+      hiss(time + stepLength * 0.14, 0.045, 0.12, 1600, music);
     }
     if (barStep === 4 || barStep === 12 || barStep === 15) {
       hiss(time, barStep === 15 ? 0.065 : 0.12, 0.27, 1300, music);
@@ -187,6 +196,11 @@ function scheduleMusic() {
       const degree = contours[Math.floor(bar / 4) % 2][index];
       const melody = hz(chord[degree] + (index % 4 === 3 ? 24 : 12));
       tone(time, melody, melody * 0.994, index % 3 === 0 ? 0.19 : 0.085, 0.067, 'square', music, 2500);
+    }
+    if (bar % 4 >= 2 && [3, 7, 10, 15].includes(barStep)) {
+      const stab = hz(chord[barStep === 15 ? 3 : 1] + 12);
+      tone(time, stab, stab * 0.992, 0.095, 0.062, 'sawtooth', music, 1500);
+      tone(time + stepLength * 1.5, stab, stab, 0.08, 0.025, 'triangle', music);
     }
     if ([2, 10, 13].includes(barStep)) {
       const reply = hz(chord[barStep === 13 ? 3 : 1]);
@@ -240,14 +254,14 @@ window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
 
 const commentary = Object.fromEntries(Object.entries({
-  hit: `NICE. THAT WAS A BUILDING.|YOU HAD ONE JOB.|ARCHITECTURE WINS AGAIN.|THE WALL SENDS ITS THANKS.|CONCRETE REMAINS UNDEFEATED.|THAT WAS LOAD BEARING.|THE CITY FELT THAT.|STRUCTURAL INTEGRITY TEST PASSED.|THE CRANE DID NOT MOVE FIRST.|GLASS IS EXPENSIVE.|PERMISSION TO LAND DENIED.|MIND THE ENTIRE BUILDING.|EXCELLENT WORK FOR A DEMOLITION CREW.|YOU FOUND THE SOLID PART.`,
-  miss: `THE BEAT WAS RIGHT THERE.|THE DRUMMER SAW THAT.|PLEASE KEEP UP WITH THE BAND.|THE METRONOME HAS LEFT.|THE SNARE FILED A COMPLAINT.|THAT WAS THE WRONG MOMENT.|THE BEAT HAD PLANS.|THAT RHYTHM WAS CONFIDENTLY WRONG.|THE BAND IS NOT WAITING.|GOOD LUCK IN THE NEXT BAR.|THE DOWNBEAT WAS FREE.|THE TEMPO REMAINS UNIMPRESSED.|THE MUSIC HAS WITNESSES.|THE CLICK TRACK NEEDS A MINUTE.`,
-  early: `TOO EARLY. IMPATIENT MUCH?|THE BEAT IS STILL GETTING DRESSED.|YOU BEAT THE BEAT. WRONG SPORT.|THE SNARE WAS ON ITS WAY.|SAVE SOME ENTHUSIASM.|THE PARTY HAD NOT STARTED.|YOU GOT THERE BEFORE THE MUSIC.|EARLY BIRD. NO WORM.|THE BAND WAS STILL COUNTING.|YOU INTERRUPTED THE COUNT IN.|PLEASE WAIT FOR THE DRUMMER.|THAT WAS A PREVIEW.|NOBODY SAID GO.|YOU ARRIVED BEFORE YOUR INVITATION.`,
-  late: `TOO LATE. THE BEAT MOVED ON.|YOU MISSED THE LAST BUS.|THE COMBO LEFT WITHOUT YOU.|THE BAND ALREADY PACKED UP.|NICE OF YOU TO JOIN US.|THE SNARE IS IN THE PAST.|THE BEAT HAS A TIGHT SCHEDULE.|THE METRONOME WAITED FOR NO ONE.|CATCH THE NEXT ONE. MAYBE.|THE DRUMMER CHECKED THEIR WATCH.|BETTER LATE THAN ZERO. WAIT.|THE ACCENT HAS DEPARTED.|YOU ARRIVED DURING THE CREDITS.|THE BEAT DID NOT LEAVE A NOTE.`,
-  close: `THE BUILDING FELT THAT.|THE WINDOWS SAW YOUR FACE.|THAT WAS A VERY SHORT DISTANCE.|PLEASE DO NOT POLISH THE WALLS.|THE GUTTER WAS NERVOUS.|THE CRANE HELD ITS BREATH.|FLIGHT BY A TECHNICALITY.|YOU CAN PUT THE PAINT BACK.|THAT WAS ALMOST A RECEIPT.|THE ROOF HAS TRUST ISSUES.|THE BRICKS WERE AUDIBLY CONCERNED.|THAT WAS CLOSER THAN THE BUDGET.|THE BUILDING FLINCHED FIRST.|YOU COULD HAVE RUNG THE DOORBELL.`,
-  clean: `SUSPICIOUSLY ON TEMPO.|THE DRUMMER NODS ONCE.|YES. THAT WAS THE HOLE.|DECENT BY ACCIDENT.|THE BEAT ACCEPTS YOUR ENTRY.|THAT LOOKED DELIBERATE.|A FUNCTIONAL FLIGHT PATH.|THE CITY BRIEFLY APPROVES.|THE HELICOPTER IS SURPRISED.|YOU MAY HAVE HEARD THE MUSIC.|THE SNARE ADMITS IT WORKED.|THE METRONOME WILL ALLOW IT.|ONE LESS INCIDENT REPORT.|THAT WAS TECHNICALLY FLYING.`,
-  streak: `PLEASE STOP MAKING THIS LOOK EASY.|ALMOST PROFESSIONAL.|THIS IS TERRIBLE FOR OUR BRAND.|THE BAND WANTS YOU BACK.|SUSPICIOUSLY COMPETENT.|GRAVITY IS REVIEWING THE FOOTAGE.|PLEASE LEAVE SOME POINTS FOR US.|YOUR INSURANCE JUST GOT CONFUSED.|THE CITY WANTS A REMATCH.|THIS WAS SUPPOSED TO BE HARD.|THE DRUMMER IS TAKING NOTES.|YOU MAKE THE HELICOPTER LOOK LAZY.|WE EXPECTED MORE RUBBLE.|STOP PRACTICING IN SECRET.`,
-  pickup: `AH YES. EDIBLE MUSIC.|YOU ATE A NOTE.|THAT ONE WAS IN KEY.|THE SYNTH APPROVES.|THE BAND FOUND ITS SOLOIST.|THAT IS NOT CURRENCY.|A SNACK FOR THE DRUMMER.|PLEASE CHEW IN TIME.|THE ARPEGGIO IS YOUR PROBLEM NOW.|YOU FOUND THE LOUD ONE.|THE CHORD GAINED A WITNESS.|THAT WAS ALMOST A SOLO.|AN INSTRUMENT YOU CAN INHALE.|THE MIXER DID NOT AUTHORIZE THAT.`
+  hit: `NICE WALL.|BRICKED.|THAT WAS SOLID.|CONCRETE WINS.|OW. RENT DUE.|BUILDING 1. YOU 0.|BUILT DIFFERENT.|FACADE CHECK.|BRICK KISS.|REAL ESTATE.|DENT APPROVED.|URBAN RENEWAL.|THAT WAS A ROOF.|MIND THE CRANE.`,
+  early: `TOO EARLY.|PREMATURE.|WAIT FOR IT.|EAGER MUCH?|FALSE START.|HOLD THAT THOUGHT.|NOT YET.|STILL COUNTING.|BEAT INCOMING.|NO ONE SAID GO.|WRONG CUE.|TEMPO TOURIST.|NICE PREVIEW.|QUEUE JUMPER.`,
+  late: `TOO LATE.|MISSED IT.|BEAT GONE.|LAST BUS LEFT.|ANY DAY NOW.|OFF THE CLOCK.|NICE OF YOU.|AFTER HOURS.|SONG MOVED ON.|SNOOZE BUTTON.|PAST TENSE.|OLD NEWS.|STILL LOADING?|DELAYED AGAIN.`,
+  close: `THIN MARGIN.|PAINT THIEF.|TIGHT SQUEEZE.|THAT WAS CLOSE.|BRICK WHISPERER.|MIND THE GAP.|SMELLS LIKE PAINT.|BARELY LEGAL.|ROOF GRAZER.|INCH PERFECT.|DUST CHECK.|NICE SCRAPE.|IMPOLITE DISTANCE.|SO CLOSE.`,
+  clean: `ON TEMPO.|CLEAN ENOUGH.|NICE HOLE.|DECENT. WEIRD.|BEAT FOUND.|LOOKS DELIBERATE.|MILD APPROVAL.|TEMPO ACCEPTED.|THAT WILL DO.|GOOD. APPARENTLY.|NOT TERRIBLE.|PASSABLE.|YOU HEARD IT.|NICE FOR ONCE.`,
+  streak: `RHYTHM CRIMES.|ALMOST A PRO.|SUSPICIOUS.|STOP SHOWING OFF.|OUR BAD.|WHO TAUGHT YOU?|UNFAIRLY GOOD.|GRAVITY QUIT.|MIXER JEALOUS.|ON A ROLL.|NO NOTES. UGH.|FINE. YOU WIN.|RUBBLE CANCELLED.|MORE OF THAT.`,
+  pickup: `NOTE EATEN.|NICE TONE.|LOUD SNACK.|SOLO TIME.|CHORD THIEF.|EDIBLE MUSIC.|GOOD CHEW.|SYNTH SNACK.|IN KEY. SHOCK.|TOO TASTY.|TASTES LIKE BASS.|MIXER APPROVES.|HARMONIC LUNCH.|SPICY NOTE.`,
+  drop: `BAD IDEA.|GOOD LUCK.|NO PARACHUTE.|GO ON THEN.|FALL WITH STYLE.|MIND GRAVITY.|FLY. MAYBE.|YOU ARE THE PILOT.|BYE HELICOPTER.|NICE EXIT.|GRAVITY CALLING.|WELCOME DOWN.|CITY INCOMING.|TRY NOT TO DENT.`
 }).map(([event, lines]) => [event, lines.split('|')]));
 const lastComment = {};
 
@@ -299,7 +313,7 @@ function burst(x, y, color, count, track, force) {
   }
 }
 
-function crash(beat, gate, timingMiss = false) {
+function crash(beat, gate) {
   gate.obstacle = true;
   hits++;
   combo = 0;
@@ -310,13 +324,13 @@ function crash(beat, gate, timingMiss = false) {
   const time = audio.currentTime;
   hiss(time, 0.18, 0.34, 340, master);
   tone(time, 118, 27, 0.22, 0.39, 'sawtooth', master, 850);
-  react(timingMiss ? 'miss' : 'hit', beat);
+  react('hit', beat);
   if (hits < 3) return;
   music.gain.cancelScheduledValues(time);
   music.gain.setValueAtTime(0, time);
-  verdict = score >= 1500 ? 'ALMOST PROFESSIONAL. HOW EMBARRASSING.'
-    : score >= 500 ? 'INCREDIBLE. NOT IN A GOOD WAY.'
-    : 'GRAVITY SENDS ITS REGARDS.';
+  verdict = score >= 1500 ? 'ALMOST A PRO.'
+    : score >= 500 ? 'NICE WRECK.'
+    : 'GRAVITY WINS.';
   if (score > best) {
     best = score;
     try { localStorage.setItem('moonybaboon.drop.best', String(best)); } catch {}
@@ -329,6 +343,22 @@ function gateCenter(gate, beat) {
   return gate.center + Math.sin((beat - gate.beat) * Math.PI) * (gate.type + 3);
 }
 
+function gateBounds(gate, beat, track) {
+  const center = gateCenter(gate, beat);
+  return {
+    left: Math.round(beatLine + travel(gate.beat) - track - gate.width / 2),
+    top: Math.round(center - gate.gap / 2),
+    bottom: Math.round(center + gate.gap / 2)
+  };
+}
+
+function touchesBuilding(p, gate, beat, track) {
+  const {left, top, bottom} = gateBounds(gate, beat, track);
+  const x = Math.round(p.x), y = Math.round(p.y);
+  return x + 5 >= left && x - 5 < left + gate.width &&
+    (y - 4 < top || y + 4 >= bottom);
+}
+
 function updateFlight(dt, beat) {
   const p = player;
   const oldPlayerX = p.x;
@@ -337,9 +367,9 @@ function updateFlight(dt, beat) {
   generate(beat);
   const xControl = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'));
   const yControl = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'));
-  const drag = Math.exp(-4.9 * dt);
-  p.vx = p.vx * drag + xControl * 415 * dt;
-  p.vy = p.vy * drag + (yControl * 412 + 42) * dt;
+  const drag = Math.exp(-10 * dt);
+  p.vx = p.vx * drag + xControl * 114 * (1 - drag);
+  p.vy = p.vy * drag + (yControl * 111 + 9) * (1 - drag);
   p.x = clamp(p.x + p.vx * dt, 34, 199);
   p.y = clamp(p.y + p.vy * dt, 21, 149);
 
@@ -348,10 +378,7 @@ function updateFlight(dt, beat) {
     // The gate crosses the timing line on its assigned musical accent.
     const x = beatLine + travel(gate.beat) - lastTrack;
     const oldX = beatLine + travel(gate.beat) - travel(oldBeat);
-    const clearance = gate.gap / 2 - Math.abs(p.y - gateCenter(gate, beat)) - 3;
-    if (!gate.obstacle && Math.min(x, oldX) - gate.width / 2 - 5 < p.x &&
-        Math.max(x, oldX) + gate.width / 2 + 5 > p.x &&
-        clearance <= 0 && beat >= p.invulnerable) {
+    if (!gate.obstacle && beat >= p.invulnerable && touchesBuilding(p, gate, beat, lastTrack)) {
       crash(beat, gate);
       if (state === 'fall') return;
     }
@@ -369,13 +396,7 @@ function updateFlight(dt, beat) {
       const onBeat = Math.abs(error) <= timingWindow(gate.beat);
       if (!onBeat) {
         combo = 0;
-        // The marked inner lane is the safe route when the timing slips.
-        if (offset > gate.gap * 0.24 && beat >= p.invulnerable) {
-          crash(beat, gate, true);
-          if (state === 'fall') return;
-        } else {
-          react(error < 0 ? 'early' : 'late', beat);
-        }
+        react(error < 0 ? 'early' : 'late', beat);
         continue;
       }
       const close = margin < 7;
@@ -478,12 +499,10 @@ function pilot(x, y, deployed, tilt = 0) {
 }
 
 function drawGate(gate, beat, pulse) {
-  const x = Math.round(beatLine + travel(gate.beat) - lastTrack - gate.width / 2);
+  const {left: x, top, bottom} = gateBounds(gate, beat, lastTrack);
   if (x > W || x + gate.width < 0) return;
   const w = gate.width;
   const center = gateCenter(gate, beat);
-  const top = Math.round(center - gate.gap / 2);
-  const bottom = Math.round(center + gate.gap / 2);
   const lit = pulse ? 7 : 5;
   box(x, 15, w, top - 15, 0);
   box(x, bottom, w, 155 - bottom, 0);
@@ -523,10 +542,6 @@ function drawGate(gate, beat, pulse) {
   const mid = x + Math.floor(w / 2);
   if (Math.abs(beat - gate.beat) <= timingWindow(gate.beat)) {
     box(mid, top, 1, bottom - top, 7);
-  } else if (!gate.scored) {
-    const lane = gate.gap * 0.24;
-    box(mid - 3, center - lane, 7, 1, 5);
-    box(mid - 3, center + lane, 7, 1, 5);
   }
   if (!gate.collected && !gate.scored) {
     const color = pickups[gate.pickup].color;
@@ -546,6 +561,11 @@ function draw(now, beat) {
   ctx.save();
   if (shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 13 * shake), Math.round((Math.random() - 0.5) * 13 * shake));
   skyline(track, pulse);
+  if (inGame && state !== 'over' && beat < quoteUntil) {
+    const scale = Math.min(6, Math.floor(304 / (quote.length * 4)));
+    label(quote, 162, 43, 0, scale, 'center');
+    label(quote, 160, 40, hits && beat < player.invulnerable ? 5 : 6, scale, 'center');
+  }
   if (title) {
     helicopter(80 + Math.sin(now * 0.83) * 32, 117 + Math.sin(now * 3) * 3, now);
   } else if (state === 'intro') {
@@ -600,15 +620,13 @@ function draw(now, beat) {
   if (state === 'intro') {
     label('ARROW KEYS TO FLY. CROSS ON THE FLASH.', 160, 163, 6, 1, 'center');
     label('CATCH COLORED NOTES ON THE FLASH.', 160, 172, 5, 1, 'center');
-  } else if (beat < quoteUntil) {
-    label(quote, 160, 167, hits && beat < player.invulnerable ? 5 : 7, 1, 'center');
   }
   if (state === 'over') {
     box(29, 40, 262, 104, 0);
     box(29, 40, 262, 1, 4);
     box(29, 143, 262, 1, 4);
     label('GAME OVER', 160, 52, 5, 4, 'center');
-    label(verdict, 160, 83, 7, 1, 'center');
+    label(verdict, 160, 79, 7, 2, 'center');
     label('SCORE ' + score + '    BEST ' + best, 160, 97, 6, 1, 'center');
     label('MAKE ANOTHER BAD DECISION?', 160, 115, 6, 1, 'center');
     label('PRESS SPACE.', 160, 129, 5, 1, 'center');
@@ -627,7 +645,7 @@ function frame(ms) {
   if (state === 'intro' && frameBeat >= dropBeat) {
     state = 'flight';
     player.y = 74 + Math.sin(dropBeat * 1.8) * 2;
-    say('UNFORTUNATELY, YOU ARE THE PILOT.', beat, 4);
+    react('drop', beat);
     shake = 0.16;
     burst(player.x, player.y, 7, 12, 0.4, 65);
   }
