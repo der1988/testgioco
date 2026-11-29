@@ -18,22 +18,22 @@
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
 const tracks = [
-  {id:'neon', name:'NEON HEIST',
-    palette:['#151325','#26203b','#483052','#774263','#e36a52','#ffad66','#ffdf9b','#8edac4']},
-  {id:'tidal', name:'TIDAL WIRE',
-    palette:['#101b2c','#163047','#23566a','#387789','#3788a0','#f2b582','#f9f0cd','#79f0dd']},
-  {id:'chrome', name:'CHROME FEVER',
-    palette:['#20121b','#391c27','#63323d','#894a43','#d75846','#fca654','#fff0c3','#bde16e']},
-  {id:'glass', name:'GLASS ECHO',
-    palette:['#171326','#2e1e45','#513273','#794b9d','#b05bb2','#f692d4','#fbe5f5','#82e8ee']},
-  {id:'eclipse', name:'ECLIPSE CODE',
-    palette:['#111727','#212544','#363964','#56568e','#696ad3','#ef9057','#fff0a7','#a1ff8b']}
+  {id:'neon', name:'DUNE LIGHT',
+    palette:['#25363a', '#456c71', '#a5bbb8', '#667d7b', '#dcd1ac', '#f1dfad', '#fff4d9', '#a5b9ac']},
+  {id:'tidal', name:'MISTY INLET',
+    palette:['#253437', '#4c666c', '#b4bfbe', '#6c8181', '#d8dbce', '#ece4c9', '#f4eee1', '#abbfbc']},
+  {id:'chrome', name:'COPPER BAY',
+    palette:['#372f2b', '#636d67', '#b8b9a5', '#82786a', '#e3c7a2', '#f1d2a0', '#fff1d6', '#beac91']},
+  {id:'glass', name:'HERON MARSH',
+    palette:['#2a362d', '#536f61', '#b2bd9e', '#788671', '#d6d6b5', '#e9deb1', '#f8f3df', '#abba9f']},
+  {id:'eclipse', name:'EVENING ESTUARY',
+    palette:['#29343d', '#4b6371', '#889aa8', '#667b8b', '#d5c2ad', '#e7d2ae', '#f5eddd', '#a2b5bd']}
 ];
 const flightKeys = new Set();
 const W = 320, H = 180;
 let trackIndex = 0;
 let trackConfig = tracks[0], C = trackConfig.palette;
-let waterColors;
+let waterColors, skyColors;
 const recovered = new Set();
 const stageCount = 10;
 const stageLength = 24;
@@ -77,42 +77,47 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const mod = (value, period) => ((value % period) + period) % period;
 const hash = n => ((Math.imul(n ^ 0x9e3779b9, 1597334677) >>> 0) % 997) / 997;
 
-let state = 'title', player, particles;
+let state = 'title', player;
 let lastFrame = 0, flightTime = 0;
-let wakeLift = 0, skimming = false, takeoffCooldown = 0, sprayTimer = 0;
+let wakeLift = 0, skimming = false, takeoffCooldown = 0;
 try {
   for (const id of JSON.parse(localStorage.getItem('moonybaboon.shorebird.coasts') || '[]')) recovered.add(id);
 } catch {}
+
+function mixColor(from, to, amount) {
+  const channel = (color, i) => parseInt(color.slice(i * 2 + 1, i * 2 + 3), 16);
+  const rgb = [0, 1, 2].map(i => Math.round(channel(from, i) +
+    (channel(to, i) - channel(from, i)) * amount));
+  return 'rgb(' + rgb.join(',') + ')';
+}
 
 function selectTrack(index) {
   trackIndex = mod(index, tracks.length);
   trackConfig = tracks[trackIndex];
   C = trackConfig.palette;
-  const channel = (color, i) => parseInt(color.slice(i * 2 + 1, i * 2 + 3), 16);
-  waterColors = Array.from({length: 6}, (_, shade) => {
-    const amount = 0.018 + shade * 0.025;
-    const rgb = [0, 1, 2].map(i => Math.round(channel(C[1], i) +
-      (channel(C[7], i) - channel(C[1], i)) * amount));
-    return 'rgb(' + rgb.join(',') + ')';
-  });
+  waterColors = Array.from({length: 6}, (_, shade) => mixColor(C[1], C[7], 0.028 + shade * 0.019));
+  skyColors = Array.from({length: 64}, (_, band) => mixColor(C[2], C[4], Math.pow(band / 63, 1.22)));
   document.body.style.backgroundColor = C[0];
 }
 selectTrack(0);
 
-const sideViews = [
-  {name: 'SIDE 2D', yaw: 0, pitch: 0},
-  {name: 'REVERSE 2D', yaw: Math.PI, pitch: 0}
-];
-const isoViews = Array.from({length: 4}, (_, i) => ({
-  name: 'ISOMETRIC', yaw: Math.PI * (0.25 + i / 2), pitch: Math.atan(Math.SQRT1_2)
-}));
+const azimuthStep = Math.PI / 12;
+const lockElevations = [0, Math.PI / 9, Math.atan(Math.SQRT1_2), Math.PI * 0.31, Math.PI * 0.42, Math.PI / 2];
+
+function viewAt(yaw, pitch) {
+  const name = pitch === 0 ? 'SIDE 2D'
+    : pitch === Math.PI / 2 ? 'TOP DOWN'
+    : pitch === lockElevations[2] ? 'ISOMETRIC' : pitch < lockElevations[2] ? 'LOW VIEW' : 'HIGH VIEW';
+  return {name, yaw, pitch};
+}
+
 const angleDelta = (from, to) => mod(to - from + Math.PI, 2 * Math.PI) - Math.PI;
 const cameraKeys = new Set();
 let camera = makeCamera();
 let activePad, previousButtons = [], menuDirection = 0, gamepadBlocked = false;
 
 function makeCamera() {
-  return {yaw: 0, pitch: 0, idle: 0, perspective: 0, lock: sideViews[0]};
+  return {yaw: 0, pitch: 0, idle: 0, perspective: 0, lock: viewAt(0, 0)};
 }
 
 function readStick(pad, offset) {
@@ -157,15 +162,11 @@ function pollController() {
 }
 
 function nearestView() {
-  const top = {
-    name: 'TOP DOWN',
-    yaw: Math.round(camera.yaw / (Math.PI / 2)) * Math.PI / 2,
-    pitch: Math.PI / 2
-  };
-  const alignment = view => Math.sin(camera.pitch) * Math.sin(view.pitch) +
-    Math.cos(camera.pitch) * Math.cos(view.pitch) * Math.cos(camera.yaw - view.yaw);
-  return [...sideViews, top, ...isoViews].reduce((best, view) =>
-    alignment(view) > alignment(best) ? view : best);
+  const yaw = Math.round(camera.yaw / azimuthStep) * azimuthStep;
+  const alignment = pitch => Math.sin(camera.pitch) * Math.sin(pitch) +
+    Math.cos(camera.pitch) * Math.cos(pitch) * Math.cos(camera.yaw - yaw);
+  const pitch = lockElevations.reduce((best, angle) => alignment(angle) > alignment(best) ? angle : best);
+  return viewAt(yaw, pitch);
 }
 
 function updateCamera(dt) {
@@ -194,8 +195,7 @@ function updateCamera(dt) {
 function start() {
   player = {x: 112, y: 78, z: 0, vx: 0, vy: 0, vz: 0, heading: 0};
   camera = makeCamera();
-  particles = [];
-  wakeLift = flightTime = takeoffCooldown = sprayTimer = 0;
+  wakeLift = flightTime = takeoffCooldown = 0;
   skimming = false;
   state = 'flight';
 }
@@ -259,18 +259,6 @@ canvas.addEventListener('click', event => {
   }
 });
 
-function burst(x, y, z, color, count, force) {
-  for (let i = 0; i < count; i++) {
-    particles.push({
-      x, y, z, color: i % 3 === 0 ? 6 : color,
-      vx: (Math.random() - 0.5) * force,
-      vy: (Math.random() - 0.6) * force,
-      vz: (Math.random() - 0.5) * force,
-      life: 0.18 + Math.random() * 0.4
-    });
-  }
-}
-
 function stageAt(beat) {
   return clamp(Math.floor(beat / stageLength) + 1, 1, stageCount);
 }
@@ -284,9 +272,9 @@ function finishRun() {
 const waterline = 125;
 
 function stillWater(x, z, beat) {
-  const strength = 1.2 + (stageAt(beat) - 1) * 0.29;
-  return waterline + strength * (Math.sin(x * 0.074 + z * 0.038 + beat * 0.91) +
-    0.36 * Math.sin(x * 0.147 - z * 0.051 - beat * 0.57));
+  const strength = 0.29 + (stageAt(beat) - 1) * 0.025;
+  return waterline + strength * (Math.sin(x * 0.036 + z * 0.025 + beat * 0.44) +
+    0.36 * Math.sin(x * 0.079 - z * 0.031 - beat * 0.32));
 }
 
 function waterSurface(x, z, beat, wake) {
@@ -298,19 +286,14 @@ function waterSurface(x, z, beat, wake) {
 
 function updateWater(dt, beat) {
   const distance = stillWater(player.x, player.z, beat) - (player.y + 4);
-  const desired = 14 * clamp(1 - distance / 28, 0, 1);
-  wakeLift += (desired - wakeLift) * (1 - Math.exp(-16 * dt));
+  const desired = skimming ? 2.4 : 5.8 * clamp(1 - distance / 24, 0, 1);
+  wakeLift += (desired - wakeLift) * (1 - Math.exp(-5.5 * dt));
   const surface = waterSurface(player.x, player.z, beat, true);
   if (takeoffCooldown > 0 || (!skimming && player.y + 4 < surface)) return;
   skimming = true;
-  player.y = surface - 4;
+  player.y = surface - 2;
   player.vy = 0;
-  sprayTimer -= dt;
-  if (sprayTimer <= 0) {
-    burst(player.x - Math.cos(player.heading) * 5, surface - 1,
-      player.z - Math.sin(player.heading) * 5, 7, 4, 31);
-    sprayTimer = 0.07;
-  }
+
 }
 
 function drift(dt, beat) {
@@ -328,15 +311,18 @@ function drift(dt, beat) {
     takeoffCooldown = 0.28;
     player.vy = -48;
   }
-  const drag = Math.exp(-10 * dt);
-  player.vx = player.vx * drag + (21 + (dx * cosYaw + dy * sinYaw * sinPitch) * 114) * (1 - drag);
-  player.vz = player.vz * drag + (-dx * sinYaw + dy * cosYaw * sinPitch) * 114 * (1 - drag);
+  const drag = Math.exp(-(skimming ? 4.5 : 8) * dt);
+  const speed = skimming ? 23 : 103;
+  // Once afloat, up lifts off and down paddles in the horizontal plane.
+  const planeY = skimming ? dy : dy * sinPitch;
+  player.vx = player.vx * drag + ((skimming ? 0 : 17) + (dx * cosYaw + planeY * sinYaw) * speed) * (1 - drag);
+  player.vz = player.vz * drag + (-dx * sinYaw + planeY * cosYaw) * speed * (1 - drag);
   const fall = (7 + stageAt(beat) * 0.6) * cosPitch;
   player.vy = player.vy * drag + (rise * 111 + fall) * (1 - drag);
   player.x += player.vx * dt;
   player.y = clamp(player.y + player.vy * dt, 28, 149);
   player.z += player.vz * dt;
-  if (Math.hypot(player.vx, player.vz) > 32) {
+  if (Math.hypot(player.vx, player.vz) > (skimming ? 3 : 26)) {
     player.heading += angleDelta(player.heading, Math.atan2(player.vz, player.vx)) * (1 - drag);
   }
 }
@@ -348,47 +334,61 @@ function disk(x, y, radius, color) {
   }
 }
 
-function sky(track, pulse, sunX = 244) {
-  box(0, 0, W, H, 2);
-  box(0, 0, W, 42, 1);
-  box(0, 42, W, 27, 2);
-  box(0, 69, W, 34, 3);
-  box(0, 103, W, 56, 4);
-  disk(sunX, 83, 34, 5);
-  for (let i = 0; i < 6; i++) box(sunX - 35, 87 + i * 5, 70, 1 + (i > 2), i > 2 ? 4 : 3);
-
-  for (let i = 0; i < 34; i++) {
-    const x = mod(hash(i + 810) * W - track * 0.045, W);
-    const y = 10 + hash(i + 901) * 47;
-    box(x, y, i % 7 === 0 ? 2 : 1, 1, i % 8 === 0 && pulse ? 6 : 3);
+function sky(track, sunX, shoreY, haze) {
+  for (let band = 0; band < skyColors.length; band++) {
+    box(0, band * 2, W, 2, skyColors[band]);
   }
+  box(0, 128, W, H - 128, skyColors.at(-1));
 
-}
-
-function horizon(track, pulse, beat) {
-  sky(track, pulse);
-  for (let x = 0; x < W; x++) {
-    const y = Math.round(waterSurface(x, 0, beat, false));
-    box(x, y, 1, H - y, 1);
-    box(x, y, 1, 1, pulse ? 6 : 5);
-    box(x, y + 1, 1, 3, 2);
-  }
-
-  // Horizontal fragments widen further from the reflected sun.
-  for (let i = 0; i < 17; i++) {
-    const depth = i * 3;
-    const width = 12 + depth * 1.3;
-    const x = 244 + Math.sin(i * 1.31 + beat * 2) * (4 + depth * 0.22);
-    const y = waterline + 4 + depth;
-    box(x - width / 2, Math.max(y, waterSurface(x, 0, beat, false) + 3), width, i % 4 === 0 ? 2 : 1, i < 5 ? 5 : 3);
-  }
-  for (let row = 0; row < 6; row++) {
-    const y = waterline + 8 + row * row * 2;
-    for (let i = 0; i < 12; i++) {
-      const x = mod(i * 31 - track * (0.28 + row * 0.07), W);
-      box(x, y, 9 + row * 2, 1, row % 2 ? 3 : 2);
+  ctx.save();
+  ctx.globalAlpha = 0.17;
+  disk(sunX, 49, 23, 5);
+  ctx.globalAlpha = 0.28;
+  disk(sunX, 49, 16, 5);
+  ctx.globalAlpha = 0.84;
+  disk(sunX, 49, 10, 6);
+  for (let cloud = 0; cloud < 6; cloud++) {
+    const center = mod(hash(cloud + 442) * (W + 145) - track * (0.013 + cloud * 0.004), W + 145) - 72;
+    const height = 23 + hash(cloud + 39) * 61;
+    const length = 28 + hash(cloud + 329) * 68;
+    ctx.globalAlpha = 0.11 + hash(cloud + 89) * 0.11;
+    for (let x = -length / 2; x < length / 2; x += 2) {
+      const taper = Math.max(0, 1 - Math.abs(x * 2 / length));
+      const depth = 1 + taper * (3 + Math.sin(x * 0.14 + cloud) * 2);
+      box(center + x, height + Math.sin(x * 0.09 + cloud) * 1.8, 2, depth, 6);
     }
   }
+  for (let ridge = 0; ridge < 3; ridge++) {
+    ctx.globalAlpha = (0.24 + ridge * 0.14) * haze;
+    for (let x = 0; x < W; x += 2) {
+      const at = x + track * (0.013 + ridge * 0.016) + ridge * 32;
+      const hill = Math.pow((1 + Math.sin(at * 0.016 + ridge)) / 2, 3) *
+        (7 + 12 * Math.pow((1 + Math.sin(at * 0.049 + ridge)) / 2, 2));
+      const y = shoreY - 7 - ridge * 2 - hill;
+      box(x, y, 2, Math.max(0, shoreY - y + 3), 3);
+    }
+  }
+  ctx.restore();
+}
+
+function drawGlints(track, sunX, shoreY, strength) {
+  ctx.save();
+  for (let row = 0; row < 15; row++) {
+    const width = 4 + row * 2.8;
+    const x = sunX + Math.sin(track * 0.022 + row * 1.7) * (2 + row * 0.6);
+    ctx.globalAlpha = strength * (0.39 - row * 0.017);
+    box(x - width / 2, shoreY + 2 + row * 3.7, width, 1, 5);
+  }
+  ctx.restore();
+}
+
+function horizon(track, beat) {
+  sky(track, 244, waterline, 1);
+  for (let x = 0; x < W; x++) {
+    const y = Math.round(waterSurface(x, 0, beat, false));
+    box(x, y, 1, H - y, waterColors[2]);
+  }
+  drawGlints(track, 244, waterline, 1);
 }
 
 const birdSprites = {
@@ -402,6 +402,14 @@ const birdSprites = {
     '   ..ooo...      ',
     '     .g          '
   ],
+  floating: [
+    '           .oo.  ',
+    '          .owow. ',
+    '    ......owowgg',
+    ' ...owwwwwwwwo.  ',
+    '..oowwwwwwwwo.   ',
+    '  ..oooooo..     '
+  ],
   top: [
     '     g     ',
     '     o     ',
@@ -414,7 +422,7 @@ const birdSprites = {
 };
 
 function drawBirdSprite(x, y, top, mirrored, flap = 0, turn = 0, reflected = false) {
-  const bitmap = top ? birdSprites.top : birdSprites.side;
+  const bitmap = top ? birdSprites.top : skimming && state === 'flight' ? birdSprites.floating : birdSprites.side;
   const colors = {'.': 0, o: 3, w: 6, g: 5};
   for (let row = 0; row < bitmap.length; row++) {
     for (let col = 0; col < bitmap[row].length; col++) {
@@ -478,7 +486,7 @@ function paintFace(points, color, flat = false) {
   ctx.fill();
 }
 
-function waterMesh(project, beat, pulse, flat) {
+function waterMesh(project, beat, flat) {
   const cell = 16;
   const radius = 18;
   const size = radius * 2 + 1;
@@ -504,7 +512,7 @@ function waterMesh(project, beat, pulse, flat) {
       const centerZ = (originZ + row + 0.5) * cell;
       const wave = Math.sin(centerX * 0.032 + centerZ * 0.048 + beat * 1.3);
       const shade = waterColors[clamp(Math.round(2 + wave * 1.6 + variation), 0, 5)];
-      const light = variation > 0.73 && wave > 0.1;
+      const light = variation > 0.91 && wave > 0.24;
       faces.push({quad, depth: quad[0].depth + quad[2].depth, shade, light, variation});
     }
   }
@@ -515,7 +523,7 @@ function waterMesh(project, beat, pulse, flat) {
       const left = quad[0], right = quad[1];
       const width = 0.57 + variation * 0.6;
       drawWaveLine(left, {x: left.x + (right.x - left.x) * width, y: left.y + (right.y - left.y) * width},
-        pulse && variation > 0.92 ? 7 : 3, flat);
+        waterColors[5], flat);
     }
   }
 }
@@ -553,7 +561,7 @@ function drawWaveLine(a, b, color, flat) {
     }
     return;
   }
-  ctx.strokeStyle = C[color];
+  ctx.strokeStyle = typeof color === 'string' ? color : C[color];
   ctx.beginPath();
   ctx.moveTo(a.x, a.y);
   ctx.lineTo(b.x, b.y);
@@ -571,48 +579,35 @@ function drawModel(mesh, project, x, y, z, heading = 0, reflected = false, flat 
   for (const face of faces) paintFace(face.points, face.color, flat);
 }
 
-function drawOrbit(now, beat, pulse, live) {
+function drawOrbit(now, beat, live) {
   const project = worldProjection();
   const sunX = 160 + Math.cos(camera.yaw) * 84 - Math.sin(camera.yaw) * 103;
   const falloff = Math.sin(camera.pitch);
-  sky(now * 30 + player.x, pulse, sunX);
   const oceanTop = 83 + (waterline - player.y) * 1.18 - 240 * falloff;
-  box(0, oceanTop, W, H - oceanTop, 1);
+  const haze = clamp(1 - falloff * 2.7, 0, 1);
+  sky(now * 6 + player.x + 40 * Math.sin(camera.yaw), sunX, oceanTop, haze);
+  box(0, oceanTop, W, H - oceanTop, waterColors[2]);
   const flat = Boolean(pixelView());
-  waterMesh(project, beat, pulse, flat);
+  waterMesh(project, beat, flat);
+  if (haze > 0) drawGlints(now * 11, sunX, oceanTop, haze);
 
-  // Broken glints widen away from the sun on the low-angle views.
-  if (falloff < 0.45) {
-    for (let row = 0; row < 14; row++) {
-      const width = (10 + row * 4) * (1 - falloff);
-      const x = sunX + Math.sin(beat * 3 + row) * (3 + row * 0.65);
-      box(x - width / 2, oceanTop + 4 + row * 4, width, 1, row < 5 ? 5 : 3);
-    }
-  }
-  if (falloff < 0.45) {
-    ctx.globalAlpha = 0.44 * (1 - falloff / 0.45);
-    for (let row = 0; row < 7; row++) {
-      const y = oceanTop + 5 + row * row * 1.7;
-      for (let i = 0; i < 11; i++) {
-        const x = mod(i * 39 - player.x * (0.12 + row * 0.07) + row * 23, W);
-        box(x, y, 4 + row * 3 + hash(i * 13 + row) * 11, 1, i % 3 ? 3 : 7);
-      }
-    }
-    ctx.globalAlpha = 1;
-  }
-  if (live && wakeLift > 1) {
+  if (live && wakeLift > 0.3) {
+    ctx.save();
     for (let ripple = 0; ripple < 2; ripple++) {
-      const radius = 9 + ripple * 8 + mod(beat * 12, 8);
+      const phase = mod(now * 0.72 + ripple * 0.5, 1);
+      const radius = 5 + phase * 21;
+      ctx.globalAlpha = clamp(wakeLift * 0.09, 0, 0.48) * (1 - phase);
       let previous;
-      for (let i = 0; i <= 20; i++) {
-        const angle = i * Math.PI / 10;
+      for (let i = 0; i <= 26; i++) {
+        const angle = i * Math.PI / 13;
         const x = player.x + Math.cos(angle) * radius;
         const z = player.z + Math.sin(angle) * radius;
-        const p = project(x, waterSurface(x, z, beat, true) - 1, z);
-        if (previous) drawWaveLine(previous, p, ripple ? 3 : 7, flat);
+        const p = project(x, waterSurface(x, z, beat, true), z);
+        if (previous) drawWaveLine(previous, p, 7, flat);
         previous = p;
       }
     }
+    ctx.restore();
   }
   if (live) {
     const surface = waterSurface(player.x, player.z, beat, true);
@@ -632,41 +627,36 @@ function drawOrbit(now, beat, pulse, live) {
       drawModel(birdMesh, project, player.x + ripple, 2 * surface - player.y, player.z, player.heading, true, flat);
     }
     ctx.restore();
-    if (side || top) drawBirdSprite(160, 83, top, side && reversed, flap, turn);
+    if (side || top) drawBirdSprite(160, 83 + (side && skimming ? 1 : 0), top, side && reversed, flap, turn);
     else drawModel(birdMesh, project, player.x, player.y, player.z, player.heading, false, flat);
   }
-  for (const part of particles) {
-    const p = project(part.x, part.y, part.z);
-    box(p.x, p.y, part.life > 0.24 ? 2 : 1, 1, part.color);
-  }
+
 }
 
 function draw(now, beat) {
   const live = state === 'flight';
   const inGame = live || state === 'complete';
   const title = state === 'title';
-  const pulse = mod(title ? now : beat, 3) < 0.32;
-  const track = title ? now * 31 : beat * 29;
+  const track = now * 9;
   box(0, 0, W, H, 0);
   ctx.save();
   if (title) {
-    horizon(track, pulse, now);
+    horizon(track, now);
     drawBirdSprite(102 + Math.sin(now * 0.8) * 28, 65 + Math.sin(now * 2) * 3, false, false,
       Math.round(Math.sin(now * 13)));
   } else if (inGame) {
-    drawOrbit(now, beat, pulse, live);
+    drawOrbit(now, beat, live);
   }
   ctx.restore();
 
   if (title) {
-    label('SHOREBIRD', 162, 15, 0, 4, 'center');
-    label('SHOREBIRD', 160, 13, 6, 4, 'center');
-    label('COASTS   ' + recovered.size + '/5 FLOWN', 160, 39, 7, 1, 'center');
-    label(trackConfig.name, 160, 78, 6, 1, 'center');
+    label('SHOREBIRD', 160, 15, 0, 4, 'center');
+    label('COASTS   ' + recovered.size + '/5 FLOWN', 160, 39, 0, 1, 'center');
+    label(trackConfig.name, 160, 78, 0, 1, 'center');
     box(41, 91, 238, 65, 0);
     tracks.forEach((option, i) => {
       const y = 91 + i * 13;
-      if (i === trackIndex) box(41, y, 238, 12, 2);
+      if (i === trackIndex) box(41, y, 238, 12, 1);
       if (i === trackIndex) label('>', 48, y + 4, 7);
       label(String(i + 1) + '  ' + option.name, 59, y + 4, i === trackIndex ? 6 : 5);
       if (recovered.has(option.id)) label('FLOWN', 270, y + 4, 7, 1, 'right');
@@ -681,7 +671,7 @@ function draw(now, beat) {
   if (live) {
     label('STAGE ' + stageAt(beat) + '/' + stageCount, 229, 5, 7);
     label(camera.lock?.name || 'FREE CAM', 311, 5, 7, 1, 'right');
-    label(skimming ? 'SKIMMING' : 'FLYING', 113, 5, skimming ? 7 : 5);
+    label(skimming ? 'AFLOAT' : 'IN FLIGHT', 113, 5, 7);
     if (flightTime < 4) {
       label(activePad ? 'LS FLY   RS CAMERA   LT LIFTS' : 'ARROWS FLY   IJKL CAMERA   Q LIFTS', 160, 165, 6, 1, 'center');
     }
@@ -708,16 +698,6 @@ function frame(ms) {
     drift(dt, beat);
     updateWater(dt, beat);
     if (beat >= finishBeat) finishRun();
-  }
-  if (particles) {
-    for (const part of particles) {
-      part.x += part.vx * dt;
-      part.y += part.vy * dt;
-      part.z += part.vz * dt;
-      part.vy += 33 * dt;
-      part.life -= dt;
-    }
-    particles = particles.filter(part => part.life > 0);
   }
   draw(now, beat);
   requestAnimationFrame(frame);
