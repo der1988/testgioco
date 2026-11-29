@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shorebird — Moonybaboon</title>
+<title>Moonybaboon Arcade</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #151325; }
@@ -11,7 +11,7 @@
 </style>
 </head>
 <body>
-<canvas width="320" height="180" aria-label="Shorebird. Select a sky with the arrow keys. Press Enter to start. Left stick or arrow keys steer. R1 climbs, R2 descends. On keyboard, Q climbs and E descends. Right stick or I J K L orbit the camera. Release the stick to lock the view. Escape returns to the coast menu."></canvas>
+<canvas width="320" height="180" aria-label="Moonybaboon Arcade. Choose Shorebird or Crossline with the arrow keys or controller. Enter or A to play."></canvas>
 <script>
 'use strict';
 
@@ -77,7 +77,8 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const mod = (value, period) => ((value % period) + period) % period;
 const hash = n => ((Math.imul(n ^ 0x9e3779b9, 1597334677) >>> 0) % 997) / 997;
 
-let state = 'title', player;
+let state = 'games', player;
+let gameIndex = 0;
 let lastFrame = 0, flightTime = 0;
 let wakeLift = 0, skimming = false, takeoffCooldown = 0, fold = 0, takeoffAt = -Infinity;
 try {
@@ -150,11 +151,11 @@ function pollController() {
   const axis = Math.abs(x) > Math.abs(y) ? x : y;
   const direction = buttons[12] || buttons[14] || axis < -0.5 ? -1
     : buttons[13] || buttons[15] || axis > 0.5 ? 1 : 0;
-  if (state === 'title' && direction && direction !== menuDirection) selectTrack(trackIndex + direction);
+  if (direction && direction !== menuDirection) moveSelection(direction);
   menuDirection = direction;
   previousButtons = buttons;
-  if (back && state !== 'title') openMenu();
-  else if (confirm && (state === 'title' || state === 'complete')) start();
+  if (back) goBack();
+  else if (confirm) confirmSelection();
 }
 
 function nearestView() {
@@ -202,24 +203,43 @@ function openMenu() {
   canvas.style.cursor = '';
 }
 
-window.addEventListener('keydown', event => {
-  const {code} = event;
-  if (code.startsWith('Arrow') || code === 'Enter') event.preventDefault();
-  if (state === 'flight' && code.startsWith('Arrow')) flightKeys.add(code);
-  if (state === 'flight' && (code === 'KeyQ' || code === 'KeyE')) flightKeys.add(code);
-  if (state === 'flight' && ['KeyI', 'KeyJ', 'KeyK', 'KeyL'].includes(code)) cameraKeys.add(code);
-  if (event.repeat) return;
-  if (code === 'Escape' && state !== 'title') {
+function moveSelection(direction) {
+  if (state === 'games') gameIndex = mod(gameIndex + direction, 2);
+  else if (state === 'title') selectTrack(trackIndex + direction);
+}
+
+function goBack() {
+  if (state === 'games') return;
+  if (state === 'flight' || state === 'complete') {
     openMenu();
     return;
   }
-  if (state === 'title') {
-    if (code === 'ArrowLeft' || code === 'ArrowUp') selectTrack(trackIndex - 1);
-    if (code === 'ArrowRight' || code === 'ArrowDown') selectTrack(trackIndex + 1);
-    if (code === 'Enter') start();
-  } else if (state === 'complete' && code === 'Enter') {
-    start();
-  }
+  flightKeys.clear();
+  cameraKeys.clear();
+  state = 'games';
+  canvas.style.cursor = '';
+}
+
+function confirmSelection() {
+  if (state === 'games') {
+    if (gameIndex === 0) openMenu();
+    else startCrowd();
+  } else if (state === 'title' || state === 'complete') start();
+  else if (state === 'crowd' && crowd.outcome) startCrowd();
+}
+
+window.addEventListener('keydown', event => {
+  const {code} = event;
+  const arrow = code.startsWith('Arrow');
+  if (arrow || code === 'Enter') event.preventDefault();
+  if (state === 'flight' && (arrow || code === 'KeyQ' || code === 'KeyE')) flightKeys.add(code);
+  if (state === 'flight' && ['KeyI', 'KeyJ', 'KeyK', 'KeyL'].includes(code)) cameraKeys.add(code);
+  if (state === 'crowd' && (arrow || code === 'KeyA' || code === 'KeyD')) flightKeys.add(code);
+  if (event.repeat) return;
+  if (code === 'Escape') goBack();
+  if (code === 'ArrowLeft' || code === 'ArrowUp') moveSelection(-1);
+  if (code === 'ArrowRight' || code === 'ArrowDown') moveSelection(1);
+  if (code === 'Enter') confirmSelection();
 });
 
 window.addEventListener('keyup', event => {
@@ -231,28 +251,236 @@ window.addEventListener('blur', () => {
   cameraKeys.clear();
 });
 
-function trackAtPointer(event) {
+function choiceAtPointer(event) {
   const rect = canvas.getBoundingClientRect();
   const x = (event.clientX - rect.left) * W / rect.width;
   const y = (event.clientY - rect.top) * H / rect.height;
+  if (state === 'games') {
+    if (y < 64 || y >= 145) return -1;
+    if (x >= 20 && x < 154) return 0;
+    if (x >= 166 && x < 300) return 1;
+    return -1;
+  }
   return x >= 41 && x < 279 && y >= 91 && y < 156 ? Math.floor((y - 91) / 13) : -1;
 }
 
 canvas.addEventListener('pointermove', event => {
-  if (state !== 'title') return;
-  const index = trackAtPointer(event);
+  if (state !== 'title' && state !== 'games') return;
+  const index = choiceAtPointer(event);
   canvas.style.cursor = index >= 0 ? 'pointer' : '';
-  if (index >= 0 && index !== trackIndex) selectTrack(index);
+  if (index < 0) return;
+  if (state === 'games') gameIndex = index;
+  else if (index !== trackIndex) selectTrack(index);
 });
 canvas.addEventListener('click', event => {
-  if (state !== 'title') return;
-  const index = trackAtPointer(event);
-  if (index >= 0) {
-    selectTrack(index);
-    canvas.style.cursor = '';
-    start();
-  }
+  if (state !== 'title' && state !== 'games') return;
+  const index = choiceAtPointer(event);
+  if (index < 0) return;
+  if (state === 'games') gameIndex = index;
+  else selectTrack(index);
+  canvas.style.cursor = '';
+  confirmSelection();
 });
+
+const field = {
+  ink: '#172225', floor: '#354744', lane: '#4b5e55', pale: '#f3edce',
+  line: '#cad399', runner: '#e8d3a2', active: '#a8f5d0', hazard: '#ff8465', steel: '#9a685b'
+};
+const finishLine = 39;
+const selectRadius = 13;
+let crowd;
+
+function startCrowd() {
+  const runners = Array.from({length: 42}, (_, i) => ({
+    x: 34 + (i % 10) * 27 + (hash(i + 78) - 0.5) * 14,
+    y: 97 + Math.floor(i / 10) * 13 + hash(i + 19) * 9,
+    speed: 12 + 4.8 * hash(i + 89), phase: hash(i + 50) * 6.28, status: 'running'
+  }));
+  const turrets = [49, 104, 160, 216, 271].map((x, i) =>
+    ({x, timer: 0.75 + i * 0.19, locked: null}));
+  crowd = {runners, turrets, shots: [], time: 0, selected: runners[25],
+    focusing: false, x: 0, y: 0, focus: null, outcome: '', escaped: 0};
+  flightKeys.clear();
+  state = 'crowd';
+}
+
+function updateCrowd(dt) {
+  if (crowd.outcome) return;
+  const [leftX, leftY] = readStick(activePad, 0);
+  const aimX = clamp(leftX + Number(flightKeys.has('ArrowRight')) - Number(flightKeys.has('ArrowLeft')), -1, 1);
+  const aimY = clamp(leftY + Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp')), -1, 1);
+  const held = Boolean(aimX || aimY);
+  if (held && !crowd.focusing) {
+    crowd.x = crowd.selected.x;
+    crowd.y = crowd.selected.y;
+  }
+  if (held) {
+    crowd.x = clamp(crowd.x + aimX * 137 * dt, 23, 297);
+    crowd.y = clamp(crowd.y + aimY * 137 * dt, finishLine, 164);
+  } else if (crowd.focusing && crowd.focus?.status === 'running') {
+    crowd.selected = crowd.focus;
+  }
+  crowd.focusing = held;
+  crowd.focus = null;
+
+  const elapsed = dt * (held ? 0.22 : 1);
+  crowd.time += elapsed;
+  const [rightX] = readStick(activePad, 2);
+  const steer = clamp(rightX + Number(flightKeys.has('KeyD')) - Number(flightKeys.has('KeyA')), -1, 1);
+  let closest = selectRadius;
+  for (const runner of crowd.runners) {
+    if (runner.status !== 'running') continue;
+    runner.x = clamp(runner.x + elapsed * (runner === crowd.selected ? steer * 65
+      : Math.sin(crowd.time * 1.7 + runner.phase) * 11), 22, 298);
+    runner.y -= runner.speed * elapsed;
+    if (runner.y < finishLine) {
+      runner.status = 'safe';
+      crowd.escaped++;
+      if (runner === crowd.selected) {
+        crowd.outcome = 'LINE CROSSED';
+        return;
+      }
+      continue;
+    }
+    if (held) {
+      const distance = Math.hypot(runner.x - crowd.x, runner.y - crowd.y);
+      if (distance < closest) {
+        closest = distance;
+        crowd.focus = runner;
+      }
+    }
+  }
+
+  const available = crowd.runners.filter(runner => runner.status === 'running');
+  for (const [i, turret] of crowd.turrets.entries()) {
+    turret.timer -= elapsed;
+    if (turret.timer < 0.30 && !turret.locked) {
+      const index = Math.floor(hash(Math.floor(crowd.time * 17) + i * 91) * available.length);
+      const target = i === 2 ? crowd.selected : available[index];
+      if (target) turret.locked = {x: target.x, y: target.y - 8};
+    }
+    if (turret.timer <= 0 && turret.locked) {
+      const dx = turret.locked.x - turret.x, dy = turret.locked.y - 27;
+      const speed = 89 / Math.hypot(dx, dy);
+      crowd.shots.push({x: turret.x, y: 27, dx: dx * speed, dy: dy * speed, spent: false});
+      turret.locked = null;
+      turret.timer = 0.87 + hash(i + Math.floor(crowd.time * 8)) * 0.33;
+    }
+  }
+
+  for (const shot of crowd.shots) {
+    shot.x += shot.dx * elapsed;
+    shot.y += shot.dy * elapsed;
+    for (const runner of available) {
+      if (runner.status !== 'running' || Math.hypot(runner.x - shot.x, runner.y - shot.y) > 4) continue;
+      runner.status = 'hit';
+      shot.spent = true;
+      if (runner === crowd.selected) crowd.outcome = 'RUN OVER';
+      break;
+    }
+    if (crowd.outcome) break;
+  }
+  crowd.shots = crowd.shots.filter(shot => !shot.spent && shot.x > 17 && shot.x < 303 && shot.y < 168);
+}
+
+function drawRunner(x, y, phase, color) {
+  const stride = Math.sin(phase) > 0 ? 1 : -1;
+  box(x - 2, y - 5, 5, 10, field.ink);
+  box(x - 1, y - 5, 3, 3, field.pale);
+  box(x - 2, y - 1, 5, 4, color);
+  box(x - 2, y + 2, 2, 3 + stride, color);
+  box(x + 1, y + 2, 2, 3 - stride, color);
+}
+
+function drawCrowd() {
+  box(0, 0, W, H, field.ink);
+  box(16, 16, 288, 149, field.floor);
+  for (let x = 24; x < 300; x += 17) {
+    for (let y = 52; y < 160; y += 19) box(x + (y % 2) * 3, y, 5, 1, field.lane);
+  }
+  box(16, 16, 288, finishLine - 17, '#55644c');
+  for (let x = 16; x < 304; x += 8) {
+    box(x, finishLine - 2, 4, 4, field.line);
+    box(x + 4, finishLine, 4, 2, field.line);
+  }
+  for (const turret of crowd.turrets) {
+    if (turret.locked) {
+      ctx.save();
+      ctx.globalAlpha = 0.34;
+      drawWaveLine({x:turret.x, y:27}, turret.locked, field.hazard, true);
+      ctx.restore();
+    }
+    box(turret.x - 6, 20, 13, 7, field.ink);
+    box(turret.x - 5, 19, 11, 5, field.steel);
+    box(turret.x - 1, 24, 3, 5, turret.locked ? field.hazard : field.steel);
+  }
+  for (const runner of crowd.runners) {
+    if (runner.status === 'hit') {
+      box(runner.x - 2, runner.y, 4, 2, field.ink);
+      continue;
+    }
+    if (runner.status !== 'running') continue;
+    if (runner === crowd.selected) {
+      box(runner.x - 6, runner.y + 7, 13, 1, field.active);
+      box(runner.x - 1, runner.y - 11, 3, 2, field.active);
+    }
+    drawRunner(runner.x, runner.y, crowd.time * 18 + runner.phase,
+      runner === crowd.selected ? field.active : field.runner);
+  }
+  for (const shot of crowd.shots) {
+    drawWaveLine({x: shot.x - shot.dx * 0.065, y: shot.y - shot.dy * 0.065}, shot, field.hazard, true);
+    box(shot.x, shot.y, 2, 2, field.pale);
+  }
+  if (crowd.focusing) {
+    ctx.save();
+    ctx.globalAlpha = 0.24;
+    disk(crowd.x, crowd.y, selectRadius, field.active);
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(crowd.x, crowd.y, selectRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = crowd.focus ? field.pale : field.active;
+    ctx.stroke();
+    if (crowd.focus) box(crowd.focus.x - 4, crowd.focus.y + 7, 9, 1, field.pale);
+  }
+
+  label('CROSSLINE', 16, 5, field.pale);
+  label(crowd.focusing ? 'SLOW TIME' : 'CROSSED ' + crowd.escaped, 304, 5, field.active, 1, 'right');
+  label(activePad ? 'LS HOLD TO AIM   RELEASE TO SWITCH   RS DODGE'
+    : 'ARROWS AIM   RELEASE TO SWITCH   A/D DODGE', 160, 170, field.pale, 1, 'center');
+  if (crowd.outcome) {
+    box(45, 64, 230, 61, field.ink);
+    label(crowd.outcome, 160, 75, crowd.outcome === 'LINE CROSSED' ? field.active : field.hazard, 3, 'center');
+    label(activePad ? 'A RETRY   B ARCADE' : 'ENTER RETRY   ESC ARCADE', 160, 107, field.pale, 1, 'center');
+  }
+}
+
+function drawArcade(now) {
+  box(0, 0, W, H, field.ink);
+  label('MOONYBABOON', 160, 14, '#b7c8ac', 1, 'center');
+  label('ARCADE', 160, 27, field.pale, 4, 'center');
+  for (let i = 0; i < 2; i++) {
+    const x = 20 + i * 146;
+    box(x, 64, 134, 81, gameIndex === i ? field.active : field.lane);
+    box(x + 2, 66, 130, 77, i ? field.floor : '#839e98');
+    box(x + 2, 112, 130, 31, field.ink);
+    if (i === 0) {
+      disk(x + 102, 83, 10, '#e8d8a4');
+      box(x + 2, 100, 130, 12, '#55797c');
+      for (let wave = 0; wave < 5; wave++) box(x + 12 + wave * 20, 103 + wave % 3 * 2, 12, 1, '#aac0ad');
+      const project = (dx, dy, dz) => ({x: x + 58 + dx, y: 86 + dy, depth: dz});
+      drawModel(birdGeometry(wingPose(now, 0, -1)), project, 0, 0, 0, 0, false, true);
+    } else {
+      for (let line = 0; line < 15; line++) box(x + 9 + line * 8, 77, 4, 2, field.line);
+      for (let runner = 0; runner < 8; runner++) {
+        drawRunner(x + 13 + runner * 15, 94 + hash(runner) * 10, now * 16 + runner,
+          runner === 4 ? field.active : field.runner);
+      }
+    }
+    label(i ? 'CROSSLINE' : 'SHOREBIRD', x + 67, 117, field.pale, 2, 'center');
+    label(i ? 'SWITCH AND SURVIVE' : 'FLY THE QUIET COAST', x + 67, 133, field.active, 1, 'center');
+  }
+  label(activePad ? 'STICK SELECT   A PLAY' : 'ARROWS SELECT   ENTER PLAY', 160, 164, field.pale, 1, 'center');
+}
 
 function stageAt(beat) {
   return clamp(Math.floor(beat / stageLength) + 1, 1, stageCount);
@@ -684,7 +912,11 @@ function frame(ms) {
     fold += (Number(skimming) - fold) * (1 - Math.exp(-7 * dt));
     if (beat >= finishBeat) finishRun();
   }
-  draw(now, beat);
+  if (state === 'crowd') {
+    updateCrowd(dt);
+    drawCrowd();
+  } else if (state === 'games') drawArcade(now);
+  else draw(now, beat);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
