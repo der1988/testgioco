@@ -107,7 +107,37 @@ function hiss(time, duration, gain, frequency, output) {
 
 const hz = note => 440 * 2 ** ((note - 69) / 12);
 const bass = [33, 33, 45, 33, 36, 33, 40, 31, 33, 33, 45, 33, 43, 40, 36, 31];
-const lead = [null, 69, null, 72, 76, null, 74, null, null, 72, null, 67, 69, null, 67, null];
+const chords = [
+  [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65], [52, 56, 59, 62],
+  [57, 60, 64, 71], [50, 53, 57, 60], [53, 57, 60, 64], [52, 56, 59, 62]
+];
+const phrases = [
+  [0, 2, 4, 7, 8, 11, 14], [1, 3, 6, 9, 12, 15],
+  [0, 3, 5, 6, 10, 12, 14], [0, 2, 7, 9, 11, 13, 15]
+];
+const contours = [[2, 3, 1, 2, 0, 1, 3], [3, 2, 0, 1, 2, 0, 1]];
+const pickups = [
+  {color: 7, wave: 'triangle', notes: [0, 2, 3], octave: 12},
+  {color: 5, wave: 'square', notes: [2, 1], octave: 24},
+  {color: 6, wave: 'sine', notes: [3, 2, 0], octave: 24},
+  {color: 4, wave: 'sawtooth', notes: [0, 1, 2], octave: 0}
+];
+
+function chordAt(barBeat) {
+  return chords[Math.floor(barBeat / 4) % chords.length];
+}
+
+function playPickup(kind) {
+  const stepLength = beatLength / 4;
+  const dropTime = startTime + dropBeat * beatLength;
+  const step = Math.ceil((audio.currentTime + 0.008 - dropTime) / stepLength);
+  const time = dropTime + step * stepLength;
+  const chord = chordAt(step / 4);
+  kind.notes.forEach((degree, i) => {
+    const note = hz(chord[degree] + kind.octave);
+    tone(time + i * stepLength / 2, note, note * 0.997, 0.105, 0.095, kind.wave, music, 3000);
+  });
+}
 
 // Sixteenth-note accents within each four-beat bar.
 function gatePattern(barBeat) {
@@ -128,7 +158,8 @@ function scheduleMusic() {
     if (time < audio.currentTime - 0.025) continue;
     const playing = step >= dropBeat * 4;
     const barStep = mod(step - (playing ? dropBeat * 4 : 0), 16);
-    const note = hz(bass[barStep]);
+    const chord = playing ? chordAt((step - dropBeat * 4) / 4) : chords[0];
+    const note = hz(bass[barStep] + chord[0] - 57);
     if (barStep % 4 !== 3 || barStep === 15) {
       tone(time, note, note * 0.998, barStep % 4 === 0 ? 0.17 : 0.09, 0.21,
         'sawtooth', music, playing ? 480 : 330);
@@ -150,9 +181,16 @@ function scheduleMusic() {
     if (barStep % 2 === 0 || barStep === 13) {
       hiss(time, barStep % 4 === 2 ? 0.085 : 0.033, 0.09, 6300, music);
     }
-    if (lead[barStep]) {
-      const melody = hz(lead[barStep]);
-      tone(time, melody, melody * 0.994, 0.11, 0.055, 'square', music, 2400);
+    const bar = Math.floor(barBeat / 4);
+    const index = phrases[bar % 4].indexOf(barStep);
+    if (index >= 0) {
+      const degree = contours[Math.floor(bar / 4) % 2][index];
+      const melody = hz(chord[degree] + (index % 4 === 3 ? 24 : 12));
+      tone(time, melody, melody * 0.994, index % 3 === 0 ? 0.19 : 0.085, 0.067, 'square', music, 2500);
+    }
+    if ([2, 10, 13].includes(barStep)) {
+      const reply = hz(chord[barStep === 13 ? 3 : 1]);
+      tone(time, reply, reply, 0.21, 0.09, 'triangle', music);
     }
   }
 }
@@ -201,6 +239,27 @@ window.addEventListener('keydown', event => {
 window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
 
+const commentary = Object.fromEntries(Object.entries({
+  hit: `NICE. THAT WAS A BUILDING.|YOU HAD ONE JOB.|ARCHITECTURE WINS AGAIN.|THE WALL SENDS ITS THANKS.|CONCRETE REMAINS UNDEFEATED.|THAT WAS LOAD BEARING.|THE CITY FELT THAT.|STRUCTURAL INTEGRITY TEST PASSED.|THE CRANE DID NOT MOVE FIRST.|GLASS IS EXPENSIVE.|PERMISSION TO LAND DENIED.|MIND THE ENTIRE BUILDING.|EXCELLENT WORK FOR A DEMOLITION CREW.|YOU FOUND THE SOLID PART.`,
+  miss: `THE BEAT WAS RIGHT THERE.|THE DRUMMER SAW THAT.|PLEASE KEEP UP WITH THE BAND.|THE METRONOME HAS LEFT.|THE SNARE FILED A COMPLAINT.|THAT WAS THE WRONG MOMENT.|THE BEAT HAD PLANS.|THAT RHYTHM WAS CONFIDENTLY WRONG.|THE BAND IS NOT WAITING.|GOOD LUCK IN THE NEXT BAR.|THE DOWNBEAT WAS FREE.|THE TEMPO REMAINS UNIMPRESSED.|THE MUSIC HAS WITNESSES.|THE CLICK TRACK NEEDS A MINUTE.`,
+  early: `TOO EARLY. IMPATIENT MUCH?|THE BEAT IS STILL GETTING DRESSED.|YOU BEAT THE BEAT. WRONG SPORT.|THE SNARE WAS ON ITS WAY.|SAVE SOME ENTHUSIASM.|THE PARTY HAD NOT STARTED.|YOU GOT THERE BEFORE THE MUSIC.|EARLY BIRD. NO WORM.|THE BAND WAS STILL COUNTING.|YOU INTERRUPTED THE COUNT IN.|PLEASE WAIT FOR THE DRUMMER.|THAT WAS A PREVIEW.|NOBODY SAID GO.|YOU ARRIVED BEFORE YOUR INVITATION.`,
+  late: `TOO LATE. THE BEAT MOVED ON.|YOU MISSED THE LAST BUS.|THE COMBO LEFT WITHOUT YOU.|THE BAND ALREADY PACKED UP.|NICE OF YOU TO JOIN US.|THE SNARE IS IN THE PAST.|THE BEAT HAS A TIGHT SCHEDULE.|THE METRONOME WAITED FOR NO ONE.|CATCH THE NEXT ONE. MAYBE.|THE DRUMMER CHECKED THEIR WATCH.|BETTER LATE THAN ZERO. WAIT.|THE ACCENT HAS DEPARTED.|YOU ARRIVED DURING THE CREDITS.|THE BEAT DID NOT LEAVE A NOTE.`,
+  close: `THE BUILDING FELT THAT.|THE WINDOWS SAW YOUR FACE.|THAT WAS A VERY SHORT DISTANCE.|PLEASE DO NOT POLISH THE WALLS.|THE GUTTER WAS NERVOUS.|THE CRANE HELD ITS BREATH.|FLIGHT BY A TECHNICALITY.|YOU CAN PUT THE PAINT BACK.|THAT WAS ALMOST A RECEIPT.|THE ROOF HAS TRUST ISSUES.|THE BRICKS WERE AUDIBLY CONCERNED.|THAT WAS CLOSER THAN THE BUDGET.|THE BUILDING FLINCHED FIRST.|YOU COULD HAVE RUNG THE DOORBELL.`,
+  clean: `SUSPICIOUSLY ON TEMPO.|THE DRUMMER NODS ONCE.|YES. THAT WAS THE HOLE.|DECENT BY ACCIDENT.|THE BEAT ACCEPTS YOUR ENTRY.|THAT LOOKED DELIBERATE.|A FUNCTIONAL FLIGHT PATH.|THE CITY BRIEFLY APPROVES.|THE HELICOPTER IS SURPRISED.|YOU MAY HAVE HEARD THE MUSIC.|THE SNARE ADMITS IT WORKED.|THE METRONOME WILL ALLOW IT.|ONE LESS INCIDENT REPORT.|THAT WAS TECHNICALLY FLYING.`,
+  streak: `PLEASE STOP MAKING THIS LOOK EASY.|ALMOST PROFESSIONAL.|THIS IS TERRIBLE FOR OUR BRAND.|THE BAND WANTS YOU BACK.|SUSPICIOUSLY COMPETENT.|GRAVITY IS REVIEWING THE FOOTAGE.|PLEASE LEAVE SOME POINTS FOR US.|YOUR INSURANCE JUST GOT CONFUSED.|THE CITY WANTS A REMATCH.|THIS WAS SUPPOSED TO BE HARD.|THE DRUMMER IS TAKING NOTES.|YOU MAKE THE HELICOPTER LOOK LAZY.|WE EXPECTED MORE RUBBLE.|STOP PRACTICING IN SECRET.`,
+  pickup: `AH YES. EDIBLE MUSIC.|YOU ATE A NOTE.|THAT ONE WAS IN KEY.|THE SYNTH APPROVES.|THE BAND FOUND ITS SOLOIST.|THAT IS NOT CURRENCY.|A SNACK FOR THE DRUMMER.|PLEASE CHEW IN TIME.|THE ARPEGGIO IS YOUR PROBLEM NOW.|YOU FOUND THE LOUD ONE.|THE CHORD GAINED A WITNESS.|THAT WAS ALMOST A SOLO.|AN INSTRUMENT YOU CAN INHALE.|THE MIXER DID NOT AUTHORIZE THAT.`
+}).map(([event, lines]) => [event, lines.split('|')]));
+const lastComment = {};
+
+function react(event, beat) {
+  const lines = commentary[event];
+  const previous = lastComment[event];
+  let index = Math.floor(Math.random() * (lines.length - Number(previous !== undefined)));
+  if (previous !== undefined && index >= previous) index++;
+  lastComment[event] = index;
+  say(lines[index], beat, 2.8);
+}
+
 function say(text, beat, duration = 3.5) {
   quote = text;
   quoteUntil = beat + duration;
@@ -220,7 +279,8 @@ function generate(beat) {
       const gap = Math.max(29, 58 - target * 0.51);
       gates.push({
         beat: target, center, gap, width: 14 + (Math.random() * 7 | 0),
-        type: Math.random() * 3 | 0, obstacle: false, scored: false
+        type: Math.random() * 3 | 0, pickup: Math.random() * pickups.length | 0,
+        collected: false, obstacle: false, scored: false
       });
       safeCenter = center;
     }
@@ -250,7 +310,7 @@ function crash(beat, gate, timingMiss = false) {
   const time = audio.currentTime;
   hiss(time, 0.18, 0.34, 340, master);
   tone(time, 118, 27, 0.22, 0.39, 'sawtooth', master, 850);
-  say(timingMiss ? 'THE BEAT WAS RIGHT THERE.' : ['NICE. THAT WAS A BUILDING.', 'ARCHITECTURE: 2. YOU: 0.', 'EVEN THE HELICOPTER REGRETS THIS.'][hits - 1], beat);
+  react(timingMiss ? 'miss' : 'hit', beat);
   if (hits < 3) return;
   music.gain.cancelScheduledValues(time);
   music.gain.setValueAtTime(0, time);
@@ -263,6 +323,10 @@ function crash(beat, gate, timingMiss = false) {
   }
   deathTime = 0;
   state = 'fall';
+}
+
+function gateCenter(gate, beat) {
+  return gate.center + Math.sin((beat - gate.beat) * Math.PI) * (gate.type + 3);
 }
 
 function updateFlight(dt, beat) {
@@ -284,7 +348,7 @@ function updateFlight(dt, beat) {
     // The gate crosses the timing line on its assigned musical accent.
     const x = beatLine + travel(gate.beat) - lastTrack;
     const oldX = beatLine + travel(gate.beat) - travel(oldBeat);
-    const clearance = gate.gap / 2 - Math.abs(p.y - gate.center) - 3;
+    const clearance = gate.gap / 2 - Math.abs(p.y - gateCenter(gate, beat)) - 3;
     if (!gate.obstacle && Math.min(x, oldX) - gate.width / 2 - 5 < p.x &&
         Math.max(x, oldX) + gate.width / 2 + 5 > p.x &&
         clearance <= 0 && beat >= p.invulnerable) {
@@ -298,18 +362,19 @@ function updateFlight(dt, beat) {
       const fraction = before > 0 ? before / (before + after) : 0;
       const crossingBeat = oldBeat + fraction * (beat - oldBeat);
       const crossingY = oldPlayerY + fraction * (p.y - oldPlayerY);
-      const margin = gate.gap / 2 - Math.abs(crossingY - gate.center) - 3;
+      const offset = Math.abs(crossingY - gateCenter(gate, crossingBeat));
+      const margin = gate.gap / 2 - offset - 3;
       if (margin <= 0 || gate.obstacle) continue;
       const error = crossingBeat - gate.beat;
       const onBeat = Math.abs(error) <= timingWindow(gate.beat);
       if (!onBeat) {
         combo = 0;
         // The marked inner lane is the safe route when the timing slips.
-        if (Math.abs(crossingY - gate.center) > gate.gap * 0.24 && beat >= p.invulnerable) {
+        if (offset > gate.gap * 0.24 && beat >= p.invulnerable) {
           crash(beat, gate, true);
           if (state === 'fall') return;
         } else {
-          say(error < 0 ? 'TOO EARLY. IMPATIENT MUCH?' : 'TOO LATE. THE BEAT MOVED ON.', beat, 2);
+          react(error < 0 ? 'early' : 'late', beat);
         }
         continue;
       }
@@ -317,12 +382,16 @@ function updateFlight(dt, beat) {
       combo = Math.min(combo + 1, 7);
       score += (close ? 100 : 40) * (combo + 1);
       burst(p.x, p.y, 7, close ? 13 : 6, 0.5, 52);
-      const time = audio.currentTime;
-      tone(time, hz(72 + combo), hz(79 + combo), 0.10, 0.13, 'triangle', master);
-      if (combo >= 4) say('PLEASE STOP MAKING THIS LOOK EASY.', beat);
-      else if (combo >= 2) say('ALMOST PROFESSIONAL.', beat);
-      else if (close) say('THE BUILDING FELT THAT.', beat);
-      else say('SUSPICIOUSLY ON TEMPO.', beat);
+      if (offset <= 7) {
+        gate.collected = true;
+        score += 30 * (combo + 1);
+        const kind = pickups[gate.pickup];
+        burst(p.x, p.y, kind.color, 12, 0.35, 65);
+        playPickup(kind);
+        react('pickup', beat);
+      } else {
+        react(combo >= 2 ? 'streak' : close ? 'close' : 'clean', beat);
+      }
     }
   }
   gates = gates.filter(gate => beatLine + travel(gate.beat) - lastTrack + gate.width > -5);
@@ -412,8 +481,9 @@ function drawGate(gate, beat, pulse) {
   const x = Math.round(beatLine + travel(gate.beat) - lastTrack - gate.width / 2);
   if (x > W || x + gate.width < 0) return;
   const w = gate.width;
-  const top = Math.round(gate.center - gate.gap / 2);
-  const bottom = Math.round(gate.center + gate.gap / 2);
+  const center = gateCenter(gate, beat);
+  const top = Math.round(center - gate.gap / 2);
+  const bottom = Math.round(center + gate.gap / 2);
   const lit = pulse ? 7 : 5;
   box(x, 15, w, top - 15, 0);
   box(x, bottom, w, 155 - bottom, 0);
@@ -455,8 +525,14 @@ function drawGate(gate, beat, pulse) {
     box(mid, top, 1, bottom - top, 7);
   } else if (!gate.scored) {
     const lane = gate.gap * 0.24;
-    box(mid - 3, gate.center - lane, 7, 1, 5);
-    box(mid - 3, gate.center + lane, 7, 1, 5);
+    box(mid - 3, center - lane, 7, 1, 5);
+    box(mid - 3, center + lane, 7, 1, 5);
+  }
+  if (!gate.collected && !gate.scored) {
+    const color = pickups[gate.pickup].color;
+    box(mid - 1, center - 4, 3, 9, color);
+    box(mid - 3, center - 2, 7, 5, color);
+    box(mid, center, 1, 1, 0);
   }
 }
 
@@ -523,7 +599,7 @@ function draw(now, beat) {
   box(0, 159, W, 21, 0);
   if (state === 'intro') {
     label('ARROW KEYS TO FLY. CROSS ON THE FLASH.', 160, 163, 6, 1, 'center');
-    label('OFF BEAT? STAY BETWEEN THE NOTCHES.', 160, 172, 5, 1, 'center');
+    label('CATCH COLORED NOTES ON THE FLASH.', 160, 172, 5, 1, 'center');
   } else if (beat < quoteUntil) {
     label(quote, 160, 167, hits && beat < player.invulnerable ? 5 : 7, 1, 'center');
   }
