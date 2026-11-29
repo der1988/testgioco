@@ -11,7 +11,7 @@
 </style>
 </head>
 <body>
-<canvas width="320" height="180" aria-label="Drop the Beat. Select a track with the arrow keys. Press Enter to start. Fly with the four arrow keys and stay above the water. Escape returns to the track menu."></canvas>
+<canvas width="320" height="180" aria-label="Drop the Beat. Select a track with the arrow keys. Press Enter to start. Left stick or arrow keys fly. Right stick or I J K L orbit the camera. Release the stick to lock the view. Escape returns to the track menu."></canvas>
 <script>
 'use strict';
 
@@ -48,6 +48,7 @@ const flightKeys = new Set();
 const W = 320, H = 180;
 let trackIndex = 0;
 let trackConfig = tracks[0], C = trackConfig.palette, beatLength = 60 / trackConfig.bpm;
+let waterColors;
 const recovered = new Set();
 const dropBeat = 7;
 const stageCount = 10;
@@ -106,12 +107,111 @@ function selectTrack(index) {
   trackIndex = mod(index, tracks.length);
   trackConfig = tracks[trackIndex];
   C = trackConfig.palette;
+  const channel = (color, i) => parseInt(color.slice(i * 2 + 1, i * 2 + 3), 16);
+  waterColors = Array.from({length: 6}, (_, shade) => {
+    const amount = 0.018 + shade * 0.025;
+    const rgb = [0, 1, 2].map(i => Math.round(channel(C[1], i) +
+      (channel(C[7], i) - channel(C[1], i)) * amount));
+    return 'rgb(' + rgb.join(',') + ')';
+  });
   beatLength = 60 / trackConfig.bpm;
   best = 0;
   try { best = Number(localStorage.getItem('moonybaboon.water.best.' + trackConfig.id)) || 0; } catch {}
   document.body.style.backgroundColor = C[0];
 }
 selectTrack(0);
+
+const sideViews = [
+  {name: 'SIDE 2D', yaw: 0, pitch: 0},
+  {name: 'REVERSE 2D', yaw: Math.PI, pitch: 0}
+];
+const isoViews = Array.from({length: 4}, (_, i) => ({
+  name: 'ISOMETRIC', yaw: Math.PI * (0.25 + i / 2), pitch: Math.atan(Math.SQRT1_2)
+}));
+const angleDelta = (from, to) => mod(to - from + Math.PI, 2 * Math.PI) - Math.PI;
+const cameraKeys = new Set();
+let camera = makeCamera();
+let activePad, previousButtons = [], menuDirection = 0, gamepadBlocked = false;
+
+function makeCamera() {
+  return {yaw: 0, pitch: 0, idle: 0, perspective: 0, lock: sideViews[0]};
+}
+
+function readStick(pad, offset) {
+  const x = pad?.axes[offset] || 0;
+  const y = pad?.axes[offset + 1] || 0;
+  const length = Math.hypot(x, y);
+  const deadZone = 0.19;
+  if (length <= deadZone) return [0, 0];
+  const strength = (Math.min(1, length) - deadZone) / (1 - deadZone);
+  return [x * strength / length, y * strength / length];
+}
+
+function pollController() {
+  if (gamepadBlocked) return;
+  let pads;
+  try {
+    pads = navigator.getGamepads?.();
+  } catch {
+    // Embedded browsers can deny the Gamepad API while allowing keyboard play.
+    gamepadBlocked = true;
+    return;
+  }
+  const pad = Array.from(pads || []).find(candidate => candidate?.connected && candidate.axes.length >= 4);
+  if (pad?.index !== activePad?.index) {
+    previousButtons = [];
+    menuDirection = 0;
+  }
+  activePad = pad;
+  if (!pad) return;
+  const buttons = pad.buttons.map(button => button.pressed);
+  const confirm = buttons[0] && !previousButtons[0];
+  const back = buttons[1] && !previousButtons[1];
+  const [x, y] = readStick(pad, 0);
+  const axis = Math.abs(x) > Math.abs(y) ? x : y;
+  const direction = buttons[12] || buttons[14] || axis < -0.5 ? -1
+    : buttons[13] || buttons[15] || axis > 0.5 ? 1 : 0;
+  if (state === 'title' && direction && direction !== menuDirection) selectTrack(trackIndex + direction);
+  menuDirection = direction;
+  previousButtons = buttons;
+  if (back && state !== 'title' && state !== 'starting') openMenu();
+  else if (confirm && ['title', 'over', 'complete'].includes(state)) start();
+}
+
+function nearestView() {
+  const top = {
+    name: 'TOP DOWN',
+    yaw: Math.round(camera.yaw / (Math.PI / 2)) * Math.PI / 2,
+    pitch: Math.PI / 2
+  };
+  const alignment = view => Math.sin(camera.pitch) * Math.sin(view.pitch) +
+    Math.cos(camera.pitch) * Math.cos(view.pitch) * Math.cos(camera.yaw - view.yaw);
+  return [...sideViews, top, ...isoViews].reduce((best, view) =>
+    alignment(view) > alignment(best) ? view : best);
+}
+
+function updateCamera(dt) {
+  const [x, y] = readStick(activePad, 2);
+  const yaw = x + Number(cameraKeys.has('KeyL')) - Number(cameraKeys.has('KeyJ'));
+  const pitch = -y + Number(cameraKeys.has('KeyI')) - Number(cameraKeys.has('KeyK'));
+  const ease = 1 - Math.exp(-11 * dt);
+  if (yaw || pitch) {
+    camera.yaw = angleDelta(0, camera.yaw + clamp(yaw, -1, 1) * 2.65 * dt);
+    camera.pitch = clamp(camera.pitch + clamp(pitch, -1, 1) * 1.95 * dt, 0, Math.PI / 2);
+    camera.idle = 0;
+    camera.lock = null;
+    camera.perspective += (0.6 - camera.perspective) * ease;
+    return;
+  }
+  camera.idle += dt;
+  if (camera.idle < 0.14) return;
+  camera.lock ??= nearestView();
+  const yawError = angleDelta(camera.yaw, camera.lock.yaw);
+  const pitchError = camera.lock.pitch - camera.pitch;
+  camera.yaw += Math.abs(yawError) < 0.002 ? yawError : yawError * ease;
+  camera.pitch += Math.abs(pitchError) < 0.002 ? pitchError : pitchError * ease;
+  camera.perspective *= 1 - ease;
+}
 
 function tone(time, freq, end, duration, gain, wave, output, cutoff = 0, attack = 0.006) {
   const osc = audio.createOscillator();
@@ -347,7 +447,8 @@ async function start() {
     return;
   }
   connectMusic();
-  player = { x: 112, y: 78, vx: 0, vy: 0 };
+  player = {x: 112, y: 78, z: 0, vx: 0, vy: 0, vz: 0, heading: 0};
+  camera = makeCamera();
   particles = [];
   score = shake = wakeLift = 0;
   frameBeat = 0;
@@ -360,6 +461,7 @@ async function start() {
 function openMenu() {
   music?.disconnect();
   flightKeys.clear();
+  cameraKeys.clear();
   state = 'title';
   canvas.style.cursor = '';
 }
@@ -368,11 +470,13 @@ window.addEventListener('keydown', event => {
   const {code} = event;
   if (code.startsWith('Arrow') || code === 'Enter') event.preventDefault();
   if ((state === 'intro' || state === 'flight') && code.startsWith('Arrow')) flightKeys.add(code);
+  if (state === 'flight' && ['KeyI', 'KeyJ', 'KeyK', 'KeyL'].includes(code)) cameraKeys.add(code);
   if (event.repeat) return;
   if (code === 'Escape' && state !== 'starting' && state !== 'title') {
     openMenu();
     return;
   }
+  if (state === 'starting' && code === 'Enter') audio?.resume().catch(() => {});
   if (state === 'title') {
     if (code === 'ArrowLeft' || code === 'ArrowUp') selectTrack(trackIndex - 1);
     if (code === 'ArrowRight' || code === 'ArrowDown') selectTrack(trackIndex + 1);
@@ -382,8 +486,14 @@ window.addEventListener('keydown', event => {
   }
 });
 
-window.addEventListener('keyup', event => flightKeys.delete(event.code));
-window.addEventListener('blur', () => flightKeys.clear());
+window.addEventListener('keyup', event => {
+  flightKeys.delete(event.code);
+  cameraKeys.delete(event.code);
+});
+window.addEventListener('blur', () => {
+  flightKeys.clear();
+  cameraKeys.clear();
+});
 
 function trackAtPointer(event) {
   const rect = canvas.getBoundingClientRect();
@@ -399,6 +509,10 @@ canvas.addEventListener('pointermove', event => {
   if (index >= 0 && index !== trackIndex) selectTrack(index);
 });
 canvas.addEventListener('click', event => {
+  if (state === 'starting') {
+    audio?.resume().catch(() => {});
+    return;
+  }
   if (state !== 'title') return;
   const index = trackAtPointer(event);
   if (index >= 0) {
@@ -408,12 +522,13 @@ canvas.addEventListener('click', event => {
   }
 });
 
-function burst(x, y, color, count, force) {
+function burst(x, y, z, color, count, force) {
   for (let i = 0; i < count; i++) {
     particles.push({
-      x, y, color: i % 3 === 0 ? 6 : color,
+      x, y, z, color: i % 3 === 0 ? 6 : color,
       vx: (Math.random() - 0.5) * force,
       vy: (Math.random() - 0.6) * force,
+      vz: (Math.random() - 0.5) * force,
       life: 0.18 + Math.random() * 0.4
     });
   }
@@ -441,48 +556,54 @@ function finishRun() {
 
 const waterline = 125;
 
-function stillWater(x, beat) {
+function stillWater(x, z, beat) {
   const strength = 1.2 + (stageAt(beat) - 1) * 0.29;
-  return waterline + strength * (Math.sin(x * 0.074 + beat * 0.91) +
-    0.36 * Math.sin(x * 0.147 - beat * 0.57));
+  return waterline + strength * (Math.sin(x * 0.074 + z * 0.038 + beat * 0.91) +
+    0.36 * Math.sin(x * 0.147 - z * 0.051 - beat * 0.57));
 }
 
-// The collision check and every painted column sample this same surface.
-function waterSurface(x, beat, wake) {
-  const offset = wake ? (x - player.x) / 19 : 0;
-  const bulge = wake ? wakeLift * Math.exp(-offset * offset) : 0;
-  return Math.round(stillWater(x, beat) - bulge);
+function waterSurface(x, z, beat, wake) {
+  const dx = wake ? (x - player.x) / 19 : 0;
+  const dz = wake ? (z - player.z) / 19 : 0;
+  const bulge = wake ? wakeLift * Math.exp(-dx * dx - dz * dz) : 0;
+  return stillWater(x, z, beat) - bulge;
 }
 
 function updateWater(dt, beat) {
-  const distance = stillWater(player.x, beat) - (player.y + 4);
+  const distance = stillWater(player.x, player.z, beat) - (player.y + 4);
   const desired = 14 * clamp(1 - distance / 28, 0, 1);
   wakeLift += (desired - wakeLift) * (1 - Math.exp(-16 * dt));
-  const tilt = Math.sign(player.vy);
-  const wingY = Math.round(player.y + 4 - tilt);
-  const bodyY = Math.round(player.y + 3);
-  if (wingY < waterSurface(player.x - 2, beat, true) &&
-      bodyY < waterSurface(player.x + 2, beat, true)) return;
+  if (player.y + 4 < waterSurface(player.x, player.z, beat, true)) return;
 
   state = 'over';
   flightKeys.clear();
   saveBest();
   shake = 0.43;
-  const y = waterSurface(player.x, beat, true);
-  burst(player.x, y, 7, 36, 120);
+  const y = waterSurface(player.x, player.z, beat, true);
+  burst(player.x, y, player.z, 7, 36, 120);
   music.gain.setTargetAtTime(0, audio.currentTime, 0.06);
   noiseHit(audio.currentTime, 0.34, 0.36, 1900, master, 'bandpass');
   tone(audio.currentTime, 147, 39, 0.23, 0.23, 'sine', master);
 }
 
 function drift(dt, beat) {
-  const dx = Number(flightKeys.has('ArrowRight')) - Number(flightKeys.has('ArrowLeft'));
-  const dy = Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp'));
+  const [stickX, stickY] = readStick(activePad, 0);
+  const dx = clamp(stickX + Number(flightKeys.has('ArrowRight')) - Number(flightKeys.has('ArrowLeft')), -1, 1);
+  const dy = clamp(stickY + Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp')), -1, 1);
+  const sinYaw = Math.sin(camera.yaw), cosYaw = Math.cos(camera.yaw);
+  const sinPitch = Math.sin(camera.pitch), cosPitch = Math.cos(camera.pitch);
+  const lift = (activePad?.buttons[7]?.value || 0) - (activePad?.buttons[6]?.value || 0);
   const drag = Math.exp(-10 * dt);
-  player.vx = player.vx * drag + dx * 114 * (1 - drag);
-  player.vy = player.vy * drag + (dy * 111 + 7 + stageAt(beat) * 0.6) * (1 - drag);
-  player.x = clamp(player.x + player.vx * dt, 27, 293);
+  player.vx = player.vx * drag + (21 + (dx * cosYaw + dy * sinYaw * sinPitch) * 114) * (1 - drag);
+  player.vz = player.vz * drag + (-dx * sinYaw + dy * cosYaw * sinPitch) * 114 * (1 - drag);
+  const fall = (7 + stageAt(beat) * 0.6) * cosPitch;
+  player.vy = player.vy * drag + ((dy * cosPitch + lift) * 111 + fall) * (1 - drag);
+  player.x += player.vx * dt;
   player.y = clamp(player.y + player.vy * dt, 28, 149);
+  player.z += player.vz * dt;
+  if (Math.hypot(player.vx, player.vz) > 32) {
+    player.heading += angleDelta(player.heading, Math.atan2(player.vz, player.vx)) * (1 - drag);
+  }
 }
 
 function disk(x, y, radius, color) {
@@ -492,14 +613,14 @@ function disk(x, y, radius, color) {
   }
 }
 
-function horizon(track, pulse, beat, wake) {
+function sky(track, pulse, sunX = 244) {
   box(0, 0, W, H, 2);
   box(0, 0, W, 42, 1);
   box(0, 42, W, 27, 2);
   box(0, 69, W, 34, 3);
   box(0, 103, W, 56, 4);
-  disk(244, 83, 34, 5);
-  for (let i = 0; i < 6; i++) box(209, 87 + i * 5, 70, 1 + (i > 2), i > 2 ? 4 : 3);
+  disk(sunX, 83, 34, 5);
+  for (let i = 0; i < 6; i++) box(sunX - 35, 87 + i * 5, 70, 1 + (i > 2), i > 2 ? 4 : 3);
 
   for (let i = 0; i < 34; i++) {
     const x = mod(hash(i + 810) * W - track * 0.045, W);
@@ -507,8 +628,12 @@ function horizon(track, pulse, beat, wake) {
     box(x, y, i % 7 === 0 ? 2 : 1, 1, i % 8 === 0 && pulse ? 6 : 3);
   }
 
+}
+
+function horizon(track, pulse, beat) {
+  sky(track, pulse);
   for (let x = 0; x < W; x++) {
-    const y = waterSurface(x, beat, wake);
+    const y = Math.round(waterSurface(x, 0, beat, false));
     box(x, y, 1, H - y, 1);
     box(x, y, 1, 1, pulse ? 6 : 5);
     box(x, y + 1, 1, 3, 2);
@@ -520,22 +645,13 @@ function horizon(track, pulse, beat, wake) {
     const width = 12 + depth * 1.3;
     const x = 244 + Math.sin(i * 1.31 + beat * 2) * (4 + depth * 0.22);
     const y = waterline + 4 + depth;
-    box(x - width / 2, Math.max(y, waterSurface(x, beat, wake) + 3), width, i % 4 === 0 ? 2 : 1, i < 5 ? 5 : 3);
+    box(x - width / 2, Math.max(y, waterSurface(x, 0, beat, false) + 3), width, i % 4 === 0 ? 2 : 1, i < 5 ? 5 : 3);
   }
   for (let row = 0; row < 6; row++) {
     const y = waterline + 8 + row * row * 2;
     for (let i = 0; i < 12; i++) {
       const x = mod(i * 31 - track * (0.28 + row * 0.07), W);
       box(x, y, 9 + row * 2, 1, row % 2 ? 3 : 2);
-    }
-  }
-  if (wake && wakeLift > 1) {
-    for (let i = -2; i <= 2; i++) {
-      const x = player.x + i * (7 + wakeLift / 2);
-      const y = waterSurface(x, beat, true);
-      const ripple = 2 + mod(i + beat * 12, 6);
-      box(x - ripple / 2, y + 3 + Math.abs(i), ripple, 1, 7);
-      if (wakeLift > 5) box(x + Math.sin(beat * 11 + i) * 4, y - 2 - mod(i + beat * 9, 5), 2, 1, 6);
     }
   }
 }
@@ -574,19 +690,188 @@ function pilot(x, y, deployed, tilt = 0) {
   box(x, y, 3, 2, 4);
 }
 
-function drawPilotReflection(beat) {
-  const x = player.x;
-  const surface = waterSurface(x, beat, true);
-  const offset = Math.sin(beat * 3 + x * 0.1) * 2;
-  ctx.save();
+function worldProjection() {
+  const sinYaw = Math.sin(camera.yaw), cosYaw = Math.cos(camera.yaw);
+  const sinPitch = Math.sin(camera.pitch), cosPitch = Math.cos(camera.pitch);
+  return (x, y, z) => {
+    const dx = x - player.x, dy = y - player.y, dz = z - player.z;
+    const groundDepth = dx * sinYaw + dz * cosYaw;
+    const depth = groundDepth * cosPitch - dy * sinPitch;
+    const scale = 1.18 * 235 / (235 - clamp(depth, -350, 125) * camera.perspective);
+    return {
+      x: 160 + (dx * cosYaw - dz * sinYaw) * scale,
+      y: 83 + (dy * cosPitch + groundDepth * sinPitch) * scale,
+      depth
+    };
+  };
+}
+
+function paintFace(points, color) {
+  ctx.fillStyle = typeof color === 'string' ? color : C[color];
   ctx.beginPath();
-  ctx.rect(x - 10, surface + 1, 20, H - surface);
-  ctx.clip();
-  ctx.globalAlpha = 0.38;
-  ctx.translate(offset, 2 * surface);
-  ctx.scale(1, -1);
-  pilot(x, player.y, true, Math.sign(player.vy));
-  ctx.restore();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function waterMesh(project, beat, pulse) {
+  const cell = 16;
+  const radius = 18;
+  const size = radius * 2 + 1;
+  const originX = Math.floor(player.x / cell) - radius;
+  const originZ = Math.floor(player.z / cell) - radius;
+  const vertices = [];
+  const faces = [];
+  const wakeActive = state !== 'complete';
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      const x = (originX + col) * cell, z = (originZ + row) * cell;
+      vertices.push(project(x, waterSurface(x, z, beat, wakeActive), z));
+    }
+  }
+  for (let row = 0; row < size - 1; row++) {
+    for (let col = 0; col < size - 1; col++) {
+      const index = row * size + col;
+      const quad = [vertices[index], vertices[index + 1], vertices[index + size + 1], vertices[index + size]];
+      if (quad.every(p => p.x < -2) || quad.every(p => p.x > W + 2) ||
+          quad.every(p => p.y < -2) || quad.every(p => p.y > H + 2)) continue;
+      const variation = hash((originX + col) * 97 + (originZ + row) * 103);
+      const centerX = (originX + col + 0.5) * cell;
+      const centerZ = (originZ + row + 0.5) * cell;
+      const wave = Math.sin(centerX * 0.032 + centerZ * 0.048 + beat * 1.3);
+      const shade = waterColors[clamp(Math.round(2 + wave * 1.6 + variation), 0, 5)];
+      const light = variation > 0.73 && wave > 0.1;
+      faces.push({quad, depth: quad[0].depth + quad[2].depth, shade, light, variation});
+    }
+  }
+  faces.sort((a, b) => a.depth - b.depth);
+  for (const {quad, shade, light, variation} of faces) {
+    paintFace(quad, shade);
+    if (light) {
+      const left = quad[0], right = quad[1];
+      const width = 0.57 + variation * 0.6;
+      ctx.strokeStyle = C[pulse && variation > 0.92 ? 7 : 3];
+      ctx.beginPath();
+      ctx.moveTo(left.x, left.y);
+      ctx.lineTo(left.x + (right.x - left.x) * width, left.y + (right.y - left.y) * width);
+      ctx.stroke();
+    }
+  }
+}
+
+// Distinct front, top and flank faces remain visible as the camera orbits.
+const cuboidFaces = [
+  [0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1],
+  [3, 2, 6, 7], [0, 3, 7, 4], [1, 5, 6, 2]
+];
+
+function cuboid(mesh, x, y, z, w, h, d, colors) {
+  const vertices = [
+    [x, y, z], [x + w, y, z], [x + w, y + h, z], [x, y + h, z],
+    [x, y, z + d], [x + w, y, z + d], [x + w, y + h, z + d], [x, y + h, z + d]
+  ];
+  cuboidFaces.forEach((indices, i) => mesh.push({vertices: indices.map(index => vertices[index]), color: colors[i]}));
+}
+
+const pilotMesh = [];
+cuboid(pilotMesh, -5, -2, -3, 10, 6, 6, [0, 0, 4, 0, 0, 7]);
+cuboid(pilotMesh, 1, -5, -2.5, 5, 4, 5, [5, 5, 6, 4, 5, 7]);
+cuboid(pilotMesh, 5, -4, -2.15, 1.4, 2, 4.3, [7, 7, 7, 0, 0, 7]);
+pilotMesh.push(
+  {vertices:[[-6, 3, 0], [-5, 3, 10], [1, 0, 3], [4, 0, 0]], color:7},
+  {vertices:[[-6, 3, 0], [-5, 3, -10], [1, 0, -3], [4, 0, 0]], color:7}
+);
+
+const helicopterMesh = [];
+cuboid(helicopterMesh, -18, -8, -6, 28, 13, 12, [0, 0, 3, 0, 0, 5]);
+cuboid(helicopterMesh, 4, -6, -5, 10, 9, 10, [7, 7, 7, 2, 0, 6]);
+cuboid(helicopterMesh, -34, -7, -2, 18, 4, 4, [0, 0, 4, 0, 0, 3]);
+cuboid(helicopterMesh, -34, -13, -2, 4, 8, 4, [4, 4, 5, 0, 0, 5]);
+cuboid(helicopterMesh, -13, 7, -7, 23, 1, 1, [4, 4, 5, 0, 0, 5]);
+cuboid(helicopterMesh, -13, 7, 6, 23, 1, 1, [4, 4, 5, 0, 0, 5]);
+
+function drawModel(mesh, project, x, y, z, heading = 0, reflected = false) {
+  const cos = Math.cos(heading), sin = Math.sin(heading);
+  const faces = mesh.map(face => {
+    const points = face.vertices.map(([vx, vy, vz]) =>
+      project(x + vx * cos - vz * sin, y + (reflected ? -vy : vy), z + vx * sin + vz * cos));
+    const depth = points.reduce((sum, p) => sum + p.depth, 0) / points.length;
+    return {points, depth, color: face.color};
+  }).sort((a, b) => a.depth - b.depth);
+  for (const face of faces) paintFace(face.points, face.color);
+}
+
+function drawOrbit(now, beat, pulse, live) {
+  const project = worldProjection();
+  const sunX = 160 + Math.cos(camera.yaw) * 84 - Math.sin(camera.yaw) * 103;
+  const falloff = Math.sin(camera.pitch);
+  sky(now * 30 + player.x, pulse, sunX);
+  const oceanTop = 83 + (waterline - player.y) * 1.18 - 240 * falloff;
+  box(0, oceanTop, W, H - oceanTop, 1);
+  waterMesh(project, beat, pulse);
+
+  // Broken glints widen away from the sun on the low-angle views.
+  if (falloff < 0.45) {
+    for (let row = 0; row < 14; row++) {
+      const width = (10 + row * 4) * (1 - falloff);
+      const x = sunX + Math.sin(beat * 3 + row) * (3 + row * 0.65);
+      box(x - width / 2, oceanTop + 4 + row * 4, width, 1, row < 5 ? 5 : 3);
+    }
+  }
+  if (falloff < 0.45) {
+    ctx.globalAlpha = 0.44 * (1 - falloff / 0.45);
+    for (let row = 0; row < 7; row++) {
+      const y = oceanTop + 5 + row * row * 1.7;
+      for (let i = 0; i < 11; i++) {
+        const x = mod(i * 39 - player.x * (0.12 + row * 0.07) + row * 23, W);
+        box(x, y, 4 + row * 3 + hash(i * 13 + row) * 11, 1, i % 3 ? 3 : 7);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  if ((live || state === 'over') && wakeLift > 1) {
+    for (let ripple = 0; ripple < 2; ripple++) {
+      const radius = 9 + ripple * 8 + mod(beat * 12, 8);
+      ctx.strokeStyle = C[ripple ? 3 : 7];
+      ctx.beginPath();
+      for (let i = 0; i <= 20; i++) {
+        const angle = i * Math.PI / 10;
+        const x = player.x + Math.cos(angle) * radius;
+        const z = player.z + Math.sin(angle) * radius;
+        const p = project(x, waterSurface(x, z, beat, true) - 1, z);
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+  }
+  if (live && beat < 2) {
+    const helixX = 112 + 125 * beat;
+    const helixY = 56 - 20 * beat;
+    drawModel(helicopterMesh, project, helixX, helixY, 0);
+    const turn = now * 41;
+    const root = project(helixX - 3, helixY - 11, 0);
+    const tip = project(helixX - 3 + Math.cos(turn) * 22, helixY - 11, Math.sin(turn) * 22);
+    ctx.strokeStyle = C[6];
+    ctx.beginPath();
+    ctx.moveTo(root.x * 2 - tip.x, root.y * 2 - tip.y);
+    ctx.lineTo(tip.x, tip.y);
+    ctx.stroke();
+  }
+  if (live) {
+    const surface = waterSurface(player.x, player.z, beat, true);
+    const ripple = Math.sin(beat * 3 + player.x * 0.1) * 2;
+    ctx.save();
+    ctx.globalAlpha = 0.32;
+    drawModel(pilotMesh, project, player.x + ripple, 2 * surface - player.y, player.z, player.heading, true);
+    ctx.restore();
+    drawModel(pilotMesh, project, player.x, player.y, player.z, player.heading);
+  }
+  for (const part of particles) {
+    const p = project(part.x, part.y, part.z);
+    box(p.x, p.y, part.life > 0.24 ? 2 : 1, 1, part.color);
+  }
 }
 
 function draw(now, beat) {
@@ -598,7 +883,7 @@ function draw(now, beat) {
   box(0, 0, W, H, 0);
   ctx.save();
   if (shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 13 * shake), Math.round((Math.random() - 0.5) * 13 * shake));
-  horizon(track, pulse, title ? now : beat, live || state === 'over');
+  if (!inGame) horizon(track, pulse, title ? now : beat);
   if (title) {
     helicopter(80 + Math.sin(now * 0.83) * 32, 62 + Math.sin(now * 3) * 3, now);
   } else if (state === 'intro') {
@@ -608,14 +893,7 @@ function draw(now, beat) {
     box(x - 1, y + 8, 1, 7, 6);
     pilot(x, y + 18, false);
   } else if (inGame) {
-    if (live && beat < 2) {
-      helicopter(112 + beat * 125, 56 - beat * 20, now);
-    }
-    if (live) {
-      drawPilotReflection(beat);
-      pilot(player.x, player.y, beat >= 0.12, Math.sign(player.vy));
-    }
-    for (const part of particles) box(part.x, part.y, part.life > 0.24 ? 2 : 1, 1, part.color);
+    drawOrbit(now, beat, pulse, live);
   }
   ctx.restore();
 
@@ -633,7 +911,8 @@ function draw(now, beat) {
       if (recovered.has(option.id)) label('RECOVERED', 270, y + 4, 7, 1, 'right');
     });
     box(0, 159, W, 21, 0);
-    label('ARROWS SELECT   ENTER STARTS', 160, 167, 6, 1, 'center');
+    label(state === 'starting' ? 'ENTER / CLICK TO ENABLE AUDIO' :
+      activePad ? 'STICK SELECT   A STARTS' : 'ARROWS SELECT   ENTER STARTS', 160, 167, 6, 1, 'center');
     return;
   }
 
@@ -644,7 +923,10 @@ function draw(now, beat) {
   }
   if (live || state === 'intro') {
     label('STAGE ' + stageAt(beat) + '/' + stageCount, 229, 5, 7);
-    if (state === 'intro') label('ARROWS TO FLY', 160, 142, 6, 1, 'center');
+    if (state === 'intro') {
+      label(activePad ? 'LS FLY   RS CAMERA   LT/RT ALTITUDE' : 'ARROWS FLY   IJKL CAMERA', 160, 142, 6, 1, 'center');
+    }
+    if (live) label(camera.lock?.name || 'FREE CAM', 311, 5, 7, 1, 'right');
     const parts = unlockedParts(beat);
     for (let i = 0; i < stageCount; i++) box(151 + i * 5, 6, 3, 3, i < parts ? 7 : 2);
     if (parts > 0 && beat - firstStageBeat - parts * stageLength < 3) {
@@ -657,7 +939,7 @@ function draw(now, beat) {
     label('GAME OVER', 160, 52, 6, 3, 'center');
     label('SPLASH   STAGE ' + stageAt(beat) + '/' + stageCount, 160, 77, 7, 1, 'center');
     label('TIME ' + (score / 10).toFixed(1) + 'S   BEST ' + (best / 10).toFixed(1) + 'S', 160, 93, 6, 1, 'center');
-    label('ENTER RETRY   ESC TRACKS', 160, 113, 5, 1, 'center');
+    label(activePad ? 'A RETRY   B TRACKS' : 'ENTER RETRY   ESC TRACKS', 160, 113, 5, 1, 'center');
   }
   if (state === 'complete') {
     const replayBeat = (audio.currentTime - startTime) / beatLength - dropBeat;
@@ -669,7 +951,7 @@ function draw(now, beat) {
       160, 81, 5, 1, 'center');
     label('10 PARTS UNLOCKED', 160, 95, 6, 1, 'center');
     label('TIME ' + (score / 10).toFixed(1) + 'S', 160, 109, 6, 1, 'center');
-    label('ENTER RETRY   ESC TRACKS', 160, 129, 5, 1, 'center');
+    label(activePad ? 'A RETRY   B TRACKS' : 'ENTER RETRY   ESC TRACKS', 160, 129, 5, 1, 'center');
   }
 }
 
@@ -677,6 +959,7 @@ function frame(ms) {
   const now = ms / 1000;
   const dt = Math.min(now - lastFrame, 0.04);
   lastFrame = now;
+  pollController();
   if (state === 'intro' || state === 'flight') {
     scheduleMusic();
     frameBeat = Math.max(0, (audibleTime(ms) - startTime) / beatLength);
@@ -686,10 +969,11 @@ function frame(ms) {
     state = 'flight';
     player.y = 78;
     shake = 0.16;
-    burst(player.x, player.y, 7, 12, 65);
+    burst(player.x, player.y, player.z, 7, 12, 65);
   }
   if (state === 'flight') {
     score = Math.floor(10 * Math.min(beat, finishBeat) * beatLength);
+    updateCamera(dt);
     drift(dt, beat);
     updateWater(dt, beat);
     if (state === 'flight' && beat >= finishBeat) finishRun();
@@ -699,6 +983,7 @@ function frame(ms) {
     for (const part of particles) {
       part.x += part.vx * dt;
       part.y += part.vy * dt;
+      part.z += part.vz * dt;
       part.vy += 33 * dt;
       part.life -= dt;
     }
