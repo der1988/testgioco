@@ -98,7 +98,7 @@ let audio, master, music, noise, startTime, nextStep;
 let state = 'title', player, gates, notes, particles, score, combo, hits, best = 0;
 let lastFrame = 0, previousBeat = 0, frameBeat = 0, lastTrack = 0, nextGateBar, nextNoteBar;
 let shake = 0, deathTime = 0;
-let routeStep, recording, recordedCount, queuedMove;
+let routeStep, recording, recordedCount;
 try {
   for (const id of JSON.parse(localStorage.getItem('moonybaboon.recovered') || '[]')) recovered.add(id);
 } catch {}
@@ -348,7 +348,6 @@ async function start() {
   particles = [];
   hits = score = combo = shake = 0;
   routeStep = 0;
-  queuedMove = null;
   lastTrack = previousBeat = frameBeat = 0;
   nextGateBar = nextNoteBar = 4;
   nextStep = 0;
@@ -386,16 +385,17 @@ window.addEventListener('keydown', event => {
 });
 
 function nextMove(beat) {
-  return gates.find(gate => gate.move && !gate.move.used &&
-    beat <= gate.move.beat + Math.min(0.12, timingWindow(gate.move.beat)))?.move;
+  return gates.find(gate => gate.move && !gate.obstacle && !gate.move.used &&
+    beat <= gate.move.beat + timingWindow(gate.move.beat))?.move;
 }
 
 function requestMove(direction, beat) {
+  const lane = clamp(player.lane + direction, 0, laneHeights.length - 1);
+  if (lane === player.lane) return;
+  player.lane = lane;
   const move = nextMove(beat);
-  if (!move || beat < move.beat - timingWindow(move.beat) ||
-      direction !== move.direction || player.lane + direction !== move.lane) return;
-  move.used = true;
-  queuedMove = move;
+  if (move && Math.abs(beat - move.beat) <= timingWindow(move.beat) &&
+      direction === move.direction && lane === move.lane) move.used = true;
 }
 
 function trackAtPointer(event) {
@@ -492,13 +492,7 @@ function crash(beat, gate) {
   const time = audio.currentTime;
   lowNoise(time, 0.18, 0.34, 180, master);
   tone(time, 118, 27, 0.22, 0.39, 'sawtooth', master, 190);
-  if (hits < 3) {
-    player.lane = gate.lane;
-    player.y = gate.center;
-    queuedMove = null;
-    if (gate.move) gate.move.used = true;
-    return;
-  }
+  if (hits < 3) return;
   music.gain.cancelScheduledValues(time);
   music.gain.setValueAtTime(0, time);
   saveBest();
@@ -549,10 +543,6 @@ function updateFlight(dt, beat) {
   const oldPlayerY = p.y;
   lastTrack = travel(beat);
   generate(beat);
-  if (queuedMove && beat >= queuedMove.beat) {
-    p.lane = queuedMove.lane;
-    queuedMove = null;
-  }
   const landing = laneHeights[p.lane];
   const change = clamp(landing - p.y, -600 * dt, 600 * dt);
   p.y += change;
@@ -578,7 +568,7 @@ function updateFlight(dt, beat) {
       const margin = gate.gap / 2 - offset - 3;
       if (margin <= 0 || gate.obstacle) continue;
       const error = crossingBeat - gate.beat;
-      const onBeat = Math.abs(error) <= timingWindow(gate.beat);
+      const onBeat = Math.abs(error) <= timingWindow(gate.beat) && (!gate.move || gate.move.used);
       if (!onBeat) {
         combo = 0;
         continue;
@@ -808,13 +798,12 @@ function draw(now, beat) {
   if (live) {
     const struck = gates.find(gate => gate.move?.used &&
       beat >= gate.move.beat && beat - gate.move.beat < 0.16)?.move;
-    const cue = queuedMove || struck || nextMove(beat);
+    const cue = struck || nextMove(beat);
     box(beatLine - 1, 15, 3, 3, 5);
     if (cue && cue.beat - beat <= 1.5) {
       const remaining = cue.beat - beat;
-      const ready = remaining <= timingWindow(cue.beat) &&
-        remaining >= -Math.min(0.12, timingWindow(cue.beat));
-      const color = ready || queuedMove ? 7 : 5;
+      const ready = Math.abs(remaining) <= timingWindow(cue.beat);
+      const color = ready || struck ? 7 : 5;
       const y = laneHeights[cue.lane];
       const x = beatLine + 70 * clamp(remaining / 1.5, 0, 1);
       box(x - 7, y - 19, 15, 12, 0);
