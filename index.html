@@ -21,6 +21,7 @@ const C = ['#151325', '#26203b', '#483052', '#774263', '#e36a52', '#ffad66', '#f
 const W = 320, H = 180;
 const beatLength = 60 / 128;
 const dropBeat = 7;
+const beatLine = 112;
 const keys = new Set();
 const arrows = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 const font = {
@@ -64,7 +65,7 @@ const hash = n => ((Math.imul(n ^ 0x9e3779b9, 1597334677) >>> 0) % 997) / 997;
 
 let audio, master, music, noise, startTime, nextStep;
 let state = 'title', player, gates, particles, score, combo, hits, best = 0;
-let lastFrame = 0, previousBeat = 0, frameBeat = 0, lastTrack = 0, nextGate;
+let lastFrame = 0, previousBeat = 0, frameBeat = 0, lastTrack = 0, nextGateBar;
 let quote = '', quoteUntil = 0, shake = 0, deathTime = 0, verdict = '';
 let safeCenter;
 try { best = Number(localStorage.getItem('moonybaboon.drop.best')) || 0; } catch {}
@@ -108,6 +109,17 @@ const hz = note => 440 * 2 ** ((note - 69) / 12);
 const bass = [33, 33, 45, 33, 36, 33, 40, 31, 33, 33, 45, 33, 43, 40, 36, 31];
 const lead = [null, 69, null, 72, 76, null, 74, null, null, 72, null, 67, 69, null, 67, null];
 
+// Sixteenth-note accents within each four-beat bar.
+function gatePattern(barBeat) {
+  if (barBeat < 4) return [];
+  if (barBeat < 12) return [0, 8];
+  return (barBeat / 4) % 2 === 0 ? [0, 6, 12] : [0, 4, 11];
+}
+
+function timingWindow(gateBeat) {
+  return Math.max(0.09, 0.15 - gateBeat * 0.001);
+}
+
 function scheduleMusic() {
   const stepLength = beatLength / 4;
   while (startTime + nextStep * stepLength < audio.currentTime + 0.12) {
@@ -123,6 +135,11 @@ function scheduleMusic() {
       tone(time, note / 2, note / 2, 0.10, 0.11, 'sine', music);
     }
     if (!playing) continue;
+    const flightStep = step - dropBeat * 4;
+    const barBeat = (flightStep - barStep) / 4;
+    if (gatePattern(barBeat).includes(barStep)) {
+      tone(time, 1100, 550, 0.045, 0.14, 'triangle', music);
+    }
     if ([0, 6, 8, 11, 14].includes(barStep)) {
       tone(time, 148, 38, 0.16, 0.65, 'sine', music);
     }
@@ -160,13 +177,13 @@ async function start() {
   music?.disconnect();
   music = audio.createGain();
   music.connect(master);
-  player = { x: 112, y: 74, vx: 0, vy: 25, invulnerable: 0 };
+  player = { x: beatLine, y: 74, vx: 0, vy: 25, invulnerable: 0 };
   gates = [];
   particles = [];
   hits = score = combo = shake = 0;
   safeCenter = 84;
   lastTrack = previousBeat = frameBeat = 0;
-  nextGate = 5;
+  nextGateBar = 4;
   quote = '';
   quoteUntil = 0;
   nextStep = 0;
@@ -190,21 +207,24 @@ function say(text, beat, duration = 3.5) {
 }
 
 function travel(beat) {
-  const ramp = Math.min(beat, 100);
-  return 32 * beat + 0.19 * ramp * ramp + 38 * (beat - ramp);
+  const ramp = Math.min(beat, 72);
+  return 42 * beat + 0.32 * ramp * ramp + 46.08 * (beat - ramp);
 }
 
 function generate(beat) {
-  while (nextGate <= beat + 10) {
-    const center = clamp(safeCenter + (Math.random() - 0.5) * 76, 50, 115);
-    const gap = Math.max(45, 75 - nextGate * 0.28);
-    const width = 15 + (Math.random() * 10 | 0);
-    gates.push({
-      beat: nextGate, center, gap, width, type: Math.random() * 3 | 0,
-      obstacle: false, scored: false
-    });
-    safeCenter = center;
-    nextGate += nextGate < 27 ? 4 : nextGate < 60 ? 3 : 2;
+  while (nextGateBar <= beat + 8) {
+    for (const step of gatePattern(nextGateBar)) {
+      const target = nextGateBar + step / 4;
+      const shift = target < 12 ? 35 : 26;
+      const center = clamp(safeCenter + (Math.random() * 2 - 1) * shift, 47, 122);
+      const gap = Math.max(29, 58 - target * 0.51);
+      gates.push({
+        beat: target, center, gap, width: 14 + (Math.random() * 7 | 0),
+        type: Math.random() * 3 | 0, obstacle: false, scored: false
+      });
+      safeCenter = center;
+    }
+    nextGateBar += 4;
   }
 }
 
@@ -219,18 +239,18 @@ function burst(x, y, color, count, track, force) {
   }
 }
 
-function crash(beat, gate) {
+function crash(beat, gate, timingMiss = false) {
   gate.obstacle = true;
   hits++;
   combo = 0;
-  player.invulnerable = beat + 1.35;
+  player.invulnerable = beat + 1;
   player.vy = -39;
   shake = 0.24;
   burst(player.x, player.y, 4, 27, 0.32, 118);
   const time = audio.currentTime;
   hiss(time, 0.18, 0.34, 340, master);
   tone(time, 118, 27, 0.22, 0.39, 'sawtooth', master, 850);
-  say(['NICE. THAT WAS A BUILDING.', 'ARCHITECTURE: 2. YOU: 0.', 'EVEN THE HELICOPTER REGRETS THIS.'][hits - 1], beat);
+  say(timingMiss ? 'THE BEAT WAS RIGHT THERE.' : ['NICE. THAT WAS A BUILDING.', 'ARCHITECTURE: 2. YOU: 0.', 'EVEN THE HELICOPTER REGRETS THIS.'][hits - 1], beat);
   if (hits < 3) return;
   music.gain.cancelScheduledValues(time);
   music.gain.setValueAtTime(0, time);
@@ -261,9 +281,9 @@ function updateFlight(dt, beat) {
 
   const oldBeat = previousBeat;
   for (const gate of gates) {
-    // At the target beat the gate crosses the white timing marker at x=112.
-    const x = 112 + travel(gate.beat) - lastTrack;
-    const oldX = 112 + travel(gate.beat) - travel(oldBeat);
+    // The gate crosses the timing line on its assigned musical accent.
+    const x = beatLine + travel(gate.beat) - lastTrack;
+    const oldX = beatLine + travel(gate.beat) - travel(oldBeat);
     const clearance = gate.gap / 2 - Math.abs(p.y - gate.center) - 3;
     if (!gate.obstacle && Math.min(x, oldX) - gate.width / 2 - 5 < p.x &&
         Math.max(x, oldX) + gate.width / 2 + 5 > p.x &&
@@ -280,24 +300,32 @@ function updateFlight(dt, beat) {
       const crossingY = oldPlayerY + fraction * (p.y - oldPlayerY);
       const margin = gate.gap / 2 - Math.abs(crossingY - gate.center) - 3;
       if (margin <= 0 || gate.obstacle) continue;
-      const onBeat = Math.abs(crossingBeat - Math.round(crossingBeat)) <= 0.14;
-      const close = margin < 8;
-      combo = onBeat ? Math.min(combo + 1, 7) : 0;
-      const gain = (close ? 90 : 40) * (combo + 1);
-      score += gain;
-      burst(p.x, p.y, onBeat ? 7 : 5, close ? 13 : 6, 0.5, 52);
-      if (onBeat || close) {
-        const time = audio.currentTime;
-        tone(time, hz(72 + combo), hz(79 + combo), 0.10, 0.13, 'triangle', master);
+      const error = crossingBeat - gate.beat;
+      const onBeat = Math.abs(error) <= timingWindow(gate.beat);
+      if (!onBeat) {
+        combo = 0;
+        // The marked inner lane is the safe route when the timing slips.
+        if (Math.abs(crossingY - gate.center) > gate.gap * 0.24 && beat >= p.invulnerable) {
+          crash(beat, gate, true);
+          if (state === 'fall') return;
+        } else {
+          say(error < 0 ? 'TOO EARLY. IMPATIENT MUCH?' : 'TOO LATE. THE BEAT MOVED ON.', beat, 2);
+        }
+        continue;
       }
+      const close = margin < 7;
+      combo = Math.min(combo + 1, 7);
+      score += (close ? 100 : 40) * (combo + 1);
+      burst(p.x, p.y, 7, close ? 13 : 6, 0.5, 52);
+      const time = audio.currentTime;
+      tone(time, hz(72 + combo), hz(79 + combo), 0.10, 0.13, 'triangle', master);
       if (combo >= 4) say('PLEASE STOP MAKING THIS LOOK EASY.', beat);
       else if (combo >= 2) say('ALMOST PROFESSIONAL.', beat);
       else if (close) say('THE BUILDING FELT THAT.', beat);
-      else if (onBeat) say('SUSPICIOUSLY ON TEMPO.', beat);
-      else say('THE BASS WOULD LIKE A WORD.', beat, 2);
+      else say('SUSPICIOUSLY ON TEMPO.', beat);
     }
   }
-  gates = gates.filter(gate => 112 + travel(gate.beat) - lastTrack + gate.width > -5);
+  gates = gates.filter(gate => beatLine + travel(gate.beat) - lastTrack + gate.width > -5);
 }
 
 function disk(x, y, radius, color) {
@@ -381,7 +409,7 @@ function pilot(x, y, deployed, tilt = 0) {
 }
 
 function drawGate(gate, beat, pulse) {
-  const x = Math.round(112 + travel(gate.beat) - lastTrack - gate.width / 2);
+  const x = Math.round(beatLine + travel(gate.beat) - lastTrack - gate.width / 2);
   if (x > W || x + gate.width < 0) return;
   const w = gate.width;
   const top = Math.round(gate.center - gate.gap / 2);
@@ -422,11 +450,13 @@ function drawGate(gate, beat, pulse) {
     for (let row = 22; row < top - 3; row += 6) box(antenna - 3, row, 7, 1, 4);
   }
 
-  if (!gate.scored && Math.abs(beat - gate.beat) < 1.2) {
-    const mid = Math.round(x + w / 2);
-    box(mid - 3, gate.center, 2, 1, lit);
-    box(mid + 2, gate.center, 2, 1, lit);
-    box(mid, gate.center - 2, 1, 5, lit);
+  const mid = x + Math.floor(w / 2);
+  if (Math.abs(beat - gate.beat) <= timingWindow(gate.beat)) {
+    box(mid, top, 1, bottom - top, 7);
+  } else if (!gate.scored) {
+    const lane = gate.gap * 0.24;
+    box(mid - 3, gate.center - lane, 7, 1, 5);
+    box(mid - 3, gate.center + lane, 7, 1, 5);
   }
 }
 
@@ -478,10 +508,22 @@ function draw(now, beat) {
     box(155 + i * 9, 6, 6, 3, i === Math.floor(mod(beat, 4)) ? (pulse ? 7 : 5) : 2);
   }
   for (let i = 0; i < 3; i++) box(292 + i * 8, 5, 5, 5, i < 3 - hits ? 4 : 2);
-  if (live) box(111, 15, 3, 2, pulse ? 7 : 5);
+  if (live) {
+    const next = gates.find(gate => beat <= gate.beat + timingWindow(gate.beat));
+    const distance = next ? next.beat - beat : Infinity;
+    const ready = next && Math.abs(distance) <= timingWindow(next.beat);
+    const color = ready ? 7 : 5;
+    box(beatLine - 1, 15, 3, 5, color);
+    box(beatLine - 1, 151, 3, 4, color);
+    if (distance < 1) {
+      box(beatLine - 8, 16, 6 * clamp(1 - distance, 0, 1), 1, color);
+      box(beatLine + 3, 16, 6 * clamp(1 - distance, 0, 1), 1, color);
+    }
+  }
   box(0, 159, W, 21, 0);
   if (state === 'intro') {
-    label('FLIGHT INSTRUCTIONS: ARROW KEYS.', 160, 167, 6, 1, 'center');
+    label('ARROW KEYS TO FLY. CROSS ON THE FLASH.', 160, 163, 6, 1, 'center');
+    label('OFF BEAT? STAY BETWEEN THE NOTCHES.', 160, 172, 5, 1, 'center');
   } else if (beat < quoteUntil) {
     label(quote, 160, 167, hits && beat < player.invulnerable ? 5 : 7, 1, 'center');
   }
