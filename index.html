@@ -35,7 +35,7 @@ const font = {
   0:'7|5|5|5|7', 1:'2|6|2|2|7', 2:'6|1|2|4|7', 3:'6|1|2|1|6',
   4:'5|5|7|1|1', 5:'7|4|6|1|6', 6:'3|4|7|5|7', 7:'7|1|2|2|2',
   8:'7|5|7|5|7', 9:'7|5|7|1|6', '.':'0|0|0|0|2', ':':'0|2|0|2|0',
-  '?':'6|1|2|0|2', '!':'2|2|2|0|2', '+':'0|2|7|2|0', '-':'0|0|7|0|0'
+  '?':'6|1|2|0|2', '!':'2|2|2|0|2', '+':'0|2|7|2|0', '-':'0|0|7|0|0', ',':'0|0|0|2|4', "'":'2|4|0|0|0'
 };
 for (const glyph in font) font[glyph] = font[glyph].split('|').map(Number);
 
@@ -551,6 +551,23 @@ function drawGate(gate, beat, pulse) {
   }
 }
 
+const story = [
+  'CITY HALL BANNED MUSIC. MOONYBABOON STOLE THE MAYOR\'S MASTER RECORD AND HID IT IN HIS PARACHUTE.',
+  'THE PILOT HAD ONE RULE. IF THE COPS HEAR THE ROTOR, DROP THE PASSENGER. SO HE TIMED THE DROP TO THE FIRST KICK.',
+  'THE RECORD IS STILL ON YOUR BACK. EVERY NOTE YOU CATCH SENDS ANOTHER PIECE OF THE SONG THROUGH THE CITY SPEAKERS.',
+  'BY MORNING THEY WILL CALL IT A POWER FAILURE. IF YOU KEEP THE BEAT, THE WHOLE CITY WILL KNOW BETTER.'
+];
+
+const storyWords = story.flatMap(paragraph => [...paragraph.split(' '), '']);
+
+function drawStory(beat) {
+  const word = storyWords[Math.floor(beat)] || '';
+  if (!word) return;
+  const scale = Math.min(7, Math.floor((W - 20) / (word.length * 4)));
+  label(word, 162, 30, 0, scale, 'center');
+  label(word, 160, 28, 6, scale, 'center');
+}
+
 function draw(now, beat) {
   const live = state === 'flight';
   const inGame = live || state === 'fall' || state === 'over';
@@ -561,10 +578,11 @@ function draw(now, beat) {
   ctx.save();
   if (shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 13 * shake), Math.round((Math.random() - 0.5) * 13 * shake));
   skyline(track, pulse);
+  if (state === 'intro' || live) drawStory(frameBeat);
   if (inGame && state !== 'over' && beat < quoteUntil) {
     const scale = Math.min(6, Math.floor(304 / (quote.length * 4)));
-    label(quote, 162, 43, 0, scale, 'center');
-    label(quote, 160, 40, hits && beat < player.invulnerable ? 5 : 6, scale, 'center');
+    label(quote, 162, 75, 0, scale, 'center');
+    label(quote, 160, 72, hits && beat < player.invulnerable ? 5 : 6, scale, 'center');
   }
   if (title) {
     helicopter(80 + Math.sin(now * 0.83) * 32, 117 + Math.sin(now * 3) * 3, now);
