@@ -91,12 +91,12 @@ function tone(time, freq, end, duration, gain, wave, output, cutoff = 0) {
   osc.stop(time + duration);
 }
 
-function hiss(time, duration, gain, frequency, output) {
+function lowNoise(time, duration, gain, frequency, output) {
   const source = audio.createBufferSource();
   const filter = audio.createBiquadFilter();
   const env = audio.createGain();
   source.buffer = noise;
-  filter.type = 'highpass';
+  filter.type = 'lowpass';
   filter.frequency.value = frequency;
   source.connect(filter).connect(env).connect(output);
   env.gain.setValueAtTime(gain, time);
@@ -111,16 +111,11 @@ const chords = [
   [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65], [52, 56, 59, 62],
   [57, 60, 64, 71], [50, 53, 57, 60], [53, 57, 60, 64], [52, 56, 59, 62]
 ];
-const phrases = [
-  [0, 2, 4, 7, 8, 11, 14], [1, 3, 6, 9, 12, 15],
-  [0, 3, 5, 6, 10, 12, 14], [0, 2, 7, 9, 11, 13, 15]
-];
-const contours = [[2, 3, 1, 2, 0, 1, 3], [3, 2, 0, 1, 2, 0, 1]];
 const pickups = [
   {color: 7, wave: 'triangle', notes: [0, 2, 3], octave: 12},
   {color: 5, wave: 'square', notes: [2, 1], octave: 24},
   {color: 6, wave: 'sine', notes: [3, 2, 0], octave: 24},
-  {color: 4, wave: 'sawtooth', notes: [0, 1, 2], octave: 0}
+  {color: 4, wave: 'sawtooth', notes: [0, 1, 2], octave: 24}
 ];
 
 function chordAt(barBeat) {
@@ -162,49 +157,31 @@ function scheduleMusic() {
     const note = hz(bass[barStep] + chord[0] - 57);
     if (barStep % 4 !== 3 || barStep === 15) {
       tone(time, note, note * 0.998, barStep % 4 === 0 ? 0.17 : 0.09, 0.21,
-        'sawtooth', music, playing ? 480 : 330);
+        'sawtooth', music, playing ? 210 : 160);
       tone(time, note / 2, note / 2, 0.10, 0.11, 'sine', music);
     }
     // The same eighth-note rotor pulse becomes part of the drum break.
     if (step % 2 === 0) {
       const lift = Math.min(1, step / (dropBeat * 4));
-      hiss(time, 0.073, playing ? 0.10 : 0.14, 190 + lift * 240, music);
-      tone(time, 49 + lift * 9, 38, 0.083, playing ? 0.08 : 0.15, 'triangle', music, 450);
+      lowNoise(time, 0.073, playing ? 0.10 : 0.14, 95 + lift * 70, music);
+      tone(time, 49 + lift * 9, 38, 0.083, playing ? 0.08 : 0.15, 'triangle', music, 180);
     }
     if (!playing) continue;
     const flightStep = step - dropBeat * 4;
     const barBeat = (flightStep - barStep) / 4;
     if (gatePattern(barBeat).includes(barStep)) {
-      tone(time, 1100, 550, 0.045, 0.14, 'triangle', music);
+      tone(time, 112, 64, 0.07, 0.19, 'sine', music);
     }
     if ([0, 6, 8, 11, 14].includes(barStep)) {
-      tone(time, 148, 38, 0.16, 0.65, 'sine', music);
+      tone(time, 126, 35, 0.17, 0.65, 'sine', music);
     }
-    if (barStep === 10 || (barStep === 14 && barBeat % 8 === 4)) {
-      hiss(time + stepLength * 0.14, 0.045, 0.12, 1600, music);
+    if ([4, 12, 15].includes(barStep)) {
+      lowNoise(time, barStep === 15 ? 0.046 : 0.085, 0.22, 175, music);
+      tone(time, 105, 59, 0.075, 0.20, 'triangle', music, 170);
     }
-    if (barStep === 4 || barStep === 12 || barStep === 15) {
-      hiss(time, barStep === 15 ? 0.065 : 0.12, 0.27, 1300, music);
-      tone(time, 170, 93, 0.06, 0.16, 'triangle', music);
-    }
-    if (barStep % 2 === 0 || barStep === 13) {
-      hiss(time, barStep % 4 === 2 ? 0.085 : 0.033, 0.09, 6300, music);
-    }
-    const bar = Math.floor(barBeat / 4);
-    const index = phrases[bar % 4].indexOf(barStep);
-    if (index >= 0) {
-      const degree = contours[Math.floor(bar / 4) % 2][index];
-      const melody = hz(chord[degree] + (index % 4 === 3 ? 24 : 12));
-      tone(time, melody, melody * 0.994, index % 3 === 0 ? 0.19 : 0.085, 0.067, 'square', music, 2500);
-    }
-    if (bar % 4 >= 2 && [3, 7, 10, 15].includes(barStep)) {
-      const stab = hz(chord[barStep === 15 ? 3 : 1] + 12);
-      tone(time, stab, stab * 0.992, 0.095, 0.062, 'sawtooth', music, 1500);
-      tone(time + stepLength * 1.5, stab, stab, 0.08, 0.025, 'triangle', music);
-    }
-    if ([2, 10, 13].includes(barStep)) {
-      const reply = hz(chord[barStep === 13 ? 3 : 1]);
-      tone(time, reply, reply, 0.21, 0.09, 'triangle', music);
+    if (Math.floor(barBeat / 4) % 4 >= 2 && [3, 7, 10, 13].includes(barStep)) {
+      const answer = hz(chord[barStep === 13 ? 3 : 1] - 24);
+      tone(time, answer, answer, 0.083, 0.11, 'triangle', music, 180);
     }
   }
 }
@@ -322,8 +299,8 @@ function crash(beat, gate) {
   shake = 0.24;
   burst(player.x, player.y, 4, 27, 0.32, 118);
   const time = audio.currentTime;
-  hiss(time, 0.18, 0.34, 340, master);
-  tone(time, 118, 27, 0.22, 0.39, 'sawtooth', master, 850);
+  lowNoise(time, 0.18, 0.34, 180, master);
+  tone(time, 118, 27, 0.22, 0.39, 'sawtooth', master, 190);
   react('hit', beat);
   if (hits < 3) return;
   music.gain.cancelScheduledValues(time);
