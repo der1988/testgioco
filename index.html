@@ -283,22 +283,22 @@ canvas.addEventListener('click', event => {
 });
 
 const field = {
-  ink: '#172225', floor: '#354744', lane: '#4b5e55', pale: '#f3edce',
-  line: '#cad399', runner: '#e8d3a2', active: '#a8f5d0', hazard: '#ff8465', steel: '#9a685b'
+  ink: '#101d22', floor: '#28423e', lane: '#36554e', pale: '#fff3d4',
+  line: '#d8d99a', runner: '#dfb786', active: '#a0ffd3', hazard: '#ff9272', steel: '#a67463'
 };
 const finishLine = 39;
 const selectRadius = 13;
 let crowd;
 
 function startCrowd() {
-  const runners = Array.from({length: 42}, (_, i) => ({
-    x: 34 + (i % 10) * 27 + (hash(i + 78) - 0.5) * 14,
-    y: 97 + Math.floor(i / 10) * 13 + hash(i + 19) * 9,
+  const runners = Array.from({length: 20}, (_, i) => ({
+    x: 57 + (i % 5) * 50 + (hash(i + 78) - 0.5) * 14,
+    y: 97 + Math.floor(i / 5) * 17 + hash(i + 19) * 9,
     speed: 12 + 4.8 * hash(i + 89), phase: hash(i + 50) * 6.28, status: 'running'
   }));
-  const turrets = [49, 104, 160, 216, 271].map((x, i) =>
+  const turrets = [65, 160, 255].map((x, i) =>
     ({x, timer: 0.75 + i * 0.19, locked: null}));
-  crowd = {runners, turrets, shots: [], time: 0, selected: runners[25],
+  crowd = {runners, turrets, shots: [], time: 0, selected: runners[12],
     focusing: false, x: 0, y: 0, focus: null, outcome: '', escaped: 0};
   flightKeys.clear();
   state = 'crowd';
@@ -306,9 +306,9 @@ function startCrowd() {
 
 function updateCrowd(dt) {
   if (crowd.outcome) return;
-  const [leftX, leftY] = readStick(activePad, 0);
-  const aimX = clamp(leftX + Number(flightKeys.has('ArrowRight')) - Number(flightKeys.has('ArrowLeft')), -1, 1);
-  const aimY = clamp(leftY + Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp')), -1, 1);
+  const [aimStickX, aimStickY] = readStick(activePad, 2);
+  const aimX = clamp(aimStickX + Number(flightKeys.has('ArrowRight')) - Number(flightKeys.has('ArrowLeft')), -1, 1);
+  const aimY = clamp(aimStickY + Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp')), -1, 1);
   const held = Boolean(aimX || aimY);
   if (held && !crowd.focusing) {
     crowd.x = crowd.selected.x;
@@ -325,14 +325,14 @@ function updateCrowd(dt) {
 
   const elapsed = dt * (held ? 0.22 : 1);
   crowd.time += elapsed;
-  const [rightX] = readStick(activePad, 2);
-  const steer = clamp(rightX + Number(flightKeys.has('KeyD')) - Number(flightKeys.has('KeyA')), -1, 1);
+  const [moveX, moveY] = readStick(activePad, 0);
+  const steer = clamp(moveX + Number(flightKeys.has('KeyD')) - Number(flightKeys.has('KeyA')), -1, 1);
   let closest = selectRadius;
   for (const runner of crowd.runners) {
     if (runner.status !== 'running') continue;
     runner.x = clamp(runner.x + elapsed * (runner === crowd.selected ? steer * 65
       : Math.sin(crowd.time * 1.7 + runner.phase) * 11), 22, 298);
-    runner.y -= runner.speed * elapsed;
+    runner.y -= runner.speed * elapsed * (runner === crowd.selected ? 1 - moveY * 0.48 : 1);
     if (runner.y < finishLine) {
       runner.status = 'safe';
       crowd.escaped++;
@@ -356,12 +356,12 @@ function updateCrowd(dt) {
     turret.timer -= elapsed;
     if (turret.timer < 0.30 && !turret.locked) {
       const index = Math.floor(hash(Math.floor(crowd.time * 17) + i * 91) * available.length);
-      const target = i === 2 ? crowd.selected : available[index];
+      const target = i === 1 ? crowd.selected : available[index];
       if (target) turret.locked = {x: target.x, y: target.y - 8};
     }
     if (turret.timer <= 0 && turret.locked) {
       const dx = turret.locked.x - turret.x, dy = turret.locked.y - 27;
-      const speed = 89 / Math.hypot(dx, dy);
+      const speed = 48 / Math.hypot(dx, dy);
       crowd.shots.push({x: turret.x, y: 27, dx: dx * speed, dy: dy * speed, spent: false});
       turret.locked = null;
       turret.timer = 0.87 + hash(i + Math.floor(crowd.time * 8)) * 0.33;
@@ -385,16 +385,27 @@ function updateCrowd(dt) {
 
 function drawRunner(x, y, phase, color) {
   const stride = Math.sin(phase) > 0 ? 1 : -1;
+  box(x - 3, y + 5, 7, 2, '#1c302d');
   box(x - 2, y - 5, 5, 10, field.ink);
   box(x - 1, y - 5, 3, 3, field.pale);
   box(x - 2, y - 1, 5, 4, color);
+  box(x - 1, y, 3, 1, field.pale);
   box(x - 2, y + 2, 2, 3 + stride, color);
   box(x + 1, y + 2, 2, 3 - stride, color);
 }
 
 function drawCrowd() {
   box(0, 0, W, H, field.ink);
-  box(16, 16, 288, 149, field.floor);
+  box(13, 14, 294, 153, field.lane);
+  box(15, 16, 290, 149, field.floor);
+  for (let i = 0; i < 6; i++) {
+    const x = 16 + i * 48;
+    if (i % 2 === 0) box(x, finishLine + 2, 48, 123, '#2c4842');
+    box(x, finishLine + 2, 1, 123, field.lane);
+  }
+  for (let x of [16, 302]) {
+    for (let y = 44; y < 159; y += 10) box(x, y, 2, 5, field.line);
+  }
   for (let x = 24; x < 300; x += 17) {
     for (let y = 52; y < 160; y += 19) box(x + (y % 2) * 3, y, 5, 1, field.lane);
   }
@@ -410,8 +421,10 @@ function drawCrowd() {
       drawWaveLine({x:turret.x, y:27}, turret.locked, field.hazard, true);
       ctx.restore();
     }
+    box(turret.x - 9, 18, 19, 11, '#46554a');
     box(turret.x - 6, 20, 13, 7, field.ink);
     box(turret.x - 5, 19, 11, 5, field.steel);
+    box(turret.x - 4, 19, 8, 1, '#c49376');
     box(turret.x - 1, 24, 3, 5, turret.locked ? field.hazard : field.steel);
   }
   for (const runner of crowd.runners) {
@@ -429,6 +442,7 @@ function drawCrowd() {
   }
   for (const shot of crowd.shots) {
     drawWaveLine({x: shot.x - shot.dx * 0.065, y: shot.y - shot.dy * 0.065}, shot, field.hazard, true);
+    box(shot.x - 1, shot.y - 1, 4, 4, field.hazard);
     box(shot.x, shot.y, 2, 2, field.pale);
   }
   if (crowd.focusing) {
@@ -445,7 +459,7 @@ function drawCrowd() {
 
   label('CROSSLINE', 16, 5, field.pale);
   label(crowd.focusing ? 'SLOW TIME' : 'CROSSED ' + crowd.escaped, 304, 5, field.active, 1, 'right');
-  label(activePad ? 'LS HOLD TO AIM   RELEASE TO SWITCH   RS DODGE'
+  label(activePad ? 'LS MOVE   RS AIM   RELEASE RS TO SWITCH'
     : 'ARROWS AIM   RELEASE TO SWITCH   A/D DODGE', 160, 170, field.pale, 1, 'center');
   if (crowd.outcome) {
     box(45, 64, 230, 61, field.ink);
