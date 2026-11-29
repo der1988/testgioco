@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Drop the Beat — Moonybaboon</title>
+<title>Shorebird — Moonybaboon</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #151325; }
@@ -11,50 +11,33 @@
 </style>
 </head>
 <body>
-<canvas width="320" height="180" aria-label="Drop the Beat. Select a track with the arrow keys. Press Enter to start. Left stick or arrow keys fly. Right stick or I J K L orbit the camera. Release the stick to lock the view. Escape returns to the track menu."></canvas>
+<canvas width="320" height="180" aria-label="Shorebird. Select a sky with the arrow keys. Press Enter to start. Left stick or arrow keys fly. Glide on the water and pull up to take off. Right stick or I J K L orbit the camera. Release the stick to lock the view. Escape returns to the coast menu."></canvas>
 <script>
 'use strict';
 
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
 const tracks = [
-  {id:'neon', name:'NEON HEIST', style:'ELECTRO FUNK', bpm:124,
-    palette:['#151325','#26203b','#483052','#774263','#e36a52','#ffad66','#ffdf9b','#8edac4'],
-    sync:[0,4,8,12], kick:[0,6,8,11,14], snare:[4,12,15],
-    roots:[45,41,43,40,45,38,41,40], harmony:['m','M','D','D','m','m','M','D'],
-    bass:[0,0,12,null,3,0,7,null,0,7,12,0,null,7,3,-2], voice:'sawtooth', lift:[2,7,10,14], swing:0.16, drum:138, hats:[2,6,7,10,14,15]},
-  {id:'tidal', name:'TIDAL WIRE', style:'SWUNG BREAKS', bpm:116,
-    palette:['#101b2c','#163047','#23566a','#387789','#3788a0','#f2b582','#f9f0cd','#79f0dd'],
-    sync:[0,5,8,13], kick:[0,7,10,13], snare:[4,12],
-    roots:[38,43,48,45,38,41,43,45], harmony:['m','m','D','m','m','M','m','D'],
-    bass:[0,null,7,12,null,0,3,7,0,null,10,7,null,12,7,3], voice:'triangle', lift:[3,6,11,15], swing:0.24, drum:105, hats:[2,5,8,10,13,15]},
-  {id:'chrome', name:'CHROME FEVER', style:'INDUSTRIAL ELECTRO', bpm:132,
-    palette:['#20121b','#391c27','#63323d','#894a43','#d75846','#fca654','#fff0c3','#bde16e'],
-    sync:[0,3,8,12], kick:[0,4,7,8,12,15], snare:[4,11,12],
-    roots:[40,40,36,38,40,43,36,35], harmony:['m','m','M','D','m','M','M','D'],
-    bass:[0,0,null,0,12,7,0,null,0,0,10,null,7,0,12,7], voice:'square', lift:[1,5,9,13], swing:0.04, drum:156, hats:[1,2,6,9,10,14]},
-  {id:'glass', name:'GLASS ECHO', style:'DREAM SYNTH', bpm:128,
-    palette:['#171326','#2e1e45','#513273','#794b9d','#b05bb2','#f692d4','#fbe5f5','#82e8ee'],
-    sync:[0,4,9,12], kick:[0,5,9,12], snare:[4,10,12],
-    roots:[42,38,45,40,42,45,47,37], harmony:['m','M','M','D','m','M','m','D'],
-    bass:[0,12,null,7,0,null,14,12,0,7,null,10,0,null,7,3], voice:'sine', lift:[2,5,8,13], swing:0.20, drum:116, hats:[2,3,6,10,11,14]},
-  {id:'eclipse', name:'ECLIPSE CODE', style:'DARK BREAKBEAT', bpm:144,
-    palette:['#111727','#212544','#363964','#56568e','#696ad3','#ef9057','#fff0a7','#a1ff8b'],
-    sync:[0,4,7,12], kick:[0,3,6,8,10,14], snare:[4,12,14],
-    roots:[36,39,41,31,36,44,34,31], harmony:['m','M','m','D','m','M','m','D'],
-    bass:[0,0,7,null,0,12,0,10,0,null,7,0,12,0,7,null], voice:'sawtooth', lift:[3,7,11,14], swing:0.08, drum:166, hats:[2,5,6,9,10,13,14,15]}
+  {id:'neon', name:'NEON HEIST',
+    palette:['#151325','#26203b','#483052','#774263','#e36a52','#ffad66','#ffdf9b','#8edac4']},
+  {id:'tidal', name:'TIDAL WIRE',
+    palette:['#101b2c','#163047','#23566a','#387789','#3788a0','#f2b582','#f9f0cd','#79f0dd']},
+  {id:'chrome', name:'CHROME FEVER',
+    palette:['#20121b','#391c27','#63323d','#894a43','#d75846','#fca654','#fff0c3','#bde16e']},
+  {id:'glass', name:'GLASS ECHO',
+    palette:['#171326','#2e1e45','#513273','#794b9d','#b05bb2','#f692d4','#fbe5f5','#82e8ee']},
+  {id:'eclipse', name:'ECLIPSE CODE',
+    palette:['#111727','#212544','#363964','#56568e','#696ad3','#ef9057','#fff0a7','#a1ff8b']}
 ];
 const flightKeys = new Set();
 const W = 320, H = 180;
 let trackIndex = 0;
-let trackConfig = tracks[0], C = trackConfig.palette, beatLength = 60 / trackConfig.bpm;
+let trackConfig = tracks[0], C = trackConfig.palette;
 let waterColors;
 const recovered = new Set();
-const dropBeat = 7;
 const stageCount = 10;
 const stageLength = 24;
-const firstStageBeat = 4;
-const finishBeat = firstStageBeat + stageCount * stageLength;
+const finishBeat = stageCount * stageLength;
 const font = {
   A:'2|5|7|5|5', B:'6|5|6|5|6', C:'3|4|4|4|3', D:'6|5|5|5|6',
   E:'7|4|6|4|7', F:'7|4|6|4|4', G:'3|4|5|5|3', H:'5|5|7|5|5',
@@ -94,13 +77,11 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const mod = (value, period) => ((value % period) + period) % period;
 const hash = n => ((Math.imul(n ^ 0x9e3779b9, 1597334677) >>> 0) % 997) / 997;
 
-let audio, master, music, bed, noise, startTime, nextStep;
-let state = 'title', player, particles, score, best = 0;
-let lastFrame = 0, frameBeat = 0;
-let shake = 0;
-let wakeLift = 0;
+let state = 'title', player, particles;
+let lastFrame = 0, flightTime = 0;
+let wakeLift = 0, skimming = false, takeoffCooldown = 0, sprayTimer = 0;
 try {
-  for (const id of JSON.parse(localStorage.getItem('moonybaboon.recovered') || '[]')) recovered.add(id);
+  for (const id of JSON.parse(localStorage.getItem('moonybaboon.shorebird.coasts') || '[]')) recovered.add(id);
 } catch {}
 
 function selectTrack(index) {
@@ -114,9 +95,6 @@ function selectTrack(index) {
       (channel(C[7], i) - channel(C[1], i)) * amount));
     return 'rgb(' + rgb.join(',') + ')';
   });
-  beatLength = 60 / trackConfig.bpm;
-  best = 0;
-  try { best = Number(localStorage.getItem('moonybaboon.water.best.' + trackConfig.id)) || 0; } catch {}
   document.body.style.backgroundColor = C[0];
 }
 selectTrack(0);
@@ -174,8 +152,8 @@ function pollController() {
   if (state === 'title' && direction && direction !== menuDirection) selectTrack(trackIndex + direction);
   menuDirection = direction;
   previousButtons = buttons;
-  if (back && state !== 'title' && state !== 'starting') openMenu();
-  else if (confirm && ['title', 'over', 'complete'].includes(state)) start();
+  if (back && state !== 'title') openMenu();
+  else if (confirm && (state === 'title' || state === 'complete')) start();
 }
 
 function nearestView() {
@@ -213,253 +191,16 @@ function updateCamera(dt) {
   camera.perspective *= 1 - ease;
 }
 
-function tone(time, freq, end, duration, gain, wave, output, cutoff = 0, attack = 0.006) {
-  const osc = audio.createOscillator();
-  const env = audio.createGain();
-  osc.type = wave;
-  osc.frequency.setValueAtTime(freq, time);
-  osc.frequency.exponentialRampToValueAtTime(end, time + duration);
-  osc.connect(env);
-  if (cutoff) {
-    const filter = audio.createBiquadFilter();
-    filter.frequency.value = cutoff;
-    env.connect(filter).connect(output);
-  } else {
-    env.connect(output);
-  }
-  env.gain.setValueAtTime(0.0001, time);
-  env.gain.exponentialRampToValueAtTime(gain, time + attack);
-  env.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-  osc.start(time);
-  osc.stop(time + duration);
-}
-
-function noiseHit(time, duration, gain, frequency, output, filterType = 'lowpass') {
-  const source = audio.createBufferSource();
-  const filter = audio.createBiquadFilter();
-  const env = audio.createGain();
-  source.buffer = noise;
-  filter.type = filterType;
-  filter.frequency.value = frequency;
-  source.connect(filter).connect(env).connect(output);
-  env.gain.setValueAtTime(gain, time);
-  env.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-  source.start(time);
-  source.stop(time + duration);
-}
-
-const hz = note => 440 * 2 ** ((note - 69) / 12);
-const chordShapes = {m:[0,3,7,10], M:[0,4,7,11], D:[0,4,7,10]};
-function chordAt(barBeat) {
-  const bar = Math.floor(barBeat / 4) % trackConfig.roots.length;
-  return chordShapes[trackConfig.harmony[bar]].map(interval => trackConfig.roots[bar] + 12 + interval);
-}
-
-function audibleTime(now = performance.now()) {
-  const stamp = audio.getOutputTimestamp?.();
-  if (!stamp?.performanceTime) return audio.currentTime;
-  const elapsed = clamp((now - stamp.performanceTime) / 1000, 0, 0.12);
-  return Math.min(audio.currentTime, stamp.contextTime + elapsed);
-}
-
-function connectMusic() {
-  music?.disconnect();
-  music = audio.createGain();
-  bed = audio.createGain();
-  bed.connect(music).connect(master);
-}
-
-// Sixteenth-note accents within each four-beat bar.
-function accentPattern(barBeat) {
-  if (barBeat < firstStageBeat) return [];
-  const stage = stageAt(barBeat);
-  const pattern = trackConfig.sync;
-  if (stage === 1) return [0, 8];
-  if (stage <= 3) return [0, pattern[2]];
-  if (stage <= 6 || (stage <= 8 && (barBeat / 4) % 2 === 0)) {
-    return [0, pattern[1], pattern[3]];
-  }
-  return pattern;
-}
-
-function playGroove(time, step, bar, parts) {
-  const tail = bar % 4 === 3;
-  const transition = mod((bar + 1) * 4 - firstStageBeat, stageLength) === 0;
-  if (step === 0 || step === 8 || (trackConfig.id === 'eclipse' && step === 12)) {
-    bed.gain.setValueAtTime(step === 0 ? 0.49 : 0.63, time);
-    bed.gain.exponentialRampToValueAtTime(1, time + beatLength * 0.44);
-    tone(time, trackConfig.drum, 38, 0.16, step === 0 ? 0.48 : 0.33, 'sine', music);
-    noiseHit(time, 0.022, 0.085, 1700, music, 'highpass');
-  }
-  if (step === 4 || step === 12) {
-    tone(time, trackConfig.drum + 32, 96, 0.094, 0.135, 'triangle', music, 550);
-    noiseHit(time, 0.09, step === 12 ? 0.18 : 0.13, 1250, music, 'bandpass');
-  }
-  if (trackConfig.hats.includes(step)) {
-    const swung = time + (step % 2 ? trackConfig.swing * beatLength / 4 : 0);
-    noiseHit(swung, step === 14 ? 0.063 : 0.024, step % 2 ? 0.040 : 0.078, 6100, music, 'highpass');
-  }
-  if ((tail || transition) && [11, 13, 15].includes(step)) {
-    tone(time, 163 - step * 4, 58, 0.092, transition ? 0.15 : 0.095, 'sine', music);
-    if (parts >= 2 && step === 15) noiseHit(time, 0.09, 0.075, 2800, music, 'bandpass');
-  }
-}
-
-const arrangement = [
-  {name: 'BREAK KICK', play(t, step) {
-    if (step !== 0 && step !== 8 && trackConfig.kick.includes(step)) {
-      tone(t, trackConfig.drum, 35, 0.14, 0.40, 'sine', music);
-    }
-  }},
-  {name: 'SNARE', play(t, step) {
-    if (trackConfig.snare.includes(step)) {
-      noiseHit(t, step === 15 ? 0.044 : 0.091, 0.15, 1000, music, 'bandpass');
-      tone(t, 109, 59, 0.079, 0.18, 'triangle', music, 180);
-    }
-  }},
-  {name: 'SHAKER', play(t, step) {
-    if ([2, 5, 7, 10, 13, 14].includes(step)) {
-      tone(t, 1840, 1270, 0.032, step % 4 === 2 ? 0.031 : 0.015, 'square', music, 2300);
-    }
-  }},
-  {name: 'CLAPS', play(t, step) {
-    if (step === 4 || step === 12) {
-      for (const delay of [0, 0.013, 0.025]) noiseHit(t + delay, 0.057, 0.074, 1500, music);
-    }
-  }},
-  {name: 'SUB PULSE', play(t, step, chord) {
-    if ([3, 7, 10, 13].includes(step)) {
-      const sub = hz(chord[step === 13 ? 2 : 0] - 24);
-      tone(t, sub, sub, 0.11, 0.105, 'sine', music);
-    }
-  }},
-  {name: 'SYNTH STABS', play(t, step, chord) {
-    if ([0, 3, 9, 14].includes(step)) {
-      for (const pitch of chord.slice(0, 3)) {
-        const f = hz(pitch);
-        tone(t, f, f * 0.998, 0.12, 0.030, 'sawtooth', music, 960);
-      }
-    }
-  }},
-  {name: 'STRINGS', play(t, step, chord) {
-    if (step !== 0 && step !== 8) return;
-    for (const pitch of chord.slice(1)) {
-      const f = hz(pitch);
-      tone(t, f, f * 1.003, 0.93, 0.033, 'triangle', music, 850, 0.12);
-    }
-  }},
-  {name: 'TOMS', play(t, step, chord, bar) {
-    if (step === 7 || (bar % 2 === 1 && [10, 13, 15].includes(step))) {
-      tone(t, 193 - step * 5, 67 - step, 0.17, 0.17, 'sine', music);
-    }
-  }},
-  {name: 'BRASS', play(t, step, chord, bar) {
-    if (step !== 0 && step !== (bar % 2 ? 10 : 6)) return;
-    for (const pitch of [chord[0], chord[2]]) {
-      const f = hz(pitch);
-      tone(t, f * 0.992, f, 0.37, 0.065, 'square', music, 940, 0.035);
-    }
-  }},
-  {name: 'IMPACTS', play(t, step, chord, bar) {
-    if (step === 0 && bar % 2 === 0) {
-      tone(t, 82, 30, 0.62, 0.30, 'sine', music);
-      noiseHit(t, 0.19, 0.22, 2400, music);
-    }
-    if (step === 12 && bar % 2 === 1) {
-      const f = hz(chord[3]);
-      tone(t, f, f * 1.026, 0.43, 0.094, 'sawtooth', music, 1200, 0.16);
-    }
-  }}
-];
-
-function unlockedParts(beat) {
-  return clamp(Math.floor((beat - firstStageBeat) / stageLength), 0, stageCount);
-}
-
-function scheduleMusic() {
-  const stepLength = beatLength / 4;
-  while (nextStep < (dropBeat + finishBeat) * 4 &&
-      startTime + nextStep * stepLength < audio.currentTime + 0.12) {
-    const step = nextStep++;
-    const time = startTime + step * stepLength;
-    if (time < audio.currentTime - 0.025) continue;
-    const playing = step >= dropBeat * 4;
-    const barStep = mod(step - (playing ? dropBeat * 4 : 0), 16);
-    const flightStep = step - dropBeat * 4;
-    const barBeat = (flightStep - barStep) / 4;
-    const bar = Math.floor(barBeat / 4);
-    const parts = playing ? state === 'complete' ? arrangement.length : unlockedParts(flightStep / 4) : 0;
-    const chord = chordAt(playing ? flightStep / 4 : 0);
-    if (playing) playGroove(time, barStep, bar, parts);
-
-    const interval = trackConfig.bass[barStep];
-    if (interval !== null) {
-      const swing = playing && barStep % 2 ? trackConfig.swing * stepLength : 0;
-      const note = hz(chord[0] - 24 + interval);
-      const downbeat = barStep % 4 === 0;
-      const phraseEnd = playing && bar % 4 === 3;
-      tone(time + swing, note, note * (phraseEnd && barStep === 14 ? 1.055 : 0.998),
-        downbeat ? 0.19 : 0.079, downbeat ? 0.25 : 0.16, trackConfig.voice, bed, playing ? 520 : 180);
-      tone(time + swing, note / 2, note / 2, 0.11, 0.125, 'sine', bed);
-    }
-    // The same eighth-note rotor pulse becomes part of the drum break.
-    if (step % 2 === 0) {
-      const lift = Math.min(1, step / (dropBeat * 4));
-      noiseHit(time, 0.073, playing ? 0.10 : 0.14, 95 + lift * 70, music);
-      tone(time, 49 + lift * 9, 38, 0.083, playing ? 0.08 : 0.15, 'triangle', music, 180);
-    }
-    if (!playing) continue;
-    if (flightStep === 0 || accentPattern(barBeat).includes(barStep)) {
-      tone(time, 112, 64, 0.07, 0.19, 'sine', music);
-    }
-    for (let i = 0; i < parts; i++) {
-      arrangement[i].play(time, barStep, chord, barBeat / 4);
-    }
-    const section = Math.floor(bar / 2);
-    const accent = trackConfig.lift.indexOf(barStep);
-    if (parts >= 4 && accent >= 0) {
-      const pitch = hz(chord[(accent + section) % 4] + (parts >= 8 && accent === 2 ? 12 : 0));
-      tone(time, pitch, pitch * 0.999, 0.10 + 0.04 * (section % 3), 0.053, trackConfig.voice, bed, 1600);
-      if (parts >= 7) tone(time + stepLength * 1.5, pitch, pitch, 0.09, 0.020, 'triangle', music, 1000);
-    }
-
-  }
-}
-
-async function start() {
-  state = 'starting';
-  try {
-    if (!audio) {
-      audio = new AudioContext();
-      master = audio.createGain();
-      master.gain.value = 0.64;
-      const compressor = audio.createDynamicsCompressor();
-      compressor.threshold.value = -16;
-      compressor.ratio.value = 3;
-      master.connect(compressor).connect(audio.destination);
-      noise = audio.createBuffer(1, Math.ceil(audio.sampleRate * 0.2), audio.sampleRate);
-      const samples = noise.getChannelData(0);
-      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-    }
-    await audio.resume();
-  } catch {
-    state = 'title';
-    return;
-  }
-  connectMusic();
+function start() {
   player = {x: 112, y: 78, z: 0, vx: 0, vy: 0, vz: 0, heading: 0};
   camera = makeCamera();
   particles = [];
-  score = shake = wakeLift = 0;
-  frameBeat = 0;
-  nextStep = 0;
-  startTime = audio.currentTime + 0.055;
-  state = 'intro';
-  scheduleMusic();
+  wakeLift = flightTime = takeoffCooldown = sprayTimer = 0;
+  skimming = false;
+  state = 'flight';
 }
 
 function openMenu() {
-  music?.disconnect();
   flightKeys.clear();
   cameraKeys.clear();
   state = 'title';
@@ -469,19 +210,19 @@ function openMenu() {
 window.addEventListener('keydown', event => {
   const {code} = event;
   if (code.startsWith('Arrow') || code === 'Enter') event.preventDefault();
-  if ((state === 'intro' || state === 'flight') && code.startsWith('Arrow')) flightKeys.add(code);
+  if (state === 'flight' && code.startsWith('Arrow')) flightKeys.add(code);
+  if (state === 'flight' && code === 'KeyQ') flightKeys.add(code);
   if (state === 'flight' && ['KeyI', 'KeyJ', 'KeyK', 'KeyL'].includes(code)) cameraKeys.add(code);
   if (event.repeat) return;
-  if (code === 'Escape' && state !== 'starting' && state !== 'title') {
+  if (code === 'Escape' && state !== 'title') {
     openMenu();
     return;
   }
-  if (state === 'starting' && code === 'Enter') audio?.resume().catch(() => {});
   if (state === 'title') {
     if (code === 'ArrowLeft' || code === 'ArrowUp') selectTrack(trackIndex - 1);
     if (code === 'ArrowRight' || code === 'ArrowDown') selectTrack(trackIndex + 1);
     if (code === 'Enter') start();
-  } else if ((state === 'complete' || state === 'over') && code === 'Enter') {
+  } else if (state === 'complete' && code === 'Enter') {
     start();
   }
 });
@@ -509,10 +250,6 @@ canvas.addEventListener('pointermove', event => {
   if (index >= 0 && index !== trackIndex) selectTrack(index);
 });
 canvas.addEventListener('click', event => {
-  if (state === 'starting') {
-    audio?.resume().catch(() => {});
-    return;
-  }
   if (state !== 'title') return;
   const index = trackAtPointer(event);
   if (index >= 0) {
@@ -534,24 +271,14 @@ function burst(x, y, z, color, count, force) {
   }
 }
 
-function saveBest() {
-  if (score <= best) return;
-  best = score;
-  try { localStorage.setItem('moonybaboon.water.best.' + trackConfig.id, String(best)); } catch {}
-}
-
 function stageAt(beat) {
-  return clamp(Math.floor((beat - firstStageBeat) / stageLength) + 1, 1, stageCount);
+  return clamp(Math.floor(beat / stageLength) + 1, 1, stageCount);
 }
 
 function finishRun() {
-  saveBest();
   recovered.add(trackConfig.id);
-  try { localStorage.setItem('moonybaboon.recovered', JSON.stringify([...recovered])); } catch {}
-  connectMusic();
+  try { localStorage.setItem('moonybaboon.shorebird.coasts', JSON.stringify([...recovered])); } catch {}
   state = 'complete';
-  startTime = audio.currentTime + 0.35 - (dropBeat + firstStageBeat) * beatLength;
-  nextStep = (dropBeat + firstStageBeat) * 4;
 }
 
 const waterline = 125;
@@ -573,17 +300,17 @@ function updateWater(dt, beat) {
   const distance = stillWater(player.x, player.z, beat) - (player.y + 4);
   const desired = 14 * clamp(1 - distance / 28, 0, 1);
   wakeLift += (desired - wakeLift) * (1 - Math.exp(-16 * dt));
-  if (player.y + 4 < waterSurface(player.x, player.z, beat, true)) return;
-
-  state = 'over';
-  flightKeys.clear();
-  saveBest();
-  shake = 0.43;
-  const y = waterSurface(player.x, player.z, beat, true);
-  burst(player.x, y, player.z, 7, 36, 120);
-  music.gain.setTargetAtTime(0, audio.currentTime, 0.06);
-  noiseHit(audio.currentTime, 0.34, 0.36, 1900, master, 'bandpass');
-  tone(audio.currentTime, 147, 39, 0.23, 0.23, 'sine', master);
+  const surface = waterSurface(player.x, player.z, beat, true);
+  if (takeoffCooldown > 0 || (!skimming && player.y + 4 < surface)) return;
+  skimming = true;
+  player.y = surface - 4;
+  player.vy = 0;
+  sprayTimer -= dt;
+  if (sprayTimer <= 0) {
+    burst(player.x - Math.cos(player.heading) * 5, surface - 1,
+      player.z - Math.sin(player.heading) * 5, 7, 4, 31);
+    sprayTimer = 0.07;
+  }
 }
 
 function drift(dt, beat) {
@@ -592,12 +319,20 @@ function drift(dt, beat) {
   const dy = clamp(stickY + Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp')), -1, 1);
   const sinYaw = Math.sin(camera.yaw), cosYaw = Math.cos(camera.yaw);
   const sinPitch = Math.sin(camera.pitch), cosPitch = Math.cos(camera.pitch);
-  const lift = (activePad?.buttons[7]?.value || 0) - (activePad?.buttons[6]?.value || 0);
+  const lift = (activePad?.buttons[7]?.value || 0) - (activePad?.buttons[6]?.value || 0) -
+    Number(flightKeys.has('KeyQ'));
+  const rise = dy * cosPitch + lift;
+  takeoffCooldown = Math.max(0, takeoffCooldown - dt);
+  if (skimming && rise < -0.16) {
+    skimming = false;
+    takeoffCooldown = 0.28;
+    player.vy = -48;
+  }
   const drag = Math.exp(-10 * dt);
   player.vx = player.vx * drag + (21 + (dx * cosYaw + dy * sinYaw * sinPitch) * 114) * (1 - drag);
   player.vz = player.vz * drag + (-dx * sinYaw + dy * cosYaw * sinPitch) * 114 * (1 - drag);
   const fall = (7 + stageAt(beat) * 0.6) * cosPitch;
-  player.vy = player.vy * drag + ((dy * cosPitch + lift) * 111 + fall) * (1 - drag);
+  player.vy = player.vy * drag + (rise * 111 + fall) * (1 - drag);
   player.x += player.vx * dt;
   player.y = clamp(player.y + player.vy * dt, 28, 149);
   player.z += player.vz * dt;
@@ -656,38 +391,49 @@ function horizon(track, pulse, beat) {
   }
 }
 
-function helicopter(x, y, time) {
-  box(x - 32, y - 5, 17, 3, 0);
-  box(x - 32, y - 10, 3, 7, 0);
-  box(x - 34, y - 8, 7, 1, 6);
-  box(x - 19, y - 8, 29, 11, 0);
-  box(x - 15, y - 11, 20, 3, 0);
-  box(x + 10, y - 6, 4, 7, 0);
-  box(x + 14, y - 3, 2, 4, 0);
-  box(x + 2, y - 8, 6, 5, 7);
-  box(x + 8, y - 6, 3, 3, 7);
-  box(x - 13, y - 5, 7, 5, 2);
-  box(x - 17, y + 1, 28, 1, 4);
-  box(x - 11, y + 3, 2, 4, 0);
-  box(x + 4, y + 3, 2, 4, 0);
-  box(x - 15, y + 7, 24, 1, 0);
-  box(x - 4, y - 15, 2, 5, 0);
-  const rotor = [21, 13, 4, 15][Math.floor(time * 32) % 4];
-  box(x - 3 - rotor, y - 15, rotor * 2 + 1, 1, 6);
+const birdSprites = {
+  side: [
+    '          .oo.   ',
+    '         .owow.  ',
+    '    ..  ..owowgg ',
+    '  ..ww..owwwo.   ',
+    '..wwwooooooooo   ',
+    ' .owwwwwwwwo.    ',
+    '   ..ooo...      ',
+    '     .g          '
+  ],
+  top: [
+    '     g     ',
+    '     o     ',
+    'o.  owo  .o',
+    '.wooowooow.',
+    '  .owwwo.  ',
+    '    ooo    ',
+    '    o.o    '
+  ]
+};
+
+function drawBirdSprite(x, y, top, mirrored, flap = 0, turn = 0, reflected = false) {
+  const bitmap = top ? birdSprites.top : birdSprites.side;
+  const colors = {'.': 0, o: 3, w: 6, g: 5};
+  for (let row = 0; row < bitmap.length; row++) {
+    for (let col = 0; col < bitmap[row].length; col++) {
+      const color = colors[bitmap[row][col]];
+      if (color === undefined) continue;
+      const offset = col - (bitmap[row].length >> 1);
+      const wing = top ? Math.abs(offset) > 2 : offset < -2;
+      let dx = mirrored ? -offset : offset;
+      let dy = row - (bitmap.length >> 1) + (wing ? flap : 0);
+      if (reflected) dy = -dy;
+      for (let quarter = 0; quarter < turn; quarter++) [dx, dy] = [-dy, dx];
+      box(x + dx, y + dy, 1, 1, color);
+    }
+  }
 }
 
-function pilot(x, y, deployed, tilt = 0) {
-  box(x - 3, y - 2, 7, 6, 0);
-  if (deployed) {
-    box(x - 6, y + 1 - tilt, 8, 3, 7);
-    box(x - 4, y + 4 - tilt, 4, 1, 7);
-    box(x + 2, y + 1, 4, 2, 5);
-  } else {
-    box(x - 3, y + 4, 2, 2, 5);
-  }
-  box(x - 1, y - 4, 4, 3, 6);
-  box(x + 1, y - 3, 3, 1, 0);
-  box(x, y, 3, 2, 4);
+function pixelView() {
+  return camera.lock && Math.abs(angleDelta(camera.yaw, camera.lock.yaw)) < 0.04 &&
+    Math.abs(camera.pitch - camera.lock.pitch) < 0.04 && camera.perspective < 0.04;
 }
 
 function worldProjection() {
@@ -697,7 +443,8 @@ function worldProjection() {
     const dx = x - player.x, dy = y - player.y, dz = z - player.z;
     const groundDepth = dx * sinYaw + dz * cosYaw;
     const depth = groundDepth * cosPitch - dy * sinPitch;
-    const scale = 1.18 * 235 / (235 - clamp(depth, -350, 125) * camera.perspective);
+    const zoom = 1.18 - 0.44 * Math.pow(sinPitch, 4);
+    const scale = zoom * 235 / (235 - clamp(depth, -350, 125) * camera.perspective);
     return {
       x: 160 + (dx * cosYaw - dz * sinYaw) * scale,
       y: 83 + (dy * cosPitch + groundDepth * sinPitch) * scale,
@@ -706,8 +453,24 @@ function worldProjection() {
   };
 }
 
-function paintFace(points, color) {
+function paintFace(points, color, flat = false) {
   ctx.fillStyle = typeof color === 'string' ? color : C[color];
+  if (flat) {
+    const top = Math.max(0, Math.ceil(Math.min(...points.map(p => p.y))));
+    const bottom = Math.min(H, Math.ceil(Math.max(...points.map(p => p.y))));
+    for (let y = top; y < bottom; y++) {
+      let left = Infinity, right = -Infinity;
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i], b = points[(i + 1) % points.length];
+        if ((a.y <= y) === (b.y <= y)) continue;
+        const x = a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y);
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+      }
+      if (right > left) ctx.fillRect(Math.ceil(left), y, Math.ceil(right) - Math.ceil(left), 1);
+    }
+    return;
+  }
   ctx.beginPath();
   ctx.moveTo(points[0].x, points[0].y);
   for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
@@ -715,7 +478,7 @@ function paintFace(points, color) {
   ctx.fill();
 }
 
-function waterMesh(project, beat, pulse) {
+function waterMesh(project, beat, pulse, flat) {
   const cell = 16;
   const radius = 18;
   const size = radius * 2 + 1;
@@ -747,15 +510,12 @@ function waterMesh(project, beat, pulse) {
   }
   faces.sort((a, b) => a.depth - b.depth);
   for (const {quad, shade, light, variation} of faces) {
-    paintFace(quad, shade);
+    paintFace(quad, shade, flat);
     if (light) {
       const left = quad[0], right = quad[1];
       const width = 0.57 + variation * 0.6;
-      ctx.strokeStyle = C[pulse && variation > 0.92 ? 7 : 3];
-      ctx.beginPath();
-      ctx.moveTo(left.x, left.y);
-      ctx.lineTo(left.x + (right.x - left.x) * width, left.y + (right.y - left.y) * width);
-      ctx.stroke();
+      drawWaveLine(left, {x: left.x + (right.x - left.x) * width, y: left.y + (right.y - left.y) * width},
+        pulse && variation > 0.92 ? 7 : 3, flat);
     }
   }
 }
@@ -774,24 +534,33 @@ function cuboid(mesh, x, y, z, w, h, d, colors) {
   cuboidFaces.forEach((indices, i) => mesh.push({vertices: indices.map(index => vertices[index]), color: colors[i]}));
 }
 
-const pilotMesh = [];
-cuboid(pilotMesh, -5, -2, -3, 10, 6, 6, [0, 0, 4, 0, 0, 7]);
-cuboid(pilotMesh, 1, -5, -2.5, 5, 4, 5, [5, 5, 6, 4, 5, 7]);
-cuboid(pilotMesh, 5, -4, -2.15, 1.4, 2, 4.3, [7, 7, 7, 0, 0, 7]);
-pilotMesh.push(
-  {vertices:[[-6, 3, 0], [-5, 3, 10], [1, 0, 3], [4, 0, 0]], color:7},
-  {vertices:[[-6, 3, 0], [-5, 3, -10], [1, 0, -3], [4, 0, 0]], color:7}
+const birdMesh = [];
+cuboid(birdMesh, -6, -1, -2.5, 10, 4, 5, [6, 6, 6, 3, 5, 6]);
+cuboid(birdMesh, 1, -4, -1.7, 5, 5, 3.4, [6, 6, 7, 3, 0, 6]);
+cuboid(birdMesh, 5, -2.7, -1, 3, 1.4, 2, [5, 5, 5, 5, 5, 5]);
+birdMesh.push(
+  {vertices:[[-9, 1, -2], [-4, 2, 0], [-9, 1, 2]], color:3},
+  {vertices:[[-5, 2, 0], [-6, 2, 11], [0, -1, 7], [3, -1, 1]], color:6},
+  {vertices:[[-5, 2, 0], [-6, 2, -11], [0, -1, -7], [3, -1, -1]], color:6}
 );
 
-const helicopterMesh = [];
-cuboid(helicopterMesh, -18, -8, -6, 28, 13, 12, [0, 0, 3, 0, 0, 5]);
-cuboid(helicopterMesh, 4, -6, -5, 10, 9, 10, [7, 7, 7, 2, 0, 6]);
-cuboid(helicopterMesh, -34, -7, -2, 18, 4, 4, [0, 0, 4, 0, 0, 3]);
-cuboid(helicopterMesh, -34, -13, -2, 4, 8, 4, [4, 4, 5, 0, 0, 5]);
-cuboid(helicopterMesh, -13, 7, -7, 23, 1, 1, [4, 4, 5, 0, 0, 5]);
-cuboid(helicopterMesh, -13, 7, 6, 23, 1, 1, [4, 4, 5, 0, 0, 5]);
+function drawWaveLine(a, b, color, flat) {
+  if (flat) {
+    const steps = Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)));
+    for (let i = 0; i <= steps; i++) {
+      const t = steps ? i / steps : 0;
+      box(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 1, 1, color);
+    }
+    return;
+  }
+  ctx.strokeStyle = C[color];
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+}
 
-function drawModel(mesh, project, x, y, z, heading = 0, reflected = false) {
+function drawModel(mesh, project, x, y, z, heading = 0, reflected = false, flat = false) {
   const cos = Math.cos(heading), sin = Math.sin(heading);
   const faces = mesh.map(face => {
     const points = face.vertices.map(([vx, vy, vz]) =>
@@ -799,7 +568,7 @@ function drawModel(mesh, project, x, y, z, heading = 0, reflected = false) {
     const depth = points.reduce((sum, p) => sum + p.depth, 0) / points.length;
     return {points, depth, color: face.color};
   }).sort((a, b) => a.depth - b.depth);
-  for (const face of faces) paintFace(face.points, face.color);
+  for (const face of faces) paintFace(face.points, face.color, flat);
 }
 
 function drawOrbit(now, beat, pulse, live) {
@@ -809,7 +578,8 @@ function drawOrbit(now, beat, pulse, live) {
   sky(now * 30 + player.x, pulse, sunX);
   const oceanTop = 83 + (waterline - player.y) * 1.18 - 240 * falloff;
   box(0, oceanTop, W, H - oceanTop, 1);
-  waterMesh(project, beat, pulse);
+  const flat = Boolean(pixelView());
+  waterMesh(project, beat, pulse, flat);
 
   // Broken glints widen away from the sun on the low-angle views.
   if (falloff < 0.45) {
@@ -830,43 +600,40 @@ function drawOrbit(now, beat, pulse, live) {
     }
     ctx.globalAlpha = 1;
   }
-  if ((live || state === 'over') && wakeLift > 1) {
+  if (live && wakeLift > 1) {
     for (let ripple = 0; ripple < 2; ripple++) {
       const radius = 9 + ripple * 8 + mod(beat * 12, 8);
-      ctx.strokeStyle = C[ripple ? 3 : 7];
-      ctx.beginPath();
+      let previous;
       for (let i = 0; i <= 20; i++) {
         const angle = i * Math.PI / 10;
         const x = player.x + Math.cos(angle) * radius;
         const z = player.z + Math.sin(angle) * radius;
         const p = project(x, waterSurface(x, z, beat, true) - 1, z);
-        if (i === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
+        if (previous) drawWaveLine(previous, p, ripple ? 3 : 7, flat);
+        previous = p;
       }
-      ctx.stroke();
     }
-  }
-  if (live && beat < 2) {
-    const helixX = 112 + 125 * beat;
-    const helixY = 56 - 20 * beat;
-    drawModel(helicopterMesh, project, helixX, helixY, 0);
-    const turn = now * 41;
-    const root = project(helixX - 3, helixY - 11, 0);
-    const tip = project(helixX - 3 + Math.cos(turn) * 22, helixY - 11, Math.sin(turn) * 22);
-    ctx.strokeStyle = C[6];
-    ctx.beginPath();
-    ctx.moveTo(root.x * 2 - tip.x, root.y * 2 - tip.y);
-    ctx.lineTo(tip.x, tip.y);
-    ctx.stroke();
   }
   if (live) {
     const surface = waterSurface(player.x, player.z, beat, true);
     const ripple = Math.sin(beat * 3 + player.x * 0.1) * 2;
+    const top = flat && camera.lock.name === 'TOP DOWN';
+    const side = flat && camera.lock.pitch === 0;
+    const reversed = Math.cos(player.heading + camera.yaw) < 0;
+    const flap = skimming ? 0 : Math.round(Math.sin(now * 13));
+    const nose = project(player.x + Math.cos(player.heading) * 10, player.y, player.z + Math.sin(player.heading) * 10);
+    const turn = top ? mod(Math.round(Math.atan2(nose.x - 160, 83 - nose.y) / (Math.PI / 2)), 4) : 0;
     ctx.save();
-    ctx.globalAlpha = 0.32;
-    drawModel(pilotMesh, project, player.x + ripple, 2 * surface - player.y, player.z, player.heading, true);
+    ctx.globalAlpha = 0.3;
+    if (side || top) {
+      const p = project(player.x + ripple, 2 * surface - player.y, player.z);
+      drawBirdSprite(p.x, p.y, top, side && reversed, flap, turn, true);
+    } else {
+      drawModel(birdMesh, project, player.x + ripple, 2 * surface - player.y, player.z, player.heading, true, flat);
+    }
     ctx.restore();
-    drawModel(pilotMesh, project, player.x, player.y, player.z, player.heading);
+    if (side || top) drawBirdSprite(160, 83, top, side && reversed, flap, turn);
+    else drawModel(birdMesh, project, player.x, player.y, player.z, player.heading, false, flat);
   }
   for (const part of particles) {
     const p = project(part.x, part.y, part.z);
@@ -876,82 +643,56 @@ function drawOrbit(now, beat, pulse, live) {
 
 function draw(now, beat) {
   const live = state === 'flight';
-  const inGame = live || state === 'complete' || state === 'over';
-  const title = state === 'title' || state === 'starting';
-  const pulse = mod(title ? now / beatLength : frameBeat, 1) < 0.15;
-  const track = title ? now * 31 : frameBeat * 29;
+  const inGame = live || state === 'complete';
+  const title = state === 'title';
+  const pulse = mod(title ? now : beat, 3) < 0.32;
+  const track = title ? now * 31 : beat * 29;
   box(0, 0, W, H, 0);
   ctx.save();
-  if (shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 13 * shake), Math.round((Math.random() - 0.5) * 13 * shake));
-  if (!inGame) horizon(track, pulse, title ? now : beat);
   if (title) {
-    helicopter(80 + Math.sin(now * 0.83) * 32, 62 + Math.sin(now * 3) * 3, now);
-  } else if (state === 'intro') {
-    const x = -33 + (frameBeat / dropBeat) * 145;
-    const y = 56 + Math.sin(frameBeat * 1.8) * 2;
-    helicopter(x, y, now);
-    box(x - 1, y + 8, 1, 7, 6);
-    pilot(x, y + 18, false);
+    horizon(track, pulse, now);
+    drawBirdSprite(102 + Math.sin(now * 0.8) * 28, 65 + Math.sin(now * 2) * 3, false, false,
+      Math.round(Math.sin(now * 13)));
   } else if (inGame) {
     drawOrbit(now, beat, pulse, live);
   }
   ctx.restore();
 
   if (title) {
-    label('DROP THE BEAT', 162, 15, 0, 4, 'center');
-    label('DROP THE BEAT', 160, 13, 6, 4, 'center');
-    label('STOLEN TRACKS   ' + recovered.size + '/5 RECOVERED', 160, 39, 7, 1, 'center');
-    label(trackConfig.style + '   ' + trackConfig.bpm + ' BPM', 160, 78, 6, 1, 'center');
+    label('SHOREBIRD', 162, 15, 0, 4, 'center');
+    label('SHOREBIRD', 160, 13, 6, 4, 'center');
+    label('COASTS   ' + recovered.size + '/5 FLOWN', 160, 39, 7, 1, 'center');
+    label(trackConfig.name, 160, 78, 6, 1, 'center');
     box(41, 91, 238, 65, 0);
     tracks.forEach((option, i) => {
       const y = 91 + i * 13;
       if (i === trackIndex) box(41, y, 238, 12, 2);
       if (i === trackIndex) label('>', 48, y + 4, 7);
       label(String(i + 1) + '  ' + option.name, 59, y + 4, i === trackIndex ? 6 : 5);
-      if (recovered.has(option.id)) label('RECOVERED', 270, y + 4, 7, 1, 'right');
+      if (recovered.has(option.id)) label('FLOWN', 270, y + 4, 7, 1, 'right');
     });
     box(0, 159, W, 21, 0);
-    label(state === 'starting' ? 'ENTER / CLICK TO ENABLE AUDIO' :
-      activePad ? 'STICK SELECT   A STARTS' : 'ARROWS SELECT   ENTER STARTS', 160, 167, 6, 1, 'center');
+    label(activePad ? 'STICK SELECT   A STARTS' : 'ARROWS SELECT   ENTER STARTS', 160, 167, 6, 1, 'center');
     return;
   }
 
   box(0, 0, W, 15, 0);
-  label('TIME ' + (score / 10).toFixed(1) + 'S', 7, 5);
-  for (let i = 0; i < 4; i++) {
-    box(155 + i * 9, 6, 6, 3, i === Math.floor(mod(beat, 4)) ? (pulse ? 7 : 5) : 2);
-  }
-  if (live || state === 'intro') {
+  label('TIME ' + flightTime.toFixed(1) + 'S', 7, 5);
+  if (live) {
     label('STAGE ' + stageAt(beat) + '/' + stageCount, 229, 5, 7);
-    if (state === 'intro') {
-      label(activePad ? 'LS FLY   RS CAMERA   LT/RT ALTITUDE' : 'ARROWS FLY   IJKL CAMERA', 160, 142, 6, 1, 'center');
+    label(camera.lock?.name || 'FREE CAM', 311, 5, 7, 1, 'right');
+    label(skimming ? 'SKIMMING' : 'FLYING', 113, 5, skimming ? 7 : 5);
+    if (flightTime < 4) {
+      label(activePad ? 'LS FLY   RS CAMERA   LT LIFTS' : 'ARROWS FLY   IJKL CAMERA   Q LIFTS', 160, 165, 6, 1, 'center');
     }
-    if (live) label(camera.lock?.name || 'FREE CAM', 311, 5, 7, 1, 'right');
-    const parts = unlockedParts(beat);
-    for (let i = 0; i < stageCount; i++) box(151 + i * 5, 6, 3, 3, i < parts ? 7 : 2);
-    if (parts > 0 && beat - firstStageBeat - parts * stageLength < 3) {
-      label('+' + arrangement[parts - 1].name, 87, 5, 5);
-    }
-  }
-  if (state === 'over') {
-    box(42, 40, 236, 89, 0);
-    box(42, 40, 236, 1, 7);
-    label('GAME OVER', 160, 52, 6, 3, 'center');
-    label('SPLASH   STAGE ' + stageAt(beat) + '/' + stageCount, 160, 77, 7, 1, 'center');
-    label('TIME ' + (score / 10).toFixed(1) + 'S   BEST ' + (best / 10).toFixed(1) + 'S', 160, 93, 6, 1, 'center');
-    label(activePad ? 'A RETRY   B TRACKS' : 'ENTER RETRY   ESC TRACKS', 160, 113, 5, 1, 'center');
   }
   if (state === 'complete') {
-    const replayBeat = (audio.currentTime - startTime) / beatLength - dropBeat;
     box(29, 40, 262, 104, 0);
     box(29, 40, 262, 1, 7);
     box(29, 143, 262, 1, 7);
-    label('TRACK RECOVERED', 160, 54, 7, 3, 'center');
-    label(replayBeat < finishBeat ? 'PLAYBACK  ' + stageAt(replayBeat) + '/' + stageCount : 'PLAYBACK COMPLETE',
-      160, 81, 5, 1, 'center');
-    label('10 PARTS UNLOCKED', 160, 95, 6, 1, 'center');
-    label('TIME ' + (score / 10).toFixed(1) + 'S', 160, 109, 6, 1, 'center');
-    label(activePad ? 'A RETRY   B TRACKS' : 'ENTER RETRY   ESC TRACKS', 160, 129, 5, 1, 'center');
+    label('FLIGHT COMPLETE', 160, 54, 7, 3, 'center');
+    label('TIME ' + flightTime.toFixed(1) + 'S', 160, 109, 6, 1, 'center');
+    label(activePad ? 'A FLY AGAIN   B COASTS' : 'ENTER FLY AGAIN   ESC COASTS', 160, 129, 5, 1, 'center');
   }
 }
 
@@ -960,25 +701,14 @@ function frame(ms) {
   const dt = Math.min(now - lastFrame, 0.04);
   lastFrame = now;
   pollController();
-  if (state === 'intro' || state === 'flight') {
-    scheduleMusic();
-    frameBeat = Math.max(0, (audibleTime(ms) - startTime) / beatLength);
-  }
-  const beat = Math.max(0, frameBeat - dropBeat);
-  if (state === 'intro' && frameBeat >= dropBeat) {
-    state = 'flight';
-    player.y = 78;
-    shake = 0.16;
-    burst(player.x, player.y, player.z, 7, 12, 65);
-  }
+  if (state === 'flight') flightTime += dt;
+  const beat = flightTime * 2;
   if (state === 'flight') {
-    score = Math.floor(10 * Math.min(beat, finishBeat) * beatLength);
     updateCamera(dt);
     drift(dt, beat);
     updateWater(dt, beat);
-    if (state === 'flight' && beat >= finishBeat) finishRun();
+    if (beat >= finishBeat) finishRun();
   }
-  if (state === 'complete' && nextStep < (dropBeat + finishBeat) * 4) scheduleMusic();
   if (particles) {
     for (const part of particles) {
       part.x += part.vx * dt;
@@ -989,7 +719,6 @@ function frame(ms) {
     }
     particles = particles.filter(part => part.life > 0);
   }
-  if (shake > 0) shake = Math.max(0, shake - dt);
   draw(now, beat);
   requestAnimationFrame(frame);
 }
