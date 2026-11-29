@@ -66,7 +66,7 @@ const hash = n => ((Math.imul(n ^ 0x9e3779b9, 1597334677) >>> 0) % 997) / 997;
 let audio, master, music, noise, startTime, nextStep;
 let state = 'title', player, gates, particles, score, combo, hits, best = 0;
 let lastFrame = 0, previousBeat = 0, frameBeat = 0, lastTrack = 0, nextGateBar;
-let quote = '', quoteUntil = 0, shake = 0, deathTime = 0, verdict = '';
+let shake = 0, deathTime = 0;
 let safeCenter;
 try { best = Number(localStorage.getItem('moonybaboon.drop.best')) || 0; } catch {}
 
@@ -213,8 +213,6 @@ async function start() {
   safeCenter = 84;
   lastTrack = previousBeat = frameBeat = 0;
   nextGateBar = 4;
-  quote = '';
-  quoteUntil = 0;
   nextStep = 0;
   startTime = audio.currentTime + 0.055;
   state = 'intro';
@@ -229,32 +227,6 @@ window.addEventListener('keydown', event => {
 });
 window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
-
-const commentary = Object.fromEntries(Object.entries({
-  hit: `NICE WALL.|BRICKED.|THAT WAS SOLID.|CONCRETE WINS.|OW. RENT DUE.|BUILDING 1. YOU 0.|BUILT DIFFERENT.|FACADE CHECK.|BRICK KISS.|REAL ESTATE.|DENT APPROVED.|URBAN RENEWAL.|THAT WAS A ROOF.|MIND THE CRANE.`,
-  early: `TOO EARLY.|PREMATURE.|WAIT FOR IT.|EAGER MUCH?|FALSE START.|HOLD THAT THOUGHT.|NOT YET.|STILL COUNTING.|BEAT INCOMING.|NO ONE SAID GO.|WRONG CUE.|TEMPO TOURIST.|NICE PREVIEW.|QUEUE JUMPER.`,
-  late: `TOO LATE.|MISSED IT.|BEAT GONE.|LAST BUS LEFT.|ANY DAY NOW.|OFF THE CLOCK.|NICE OF YOU.|AFTER HOURS.|SONG MOVED ON.|SNOOZE BUTTON.|PAST TENSE.|OLD NEWS.|STILL LOADING?|DELAYED AGAIN.`,
-  close: `THIN MARGIN.|PAINT THIEF.|TIGHT SQUEEZE.|THAT WAS CLOSE.|BRICK WHISPERER.|MIND THE GAP.|SMELLS LIKE PAINT.|BARELY LEGAL.|ROOF GRAZER.|INCH PERFECT.|DUST CHECK.|NICE SCRAPE.|IMPOLITE DISTANCE.|SO CLOSE.`,
-  clean: `ON TEMPO.|CLEAN ENOUGH.|NICE HOLE.|DECENT. WEIRD.|BEAT FOUND.|LOOKS DELIBERATE.|MILD APPROVAL.|TEMPO ACCEPTED.|THAT WILL DO.|GOOD. APPARENTLY.|NOT TERRIBLE.|PASSABLE.|YOU HEARD IT.|NICE FOR ONCE.`,
-  streak: `RHYTHM CRIMES.|ALMOST A PRO.|SUSPICIOUS.|STOP SHOWING OFF.|OUR BAD.|WHO TAUGHT YOU?|UNFAIRLY GOOD.|GRAVITY QUIT.|MIXER JEALOUS.|ON A ROLL.|NO NOTES. UGH.|FINE. YOU WIN.|RUBBLE CANCELLED.|MORE OF THAT.`,
-  pickup: `NOTE EATEN.|NICE TONE.|LOUD SNACK.|SOLO TIME.|CHORD THIEF.|EDIBLE MUSIC.|GOOD CHEW.|SYNTH SNACK.|IN KEY. SHOCK.|TOO TASTY.|TASTES LIKE BASS.|MIXER APPROVES.|HARMONIC LUNCH.|SPICY NOTE.`,
-  drop: `BAD IDEA.|GOOD LUCK.|NO PARACHUTE.|GO ON THEN.|FALL WITH STYLE.|MIND GRAVITY.|FLY. MAYBE.|YOU ARE THE PILOT.|BYE HELICOPTER.|NICE EXIT.|GRAVITY CALLING.|WELCOME DOWN.|CITY INCOMING.|TRY NOT TO DENT.`
-}).map(([event, lines]) => [event, lines.split('|')]));
-const lastComment = {};
-
-function react(event, beat) {
-  const lines = commentary[event];
-  const previous = lastComment[event];
-  let index = Math.floor(Math.random() * (lines.length - Number(previous !== undefined)));
-  if (previous !== undefined && index >= previous) index++;
-  lastComment[event] = index;
-  say(lines[index], beat, 2.8);
-}
-
-function say(text, beat, duration = 3.5) {
-  quote = text;
-  quoteUntil = beat + duration;
-}
 
 function travel(beat) {
   const ramp = Math.min(beat, 72);
@@ -301,13 +273,9 @@ function crash(beat, gate) {
   const time = audio.currentTime;
   lowNoise(time, 0.18, 0.34, 180, master);
   tone(time, 118, 27, 0.22, 0.39, 'sawtooth', master, 190);
-  react('hit', beat);
   if (hits < 3) return;
   music.gain.cancelScheduledValues(time);
   music.gain.setValueAtTime(0, time);
-  verdict = score >= 1500 ? 'ALMOST A PRO.'
-    : score >= 500 ? 'NICE WRECK.'
-    : 'GRAVITY WINS.';
   if (score > best) {
     best = score;
     try { localStorage.setItem('moonybaboon.drop.best', String(best)); } catch {}
@@ -373,7 +341,6 @@ function updateFlight(dt, beat) {
       const onBeat = Math.abs(error) <= timingWindow(gate.beat);
       if (!onBeat) {
         combo = 0;
-        react(error < 0 ? 'early' : 'late', beat);
         continue;
       }
       const close = margin < 7;
@@ -386,9 +353,6 @@ function updateFlight(dt, beat) {
         const kind = pickups[gate.pickup];
         burst(p.x, p.y, kind.color, 12, 0.35, 65);
         playPickup(kind);
-        react('pickup', beat);
-      } else {
-        react(combo >= 2 ? 'streak' : close ? 'close' : 'clean', beat);
       }
     }
   }
@@ -540,9 +504,11 @@ const storyWords = story.flatMap(paragraph => [...paragraph.split(' '), '']);
 function drawStory(beat) {
   const word = storyWords[Math.floor(beat)] || '';
   if (!word) return;
-  const scale = Math.min(7, Math.floor((W - 20) / (word.length * 4)));
-  label(word, 162, 30, 0, scale, 'center');
-  label(word, 160, 28, 6, scale, 'center');
+  const scale = Math.min(8, Math.floor((W - 24) / (word.length * 4)));
+  for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) {
+    label(word, 160 + dx, 24 + dy, 0, scale, 'center');
+  }
+  label(word, 160, 24, 6, scale, 'center');
 }
 
 function draw(now, beat) {
@@ -555,15 +521,10 @@ function draw(now, beat) {
   ctx.save();
   if (shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 13 * shake), Math.round((Math.random() - 0.5) * 13 * shake));
   skyline(track, pulse);
-  if (state === 'intro' || live) drawStory(frameBeat);
-  if (inGame && state !== 'over' && beat < quoteUntil) {
-    const scale = Math.min(6, Math.floor(304 / (quote.length * 4)));
-    label(quote, 162, 75, 0, scale, 'center');
-    label(quote, 160, 72, hits && beat < player.invulnerable ? 5 : 6, scale, 'center');
-  }
   if (title) {
     helicopter(80 + Math.sin(now * 0.83) * 32, 117 + Math.sin(now * 3) * 3, now);
   } else if (state === 'intro') {
+    drawStory(frameBeat);
     const x = -33 + (frameBeat / dropBeat) * 145;
     const y = 56 + Math.sin(frameBeat * 1.8) * 2;
     helicopter(x, y, now);
@@ -571,6 +532,7 @@ function draw(now, beat) {
     pilot(x, y + 18, false);
   } else if (inGame) {
     for (const gate of gates) drawGate(gate, beat, pulse && live);
+    if (live) drawStory(frameBeat);
     if (live && beat < 2) {
       helicopter(112 + beat * 125, 56 - beat * 20, now);
     }
@@ -588,7 +550,7 @@ function draw(now, beat) {
     label('BEAT', 162, 63, 0, 7, 'center');
     label('BEAT', 160, 60, 5, 7, 'center');
     box(0, 159, W, 21, 0);
-    label('PRESS ANY KEY TO MAKE A BAD DECISION.', 160, 167, pulse ? 7 : 6, 1, 'center');
+    label('PRESS ANY KEY.', 160, 167, pulse ? 7 : 6, 1, 'center');
     return;
   }
 
@@ -611,19 +573,12 @@ function draw(now, beat) {
       box(beatLine + 3, 16, 6 * clamp(1 - distance, 0, 1), 1, color);
     }
   }
-  box(0, 159, W, 21, 0);
-  if (state === 'intro') {
-    label('ARROW KEYS TO FLY. CROSS ON THE FLASH.', 160, 163, 6, 1, 'center');
-    label('CATCH COLORED NOTES ON THE FLASH.', 160, 172, 5, 1, 'center');
-  }
   if (state === 'over') {
     box(29, 40, 262, 104, 0);
     box(29, 40, 262, 1, 4);
     box(29, 143, 262, 1, 4);
     label('GAME OVER', 160, 52, 5, 4, 'center');
-    label(verdict, 160, 79, 7, 2, 'center');
     label('SCORE ' + score + '    BEST ' + best, 160, 97, 6, 1, 'center');
-    label('MAKE ANOTHER BAD DECISION?', 160, 115, 6, 1, 'center');
     label('PRESS SPACE.', 160, 129, 5, 1, 'center');
   }
 }
@@ -640,7 +595,6 @@ function frame(ms) {
   if (state === 'intro' && frameBeat >= dropBeat) {
     state = 'flight';
     player.y = 74 + Math.sin(dropBeat * 1.8) * 2;
-    react('drop', beat);
     shake = 0.16;
     burst(player.x, player.y, 7, 12, 0.4, 65);
   }
