@@ -234,7 +234,10 @@ window.addEventListener('keydown', event => {
   if (arrow || code === 'Enter') event.preventDefault();
   if (state === 'flight' && (arrow || code === 'KeyQ' || code === 'KeyE')) flightKeys.add(code);
   if (state === 'flight' && ['KeyI', 'KeyJ', 'KeyK', 'KeyL'].includes(code)) cameraKeys.add(code);
-  if (state === 'crowd' && (arrow || code === 'KeyA' || code === 'KeyD')) flightKeys.add(code);
+  if (state === 'crowd' && (arrow || ['KeyI', 'KeyJ', 'KeyK', 'KeyL', 'Space'].includes(code))) {
+    event.preventDefault();
+    flightKeys.add(code);
+  }
   if (event.repeat) return;
   if (code === 'Escape') goBack();
   if (code === 'ArrowLeft' || code === 'ArrowUp') moveSelection(-1);
@@ -287,66 +290,103 @@ const field = {
   line: '#d8d99a', runner: '#dfb786', active: '#a0ffd3', hazard: '#ff9272', steel: '#a67463'
 };
 const finishLine = 39;
-const selectRadius = 13;
+const courseLength = 630;
+const covers = [
+  {x:45,y:486,w:75,h:21}, {x:193,y:461,w:67,h:22},
+  {x:113,y:382,w:94,h:22}, {x:26,y:311,w:62,h:24},
+  {x:220,y:282,w:66,h:32}, {x:101,y:217,w:79,h:23},
+  {x:46,y:145,w:64,h:19}, {x:208,y:119,w:62,h:20},
+  {x:132,y:81,w:56,h:16}
+];
+
+function blocked(x, y, radius = 0) {
+  return covers.some(cover => x + radius > cover.x && x - radius < cover.x + cover.w &&
+    y + radius > cover.y && y - radius < cover.y + cover.h);
+}
+
+function stepRunner(runner, dx, dy) {
+  const x = clamp(runner.x + dx, 22, 298);
+  const y = clamp(runner.y + dy, 29, courseLength - 6);
+  if (!blocked(x, runner.y, 4)) runner.x = x;
+  if (!blocked(runner.x, y, 4)) runner.y = y;
+}
 let crowd;
 
 function startCrowd() {
   const runners = Array.from({length: 20}, (_, i) => ({
     x: 57 + (i % 5) * 50 + (hash(i + 78) - 0.5) * 14,
-    y: 97 + Math.floor(i / 5) * 17 + hash(i + 19) * 9,
+    y: 527 + Math.floor(i / 5) * 17 + hash(i + 19) * 9,
     speed: 12 + 4.8 * hash(i + 89), phase: hash(i + 50) * 6.28, status: 'running'
   }));
   const turrets = [65, 160, 255].map((x, i) =>
     ({x, timer: 0.75 + i * 0.19, locked: null}));
   crowd = {runners, turrets, shots: [], time: 0, selected: runners[12],
-    focusing: false, x: 0, y: 0, focus: null, outcome: '', escaped: 0};
+    armX: 0, armY: -15, grabbed: null, latched: false, outcome: '', escaped: 0};
   flightKeys.clear();
   state = 'crowd';
 }
 
 function updateCrowd(dt) {
   if (crowd.outcome) return;
-  const [aimStickX, aimStickY] = readStick(activePad, 2);
-  const aimX = clamp(aimStickX + Number(flightKeys.has('ArrowRight')) - Number(flightKeys.has('ArrowLeft')), -1, 1);
-  const aimY = clamp(aimStickY + Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp')), -1, 1);
-  const held = Boolean(aimX || aimY);
-  if (held && !crowd.focusing) {
-    crowd.x = crowd.selected.x;
-    crowd.y = crowd.selected.y;
-  }
-  if (held) {
-    crowd.x = clamp(crowd.x + aimX * 137 * dt, 23, 297);
-    crowd.y = clamp(crowd.y + aimY * 137 * dt, finishLine, 164);
-  } else if (crowd.focusing && crowd.focus?.status === 'running') {
-    crowd.selected = crowd.focus;
-  }
-  crowd.focusing = held;
-  crowd.focus = null;
-
-  const elapsed = dt * (held ? 0.22 : 1);
-  crowd.time += elapsed;
   const [moveX, moveY] = readStick(activePad, 0);
-  const steer = clamp(moveX + Number(flightKeys.has('KeyD')) - Number(flightKeys.has('KeyA')), -1, 1);
-  let closest = selectRadius;
+  const [rightX, rightY] = readStick(activePad, 2);
+  const mx = clamp(moveX + Number(flightKeys.has('ArrowRight')) - Number(flightKeys.has('ArrowLeft')), -1, 1);
+  const my = clamp(moveY + Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp')), -1, 1);
+  const ax = rightX + Number(flightKeys.has('KeyL')) - Number(flightKeys.has('KeyJ'));
+  const ay = rightY + Number(flightKeys.has('KeyK')) - Number(flightKeys.has('KeyI'));
+  const armLength = Math.hypot(ax, ay);
+  if (armLength > 0) {
+    crowd.armX = ax * 19 / armLength;
+    crowd.armY = ay * 19 / armLength;
+  }
+  const player = crowd.selected;
+  const holding = activePad?.buttons[7]?.pressed || activePad?.buttons[7]?.value > 0.35 || flightKeys.has('Space');
+  if (!holding) {
+    crowd.grabbed = null;
+    crowd.latched = false;
+  }
+  const gx = player.x + crowd.armX, gy = player.y + crowd.armY;
+  if (holding && !crowd.latched && !blocked((gx + player.x) / 2, (gy + player.y) / 2)) {
+    let nearest = 8;
+    for (const runner of crowd.runners) {
+      if (runner === player || runner.status !== 'running') continue;
+      const distance = Math.hypot(runner.x - gx, runner.y - gy);
+      if (distance >= nearest || blocked(runner.x, runner.y, 4)) continue;
+      nearest = distance;
+      crowd.grabbed = runner;
+    }
+    crowd.latched = Boolean(crowd.grabbed);
+  }
+  const elapsed = dt;
+  crowd.time += elapsed;
+  const speed = crowd.grabbed ? 63 : 83;
+  stepRunner(player, mx * speed * dt, my * speed * dt);
   for (const runner of crowd.runners) {
     if (runner.status !== 'running') continue;
-    runner.x = clamp(runner.x + elapsed * (runner === crowd.selected ? steer * 65
-      : Math.sin(crowd.time * 1.7 + runner.phase) * 11), 22, 298);
-    runner.y -= runner.speed * elapsed * (runner === crowd.selected ? 1 - moveY * 0.48 : 1);
+    if (runner === crowd.grabbed) {
+      const x = player.x + crowd.armX, y = player.y + crowd.armY;
+      stepRunner(runner, clamp(x - runner.x, -125 * dt, 125 * dt), clamp(y - runner.y, -125 * dt, 125 * dt));
+      if (Math.hypot(runner.x - player.x, runner.y - player.y) > 32) crowd.grabbed = null;
+    } else if (runner !== player) {
+      const obstacle = covers.find(cover => runner.y >= cover.y - 3 && runner.y < cover.y + cover.h + 19 &&
+        runner.x > cover.x - 6 && runner.x < cover.x + cover.w + 6);
+      if (obstacle) {
+        const side = runner.x < obstacle.x + obstacle.w / 2 ? -1 : 1;
+        stepRunner(runner, side * runner.speed * dt, -runner.speed * 0.15 * dt);
+      } else {
+        const sway = Math.sin(crowd.time * 0.85 + runner.phase) * 4;
+        const threat = crowd.shots.find(shot => Math.abs(shot.x - runner.x) < 13 &&
+          shot.y < runner.y && runner.y - shot.y < 28);
+        stepRunner(runner, dt * (threat ? Math.sign(runner.x - threat.x) * 25 : sway), -runner.speed * dt);
+      }
+    }
     if (runner.y < finishLine) {
       runner.status = 'safe';
+      if (runner === crowd.grabbed) crowd.grabbed = null;
       crowd.escaped++;
-      if (runner === crowd.selected) {
+      if (runner === player) {
         crowd.outcome = 'LINE CROSSED';
         return;
-      }
-      continue;
-    }
-    if (held) {
-      const distance = Math.hypot(runner.x - crowd.x, runner.y - crowd.y);
-      if (distance < closest) {
-        closest = distance;
-        crowd.focus = runner;
       }
     }
   }
@@ -356,7 +396,8 @@ function updateCrowd(dt) {
     turret.timer -= elapsed;
     if (turret.timer < 0.30 && !turret.locked) {
       const index = Math.floor(hash(Math.floor(crowd.time * 17) + i * 91) * available.length);
-      const target = i === 1 ? crowd.selected : available[index];
+      const target = i === 1 && crowd.selected.y < 245 ? crowd.selected : available[index];
+      if (target?.y > 245) continue;
       if (target) turret.locked = {x: target.x, y: target.y - 8};
     }
     if (turret.timer <= 0 && turret.locked) {
@@ -371,16 +412,21 @@ function updateCrowd(dt) {
   for (const shot of crowd.shots) {
     shot.x += shot.dx * elapsed;
     shot.y += shot.dy * elapsed;
+    if (blocked(shot.x, shot.y, 1)) {
+      shot.spent = true;
+      continue;
+    }
     for (const runner of available) {
       if (runner.status !== 'running' || Math.hypot(runner.x - shot.x, runner.y - shot.y) > 4) continue;
       runner.status = 'hit';
+      if (runner === crowd.grabbed) crowd.grabbed = null;
       shot.spent = true;
       if (runner === crowd.selected) crowd.outcome = 'RUN OVER';
       break;
     }
     if (crowd.outcome) break;
   }
-  crowd.shots = crowd.shots.filter(shot => !shot.spent && shot.x > 17 && shot.x < 303 && shot.y < 168);
+  crowd.shots = crowd.shots.filter(shot => !shot.spent && shot.x > 17 && shot.x < 303 && shot.y < courseLength);
 }
 
 function drawRunner(x, y, phase, color) {
@@ -388,6 +434,8 @@ function drawRunner(x, y, phase, color) {
   box(x - 3, y + 5, 7, 2, '#1c302d');
   box(x - 2, y - 5, 5, 10, field.ink);
   box(x - 1, y - 5, 3, 3, field.pale);
+  box(x - 4, y - 1, 2, 3 + stride, color);
+  box(x + 3, y - 1, 2, 3 - stride, color);
   box(x - 2, y - 1, 5, 4, color);
   box(x - 1, y, 3, 1, field.pale);
   box(x - 2, y + 2, 2, 3 + stride, color);
@@ -396,18 +444,21 @@ function drawRunner(x, y, phase, color) {
 
 function drawCrowd() {
   box(0, 0, W, H, field.ink);
-  box(13, 14, 294, 153, field.lane);
-  box(15, 16, 290, 149, field.floor);
+  const scroll = clamp(crowd.selected.y - 102, 0, courseLength - H + 16);
+  ctx.save();
+  ctx.translate(0, -Math.round(scroll));
+  box(13, 14, 294, courseLength - 13, field.lane);
+  box(15, 16, 290, courseLength - 17, field.floor);
   for (let i = 0; i < 6; i++) {
     const x = 16 + i * 48;
-    if (i % 2 === 0) box(x, finishLine + 2, 48, 123, '#2c4842');
-    box(x, finishLine + 2, 1, 123, field.lane);
+    if (i % 2 === 0) box(x, finishLine + 2, 48, courseLength - finishLine, '#2c4842');
+    box(x, finishLine + 2, 1, courseLength - finishLine, field.lane);
   }
   for (let x of [16, 302]) {
-    for (let y = 44; y < 159; y += 10) box(x, y, 2, 5, field.line);
+    for (let y = 44; y < courseLength - 8; y += 10) box(x, y, 2, 5, field.line);
   }
   for (let x = 24; x < 300; x += 17) {
-    for (let y = 52; y < 160; y += 19) box(x + (y % 2) * 3, y, 5, 1, field.lane);
+    for (let y = 52; y < courseLength - 5; y += 19) box(x + (y % 2) * 3, y, 5, 1, field.lane);
   }
   box(16, 16, 288, finishLine - 17, '#55644c');
   for (let x = 16; x < 304; x += 8) {
@@ -445,22 +496,28 @@ function drawCrowd() {
     box(shot.x - 1, shot.y - 1, 4, 4, field.hazard);
     box(shot.x, shot.y, 2, 2, field.pale);
   }
-  if (crowd.focusing) {
-    ctx.save();
-    ctx.globalAlpha = 0.24;
-    disk(crowd.x, crowd.y, selectRadius, field.active);
-    ctx.restore();
-    ctx.beginPath();
-    ctx.arc(crowd.x, crowd.y, selectRadius, 0, Math.PI * 2);
-    ctx.strokeStyle = crowd.focus ? field.pale : field.active;
-    ctx.stroke();
-    if (crowd.focus) box(crowd.focus.x - 4, crowd.focus.y + 7, 9, 1, field.pale);
+  for (const cover of covers) {
+    box(cover.x + 3, cover.y + 3, cover.w, cover.h, '#1c302d');
+    box(cover.x, cover.y, cover.w, cover.h, '#6e7764');
+    box(cover.x, cover.y, cover.w, 2, '#a3a187');
+    box(cover.x + 3, cover.y + cover.h - 5, cover.w - 6, 2, field.ink);
   }
-
+  if (crowd.selected.status === 'running') {
+    const {x, y} = crowd.selected;
+    const hand = crowd.grabbed || {x: x + crowd.armX, y: y + crowd.armY};
+    const color = crowd.grabbed ? field.pale : field.active;
+    for (const side of [-1, 1]) {
+      drawWaveLine({x: x + side * 3, y}, {x:hand.x + side * 2, y:hand.y}, color, true);
+      box(hand.x + side * 2, hand.y, 2, 2, color);
+    }
+  }
+  ctx.restore();
+  box(0, 0, W, 15, field.ink);
+  box(0, 165, W, 15, field.ink);
   label('CROSSLINE', 16, 5, field.pale);
-  label(crowd.focusing ? 'SLOW TIME' : 'CROSSED ' + crowd.escaped, 304, 5, field.active, 1, 'right');
-  label(activePad ? 'LS MOVE   RS AIM   RELEASE RS TO SWITCH'
-    : 'ARROWS AIM   RELEASE TO SWITCH   A/D DODGE', 160, 170, field.pale, 1, 'center');
+  label('CROSSED ' + crowd.escaped, 304, 5, field.active, 1, 'right');
+  label(activePad ? 'LS MOVE   RS ARMS   R2 GRAB'
+    : 'ARROWS MOVE   IJKL ARMS   SPACE GRAB', 160, 170, field.pale, 1, 'center');
   if (crowd.outcome) {
     box(45, 64, 230, 61, field.ink);
     label(crowd.outcome, 160, 75, crowd.outcome === 'LINE CROSSED' ? field.active : field.hazard, 3, 'center');
@@ -491,7 +548,7 @@ function drawArcade(now) {
       }
     }
     label(i ? 'CROSSLINE' : 'SHOREBIRD', x + 67, 117, field.pale, 2, 'center');
-    label(i ? 'SWITCH AND SURVIVE' : 'FLY THE QUIET COAST', x + 67, 133, field.active, 1, 'center');
+    label(i ? 'FIND COVER AND RUN' : 'FLY THE QUIET COAST', x + 67, 133, field.active, 1, 'center');
   }
   label(activePad ? 'STICK SELECT   A PLAY' : 'ARROWS SELECT   ENTER PLAY', 160, 164, field.pale, 1, 'center');
 }
