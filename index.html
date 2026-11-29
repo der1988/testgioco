@@ -290,13 +290,14 @@ const field = {
   line: '#d8d99a', runner: '#dfb786', active: '#a0ffd3', hazard: '#ff9272', steel: '#a67463'
 };
 const finishLine = 39;
-const courseLength = 630;
+const courseLength = 785;
+const courseWidth = 370;
 const covers = [
-  {x:45,y:486,w:75,h:21}, {x:193,y:461,w:67,h:22},
-  {x:113,y:382,w:94,h:22}, {x:26,y:311,w:62,h:24},
-  {x:220,y:282,w:66,h:32}, {x:101,y:217,w:79,h:23},
-  {x:46,y:145,w:64,h:19}, {x:208,y:119,w:62,h:20},
-  {x:132,y:81,w:56,h:16}
+  {x:68,y:635,w:43,h:15}, {x:239,y:602,w:42,h:15},
+  {x:135,y:505,w:60,h:16}, {x:35,y:416,w:42,h:16},
+  {x:273,y:361,w:47,h:20}, {x:121,y:271,w:52,h:17},
+  {x:53,y:180,w:46,h:13}, {x:250,y:138,w:42,h:14},
+  {x:156,y:81,w:37,h:12}
 ];
 
 function blocked(x, y, radius = 0) {
@@ -305,7 +306,7 @@ function blocked(x, y, radius = 0) {
 }
 
 function stepRunner(runner, dx, dy) {
-  const x = clamp(runner.x + dx, 22, 298);
+  const x = clamp(runner.x + dx, 22, courseWidth - 22);
   const y = clamp(runner.y + dy, 29, courseLength - 6);
   if (!blocked(x, runner.y, 4)) runner.x = x;
   if (!blocked(runner.x, y, 4)) runner.y = y;
@@ -314,11 +315,11 @@ let crowd;
 
 function startCrowd() {
   const runners = Array.from({length: 20}, (_, i) => ({
-    x: 57 + (i % 5) * 50 + (hash(i + 78) - 0.5) * 14,
-    y: 527 + Math.floor(i / 5) * 17 + hash(i + 19) * 9,
-    speed: 12 + 4.8 * hash(i + 89), phase: hash(i + 50) * 6.28, status: 'running'
+    x: 59 + (i % 5) * 63 + (hash(i + 78) - 0.5) * 14,
+    y: courseLength - 103 + Math.floor(i / 5) * 17 + hash(i + 19) * 9,
+    speed: 25 + 9 * hash(i + 89), phase: hash(i + 50) * 6.28, status: 'running'
   }));
-  const turrets = [65, 160, 255].map((x, i) =>
+  const turrets = [76, 185, 294].map((x, i) =>
     ({x, timer: 0.75 + i * 0.19, locked: null}));
   crowd = {runners, turrets, shots: [], time: 0, selected: runners[12],
     armX: 0, armY: -15, grabbed: null, latched: false, outcome: '', escaped: 0};
@@ -359,7 +360,7 @@ function updateCrowd(dt) {
   }
   const elapsed = dt;
   crowd.time += elapsed;
-  const speed = crowd.grabbed ? 63 : 83;
+  const speed = crowd.grabbed ? 85 : 114;
   stepRunner(player, mx * speed * dt, my * speed * dt);
   for (const runner of crowd.runners) {
     if (runner.status !== 'running') continue;
@@ -426,7 +427,7 @@ function updateCrowd(dt) {
     }
     if (crowd.outcome) break;
   }
-  crowd.shots = crowd.shots.filter(shot => !shot.spent && shot.x > 17 && shot.x < 303 && shot.y < courseLength);
+  crowd.shots = crowd.shots.filter(shot => !shot.spent && shot.x > 17 && shot.x < courseWidth - 17 && shot.y < courseLength);
 }
 
 function drawRunner(x, y, phase, color) {
@@ -442,7 +443,7 @@ function drawRunner(x, y, phase, color) {
   box(x + 1, y + 2, 2, 3 - stride, color);
 }
 
-const courseScale = 0.46;
+const courseScale = 0.37;
 function coursePoint(x, y) {
   return {x: 16 + (courseLength - y) * courseScale, y: 16 + x * courseScale};
 }
@@ -502,15 +503,28 @@ function drawCrowd() {
     if (runner.status === 'hit') box(p.x - 1, p.y, 3, 1, field.ink);
     if (runner.status !== 'running') continue;
     const controlled = runner === crowd.selected;
-    const stride = Math.sin(crowd.time * 18 + runner.phase) > 0 ? 1 : -1;
+    const phase = crowd.time * (controlled ? 21 : 17) + runner.phase;
+    const moving = Math.hypot(runner.x - (runner.drawX ?? runner.x), runner.y - (runner.drawY ?? runner.y)) > 0.03;
+    runner.drawX = runner.x;
+    runner.drawY = runner.y;
+    const swing = moving ? Math.sin(phase) : 0;
     const color = controlled ? field.active : field.runner;
-    box(p.x - 2, p.y + 3, 5, 1, '#1c302d');
-    box(p.x - 1, p.y - 3, 2, 2, field.pale);
-    box(p.x - 2, p.y - 1, 4, 3, color);
-    box(p.x - 2, p.y + 2, 1, 2 + stride, color);
-    box(p.x + 1, p.y + 2, 1, 2 - stride, color);
-    if (controlled) box(p.x - 2, p.y - 6, 4, 1, field.active);
-    else box(p.x + (stride > 0 ? -3 : 2), p.y, 1, 2, color);
+    box(p.x - 3, p.y + 5, 8, 1, '#1c302d');
+    for (const side of [-1, 1]) {
+      const stride = swing * side;
+      const knee = {x:p.x + stride * 2, y:p.y + 3};
+      const foot = {x:p.x + stride * 3 - 1, y:p.y + 4 + (stride > 0 ? 0 : 1)};
+      drawWaveLine({x:p.x - 1, y:p.y + 1}, knee, field.ink, true);
+      drawWaveLine(knee, foot, side === 1 ? color : field.steel, true);
+      box(foot.x, foot.y, 2, 1, field.pale);
+    }
+    box(p.x - 2, p.y - 2, 5, 4, field.ink);
+    box(p.x - 1, p.y - 2, 3, 3, color);
+    box(p.x, p.y - 5, 3, 3, field.runner);
+    box(p.x, p.y - 5, 2, 1, field.steel);
+    if (controlled) box(p.x - 1, p.y - 7, 4, 1, field.active);
+    else drawWaveLine({x:p.x, y:p.y - 1}, {x:p.x - swing * 2, y:p.y + 2}, field.pale, true);
+
   }
   for (const shot of crowd.shots) {
     const p = coursePoint(shot.x, shot.y);
