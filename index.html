@@ -23,7 +23,7 @@ const beatLength = 60 / 128;
 const dropBeat = 7;
 const beatLine = 112;
 const stageCount = 10;
-const stageLength = 8;
+const stageLength = 24;
 const firstStageBeat = 4;
 const finishBeat = firstStageBeat + stageCount * stageLength;
 const keys = new Set();
@@ -74,7 +74,7 @@ let shake = 0, deathTime = 0;
 let safeCenter, recording, recordedCount;
 try { best = Number(localStorage.getItem('moonybaboon.drop.best')) || 0; } catch {}
 
-function tone(time, freq, end, duration, gain, wave, output, cutoff = 0) {
+function tone(time, freq, end, duration, gain, wave, output, cutoff = 0, attack = 0.006) {
   const osc = audio.createOscillator();
   const env = audio.createGain();
   osc.type = wave;
@@ -89,7 +89,7 @@ function tone(time, freq, end, duration, gain, wave, output, cutoff = 0) {
     env.connect(output);
   }
   env.gain.setValueAtTime(0.0001, time);
-  env.gain.exponentialRampToValueAtTime(gain, time + 0.006);
+  env.gain.exponentialRampToValueAtTime(gain, time + attack);
   env.gain.exponentialRampToValueAtTime(0.0001, time + duration);
   osc.start(time);
   osc.stop(time + duration);
@@ -144,6 +144,75 @@ function timingWindow(gateBeat) {
   return Math.max(0.09, 0.15 - gateBeat * 0.001);
 }
 
+const arrangement = [
+  {name: 'KICK', play(t, step) {
+    if ([0, 6, 8, 11, 14].includes(step)) tone(t, 126, 35, 0.17, 0.56, 'sine', music);
+  }},
+  {name: 'SNARE', play(t, step) {
+    if ([4, 12, 15].includes(step)) {
+      lowNoise(t, step === 15 ? 0.044 : 0.091, 0.21, 650, music);
+      tone(t, 109, 59, 0.079, 0.18, 'triangle', music, 180);
+    }
+  }},
+  {name: 'SHAKER', play(t, step) {
+    if ([2, 5, 7, 10, 13, 14].includes(step)) {
+      tone(t, 1840, 1270, 0.032, step % 4 === 2 ? 0.031 : 0.015, 'square', music, 2300);
+    }
+  }},
+  {name: 'CLAPS', play(t, step) {
+    if (step === 4 || step === 12) {
+      for (const delay of [0, 0.013, 0.025]) lowNoise(t + delay, 0.057, 0.074, 1500, music);
+    }
+  }},
+  {name: 'SUB PULSE', play(t, step, chord) {
+    if ([3, 7, 10, 13].includes(step)) {
+      const sub = hz(chord[step === 13 ? 2 : 0] - 24);
+      tone(t, sub, sub, 0.11, 0.105, 'sine', music);
+    }
+  }},
+  {name: 'SYNTH STABS', play(t, step, chord) {
+    if ([0, 3, 9, 14].includes(step)) {
+      for (const pitch of chord.slice(0, 3)) {
+        const f = hz(pitch);
+        tone(t, f, f * 0.998, 0.12, 0.030, 'sawtooth', music, 960);
+      }
+    }
+  }},
+  {name: 'STRINGS', play(t, step, chord) {
+    if (step !== 0 && step !== 8) return;
+    for (const pitch of chord.slice(1)) {
+      const f = hz(pitch);
+      tone(t, f, f * 1.003, 0.93, 0.033, 'triangle', music, 850, 0.12);
+    }
+  }},
+  {name: 'TOMS', play(t, step, chord, bar) {
+    if (step === 7 || (bar % 2 === 1 && [10, 13, 15].includes(step))) {
+      tone(t, 193 - step * 5, 67 - step, 0.17, 0.17, 'sine', music);
+    }
+  }},
+  {name: 'BRASS', play(t, step, chord, bar) {
+    if (step !== 0 && step !== (bar % 2 ? 10 : 6)) return;
+    for (const pitch of [chord[0], chord[2]]) {
+      const f = hz(pitch);
+      tone(t, f * 0.992, f, 0.37, 0.065, 'square', music, 940, 0.035);
+    }
+  }},
+  {name: 'IMPACTS', play(t, step, chord, bar) {
+    if (step === 0 && bar % 2 === 0) {
+      tone(t, 82, 30, 0.62, 0.30, 'sine', music);
+      lowNoise(t, 0.19, 0.22, 2400, music);
+    }
+    if (step === 12 && bar % 2 === 1) {
+      const f = hz(chord[3]);
+      tone(t, f, f * 1.026, 0.43, 0.094, 'sawtooth', music, 1200, 0.16);
+    }
+  }}
+];
+
+function unlockedParts(beat) {
+  return clamp(Math.floor((beat - firstStageBeat) / stageLength), 0, stageCount);
+}
+
 function scheduleMusic() {
   const stepLength = beatLength / 4;
   while (nextStep < (dropBeat + finishBeat) * 4 &&
@@ -172,19 +241,12 @@ function scheduleMusic() {
     if (!playing) continue;
     const flightStep = step - dropBeat * 4;
     const barBeat = (flightStep - barStep) / 4;
-    if (gatePattern(barBeat).includes(barStep)) {
+    if (flightStep === 0 || gatePattern(barBeat).includes(barStep)) {
       tone(time, 112, 64, 0.07, 0.19, 'sine', music);
     }
-    if ([0, 6, 8, 11, 14].includes(barStep)) {
-      tone(time, 126, 35, 0.17, 0.65, 'sine', music);
-    }
-    if ([4, 12, 15].includes(barStep)) {
-      lowNoise(time, barStep === 15 ? 0.046 : 0.085, 0.22, 175, music);
-      tone(time, 105, 59, 0.075, 0.20, 'triangle', music, 170);
-    }
-    if (Math.floor(barBeat / 4) % 4 >= 2 && [3, 7, 10, 13].includes(barStep)) {
-      const answer = hz(chord[barStep === 13 ? 3 : 1] - 24);
-      tone(time, answer, answer, 0.083, 0.11, 'triangle', music, 180);
+    const parts = state === 'complete' ? arrangement.length : unlockedParts(flightStep / 4);
+    for (let i = 0; i < parts; i++) {
+      arrangement[i].play(time, barStep, chord, barBeat / 4);
     }
   }
 }
@@ -196,7 +258,10 @@ async function start() {
       audio = new AudioContext();
       master = audio.createGain();
       master.gain.value = 0.42;
-      master.connect(audio.destination);
+      const compressor = audio.createDynamicsCompressor();
+      compressor.threshold.value = -16;
+      compressor.ratio.value = 3;
+      master.connect(compressor).connect(audio.destination);
       noise = audio.createBuffer(1, Math.ceil(audio.sampleRate * 0.2), audio.sampleRate);
       const samples = noise.getChannelData(0);
       for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
@@ -607,6 +672,11 @@ function draw(now, beat) {
   }
   if (live || state === 'intro') {
     label('STAGE ' + stageAt(beat) + '/' + stageCount, 229, 5, 7);
+    const parts = unlockedParts(beat);
+    for (let i = 0; i < stageCount; i++) box(151 + i * 5, 6, 3, 3, i < parts ? 7 : 2);
+    if (parts > 0 && beat - firstStageBeat - parts * stageLength < 3) {
+      label('+' + arrangement[parts - 1].name, 87, 5, 5);
+    }
   }
   if (state === 'over') {
     box(29, 40, 262, 104, 0);
@@ -624,7 +694,7 @@ function draw(now, beat) {
     label('TRACK COMPLETE', 160, 54, 7, 3, 'center');
     label(replayBeat < finishBeat ? 'PLAYBACK  ' + stageAt(replayBeat) + '/' + stageCount : 'PLAYBACK COMPLETE',
       160, 81, 5, 1, 'center');
-    label(recordedCount + ' NOTES RECORDED', 160, 95, 6, 1, 'center');
+    label('10 PARTS   ' + recordedCount + ' NOTES', 160, 95, 6, 1, 'center');
     label('SCORE ' + score + '    BEST ' + best, 160, 109, 6, 1, 'center');
     label('PRESS SPACE.', 160, 129, 5, 1, 'center');
   }
