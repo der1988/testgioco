@@ -64,8 +64,8 @@ const mod = (value, period) => ((value % period) + period) % period;
 const hash = n => ((Math.imul(n ^ 0x9e3779b9, 1597334677) >>> 0) % 997) / 997;
 
 let audio, master, music, noise, startTime, nextStep;
-let state = 'title', player, gates, particles, score, combo, hits, best = 0;
-let lastFrame = 0, previousBeat = 0, frameBeat = 0, lastTrack = 0, nextGateBar;
+let state = 'title', player, gates, notes, particles, score, combo, hits, best = 0;
+let lastFrame = 0, previousBeat = 0, frameBeat = 0, lastTrack = 0, nextGateBar, nextNoteBar;
 let shake = 0, deathTime = 0;
 let safeCenter;
 try { best = Number(localStorage.getItem('moonybaboon.drop.best')) || 0; } catch {}
@@ -112,26 +112,23 @@ const chords = [
   [57, 60, 64, 71], [50, 53, 57, 60], [53, 57, 60, 64], [52, 56, 59, 62]
 ];
 const pickups = [
-  {color: 7, wave: 'triangle', notes: [0, 2, 3], octave: 12},
-  {color: 5, wave: 'square', notes: [2, 1], octave: 24},
-  {color: 6, wave: 'sine', notes: [3, 2, 0], octave: 24},
-  {color: 4, wave: 'sawtooth', notes: [0, 1, 2], octave: 24}
+  {color: 7, wave: 'triangle'}, {color: 5, wave: 'square'},
+  {color: 6, wave: 'sine'}, {color: 4, wave: 'sawtooth'}
 ];
+
+// Onsets in sixteenths. Swapping the contour gives the answer phrase.
+const melodyRhythms = [[0, 2, 4, 8, 10, 14], [0, 2, 6, 8, 12, 14], [0, 2, 4, 8, 11, 14]];
+const melodyContours = [[0, 1, 2, 3, 2, 1], [2, 3, 2, 1, 3, 0]];
 
 function chordAt(barBeat) {
   return chords[Math.floor(barBeat / 4) % chords.length];
 }
 
-function playPickup(kind) {
-  const stepLength = beatLength / 4;
-  const dropTime = startTime + dropBeat * beatLength;
-  const step = Math.ceil((audio.currentTime + 0.008 - dropTime) / stepLength);
-  const time = dropTime + step * stepLength;
-  const chord = chordAt(step / 4);
-  kind.notes.forEach((degree, i) => {
-    const note = hz(chord[degree] + kind.octave);
-    tone(time + i * stepLength / 2, note, note * 0.997, 0.105, 0.095, kind.wave, music, 3000);
-  });
+function playPickup(note) {
+  const target = startTime + (dropBeat + note.beat) * beatLength;
+  const time = Math.max(audio.currentTime, target);
+  tone(time, note.frequency, note.frequency, note.duration, 0.11,
+    pickups[note.degree].wave, music, 3000);
 }
 
 // Sixteenth-note accents within each four-beat bar.
@@ -208,11 +205,12 @@ async function start() {
   music.connect(master);
   player = { x: beatLine, y: 74, vx: 0, vy: 25, invulnerable: 0 };
   gates = [];
+  notes = [];
   particles = [];
   hits = score = combo = shake = 0;
   safeCenter = 84;
   lastTrack = previousBeat = frameBeat = 0;
-  nextGateBar = 4;
+  nextGateBar = nextNoteBar = 4;
   nextStep = 0;
   startTime = audio.currentTime + 0.055;
   state = 'intro';
@@ -242,12 +240,38 @@ function generate(beat) {
       const gap = Math.max(29, 58 - target * 0.51);
       gates.push({
         beat: target, center, gap, width: 14 + (Math.random() * 7 | 0),
-        type: Math.random() * 3 | 0, pickup: Math.random() * pickups.length | 0,
-        collected: false, obstacle: false, scored: false
+        type: Math.random() * 3 | 0, obstacle: false, scored: false
       });
       safeCenter = center;
     }
     nextGateBar += 4;
+  }
+  while (nextNoteBar <= beat + 5) {
+    const bar = nextNoteBar / 4;
+    const rhythm = melodyRhythms[nextNoteBar < 12 ? 0 : bar % 2 === 0 ? 1 : 2];
+    const contour = melodyContours[Math.floor(bar / 2) % 2];
+    const chord = chordAt(nextNoteBar);
+    rhythm.forEach((step, i) => {
+      const target = nextNoteBar + step / 4;
+      const track = travel(target);
+      const nextIndex = gates.findIndex(gate => gate.beat >= target);
+      const next = gates[nextIndex];
+      const previous = nextIndex === -1 ? gates.at(-1) : gates[nextIndex - 1];
+      let y = next ? next.center : previous.center;
+      if (previous && next) {
+        const left = travel(previous.beat) + previous.width / 2 + 8;
+        const right = travel(next.beat) - next.width / 2 - 8;
+        const progress = clamp((track - left) / (right - left), 0, 1);
+        y = previous.center + (next.center - previous.center) * progress;
+      }
+      const degree = contour[i];
+      notes.push({
+        beat: target, track, y, degree, collected: false,
+        frequency: hz(chord[degree] + 24),
+        duration: ((rhythm[i + 1] ?? 16) - step) * beatLength / 4 * 0.78
+      });
+    });
+    nextNoteBar += 4;
   }
 }
 
@@ -347,15 +371,18 @@ function updateFlight(dt, beat) {
       combo = Math.min(combo + 1, 7);
       score += (close ? 100 : 40) * (combo + 1);
       burst(p.x, p.y, 7, close ? 13 : 6, 0.5, 52);
-      if (offset <= 7) {
-        gate.collected = true;
-        score += 30 * (combo + 1);
-        const kind = pickups[gate.pickup];
-        burst(p.x, p.y, kind.color, 12, 0.35, 65);
-        playPickup(kind);
-      }
     }
   }
+  for (const note of notes) {
+    const x = beatLine + note.track - lastTrack;
+    if (note.collected || Math.abs(beat - note.beat) > 0.14 ||
+        Math.abs(p.x - x) > 8 || Math.abs(p.y - note.y) > 9) continue;
+    note.collected = true;
+    score += 30 * (combo + 1);
+    burst(x, note.y, pickups[note.degree].color, 10, 0.35, 55);
+    playPickup(note);
+  }
+  notes = notes.filter(note => note.track >= lastTrack - beatLine - 8);
   gates = gates.filter(gate => beatLine + travel(gate.beat) - lastTrack + gate.width > -5);
 }
 
@@ -484,11 +511,17 @@ function drawGate(gate, beat, pulse) {
   if (Math.abs(beat - gate.beat) <= timingWindow(gate.beat)) {
     box(mid, top, 1, bottom - top, 7);
   }
-  if (!gate.collected && !gate.scored) {
-    const color = pickups[gate.pickup].color;
-    box(mid - 1, center - 4, 3, 9, color);
-    box(mid - 3, center - 2, 7, 5, color);
-    box(mid, center, 1, 1, 0);
+}
+
+function drawNotes(beat) {
+  for (const note of notes) {
+    if (note.collected || beat > note.beat + 0.14) continue;
+    const x = beatLine + note.track - lastTrack;
+    const y = note.y;
+    const color = pickups[note.degree].color;
+    box(x - 1, y - 4, 3, 9, color);
+    box(x - 3, y - 2, 7, 5, color);
+    box(x, y, 1, 1, Math.abs(beat - note.beat) <= 0.14 ? 6 : 0);
   }
 }
 
@@ -533,6 +566,7 @@ function draw(now, beat) {
   } else if (inGame) {
     for (const gate of gates) drawGate(gate, beat, pulse && live);
     if (live) drawStory(frameBeat);
+    drawNotes(beat);
     if (live && beat < 2) {
       helicopter(112 + beat * 125, 56 - beat * 20, now);
     }
