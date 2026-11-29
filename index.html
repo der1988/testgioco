@@ -98,7 +98,7 @@ let audio, master, music, noise, startTime, nextStep;
 let state = 'title', player, gates, notes, particles, score, combo, hits, best = 0;
 let lastFrame = 0, previousBeat = 0, frameBeat = 0, lastTrack = 0, nextGateBar, nextNoteBar;
 let shake = 0, deathTime = 0;
-let routeStep, recording, recordedCount;
+let routeStep, recording, recordedCount, queuedMove;
 try {
   for (const id of JSON.parse(localStorage.getItem('moonybaboon.recovered') || '[]')) recovered.add(id);
 } catch {}
@@ -295,6 +295,13 @@ function scheduleMusic() {
     if (flightStep === 0 || gatePattern(barBeat).includes(barStep)) {
       tone(time, 112, 64, 0.07, 0.19, 'sine', music);
     }
+    if (state === 'flight') {
+      const cue = gates.find(gate => gate.move && gate.move.beat * 4 === flightStep)?.move;
+      if (cue) {
+        const pitch = cue.direction < 0 ? 392 : 262;
+        tone(time, pitch, pitch * 0.985, 0.075, 0.19, 'triangle', music);
+      }
+    }
     const parts = state === 'complete' ? arrangement.length : unlockedParts(flightStep / 4);
     for (let i = 0; i < parts; i++) {
       arrangement[i].play(time, barStep, chord, barBeat / 4);
@@ -341,6 +348,7 @@ async function start() {
   particles = [];
   hits = score = combo = shake = 0;
   routeStep = 0;
+  queuedMove = null;
   lastTrack = previousBeat = frameBeat = 0;
   nextGateBar = nextNoteBar = 4;
   nextStep = 0;
@@ -368,12 +376,27 @@ window.addEventListener('keydown', event => {
     if (code === 'ArrowRight' || code === 'ArrowDown') selectTrack(trackIndex + 1);
     if (code === 'Enter' || code === 'Space') start();
   } else if (state === 'flight') {
-    if (code === 'ArrowUp') player.lane = Math.max(0, player.lane - 1);
-    if (code === 'ArrowDown') player.lane = Math.min(2, player.lane + 1);
+    if (code === 'ArrowUp' || code === 'ArrowDown') {
+      const beat = (audio.currentTime - startTime) / beatLength - dropBeat;
+      requestMove(code === 'ArrowUp' ? -1 : 1, beat);
+    }
   } else if ((state === 'over' || state === 'complete') && code === 'Space') {
     start();
   }
 });
+
+function nextMove(beat) {
+  return gates.find(gate => gate.move && !gate.move.used &&
+    beat <= gate.move.beat + Math.min(0.12, timingWindow(gate.move.beat)))?.move;
+}
+
+function requestMove(direction, beat) {
+  const move = nextMove(beat);
+  if (!move || beat < move.beat - timingWindow(move.beat) ||
+      direction !== move.direction || player.lane + direction !== move.lane) return;
+  move.used = true;
+  queuedMove = move;
+}
 
 function trackAtPointer(event) {
   const rect = canvas.getBoundingClientRect();
@@ -410,8 +433,10 @@ function generate(beat) {
       const target = nextGateBar + step / 4;
       const difficulty = stageAt(target) - 1;
       const lane = trackConfig.lanes[routeStep % trackConfig.lanes.length];
+      const previousLane = routeStep ? trackConfig.lanes[(routeStep - 1) % trackConfig.lanes.length] : 1;
+      const move = lane === previousLane ? null : {beat: target - 0.5, direction: lane - previousLane, lane, used: false};
       gates.push({
-        beat: target, center: laneHeights[lane], gap: 63 - difficulty * 3.7,
+        beat: target, lane, move, center: laneHeights[lane], gap: 63 - difficulty * 3.7,
         width: 13 + (difficulty % 4), type: (routeStep + trackIndex) % 3,
         obstacle: false, scored: false
       });
@@ -432,7 +457,7 @@ function generate(beat) {
       const nextIndex = gates.findIndex(gate => gate.beat >= target);
       const next = gates[nextIndex];
       const previous = nextIndex === -1 ? gates.at(-1) : gates[nextIndex - 1];
-      const y = !previous || (next && target - previous.beat >= next.beat - target)
+      const y = next && (!previous || target >= (next.move?.beat ?? next.beat))
         ? next.center : previous.center;
       const degree = contour[i % contour.length];
       notes.push({
@@ -467,7 +492,13 @@ function crash(beat, gate) {
   const time = audio.currentTime;
   lowNoise(time, 0.18, 0.34, 180, master);
   tone(time, 118, 27, 0.22, 0.39, 'sawtooth', master, 190);
-  if (hits < 3) return;
+  if (hits < 3) {
+    player.lane = gate.lane;
+    player.y = gate.center;
+    queuedMove = null;
+    if (gate.move) gate.move.used = true;
+    return;
+  }
   music.gain.cancelScheduledValues(time);
   music.gain.setValueAtTime(0, time);
   saveBest();
@@ -518,8 +549,12 @@ function updateFlight(dt, beat) {
   const oldPlayerY = p.y;
   lastTrack = travel(beat);
   generate(beat);
+  if (queuedMove && beat >= queuedMove.beat) {
+    p.lane = queuedMove.lane;
+    queuedMove = null;
+  }
   const landing = laneHeights[p.lane];
-  const change = clamp(landing - p.y, -400 * dt, 400 * dt);
+  const change = clamp(landing - p.y, -600 * dt, 600 * dt);
   p.y += change;
   p.vy = dt > 0 ? change / dt : 0;
 
@@ -771,15 +806,21 @@ function draw(now, beat) {
   }
   for (let i = 0; i < 3; i++) box(292 + i * 8, 5, 5, 5, i < 3 - hits ? 4 : 2);
   if (live) {
-    const next = gates.find(gate => beat <= gate.beat + timingWindow(gate.beat));
-    const distance = next ? next.beat - beat : Infinity;
-    const ready = next && Math.abs(distance) <= timingWindow(next.beat);
-    const color = ready ? 7 : 5;
-    box(beatLine - 1, 15, 3, 5, color);
-    box(beatLine - 1, 151, 3, 4, color);
-    if (distance < 1) {
-      box(beatLine - 8, 16, 6 * clamp(1 - distance, 0, 1), 1, color);
-      box(beatLine + 3, 16, 6 * clamp(1 - distance, 0, 1), 1, color);
+    const struck = gates.find(gate => gate.move?.used &&
+      beat >= gate.move.beat && beat - gate.move.beat < 0.16)?.move;
+    const cue = queuedMove || struck || nextMove(beat);
+    box(beatLine - 1, 15, 3, 3, 5);
+    if (cue && cue.beat - beat <= 1.5) {
+      const remaining = cue.beat - beat;
+      const ready = remaining <= timingWindow(cue.beat) &&
+        remaining >= -Math.min(0.12, timingWindow(cue.beat));
+      const color = ready || queuedMove ? 7 : 5;
+      const y = laneHeights[cue.lane];
+      const x = beatLine + 70 * clamp(remaining / 1.5, 0, 1);
+      box(x - 7, y - 19, 15, 12, 0);
+      box(x - 7, y - 8, 15, 1, color);
+      label(cue.direction < 0 ? 'UP' : 'DN', x, y - 16, color, 1, 'center');
+      if (ready) box(beatLine - 2, 15, 5, 5, color);
     }
   }
   if (live || state === 'intro') {
