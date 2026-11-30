@@ -28,3 +28,9 @@ npm run preview
 ```
 
 The build produces a static site in `dist/`. On Vercel, use the Vite framework preset and the default build command `npm run build`.
+
+## Daily Lab
+
+Choose **Daily Lab** or press **D** in the catalog. A gameplay variant unlocks at midnight in Rome. The daily edition stays fixed through a run and its retries, and its record is stored separately from standard play. The calendar runs in the browser without a scheduled deployment.
+
+The built-in rotation has 32 combinations of cartridges and rules. To publish a hand-designed edition, add its date and settings to `datedEditions` in `src/daily.ts`. Use the name of a playable cartridge in the full catalog. New mechanics can be registered as cartridges and scheduled the same way.

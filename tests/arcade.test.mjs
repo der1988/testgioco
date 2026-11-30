@@ -309,3 +309,33 @@ test("51 flat entries cap each gameplay mechanic at two", async (t) => {
     await vite.close();
   }
 });
+
+test("Daily Lab changes at Rome midnight and schedules playable cartridges", async () => {
+  const vite = await createServer({
+    server: { middlewareMode: true, hmr: false },
+  });
+  try {
+    const { dailyEdition } = await vite.ssrLoadModule("/src/daily.ts");
+    const { catalog } = await vite.ssrLoadModule("/src/catalog.ts");
+    for (const [before, after] of [
+      ["2026-11-30T22:59:59Z", "2026-11-30T23:00:00Z"],
+      ["2026-07-14T21:59:59Z", "2026-07-14T22:00:00Z"],
+    ]) {
+      assert.notEqual(
+        dailyEdition(new Date(before)).date,
+        dailyEdition(new Date(after)).date,
+      );
+    }
+    const variants = new Set();
+    for (let day = 0; day < 32; day++) {
+      const edition = dailyEdition(new Date(Date.UTC(2026, 11, 1 + day, 12)));
+      assert(
+        catalog.find((entry) => entry.cart && entry.name === edition.game),
+      );
+      variants.add(edition.game + "/" + edition.title);
+    }
+    assert.equal(variants.size, 32);
+  } finally {
+    await vite.close();
+  }
+});

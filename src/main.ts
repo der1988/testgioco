@@ -1,3 +1,4 @@
+import { dailyEdition } from "./daily";
 import { Pixels } from "./pixels";
 import { Audio } from "./audio";
 import {
@@ -100,7 +101,9 @@ let scene: Scene = "catalog";
 let selection = 0,
   game: Game,
   record: Save;
-const currentEntry = () => entries[selection];
+let daily: ReturnType<typeof dailyEdition> | undefined;
+let dailyCard: Entry | undefined;
+const currentEntry = () => dailyCard ?? entries[selection];
 const currentCart = () => currentEntry().cart!;
 const originalGrid = {
   columns: 5,
@@ -123,6 +126,7 @@ const libraryGrid = {
 let entries = originalCatalog;
 let tile = originalGrid;
 const labButton = document.querySelector<HTMLButtonElement>("#lab")!;
+const dailyButton = document.querySelector<HTMLButtonElement>("#daily")!;
 const libraryButton = document.querySelector<HTMLButtonElement>("#library")!;
 const primary = document.querySelector<HTMLButtonElement>("#touch-primary")!;
 const secondary =
@@ -231,6 +235,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) touch.clear();
 });
 function openLab() {
+  if (daily) return;
   if (
     scene !== "play" &&
     scene !== "paused" &&
@@ -313,14 +318,18 @@ function effect(x: number, y: number, color: string, kind: Tone, weight = 1) {
 
 function view(next: Scene) {
   scene = next;
+  if (next === "catalog") {
+    daily = undefined;
+    dailyCard = undefined;
+  }
   pending.clear();
   held.clear();
   reveal = 0.16;
   canvas.hidden = next === "classic";
-  labButton.disabled = !["ready", "play", "paused", "lab", "classic"].includes(
-    next,
-  );
-  libraryButton.hidden = next !== "catalog";
+  labButton.disabled =
+    Boolean(daily) ||
+    !["ready", "play", "paused", "lab", "classic"].includes(next);
+  libraryButton.hidden = dailyButton.hidden = next !== "catalog";
   classic.hidden = next !== "classic";
   if (next !== "classic" && !(next === "lab" && labReturn === "classic"))
     classicTouchScene = "";
@@ -335,16 +344,33 @@ function view(next: Scene) {
   }
   syncTouchUI();
 }
+function scoreKey() {
+  return daily ? `DAILY ${daily.date} ${daily.game}` : currentCart().name;
+}
+function startDaily() {
+  const edition = dailyEdition();
+  const card = fullCatalog.find(
+    (entry) => entry.name === edition.game && entry.cart,
+  );
+  if (!card) return;
+  audio.unlock();
+  daily = edition;
+  dailyCard = card;
+  launch();
+}
+dailyButton.addEventListener("click", startDaily);
 function launch() {
   if (currentEntry().classic) {
     openClassic();
     return;
   }
   const cart = currentCart();
-  values = { ...defaults, ...dials[cart.name] };
-  mixedRun = !defaultRun();
+  values = daily
+    ? { pace: daily.pace, steering: daily.steering, power: daily.power }
+    : { ...defaults, ...dials[cart.name] };
+  mixedRun = !daily && !defaultRun();
   game = cart.create({ effect, sound: (kind, n) => audio.play(kind, n) });
-  record = scores[cart.name] ?? { best: 0, cleared: false };
+  record = scores[scoreKey()] ?? { best: 0, cleared: false };
   level = game.level?.() ?? 1;
   shake = stop = evolutionFlash = 0;
   particles.length = 0;
@@ -408,6 +434,10 @@ function menuInput(key: string) {
   const accept = key === "enter" || key === "a";
   const back = key === "esc" || key === "s";
   if (scene === "catalog") {
+    if (key === "d") {
+      startDaily();
+      return;
+    }
     if (key === "w") {
       toggleLibrary();
       return;
@@ -644,7 +674,7 @@ function update(dt: number) {
         best: Math.max(record.best, game.score()),
         cleared: record.cleared || win,
       };
-      scores[currentCart().name] = record;
+      scores[scoreKey()] = record;
       store("moonybaboon.micro.records.v1", scores);
     }
     audio.play(win ? "win" : "lose", level);
@@ -657,7 +687,7 @@ function catalog(time: number) {
   d.text("MOONYBABOON", 8, 6, pale, 2);
   d.text("MICRO ARCADE", 312, 6, lime, 2, "right");
   d.text(
-    isTouch ? "TAP A GAME" : "ARROWS SELECT   A / ENTER PLAY   W SWITCH GRID",
+    isTouch ? "TAP A GAME" : "ARROWS SELECT   A PLAY   D DAILY   W ALL",
     8,
     19,
     "#b2c9ba",
@@ -816,6 +846,17 @@ function drawGame(time: number) {
   d.text(title, 160, 60, p[4], 3, "center");
   if (scene === "ready") {
     d.text(cart.goal, 160, 85, pale, 1, "center");
+    if (daily) {
+      d.text(`DAILY ${daily.date}  ${daily.title}`, 160, 76, lime, 1, "center");
+      d.text(
+        `SPEED ${daily.pace}X  POWER ${daily.power}X`,
+        160,
+        107,
+        p[4],
+        1,
+        "center",
+      );
+    }
     const instructions = isTouch
       ? cart.controls.replace(/\bS\b/g, "B").replace(/\bARROWS\b/g, "PAD")
       : cart.controls;
