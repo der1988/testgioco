@@ -7,7 +7,7 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #151325; }
-  canvas { display: block; width: min(100vw, 177.7778dvh); height: auto; image-rendering: pixelated; }
+  canvas { display: block; width: min(100vw, 177.7778dvh); height: auto; image-rendering: pixelated; touch-action: none; user-select: none; }
 </style>
 </head>
 <body>
@@ -80,16 +80,26 @@ const hash = n => ((Math.imul(n ^ 0x9e3779b9, 1597334677) >>> 0) % 997) / 997;
 const embeddedGame = new URLSearchParams(location.search).get('game');
 let labPaused = false;
 let labSettings = {pace:1, steering:1, power:1};
+const neutralTouch = {move:{x:0, y:0}, aim:{x:0, y:0}, a:false, b:false};
+let touch = neutralTouch, touchMode = false, lastTouchScene = '';
 window.addEventListener('message', event => {
-  if (!embeddedGame || event.origin !== location.origin || event.source !== window.parent ||
-    event.data?.type !== 'moonybaboon:lab') return;
-  labPaused = Boolean(event.data.paused);
-  for (const key of ['pace','steering','power']) {
-    const value = event.data.values?.[key];
-    if (Number.isFinite(value)) labSettings[key] = Math.max(0.5, Math.min(1.6, value));
+  if (!embeddedGame || event.origin !== location.origin || event.source !== window.parent) return;
+  if (event.data?.type === 'moonybaboon:touch') {
+    touchMode = true;
+    touch = labPaused ? neutralTouch : event.data;
+  } else if (event.data?.type === 'moonybaboon:touch-command' && !labPaused) {
+    if (event.data.action === 'confirm') confirmSelection();
+    if (event.data.action === 'back') goBack();
+  } else if (event.data?.type === 'moonybaboon:lab') {
+    labPaused = Boolean(event.data.paused);
+    for (const key of ['pace','steering','power']) {
+      const value = event.data.values?.[key];
+      if (Number.isFinite(value)) labSettings[key] = Math.max(0.5, Math.min(1.6, value));
+    }
+    touch = neutralTouch;
+    flightKeys.clear();
+    cameraKeys.clear();
   }
-  flightKeys.clear();
-  cameraKeys.clear();
 });
 let state = embeddedGame === 'shorebird' ? 'title' : 'games', player;
 let gameIndex = 0;
@@ -180,8 +190,8 @@ function nearestView() {
 
 function updateCamera(dt) {
   const [x, y] = readStick(activePad, 2);
-  const yaw = x + Number(cameraKeys.has('KeyL')) - Number(cameraKeys.has('KeyJ'));
-  const pitch = -y + Number(cameraKeys.has('KeyI')) - Number(cameraKeys.has('KeyK'));
+  const yaw = x + touch.aim.x + Number(cameraKeys.has('KeyL')) - Number(cameraKeys.has('KeyJ'));
+  const pitch = -y - touch.aim.y + Number(cameraKeys.has('KeyI')) - Number(cameraKeys.has('KeyK'));
   const ease = 1 - Math.exp(-11 * dt);
   if (yaw || pitch) {
     camera.yaw = angleDelta(0, camera.yaw + clamp(yaw, -1, 1) * 2.65 * dt);
@@ -349,17 +359,17 @@ function updateCrowd(dt) {
   if (crowd.outcome) return;
   const [moveX, moveY] = readStick(activePad, 0);
   const [rightX, rightY] = readStick(activePad, 2);
-  const my = -clamp(moveX + Number(flightKeys.has('ArrowRight')) - Number(flightKeys.has('ArrowLeft')), -1, 1);
-  const mx = clamp(moveY + Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp')), -1, 1);
-  const ay = -rightX - Number(flightKeys.has('KeyL')) + Number(flightKeys.has('KeyJ'));
-  const ax = rightY + Number(flightKeys.has('KeyK')) - Number(flightKeys.has('KeyI'));
+  const my = -clamp(moveX + touch.move.x + Number(flightKeys.has('ArrowRight')) - Number(flightKeys.has('ArrowLeft')), -1, 1);
+  const mx = clamp(moveY + touch.move.y + Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp')), -1, 1);
+  const ay = -rightX - touch.aim.x - Number(flightKeys.has('KeyL')) + Number(flightKeys.has('KeyJ'));
+  const ax = rightY + touch.aim.y + Number(flightKeys.has('KeyK')) - Number(flightKeys.has('KeyI'));
   const armLength = Math.hypot(ax, ay);
   if (armLength > 0) {
     crowd.armX = ax * 19 * labSettings.power / armLength;
     crowd.armY = ay * 19 * labSettings.power / armLength;
   }
   const player = crowd.selected;
-  const holding = activePad?.buttons[7]?.pressed || activePad?.buttons[7]?.value > 0.35 || flightKeys.has('Space');
+  const holding = touch.a || activePad?.buttons[7]?.pressed || activePad?.buttons[7]?.value > 0.35 || flightKeys.has('Space');
   if (!holding) {
     crowd.grabbed = null;
     crowd.latched = false;
@@ -556,12 +566,12 @@ function drawCrowd() {
   }
   label('CROSSLINE', 16, 5, field.pale);
   label('CROSSED ' + crowd.escaped, 304, 5, field.active, 1, 'right');
-  label(activePad ? 'LS MOVE   RS ARMS   R2 GRAB'
+  label(touchMode ? 'MOVE   AIM ARMS   HOLD GRAB' : activePad ? 'LS MOVE   RS ARMS   R2 GRAB'
     : 'ARROWS MOVE   IJKL ARMS   SPACE GRAB', 160, 170, field.pale, 1, 'center');
   if (crowd.outcome) {
     box(45, 64, 230, 61, field.ink);
     label(crowd.outcome, 160, 75, crowd.outcome === 'LINE CROSSED' ? field.active : field.hazard, 3, 'center');
-    label(activePad ? 'A RETRY   B ARCADE' : 'ENTER RETRY   ESC ARCADE', 160, 107, field.pale, 1, 'center');
+    label(touchMode ? 'TAP RETRY TO RUN AGAIN' : activePad ? 'A RETRY   B ARCADE' : 'ENTER RETRY   ESC ARCADE', 160, 107, field.pale, 1, 'center');
   }
 }
 
@@ -632,12 +642,12 @@ function updateWater(dt, beat) {
 
 function drift(dt, beat) {
   const [stickX, stickY] = readStick(activePad, 0);
-  const dx = clamp(stickX + Number(flightKeys.has('ArrowRight')) - Number(flightKeys.has('ArrowLeft')), -1, 1);
-  const dy = clamp(stickY + Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp')), -1, 1);
+  const dx = clamp(stickX + touch.move.x + Number(flightKeys.has('ArrowRight')) - Number(flightKeys.has('ArrowLeft')), -1, 1);
+  const dy = clamp(stickY + touch.move.y + Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp')), -1, 1);
   const sinYaw = Math.sin(camera.yaw), cosYaw = Math.cos(camera.yaw);
-  const climb = activePad?.buttons[5]?.pressed || flightKeys.has('KeyQ');
+  const climb = touch.a || activePad?.buttons[5]?.pressed || flightKeys.has('KeyQ');
   const trigger = activePad?.buttons[7];
-  const descend = flightKeys.has('KeyE') ? 1 : (trigger?.value ?? Number(Boolean(trigger?.pressed)));
+  const descend = touch.b || flightKeys.has('KeyE') ? 1 : (trigger?.value ?? Number(Boolean(trigger?.pressed)));
   const altitude = Number(Boolean(climb)) - descend;
   takeoffCooldown = Math.max(0, takeoffCooldown - dt);
   if (skimming && altitude > 0.16) {
@@ -985,7 +995,7 @@ function draw(now, beat) {
       if (recovered.has(option.id)) label('FLOWN', 270, y + 4, 7, 1, 'right');
     });
     box(0, 159, W, 21, 0);
-    label(activePad ? 'STICK SELECT   A STARTS' : 'ARROWS SELECT   ENTER STARTS', 160, 167, 6, 1, 'center');
+    label(touchMode ? 'TAP A COAST TO FLY' : activePad ? 'STICK SELECT   A STARTS' : 'ARROWS SELECT   ENTER STARTS', 160, 167, 6, 1, 'center');
     return;
   }
 
@@ -996,7 +1006,7 @@ function draw(now, beat) {
     label(camera.lock?.name || 'FREE CAM', 311, 5, 7, 1, 'right');
     label(skimming ? 'AFLOAT' : 'IN FLIGHT', 113, 5, 7);
     if (flightTime < 4) {
-      label(activePad ? 'LS STEER   RS CAMERA   R1 UP   R2 DOWN' : 'ARROWS STEER   IJKL CAMERA   Q UP   E DOWN', 160, 165, 6, 1, 'center');
+      label(touchMode ? 'MOVE   ORBIT   RISE   DIVE' : activePad ? 'LS STEER   RS CAMERA   R1 UP   R2 DOWN' : 'ARROWS STEER   IJKL CAMERA   Q UP   E DOWN', 160, 165, 6, 1, 'center');
     }
   }
   if (state === 'complete') {
@@ -1005,7 +1015,7 @@ function draw(now, beat) {
     box(29, 143, 262, 1, 7);
     label('FLIGHT COMPLETE', 160, 54, 7, 3, 'center');
     label('TIME ' + flightTime.toFixed(1) + 'S', 160, 109, 6, 1, 'center');
-    label(activePad ? 'A FLY AGAIN   B COASTS' : 'ENTER FLY AGAIN   ESC COASTS', 160, 129, 5, 1, 'center');
+    label(touchMode ? 'TAP FLY AGAIN OR COASTS' : activePad ? 'A FLY AGAIN   B COASTS' : 'ENTER FLY AGAIN   ESC COASTS', 160, 129, 5, 1, 'center');
   }
 }
 
@@ -1029,6 +1039,13 @@ function frame(ms) {
     drawCrowd();
   } else if (state === 'games') drawArcade(now);
   else draw(now, beat);
+  if (touchMode) {
+    const touchScene = state === 'crowd' && crowd.outcome ? 'result' : state;
+    if (touchScene !== lastTouchScene) {
+      lastTouchScene = touchScene;
+      window.parent.postMessage({type:'moonybaboon:touch-scene', scene:touchScene}, location.origin);
+    }
+  }
   requestAnimationFrame(frame);
 }
 if (embeddedGame === 'crossline') startCrowd();

@@ -9,6 +9,7 @@ import {
   type Controls,
 } from "./kit";
 import { catalog as entries, powerLabel } from "./catalog";
+import { mountTouchControls, touchLayout } from "./touch";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#screen")!;
 const classic = document.querySelector<HTMLDivElement>("#classic")!;
@@ -79,6 +80,26 @@ const COLUMNS = 9;
 const ROWS = Math.ceil(entries.length / COLUMNS);
 const TILE = { x: 8, y: 27, stepX: 34, stepY: 20, width: 31, height: 18 };
 const labButton = document.querySelector<HTMLButtonElement>("#lab")!;
+const primary = document.querySelector<HTMLButtonElement>("#touch-primary")!;
+const secondary =
+  document.querySelector<HTMLButtonElement>("#touch-secondary")!;
+const catalogButton = document.querySelector<HTMLButtonElement>("#catalog")!;
+const coarsePointer = matchMedia("(any-pointer: coarse)");
+const touchMenuLabels: Partial<Record<Scene, string>> = {
+  ready: "PLAY",
+  play: "PAUSE",
+  paused: "RESUME",
+  result: "RETRY",
+  lab: "RESET",
+};
+const classicTouchMenuLabels: Record<string, string> = {
+  flight: "COASTS",
+  complete: "FLY AGAIN",
+  result: "RETRY",
+};
+let isTouch = false;
+let classicTouchScene = "";
+const touch = mountTouchControls(sendClassicTouch);
 type Dials = { pace: number; steering: number; power: number };
 const defaults: Dials = { pace: 1, steering: 1, power: 1 };
 const dials = read<Record<string, Dials>>("moonybaboon.prototype.dials.v1", {});
@@ -99,6 +120,72 @@ function sendClassic(paused: boolean) {
     location.origin,
   );
 }
+function sendClassicTouch() {
+  if (scene !== "classic" || !isTouch) return;
+  cabinet.contentWindow?.postMessage(
+    { type: "moonybaboon:touch", ...touch.state },
+    location.origin,
+  );
+}
+function classicCommand(action: "confirm" | "back") {
+  cabinet.contentWindow?.postMessage(
+    { type: "moonybaboon:touch-command", action },
+    location.origin,
+  );
+}
+function syncTouchUI() {
+  if (!isTouch) return;
+  catalogButton.textContent = "ARCADE";
+  labButton.textContent = scene === "lab" ? "DONE" : "LAB";
+  const flying = scene === "classic" && classicTouchScene === "flight";
+  const running = scene === "classic" && classicTouchScene === "crowd";
+  touch.show(
+    flying
+      ? { axis: "both", aim: "CAMERA", a: "RISE", b: "DIVE" }
+      : running
+        ? { axis: "both", aim: "ARMS", a: "GRAB" }
+        : scene === "play"
+          ? touchLayout(currentCart().controls)
+          : undefined,
+  );
+  const first =
+    (scene === "classic"
+      ? classicTouchMenuLabels[classicTouchScene]
+      : touchMenuLabels[scene]) ?? "";
+  const second =
+    scene === "paused"
+      ? "RESTART"
+      : scene === "classic" && classicTouchScene === "complete"
+        ? "COASTS"
+        : "";
+  primary.hidden = !first;
+  secondary.hidden = !second;
+  primary.textContent = first;
+  secondary.textContent = second;
+}
+function activateTouch() {
+  if (isTouch) return;
+  isTouch = true;
+  document.body.dataset.touch = "";
+  syncTouchUI();
+  sendClassicTouch();
+}
+coarsePointer.addEventListener("change", () => {
+  if (coarsePointer.matches) activateTouch();
+});
+window.addEventListener(
+  "pointerdown",
+  (event) => {
+    if (event.pointerType === "touch") activateTouch();
+  },
+  { capture: true },
+);
+matchMedia("(orientation: portrait)").addEventListener("change", () =>
+  touch.clear(),
+);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) touch.clear();
+});
 function openLab() {
   if (
     scene !== "play" &&
@@ -189,6 +276,8 @@ function view(next: Scene) {
     next,
   );
   classic.hidden = next !== "classic";
+  if (next !== "classic" && !(next === "lab" && labReturn === "classic"))
+    classicTouchScene = "";
   canvas.style.cursor = "default";
   if (next !== "classic") {
     if (
@@ -198,6 +287,7 @@ function view(next: Scene) {
       cabinet.removeAttribute("src");
     canvas.focus({ preventScroll: true });
   }
+  syncTouchUI();
 }
 function launch() {
   if (currentEntry().classic) {
@@ -224,6 +314,7 @@ function openClassic() {
     () => {
       if (scene === "classic") {
         sendClassic(false);
+        sendClassicTouch();
         cabinet.contentWindow?.focus();
       }
     },
@@ -232,15 +323,20 @@ function openClassic() {
 }
 window.addEventListener("message", (event) => {
   if (
-    event.origin === location.origin &&
-    event.source === cabinet.contentWindow &&
-    event.data === "moonybaboon:arcade"
+    event.origin !== location.origin ||
+    event.source !== cabinet.contentWindow
   )
-    view("catalog");
+    return;
+  if (event.data === "moonybaboon:arcade") view("catalog");
+  else if (
+    scene === "classic" &&
+    event.data?.type === "moonybaboon:touch-scene"
+  ) {
+    classicTouchScene = event.data.scene;
+    syncTouchUI();
+  }
 });
-document
-  .querySelector("#catalog")!
-  .addEventListener("click", () => view("catalog"));
+catalogButton.addEventListener("click", () => view("catalog"));
 document
   .querySelector("#back")!
   .addEventListener("click", () => view("catalog"));
@@ -308,6 +404,16 @@ function keyDown(key: string) {
     pending.add(key);
   } else menuInput(key);
 }
+primary.addEventListener("click", () => {
+  audio.unlock();
+  if (scene === "classic")
+    classicCommand(classicTouchScene === "flight" ? "back" : "confirm");
+  else menuInput(scene === "play" ? "esc" : scene === "lab" ? "d" : "enter");
+});
+secondary.addEventListener("click", () => {
+  if (scene === "classic") classicCommand("back");
+  else menuInput("d");
+});
 window.addEventListener("keydown", (event) => {
   if (
     scene === "classic" ||
@@ -328,6 +434,7 @@ window.addEventListener("keyup", (event) => {
   if (key) held.delete(key);
 });
 window.addEventListener("blur", () => {
+  touch.clear();
   if (scene === "play") view("paused");
   else {
     held.clear();
@@ -335,10 +442,15 @@ window.addEventListener("blur", () => {
   }
 });
 
+function canvasPoint(event: PointerEvent | MouseEvent) {
+  const r = canvas.getBoundingClientRect();
+  return {
+    x: ((event.clientX - r.left) * 320) / r.width,
+    y: ((event.clientY - r.top) * 180) / r.height,
+  };
+}
 function cellAt(event: PointerEvent | MouseEvent) {
-  const r = canvas.getBoundingClientRect(),
-    x = ((event.clientX - r.left) * 320) / r.width,
-    y = ((event.clientY - r.top) * 180) / r.height;
+  const { x, y } = canvasPoint(event);
   const col = Math.floor((x - TILE.x) / TILE.stepX),
     row = Math.floor((y - TILE.y) / TILE.stepY);
   const slot = row * COLUMNS + col;
@@ -361,6 +473,15 @@ canvas.addEventListener("pointermove", (event) => {
 canvas.addEventListener("click", (event) => {
   canvas.focus();
   audio.unlock();
+  if (scene === "lab" && isTouch) {
+    const { x, y } = canvasPoint(event);
+    const row = Math.floor((y - 57) / 23);
+    if (row >= 0 && row < dialKeys.length && x >= 43 && x < 277) {
+      dial = row;
+      if (x < 74 || x > 246) menuInput(x < 74 ? "left" : "right");
+    }
+    return;
+  }
   if (scene === "ready") {
     view("play");
     return;
@@ -416,15 +537,17 @@ function update(dt: number) {
     return;
   }
   shake = Math.max(0, shake - dt * 20);
+  const isHeld = (key: string) => held.has(key) || touch.held.has(key);
   const input: Controls = {
-    held: (key) => held.has(key),
-    pressed: (key) => pending.has(key),
-    x: (Number(held.has("right")) - Number(held.has("left"))) * values.steering,
-    y: (Number(held.has("down")) - Number(held.has("up"))) * values.steering,
+    held: isHeld,
+    pressed: (key) => pending.has(key) || touch.pressed.has(key),
+    x: (Number(isHeld("right")) - Number(isHeld("left"))) * values.steering,
+    y: (Number(isHeld("down")) - Number(isHeld("up"))) * values.steering,
     power: values.power,
   };
   game.step(dt, input);
   pending.clear();
+  touch.pressed.clear();
   const n = game.level?.() ?? 1;
   if (n > level) {
     level = n;
@@ -460,7 +583,12 @@ function catalog(time: number) {
   d.rect(0, 0, 320, 180, ink);
   d.text("MOONYBABOON", 8, 6, pale, 2);
   d.text(entries.length + " PLAYABLE", 312, 9, lime, 1, "right");
-  d.text("ARROWS SELECT    A / ENTER PLAY", 8, 19, "#b2c9ba");
+  d.text(
+    isTouch ? "TAP A GAME" : "ARROWS SELECT    A / ENTER PLAY",
+    8,
+    19,
+    "#b2c9ba",
+  );
   for (const [id, card] of entries.entries()) {
     const x = TILE.x + (id % COLUMNS) * TILE.stepX;
     const y = TILE.y + Math.floor(id / COLUMNS) * TILE.stepY;
@@ -514,13 +642,29 @@ function drawLab() {
     const y = 59 + index * 23;
     const label = ["SIM SPEED", "STEERING", special][index];
     d.rect(43, y, 234, 18, index === dial ? line : panel);
-    d.text(label, 53, y + 6, pale);
     d.rect(145, y + 7, 65, 4, ink);
     d.rect(145, y + 7, ((values[key] - 0.5) / 1.1) * 65, 4, lime);
-    d.text(values[key].toFixed(1) + "X", 250, y + 6, lime, 1, "right");
+    d.text(label, isTouch ? 76 : 53, y + 6, pale);
+    d.text(
+      values[key].toFixed(1) + "X",
+      isTouch ? 241 : 250,
+      y + 6,
+      lime,
+      1,
+      "right",
+    );
+    if (isTouch) {
+      d.rect(44, y + 1, 29, 16, ink);
+      d.rect(247, y + 1, 29, 16, ink);
+      d.text("-", 58, y + 4, lime, 2, "center");
+      d.text("+", 261, y + 4, lime, 2, "center");
+    }
   }
-  d.text("UP DOWN SELECT   LEFT RIGHT ADJUST", 160, 137, pale, 1, "center");
-  d.text("D RESET   ENTER RETURN", 160, 153, lime, 1, "center");
+  if (isTouch) d.text("TAP - OR + TO ADJUST", 160, 140, pale, 1, "center");
+  else {
+    d.text("UP DOWN SELECT   LEFT RIGHT ADJUST", 160, 137, pale, 1, "center");
+    d.text("D RESET   ENTER RETURN", 160, 153, lime, 1, "center");
+  }
   if (labReturn !== "classic")
     d.text("TUNED RUNS USE PRACTICE SCORING", 160, 167, "#a9bcb1", 1, "center");
 }
@@ -568,11 +712,29 @@ function drawGame(time: number) {
   d.text(title, 160, 60, p[4], 3, "center");
   if (scene === "ready") {
     d.text(cart.goal, 160, 85, pale, 1, "center");
-    d.text(cart.controls, 160, 99, p[4], 1, "center");
-    d.text("A / ENTER  START", 160, 116, lime, 1, "center");
+    const instructions = isTouch
+      ? cart.controls.replace(/\bS\b/g, "B").replace(/\bARROWS\b/g, "PAD")
+      : cart.controls;
+    d.text(instructions, 160, 99, p[4], 1, "center");
+    d.text(
+      isTouch ? "TAP TO PLAY" : "A / ENTER  START",
+      160,
+      116,
+      lime,
+      1,
+      "center",
+    );
   } else if (scene === "paused") {
-    d.text("A / ESC  RESUME", 160, 87, pale, 1, "center");
-    d.text("D  RESTART     S  CATALOG", 160, 107, lime, 1, "center");
+    d.text(
+      isTouch ? "TAP TO RESUME" : "A / ESC  RESUME",
+      160,
+      87,
+      pale,
+      1,
+      "center",
+    );
+    if (!isTouch)
+      d.text("D  RESTART     S  CATALOG", 160, 107, lime, 1, "center");
   } else {
     d.text(
       "SCORE " + game.score() + "     BEST " + record.best,
@@ -583,7 +745,7 @@ function drawGame(time: number) {
       "center",
     );
     d.text(
-      "A / ENTER  RETRY     S / ESC  CATALOG",
+      isTouch ? "TAP TO RETRY" : "A / ENTER  RETRY     S / ESC  CATALOG",
       160,
       108,
       lime,
@@ -615,5 +777,6 @@ function frame(stamp: number) {
   }
   requestAnimationFrame(frame);
 }
+if (coarsePointer.matches) activateTouch();
 canvas.focus();
 requestAnimationFrame(frame);

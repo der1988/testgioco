@@ -2,21 +2,53 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d151a">
 <title>Moonybaboon — Micro Arcade</title>
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
 <main id="arcade">
-  <canvas id="screen" width="320" height="180" tabindex="0" aria-label="Moonybaboon Micro Arcade. Arrows navigate. A or Enter selects. Escape pauses or goes back."></canvas>
-  <div id="classic" hidden>
-    <iframe id="cabinet" title="Classic arcade cabinet"></iframe>
-    <button id="back" type="button">ESC · ARCADE</button>
+  <div id="stage">
+    <div id="playfield">
+      <canvas id="screen" width="320" height="180" tabindex="0" aria-label="Moonybaboon Micro Arcade. Arrows navigate. A or Enter selects. Escape pauses or goes back."></canvas>
+      <div id="classic" hidden>
+        <iframe id="cabinet" title="Classic arcade cabinet"></iframe>
+        <button id="back" type="button">ESC · ARCADE</button>
+      </div>
+    </div>
+    <div id="touch-left" class="touch-side" hidden>
+      <div id="touch-move" class="touch-stick" role="group" aria-label="Direction pad">
+        <span aria-hidden="true" class="north">▲</span>
+        <span aria-hidden="true" class="east">▶</span>
+        <span aria-hidden="true" class="south">▼</span>
+        <span aria-hidden="true" class="west">◀</span>
+        <span aria-hidden="true" class="thumb"></span>
+      </div>
+      <span class="touch-caption" aria-hidden="true">MOVE</span>
+    </div>
+    <div id="touch-right" class="touch-side" hidden>
+      <div id="touch-actions" class="touch-actions">
+        <button id="touch-a" type="button">A</button>
+        <button id="touch-b" type="button">B</button>
+      </div>
+      <div id="touch-aim" class="touch-stick" role="group" aria-label="Right stick">
+        <span aria-hidden="true" class="north">▲</span>
+        <span aria-hidden="true" class="east">▶</span>
+        <span aria-hidden="true" class="south">▼</span>
+        <span aria-hidden="true" class="west">◀</span>
+        <span aria-hidden="true" class="thumb"></span>
+      </div>
+      <span id="touch-aim-label" class="touch-caption" aria-hidden="true"></span>
+    </div>
   </div>
   <nav aria-label="Arcade controls">
     <button id="catalog" type="button">MICRO ARCADE</button>
     <button id="lab" type="button" disabled>LAB</button>
+    <div class="touch-menu">
+      <button id="touch-primary" type="button" hidden></button>
+      <button id="touch-secondary" type="button" hidden></button>
+    </div>
     <div class="sound">
       <button id="mute" type="button" aria-pressed="false">SOUND ON</button>
       <label for="volume">VOL</label><input id="volume" type="range" min="0" max="100" value="65">
