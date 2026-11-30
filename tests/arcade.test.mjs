@@ -134,21 +134,30 @@ test("the vertical dive holds its angle, spends power, resumes rotation and can 
   }
 });
 
-test("all six sections contain eight distinct playable prototypes", async (t) => {
+test("50 flat entries cap each gameplay mechanic at two", async (t) => {
   const vite = await createServer({
     server: { middlewareMode: true, hmr: false },
   });
   try {
-    const { sections } = await vite.ssrLoadModule("/src/catalog.ts");
+    const { catalog, powerLabel } = await vite.ssrLoadModule("/src/catalog.ts");
     const { carts } = await vite.ssrLoadModule("/src/games/index.ts");
-    const full = sections.flatMap((section) => section.games);
+    const full = catalog
+      .filter((entry) => entry.cart)
+      .map((entry) => entry.cart);
     const additions = full.filter((cart) => !carts.includes(cart));
+    assert.equal(catalog.length, 50);
+    assert.equal(new Set(catalog.map((x) => x.name)).size, 50);
     assert.deepEqual(
-      sections.map((section) => section.games.length),
-      [8, 8, 8, 8, 8, 8],
+      catalog.flatMap((x) => (x.classic ? [x.classic] : [])),
+      ["shorebird", "crossline"],
     );
-    assert.equal(new Set(full.map((cart) => cart.name)).size, 48);
     assert.equal(additions.length, 28);
+    const counts = new Map();
+    for (const entry of catalog) {
+      counts.set(entry.mechanic, (counts.get(entry.mechanic) ?? 0) + 1);
+      if (entry.cart) assert(powerLabel[entry.name], entry.name);
+    }
+    assert([...counts.values()].every((n) => n <= 2));
     for (const cart of additions)
       await t.test(cart.name, () => {
         cart.preview(drawing, 0.7);
@@ -174,43 +183,74 @@ test("all six sections contain eight distinct playable prototypes", async (t) =>
         assert(["win", "lose"].includes(game.outcome()));
         assert.equal(cart.create(effects).outcome(), undefined);
       });
-    await t.test("Patchwork has a constructive solution", () => {
+    await t.test("Ink Debt can be solved using only valid pours", () => {
       const game = full
-        .find((cart) => cart.name === "PATCHWORK")
+        .find((cart) => cart.name === "INK DEBT")
         .create(effects);
-      let x = 0,
-        y = 0;
-      const push = (key) =>
-        game.step(1 / 120, {
-          x: 0,
-          y: 0,
-          held: () => false,
-          pressed: (k) => k === key,
-        });
-      for (const value of [0, 8, 11, 15, 17, 24, 28, 33]) {
-        const tx = value % 7,
-          ty = Math.floor(value / 7);
-        while (x < tx) {
+      let cursor = 0;
+      const push = (key, steps = 1) => {
+        for (let n = 0; n < steps; n++)
+          game.step(1 / 120, {
+            x: 0,
+            y: 0,
+            held: () => false,
+            pressed: (k) => n === 0 && k === key,
+          });
+      };
+      function select(target) {
+        while (cursor !== target) {
           push("right");
-          x++;
+          cursor = (cursor + 1) % 5;
         }
-        while (x > tx) {
-          push("left");
-          x--;
-        }
-        while (y < ty) {
-          push("down");
-          y++;
-        }
-        while (y > ty) {
-          push("up");
-          y--;
-        }
-        for (let i = 0; i < 22; i++) push("");
-        push("a");
       }
+      for (const [from, to, count] of [
+        [1, 0, 3],
+        [1, 2, 2],
+        [3, 2, 3],
+        [3, 4, 2],
+      ])
+        for (let n = 0; n < count; n++) {
+          select(from);
+          push("a", 18);
+          select(to);
+          push("a", 18);
+        }
       assert.equal(game.outcome(), "win");
     });
+    await t.test(
+      "Still Room can be crossed by moving through its frozen gaps",
+      () => {
+        const game = full
+          .find((cart) => cart.name === "STILL ROOM")
+          .create(effects);
+        let x = 22,
+          y = 98;
+        function travel(target, vertical) {
+          const current = vertical ? y : x;
+          const dir = Math.sign(target - current);
+          for (
+            let n = 0;
+            n < Math.round((Math.abs(target - current) * 120) / 110);
+            n++
+          ) {
+            game.step(1 / 120, {
+              x: vertical ? 0 : dir,
+              y: vertical ? dir : 0,
+              held: () => false,
+              pressed: () => false,
+            });
+            if (vertical) y += (dir * 110) / 120;
+            else x += (dir * 110) / 120;
+          }
+        }
+        for (const [index, wall] of [84, 142, 198, 253].entries()) {
+          travel(96 + Math.sin(index) * 39, true);
+          travel(wall + 18, false);
+        }
+        travel(300, false);
+        assert.equal(game.outcome(), "win");
+      },
+    );
   } finally {
     await vite.close();
   }

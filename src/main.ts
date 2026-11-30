@@ -8,7 +8,7 @@ import {
   type Tone,
   type Controls,
 } from "./kit";
-import { sections, powerLabel } from "./catalog";
+import { catalog as entries, powerLabel } from "./catalog";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#screen")!;
 const classic = document.querySelector<HTMLDivElement>("#classic")!;
@@ -18,14 +18,7 @@ d.c.imageSmoothingEnabled = false;
 
 type Save = { best: number; cleared: boolean };
 type Scene =
-  | "catalog"
-  | "classics"
-  | "classic"
-  | "ready"
-  | "play"
-  | "paused"
-  | "result"
-  | "lab";
+  "catalog" | "classic" | "ready" | "play" | "paused" | "result" | "lab";
 const ink = "#0d151a",
   panel = "#1a2b31",
   line = "#3d5655",
@@ -77,12 +70,13 @@ mute.addEventListener("click", () => {
 });
 
 let scene: Scene = "catalog";
-let section = 0,
-  selection = 0,
-  classicChoice = 0,
+let selection = 0,
   game: Game,
   record: Save;
-const currentCart = () => sections[section].games[selection];
+const currentEntry = () => entries[selection];
+const currentCart = () => currentEntry().cart!;
+const COLUMNS = 10,
+  ROWS = 5;
 const labButton = document.querySelector<HTMLButtonElement>("#lab")!;
 type Dials = { pace: number; steering: number; power: number };
 const defaults: Dials = { pace: 1, steering: 1, power: 1 };
@@ -93,11 +87,7 @@ let values = { ...defaults },
 let labReturn: Scene = "play";
 const dialKeys = ["pace", "steering", "power"] as const;
 function tuningId() {
-  return scene === "classic" || (scene === "lab" && labReturn === "classic")
-    ? classicChoice
-      ? "CROSSLINE"
-      : "SHOREBIRD"
-    : currentCart().name;
+  return currentEntry().name;
 }
 function defaultRun() {
   return dialKeys.every((key) => values[key] === 1);
@@ -158,8 +148,6 @@ const keyMap: Record<string, string> = {
   KeyS: "s",
   KeyD: "d",
   KeyW: "w",
-  KeyQ: "q",
-  KeyE: "e",
   KeyL: "lab",
   Enter: "enter",
   Escape: "esc",
@@ -211,6 +199,10 @@ function view(next: Scene) {
   }
 }
 function launch() {
+  if (currentEntry().classic) {
+    openClassic();
+    return;
+  }
   const cart = currentCart();
   values = { ...defaults, ...dials[cart.name] };
   mixedRun = !defaultRun();
@@ -225,7 +217,7 @@ function launch() {
 function openClassic() {
   view("classic");
   values = { ...defaults, ...dials[tuningId()] };
-  cabinet.src = `./classics.html?game=${classicChoice ? "crossline" : "shorebird"}`;
+  cabinet.src = `./classics.html?game=${currentEntry().classic}`;
   cabinet.addEventListener(
     "load",
     () => {
@@ -243,39 +235,28 @@ window.addEventListener("message", (event) => {
     event.source === cabinet.contentWindow &&
     event.data === "moonybaboon:arcade"
   )
-    view("classics");
+    view("catalog");
 });
 document
   .querySelector("#catalog")!
   .addEventListener("click", () => view("catalog"));
 document
-  .querySelector("#classics")!
-  .addEventListener("click", () => view("classics"));
-document
   .querySelector("#back")!
-  .addEventListener("click", () => view("classics"));
+  .addEventListener("click", () => view("catalog"));
 
 function menuInput(key: string) {
   const accept = key === "enter" || key === "a";
   const back = key === "esc" || key === "s";
   if (scene === "catalog") {
-    const col = selection % 4,
-      row = Math.floor(selection / 4);
-    if (key === "left") selection = row * 4 + ((col + 3) % 4);
-    if (key === "right") selection = row * 4 + ((col + 1) % 4);
-    if (key === "up" || key === "down") selection = (selection + 4) % 8;
-    if (key === "q" || key === "e") {
-      section =
-        (section + (key === "q" ? sections.length - 1 : 1)) % sections.length;
-      selection = 0;
-    }
-    if (key === "w") view("classics");
+    const col = selection % COLUMNS,
+      row = Math.floor(selection / COLUMNS);
+    if (key === "left" || key === "right")
+      selection =
+        row * COLUMNS + ((col + (key === "left" ? COLUMNS - 1 : 1)) % COLUMNS);
+    if (key === "up" || key === "down")
+      selection =
+        ((row + (key === "up" ? ROWS - 1 : 1)) % ROWS) * COLUMNS + col;
     if (accept) launch();
-  } else if (scene === "classics") {
-    if (["left", "right", "up", "down"].includes(key))
-      classicChoice = 1 - classicChoice;
-    if (back || key === "w") view("catalog");
-    if (accept) openClassic();
   } else if (scene === "ready") {
     if (back) view("catalog");
     else if (accept) view("play");
@@ -351,35 +332,23 @@ function cellAt(event: PointerEvent | MouseEvent) {
   const r = canvas.getBoundingClientRect(),
     x = ((event.clientX - r.left) * 320) / r.width,
     y = ((event.clientY - r.top) * 180) / r.height;
-  if (scene === "classics")
-    return y >= 51 && y < 145
-      ? x >= 22 && x < 156
-        ? 0
-        : x >= 164 && x < 298
-          ? 1
-          : -1
-      : -1;
-  if (y >= 20 && y < 33 && x >= 7 && x < 313)
-    return 100 + Math.min(5, Math.floor((x - 7) / 51));
-  const col = Math.floor((x - 7) / 77),
-    row = Math.floor((y - 47) / 48);
+  const col = Math.floor((x - 7) / 31),
+    row = Math.floor((y - 27) / 25);
   return col >= 0 &&
-    col < 4 &&
+    col < COLUMNS &&
     row >= 0 &&
-    row < 2 &&
-    (x - 7) % 77 < 73 &&
-    (y - 47) % 48 < 43
-    ? row * 4 + col
+    row < ROWS &&
+    (x - 7) % 31 < 28 &&
+    (y - 27) % 25 < 22
+    ? row * COLUMNS + col
     : -1;
 }
 canvas.addEventListener("pointermove", (event) => {
-  if (scene !== "catalog" && scene !== "classics") return;
+  if (scene !== "catalog") return;
   const id = cellAt(event);
   canvas.style.cursor = id >= 0 ? "pointer" : "default";
   if (id < 0) return;
-  if (scene === "catalog") {
-    if (id < 100) selection = id;
-  } else classicChoice = id;
+  selection = id;
 });
 canvas.addEventListener("click", (event) => {
   canvas.focus();
@@ -397,21 +366,11 @@ canvas.addEventListener("click", (event) => {
     view("play");
     return;
   }
-  if (scene !== "catalog" && scene !== "classics") return;
+  if (scene !== "catalog") return;
   const id = cellAt(event);
   if (id < 0) return;
-  if (scene === "catalog") {
-    if (id >= 100) {
-      section = id - 100;
-      selection = 0;
-      return;
-    }
-    selection = id;
-    launch();
-  } else {
-    classicChoice = id;
-    openClassic();
-  }
+  selection = id;
+  launch();
 });
 
 let padKeys: string[] = [];
@@ -434,9 +393,7 @@ function gamepad() {
       keys.push("down");
     if (pad.buttons[0]?.pressed) keys.push("a");
     if (pad.buttons[1]?.pressed) keys.push(scene === "play" ? "s" : "esc");
-    if (pad.buttons[3]?.pressed) keys.push(scene === "catalog" ? "w" : "lab");
-    if (pad.buttons[4]?.pressed) keys.push("q");
-    if (pad.buttons[5]?.pressed) keys.push("e");
+    if (pad.buttons[3]?.pressed) keys.push("lab");
     if (pad.buttons[9]?.pressed) keys.push("esc");
   }
   for (const old of padKeys) if (!keys.includes(old)) held.delete(old);
@@ -494,47 +451,45 @@ function update(dt: number) {
 function catalog(time: number) {
   d.rect(0, 0, 320, 180, ink);
   d.text("MOONYBABOON", 8, 6, pale, 2);
-  d.text("PROTOTYPE ARCADE", 312, 9, lime, 1, "right");
-  for (const [index, group] of sections.entries()) {
-    const x = 7 + index * 51;
-    d.rect(x, 20, 48, 12, index === section ? lime : panel);
-    d.text(group.name, x + 24, 24, index === section ? ink : pale, 1, "center");
-  }
-  const group = sections[section];
-  d.text(group.loop, 8, 37, "#a9bcb1");
-  d.text("Q E  SECTIONS", 312, 37, "#a9bcb1", 1, "right");
-  group.games.forEach((cart, id) => {
-    const x = 7 + (id % 4) * 77,
-      y = 47 + Math.floor(id / 4) * 48,
-      selected = id === selection,
-      p = cart.palette;
-    d.rect(x, y, 73, 43, selected ? lime : line);
-    d.rect(x + 1, y + 1, 71, 41, p[0]);
-    d.rect(x + 2, y + 2, 69, 22, p[1]);
+  d.text("50 PLAYABLE", 312, 9, lime, 1, "right");
+  d.text("ARROWS SELECT    A / ENTER PLAY", 8, 19, "#b2c9ba");
+  for (const [id, card] of entries.entries()) {
+    const x = 7 + (id % COLUMNS) * 31,
+      y = 27 + Math.floor(id / COLUMNS) * 25;
+    const selected = id === selection,
+      p = card.palette;
+    d.rect(x, y, 28, 22, selected ? lime : line);
+    d.rect(x + 1, y + 1, 26, 20, p[0]);
+    d.rect(x + 2, y + 7, 24, 13, p[1]);
     d.c.save();
     d.c.beginPath();
-    d.c.rect(x + 2, y + 2, 69, 22);
+    d.c.rect(x + 2, y + 7, 24, 13);
     d.c.clip();
-    d.c.translate(x + 11, y - 1);
-    d.c.scale(0.87, 0.77);
-    cart.preview(d, selected ? time : 0.6 + id * 0.17);
+    d.c.translate(x + 1, y + 6);
+    d.c.scale(0.45, 0.46);
+    card.preview(d, selected ? time : 0.51 + id * 0.16);
     d.c.restore();
-    d.text(String(section * 8 + id + 1).padStart(2, "0"), x + 3, y + 4, p[4]);
-    const save = scores[cart.name];
-    if (save?.cleared) d.rect(x + 65, y + 4, 4, 3, lime);
-    d.text(cart.name, x + 37, y + 27, selected ? pale : p[4], 1, "center");
     d.text(
-      "BEST " + (save?.best ?? 0),
-      x + 37,
-      y + 35,
-      selected ? lime : p[3],
-      1,
-      "center",
+      String(id + 1).padStart(2, "0"),
+      x + 3,
+      y + 2,
+      selected ? lime : p[4],
     );
-  });
-  d.text(currentCart().goal, 8, 149, pale);
-  d.text("A / ENTER  PLAY", 8, 169, lime);
-  d.text("W  CLASSICS", 312, 169, lime, 1, "right");
+    if (scores[card.name]?.cleared) d.rect(x + 22, y + 2, 3, 2, lime);
+  }
+  const card = currentEntry();
+  d.text(card.name, 8, 152, lime, 1);
+  d.text(card.mechanic, 312, 152, "#a9bcb1", 1, "right");
+  d.text(card.goal, 8, 163, pale);
+  if (!card.classic)
+    d.text(
+      "BEST " + (scores[card.name]?.best ?? 0),
+      312,
+      172,
+      "#a9bcb1",
+      1,
+      "right",
+    );
 }
 
 function drawLab() {
@@ -543,7 +498,7 @@ function drawLab() {
   d.text(tuningId(), 160, 42, pale, 1, "center");
   const special =
     labReturn === "classic"
-      ? classicChoice
+      ? currentEntry().classic === "crossline"
         ? "GRIP REACH"
         : "ALTITUDE THRUST"
       : powerLabel[currentCart().name];
@@ -562,40 +517,6 @@ function drawLab() {
     d.text("TUNED RUNS USE PRACTICE SCORING", 160, 167, "#a9bcb1", 1, "center");
 }
 
-function drawClassics(time: number) {
-  d.rect(0, 0, 320, 180, ink);
-  d.text("MOONYBABOON", 160, 16, line, 1, "center");
-  d.text("CLASSICS", 160, 28, pale, 3, "center");
-  for (let id = 0; id < 2; id++) {
-    const x = 22 + id * 142;
-    d.rect(x, 51, 134, 94, classicChoice === id ? lime : line);
-    d.rect(x + 1, 52, 132, 92, panel);
-    d.rect(x + 8, 60, 118, 48, id ? "#294741" : "#839e98");
-    if (id) {
-      for (let y = 69; y < 104; y += 7) d.rect(x + 102, y, 2, 4, lime);
-      for (let j = 0; j < 6; j++) {
-        const dx = (time * 13 + j * 16) % 86;
-        d.rect(x + 12 + dx, 72 + (j % 3) * 11, 4, 5, j === 0 ? lime : pale);
-      }
-    } else {
-      d.disk(x + 98, 75, 11, "#e8d8a4");
-      d.rect(x + 8, 92, 118, 16, "#55797c");
-      const bx = x + 61 + Math.sin(time * 2) * 15;
-      d.line(bx - 7, 85, bx, 82, pale, 2);
-      d.line(bx, 82, bx + 7, 85, pale, 2);
-    }
-    d.text(id ? "CROSSLINE" : "SHOREBIRD", x + 67, 115, pale, 2, "center");
-    d.text(
-      id ? "GRAB AND FIND COVER" : "FLY THE QUIET COAST",
-      x + 67,
-      132,
-      lime,
-      1,
-      "center",
-    );
-  }
-  d.text("A / ENTER  PLAY     S / ESC  CATALOG", 160, 165, pale, 1, "center");
-}
 function drawGame(time: number) {
   const cart = currentCart(),
     p = cart.palette;
@@ -675,7 +596,6 @@ function frame(stamp: number) {
     accumulator -= 1 / 120;
   }
   if (scene === "catalog") catalog(stamp / 1000);
-  else if (scene === "classics") drawClassics(stamp / 1000);
   else if (scene === "lab") drawLab();
   else if (scene !== "classic") drawGame(stamp / 1000);
   if (reveal > 0 && scene !== "classic") {

@@ -1,6 +1,6 @@
 # Moonybaboon — Prototipo di prototipi
 
-Crea ed evolvi un arcade di almeno cinquanta giochi giocabili, con Shorebird e Crossline nella sezione Classici. Tratta ogni gioco come un esperimento sul rapporto tra gesto, materia e conseguenza. Usa pixel art, comandi brevi, partite rigiocabili e una scheda che dica cosa fare prima di entrare. Organizza il catalogo attorno alle decisioni del giocatore.
+Crea ed evolvi un arcade di almeno cinquanta giochi giocabili, inclusi Shorebird e Crossline nella stessa griglia. Tratta ogni gioco come un esperimento sul rapporto tra gesto, materia e conseguenza. Usa pixel art, comandi brevi, partite rigiocabili e una scheda che dica cosa fare prima di entrare. Mostra tutti i giochi in una sola griglia. Ogni meccanica centrale può comparire in al massimo due giochi. Cambiare palette, ostacoli o velocità non cambia la meccanica.
 
 ## Filosofia
 
@@ -20,19 +20,13 @@ Nei playtest, confronta la percentuale di primi tentativi che capiscono il gesto
 
 Applica la stessa transizione a Knife e Hammer. L’oggetto ruota normalmente. Durante una discesa, quando la punta del coltello o la testa del martello attraversa la verticale rivolta verso il basso, blocca l’angolo per una durata guidata dalla potenza. Il movimento verticale e le collisioni continuano. Il tempo consuma la riserva, gli impatti ne possono consumare una parte, un rimbalzo verso l’alto interrompe il tuffo. A riserva esaurita riprendi a ruotare senza riagganciarti sullo stesso attraversamento. Mostra la potenza residua e differenzia visivamente il colpo dritto dal rimbalzo. Verifica con un test l’aggancio, il consumo, lo sblocco e una nuova rotazione.
 
-## Catalogo per decisione
+## Varietà nel catalogo
 
-| Sezione | Decisione che insegna | Giochi |
-| --- | --- | --- |
-| Impatto | Quando impegnare un oggetto irreversibilmente e dove farlo colpire | Wrecking Ball, Sawfall, Hammer, Knife, Ricochet Rail, Glass Drop, Comet Brake, Ram Rail |
-| Campi | Quanto accumulare, come trasportarlo e quando rilasciarlo | Magnet, Gravity, Avalanche, Inflate, Orbit Garden, Tide Gate, Bloom, Polar Drift |
-| Vincoli | Come usare inerzia, braccio di leva o elasticità con un limite mobile | Chain, Yoyo, Spring, Pendulum, Loom, Slackline, Gyro Sail, Counterweight |
-| Percorsi | Quale passaggio scegliere e quanto margine lasciare per correggersi | Spin, Drill, Slipstream, Beacon Walk, Rewind Dash, Tollgate, Ice Courier, One Brake |
-| Segnali | Dove iniziare una propagazione, con quale fase e quanta energia | Voltage, Domino, Fuse, Echo, Relay, Overtone, Seed Spark, Capacitor |
-| Combinazioni | Come riconoscere corrispondenze, ordinare e pianificare nello spazio | Multiply, Paint, Stack, Pair Pulse, Patchwork, Switchyard, Split Current, Sand Sifter |
-| Classici | Come leggere un ambiente ampio e intervenire con i propri controlli | Shorebird, Crossline |
+Per valutare due giochi, descrivi la scelta che il giocatore ripete nella forma «osservo una condizione, faccio un gesto, cambia uno stato». Se i due giochi condividono questa scelta, contali come appartenenti allo stesso tipo anche quando i temi sono diversi. Il tuffo verticale di Knife e Hammer è una coppia intenzionale. Anche Magnet e Gravity condividono una famiglia di attrazione.
 
-Ogni gioco deve aggiungere una decisione propria alla famiglia. Per esempio, in Overtone cambia la frequenza prima di emettere il segnale, mentre in Capacitor scegli quanto caricarlo e rischi un sovraccarico. In Patchwork ogni mossa cambia anche le celle vicine, mentre in Pair Pulse la risorsa è ciò che ricordi.
+Cerca interazioni che offrano decisioni diverse nella stessa griglia. In Borrowed Step, il gesto muove il personaggio ma conta il passaggio della sua ombra in ritardo. In Knot Table si trascinano le estremità per rimuovere incroci. In Sky Staple si immobilizza una nuvola nel posto giusto per innaffiare. In Ink Debt si trasferisce quantità tra vasche. In Still Room rilasciare i comandi fa muovere l’ambiente. In Interval Orchard si riproducono intervalli diversi senza una pulsazione musicale comune.
+
+Evita di usare un genere noto come meccanica predefinita. Se una regola familiare è utile, cambia ciò che viene controllato, quale costo permane o come si legge la conseguenza. Offri una spiegazione breve accanto al titolo selezionato e mostra l’obiettivo prima di iniziare.
 
 ## Laboratorio in partita
 
