@@ -134,7 +134,7 @@ test("the vertical dive holds its angle, spends power, resumes rotation and can 
   }
 });
 
-test("50 flat entries cap each gameplay mechanic at two", async (t) => {
+test("51 flat entries cap each gameplay mechanic at two", async (t) => {
   const vite = await createServer({
     server: { middlewareMode: true, hmr: false },
   });
@@ -145,13 +145,13 @@ test("50 flat entries cap each gameplay mechanic at two", async (t) => {
       .filter((entry) => entry.cart)
       .map((entry) => entry.cart);
     const additions = full.filter((cart) => !carts.includes(cart));
-    assert.equal(catalog.length, 50);
-    assert.equal(new Set(catalog.map((x) => x.name)).size, 50);
+    assert.equal(catalog.length, 51);
+    assert.equal(new Set(catalog.map((x) => x.name)).size, 51);
     assert.deepEqual(
       catalog.flatMap((x) => (x.classic ? [x.classic] : [])),
       ["shorebird", "crossline"],
     );
-    assert.equal(additions.length, 28);
+    assert.equal(additions.length, 29);
     const counts = new Map();
     for (const entry of catalog) {
       counts.set(entry.mechanic, (counts.get(entry.mechanic) ?? 0) + 1);
@@ -183,6 +183,23 @@ test("50 flat entries cap each gameplay mechanic at two", async (t) => {
         assert(["win", "lose"].includes(game.outcome()));
         assert.equal(cart.create(effects).outcome(), undefined);
       });
+    await t.test("Sheepdog can herd all nine sheep into the pen", () => {
+      const cart = full.find((cart) => cart.name === "SHEEPDOG");
+      let arrivals = 0;
+      const game = cart.create({ ...effects, effect: () => arrivals++ });
+      for (let frame = 0; frame < 1200 && !game.outcome(); frame++) {
+        const beforePen = frame < 600;
+        game.step(1 / 120, {
+          x: beforePen && frame % 120 < 25 ? 1 : 0,
+          y: 0,
+          held: () => false,
+          pressed: (key) => key === "a" && beforePen && frame % 120 === 0,
+        });
+      }
+      assert.equal(game.outcome(), "win");
+      assert.equal(arrivals, 9);
+      assert.match(game.hud(), /IN PEN 9\/9/);
+    });
     await t.test("Ink Debt can be solved using only valid pours", () => {
       const game = full
         .find((cart) => cart.name === "INK DEBT")

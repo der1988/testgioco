@@ -75,8 +75,9 @@ let selection = 0,
   record: Save;
 const currentEntry = () => entries[selection];
 const currentCart = () => currentEntry().cart!;
-const COLUMNS = 10,
-  ROWS = 5;
+const COLUMNS = 9;
+const ROWS = Math.ceil(entries.length / COLUMNS);
+const TILE = { x: 8, y: 27, stepX: 34, stepY: 20, width: 31, height: 18 };
 const labButton = document.querySelector<HTMLButtonElement>("#lab")!;
 type Dials = { pace: number; steering: number; power: number };
 const defaults: Dials = { pace: 1, steering: 1, power: 1 };
@@ -248,14 +249,20 @@ function menuInput(key: string) {
   const accept = key === "enter" || key === "a";
   const back = key === "esc" || key === "s";
   if (scene === "catalog") {
-    const col = selection % COLUMNS,
-      row = Math.floor(selection / COLUMNS);
-    if (key === "left" || key === "right")
+    const col = selection % COLUMNS;
+    const row = Math.floor(selection / COLUMNS);
+    const count = Math.min(COLUMNS, entries.length - row * COLUMNS);
+    if (key === "left" || key === "right") {
       selection =
-        row * COLUMNS + ((col + (key === "left" ? COLUMNS - 1 : 1)) % COLUMNS);
-    if (key === "up" || key === "down")
-      selection =
-        ((row + (key === "up" ? ROWS - 1 : 1)) % ROWS) * COLUMNS + col;
+        row * COLUMNS + ((col + (key === "left" ? count - 1 : 1)) % count);
+    }
+    if (key === "up" || key === "down") {
+      const direction = key === "up" ? ROWS - 1 : 1;
+      let next = (row + direction) % ROWS;
+      while (next * COLUMNS + col >= entries.length)
+        next = (next + direction) % ROWS;
+      selection = next * COLUMNS + col;
+    }
     if (accept) launch();
   } else if (scene === "ready") {
     if (back) view("catalog");
@@ -332,15 +339,16 @@ function cellAt(event: PointerEvent | MouseEvent) {
   const r = canvas.getBoundingClientRect(),
     x = ((event.clientX - r.left) * 320) / r.width,
     y = ((event.clientY - r.top) * 180) / r.height;
-  const col = Math.floor((x - 7) / 31),
-    row = Math.floor((y - 27) / 25);
+  const col = Math.floor((x - TILE.x) / TILE.stepX),
+    row = Math.floor((y - TILE.y) / TILE.stepY);
+  const slot = row * COLUMNS + col;
   return col >= 0 &&
     col < COLUMNS &&
     row >= 0 &&
-    row < ROWS &&
-    (x - 7) % 31 < 28 &&
-    (y - 27) % 25 < 22
-    ? row * COLUMNS + col
+    slot < entries.length &&
+    (x - TILE.x) % TILE.stepX < TILE.width &&
+    (y - TILE.y) % TILE.stepY < TILE.height
+    ? slot
     : -1;
 }
 canvas.addEventListener("pointermove", (event) => {
@@ -451,22 +459,22 @@ function update(dt: number) {
 function catalog(time: number) {
   d.rect(0, 0, 320, 180, ink);
   d.text("MOONYBABOON", 8, 6, pale, 2);
-  d.text("50 PLAYABLE", 312, 9, lime, 1, "right");
+  d.text(entries.length + " PLAYABLE", 312, 9, lime, 1, "right");
   d.text("ARROWS SELECT    A / ENTER PLAY", 8, 19, "#b2c9ba");
   for (const [id, card] of entries.entries()) {
-    const x = 7 + (id % COLUMNS) * 31,
-      y = 27 + Math.floor(id / COLUMNS) * 25;
+    const x = TILE.x + (id % COLUMNS) * TILE.stepX;
+    const y = TILE.y + Math.floor(id / COLUMNS) * TILE.stepY;
     const selected = id === selection,
       p = card.palette;
-    d.rect(x, y, 28, 22, selected ? lime : line);
-    d.rect(x + 1, y + 1, 26, 20, p[0]);
-    d.rect(x + 2, y + 7, 24, 13, p[1]);
+    d.rect(x, y, TILE.width, TILE.height, selected ? lime : line);
+    d.rect(x + 1, y + 1, TILE.width - 2, TILE.height - 2, p[0]);
+    d.rect(x + 2, y + 7, 27, 9, p[1]);
     d.c.save();
     d.c.beginPath();
-    d.c.rect(x + 2, y + 7, 24, 13);
+    d.c.rect(x + 2, y + 7, 27, 9);
     d.c.clip();
     d.c.translate(x + 1, y + 6);
-    d.c.scale(0.45, 0.46);
+    d.c.scale(0.49, 0.34);
     card.preview(d, selected ? time : 0.51 + id * 0.16);
     d.c.restore();
     d.text(

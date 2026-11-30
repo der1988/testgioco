@@ -1,4 +1,5 @@
 import { carts as original } from "./games";
+import { sheepdog } from "./oddities/sheepdog";
 import { slackline, courier, split, bloom } from "./oddities/retained";
 import { terrainGames } from "./oddities/terrain";
 import { influenceGames } from "./oddities/influence";
@@ -140,9 +141,11 @@ export const catalog: Entry[] = [
         );
     },
   },
+  entry(sheepdog, "FLOCK HERDING"),
 ];
 
 export const powerLabel: Record<string, string> = {
+  SHEEPDOG: "HERDING RANGE",
   "WRECKING BALL": "RELEASE FORCE",
   SAWFALL: "REVERSAL KICK",
   HAMMER: "DIVE POWER",
