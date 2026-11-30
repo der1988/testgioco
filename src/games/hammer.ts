@@ -1,0 +1,137 @@
+import {
+  type Cartridge,
+  arena,
+  ball,
+  block,
+  hit,
+  grid,
+  paintBlocks,
+  levelOf,
+  species,
+} from "../kit";
+const p = ["#21151b", "#482b37", "#984e58", "#cf8265", "#f7d7a6"] as const;
+export const hammer: Cartridge = {
+  name: "HAMMER",
+  controls: "A  DROP",
+  goal: "STRIKE THE TOWER WITH THE HEAD",
+  palette: p,
+  preview(d, t) {
+    const a = t * 5,
+      x = 30 + Math.cos(a) * 13,
+      y = 17 + Math.sin(a) * 10;
+    d.line(30, 17, x, y, p[2], 2);
+    d.rect(x - 4, y - 2, 9, 5, p[4]);
+  },
+  create(fx) {
+    const slabs = grid(42, 3, (r, c) =>
+      block(119 + c * 27, 67 + r * 35, 23, 8, r % 3, r % 6 === 5 ? 2 : 1),
+    );
+    let y = 38,
+      vy = 0,
+      time = 0,
+      angle = 0,
+      level = 1,
+      charge = 0,
+      depth = 38,
+      combo = 0,
+      falling = false;
+    let result: "win" | "lose" | undefined;
+    return {
+      step(dt, i) {
+        time += dt;
+        angle += dt * (4 + level * 0.19);
+        if (i.pressed("a")) {
+          if (!falling) {
+            falling = true;
+            vy = 92;
+            fx.sound("bounce");
+          } else if (vy < 40) vy = 85;
+        }
+        if (falling) {
+          vy = Math.min(155, vy + 168 * dt);
+          y += vy * dt;
+        }
+        const offset = Math.max(0, y - 67),
+          len = 15 + level;
+        const head = ball(
+          160 + Math.cos(angle) * len,
+          y + Math.sin(angle) * len,
+          4 + level * 0.56,
+        );
+        const handle = ball(
+          160 - Math.cos(angle) * len * 0.56,
+          y - Math.sin(angle) * len * 0.56,
+          3,
+        );
+        for (const slab of slabs) {
+          if (!slab.hp || vy < 0) continue;
+          if (hit(head, slab)) {
+            slab.hp--;
+            combo++;
+            charge++;
+            vy *= 0.78;
+            fx.effect(head.x, head.y - offset, p[slab.kind + 2], "impact", 2);
+            if (level >= 8)
+              for (const other of slabs)
+                if (
+                  other.hp &&
+                  Math.hypot(other.x - slab.x, other.y - slab.y) < 29
+                ) {
+                  other.hp = 0;
+                  charge++;
+                }
+            break;
+          }
+          if (hit(handle, slab)) {
+            vy = -121;
+            combo = 0;
+            charge++;
+            fx.effect(handle.x, handle.y - offset, p[4], "bounce", 2);
+            break;
+          }
+        }
+        if (y < 36) {
+          y = 36;
+          vy = 0;
+          falling = false;
+        }
+        const next = levelOf(charge, 6);
+        if (next > level) {
+          level = next;
+          fx.sound("power", level);
+        }
+        depth = Math.max(depth, y);
+        if (y > 1520) result = "win";
+        else if (time > 90) result = "lose";
+      },
+      draw(d) {
+        const offset = Math.max(0, y - 67);
+        arena(d, p, time);
+        paintBlocks(d, slabs, p, offset);
+        const len = 15 + level,
+          hx = 160 + Math.cos(angle) * len,
+          hy = y - offset + Math.sin(angle) * len;
+        d.line(
+          160 - Math.cos(angle) * len * 0.55,
+          y - offset - Math.sin(angle) * len * 0.55,
+          hx,
+          hy,
+          p[2],
+          3,
+        );
+        d.line(
+          hx - Math.sin(angle) * 6,
+          hy + Math.cos(angle) * 6,
+          hx + Math.sin(angle) * 6,
+          hy - Math.cos(angle) * 6,
+          species(level),
+          5 + level * 0.45,
+        );
+      },
+      hud: () => `DEPTH ${Math.floor(depth)}  COMBO ${combo}`,
+      score: () => Math.floor(depth) + slabs.filter((t) => !t.hp).length * 48,
+      outcome: () => result,
+      level: () => level,
+    };
+  },
+};
