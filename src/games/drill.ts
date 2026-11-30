@@ -19,8 +19,8 @@ export const drill: Cartridge = {
     d.line(25, 15, 30, 24 + Math.sin(t * 5) * 2, p[3], 3);
   },
   create(fx) {
-    const soil = grid(33, 15, (r, c) =>
-      block(
+    const soil = grid(33, 15, (r, c) => ({
+      ...block(
         11 + c * 20,
         63 + r * 19,
         19,
@@ -28,14 +28,14 @@ export const drill: Cartridge = {
         (r * 3 + c * 5) % 11 === 0 ? 2 : r % 2,
         1 + (r % 5 === 4 ? 1 : 0),
       ),
-    );
+      work: 0,
+    }));
     let x = 160,
       y = 42,
       temp = 0,
       level = 1,
       ore = 0,
       clock = 0,
-      work = 0,
       time = 0,
       locked = false;
     let result: "win" | "lose" | undefined;
@@ -60,9 +60,9 @@ export const drill: Cartridge = {
             y < t.y + t.h,
         );
         if (target && firing) {
-          work += dt * (3.5 + level * 0.5) * (i.power ?? 1);
-          if (work > 1) {
-            work = 0;
+          target.work += dt * (3.5 + level * 0.5) * (i.power ?? 1);
+          if (target.work >= 1) {
+            target.work -= 1;
             target.hp--;
             if (!target.hp) {
               ore += target.kind === 2 ? 4 : 1;
@@ -87,6 +87,15 @@ export const drill: Cartridge = {
       draw(d) {
         const offset = Math.max(0, y - 66);
         paintBlocks(d, soil, p, offset);
+        for (const t of soil)
+          if (t.hp && t.work > 0 && t.y - offset >= 26 && t.y - offset < 170)
+            d.rect(
+              t.x + 2,
+              t.y - offset + t.h - 3,
+              (t.w - 4) * t.work,
+              1,
+              p[4],
+            );
         d.rect(
           x - 6 - level * 0.5,
           y - offset - 6,

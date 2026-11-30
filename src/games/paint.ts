@@ -12,6 +12,16 @@ import {
   integrate,
 } from "../kit";
 const p = ["#1b202b", "#35404d", "#df728a", "#59c7bd", "#f2cd73"] as const;
+const pigment = [
+  p[1],
+  p[2],
+  p[3],
+  "#a787d1",
+  p[4],
+  "#ed9c68",
+  "#a4cf80",
+  "#e6cfbc",
+];
 export const paint: Cartridge = {
   name: "PAINT",
   controls: "ARROWS  BEND THE BALL   A  SPLASH",
@@ -35,8 +45,7 @@ export const paint: Cartridge = {
     let result: "win" | "lose" | undefined;
     function stain(t: (typeof targets)[number], color: number) {
       if (!t.ink) painted++;
-      else if (t.ink !== color + 1) t.ink = 4;
-      if (!t.ink) t.ink = color + 1;
+      t.ink |= 1 << color;
     }
     return {
       step(dt, i) {
@@ -79,13 +88,11 @@ export const paint: Cartridge = {
       draw(d) {
         arena(d, p, time);
         for (const t of targets) {
-          d.rect(
-            t.x,
-            t.y,
-            t.w,
-            t.h,
-            t.ink === 4 ? "#a787d1" : t.ink ? p[t.ink + 1] : p[1],
-          );
+          d.rect(t.x, t.y, t.w, t.h, pigment[t.ink]);
+          if (t.ink) {
+            d.rect(t.x + 2, t.y - 1, t.w * 0.64, 1, pigment[t.ink]);
+            d.rect(t.x + t.w - 4, t.y + t.h, 2, 2, pigment[t.ink]);
+          }
           if (t.kind === 2 && !t.ink) d.rect(t.x + 8, t.y + 1, 3, 3, p[4]);
         }
         if (flash) d.ring(b.x, b.y, (0.32 - flash) * 150 + 6, p[mode + 2]);

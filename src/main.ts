@@ -8,7 +8,12 @@ import {
   type Tone,
   type Controls,
 } from "./kit";
-import { catalog as entries, powerLabel } from "./catalog";
+import {
+  catalog as fullCatalog,
+  originalCatalog,
+  powerLabel,
+  type Entry,
+} from "./catalog";
 import { mountTouchControls, touchLayout } from "./touch";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#screen")!;
@@ -16,6 +21,27 @@ const classic = document.querySelector<HTMLDivElement>("#classic")!;
 const cabinet = document.querySelector<HTMLIFrameElement>("#cabinet")!;
 const d = new Pixels(canvas.getContext("2d", { alpha: false })!);
 d.c.imageSmoothingEnabled = false;
+const stillPreviews = new Map<Entry, HTMLCanvasElement>();
+function previewSurface() {
+  const surface = document.createElement("canvas");
+  surface.width = 60;
+  surface.height = 32;
+  return new Pixels(surface.getContext("2d")!);
+}
+const livePreview = previewSurface();
+function renderPreview(card: Entry, time: number, live: boolean) {
+  if (live) {
+    livePreview.c.clearRect(0, 0, 60, 32);
+    card.preview(livePreview, time);
+    return livePreview.c.canvas;
+  }
+  const cached = stillPreviews.get(card);
+  if (cached) return cached;
+  const preview = previewSurface();
+  card.preview(preview, time);
+  stillPreviews.set(card, preview.c.canvas);
+  return preview.c.canvas;
+}
 
 type Save = { best: number; cleared: boolean };
 type Scene =
@@ -76,10 +102,28 @@ let selection = 0,
   record: Save;
 const currentEntry = () => entries[selection];
 const currentCart = () => currentEntry().cart!;
-const COLUMNS = 9;
-const ROWS = Math.ceil(entries.length / COLUMNS);
-const TILE = { x: 8, y: 27, stepX: 34, stepY: 20, width: 31, height: 18 };
+const originalGrid = {
+  columns: 5,
+  x: 8,
+  y: 28,
+  stepX: 61,
+  stepY: 30,
+  width: 58,
+  height: 27,
+};
+const libraryGrid = {
+  columns: 9,
+  x: 8,
+  y: 27,
+  stepX: 34,
+  stepY: 20,
+  width: 31,
+  height: 18,
+};
+let entries = originalCatalog;
+let tile = originalGrid;
 const labButton = document.querySelector<HTMLButtonElement>("#lab")!;
+const libraryButton = document.querySelector<HTMLButtonElement>("#library")!;
 const primary = document.querySelector<HTMLButtonElement>("#touch-primary")!;
 const secondary =
   document.querySelector<HTMLButtonElement>("#touch-secondary")!;
@@ -210,6 +254,7 @@ labButton.addEventListener("click", () =>
 
 let win = false,
   level = 1,
+  evolutionFlash = 0,
   shake = 0,
   stop = 0,
   reveal = 0,
@@ -275,6 +320,7 @@ function view(next: Scene) {
   labButton.disabled = !["ready", "play", "paused", "lab", "classic"].includes(
     next,
   );
+  libraryButton.hidden = next !== "catalog";
   classic.hidden = next !== "classic";
   if (next !== "classic" && !(next === "lab" && labReturn === "classic"))
     classicTouchScene = "";
@@ -300,7 +346,7 @@ function launch() {
   game = cart.create({ effect, sound: (kind, n) => audio.play(kind, n) });
   record = scores[cart.name] ?? { best: 0, cleared: false };
   level = game.level?.() ?? 1;
-  shake = stop = 0;
+  shake = stop = evolutionFlash = 0;
   particles.length = 0;
   accumulator = 0;
   view("ready");
@@ -337,6 +383,23 @@ window.addEventListener("message", (event) => {
   }
 });
 catalogButton.addEventListener("click", () => view("catalog"));
+libraryButton.textContent = "ALL " + fullCatalog.length;
+function toggleLibrary() {
+  const selected = currentEntry().name;
+  const showAll = entries === originalCatalog;
+  entries = showAll ? fullCatalog : originalCatalog;
+  tile = showAll ? libraryGrid : originalGrid;
+  selection = Math.max(
+    0,
+    entries.findIndex((card) => card.name === selected),
+  );
+  libraryButton.textContent = showAll
+    ? "ORIGINAL " + originalCatalog.length
+    : "ALL " + fullCatalog.length;
+  libraryButton.setAttribute("aria-pressed", String(showAll));
+  view("catalog");
+}
+libraryButton.addEventListener("click", toggleLibrary);
 document
   .querySelector("#back")!
   .addEventListener("click", () => view("catalog"));
@@ -345,19 +408,25 @@ function menuInput(key: string) {
   const accept = key === "enter" || key === "a";
   const back = key === "esc" || key === "s";
   if (scene === "catalog") {
-    const col = selection % COLUMNS;
-    const row = Math.floor(selection / COLUMNS);
-    const count = Math.min(COLUMNS, entries.length - row * COLUMNS);
+    if (key === "w") {
+      toggleLibrary();
+      return;
+    }
+    const { columns } = tile;
+    const rows = Math.ceil(entries.length / columns);
+    const col = selection % columns;
+    const row = Math.floor(selection / columns);
+    const count = Math.min(columns, entries.length - row * columns);
     if (key === "left" || key === "right") {
       selection =
-        row * COLUMNS + ((col + (key === "left" ? count - 1 : 1)) % count);
+        row * columns + ((col + (key === "left" ? count - 1 : 1)) % count);
     }
     if (key === "up" || key === "down") {
-      const direction = key === "up" ? ROWS - 1 : 1;
-      let next = (row + direction) % ROWS;
-      while (next * COLUMNS + col >= entries.length)
-        next = (next + direction) % ROWS;
-      selection = next * COLUMNS + col;
+      const direction = key === "up" ? rows - 1 : 1;
+      let next = (row + direction) % rows;
+      while (next * columns + col >= entries.length)
+        next = (next + direction) % rows;
+      selection = next * columns + col;
     }
     if (accept) launch();
   } else if (scene === "ready") {
@@ -451,15 +520,15 @@ function canvasPoint(event: PointerEvent | MouseEvent) {
 }
 function cellAt(event: PointerEvent | MouseEvent) {
   const { x, y } = canvasPoint(event);
-  const col = Math.floor((x - TILE.x) / TILE.stepX),
-    row = Math.floor((y - TILE.y) / TILE.stepY);
-  const slot = row * COLUMNS + col;
+  const col = Math.floor((x - tile.x) / tile.stepX),
+    row = Math.floor((y - tile.y) / tile.stepY);
+  const slot = row * tile.columns + col;
   return col >= 0 &&
-    col < COLUMNS &&
+    col < tile.columns &&
     row >= 0 &&
     slot < entries.length &&
-    (x - TILE.x) % TILE.stepX < TILE.width &&
-    (y - TILE.y) % TILE.stepY < TILE.height
+    (x - tile.x) % tile.stepX < tile.width &&
+    (y - tile.y) % tile.stepY < tile.height
     ? slot
     : -1;
 }
@@ -523,6 +592,7 @@ function gamepad() {
     if (pad.buttons[0]?.pressed) keys.push("a");
     if (pad.buttons[1]?.pressed) keys.push(scene === "play" ? "s" : "esc");
     if (pad.buttons[3]?.pressed) keys.push("lab");
+    if (pad.buttons[2]?.pressed && scene === "catalog") keys.push("w");
     if (pad.buttons[9]?.pressed) keys.push("esc");
   }
   for (const old of padKeys) if (!keys.includes(old)) held.delete(old);
@@ -537,6 +607,7 @@ function update(dt: number) {
     return;
   }
   shake = Math.max(0, shake - dt * 20);
+  evolutionFlash = Math.max(0, evolutionFlash - dt);
   const isHeld = (key: string) => held.has(key) || touch.held.has(key);
   const input: Controls = {
     held: isHeld,
@@ -548,10 +619,11 @@ function update(dt: number) {
   game.step(dt, input);
   pending.clear();
   touch.pressed.clear();
-  const n = game.level?.() ?? 1;
-  if (n > level) {
-    level = n;
-    effect(160, 31, species(n), "power", 2);
+  const previousLevel = level;
+  level = game.level?.() ?? 1;
+  if (level > previousLevel) {
+    evolutionFlash = 0.4;
+    effect(160, 32, species(level), "power", level === 10 ? 3 : 2);
   }
   for (let j = particles.length - 1; j >= 0; j--) {
     const p = particles[j];
@@ -580,38 +652,67 @@ function update(dt: number) {
   }
 }
 function catalog(time: number) {
+  const compact = tile === libraryGrid;
   d.rect(0, 0, 320, 180, ink);
   d.text("MOONYBABOON", 8, 6, pale, 2);
-  d.text(entries.length + " PLAYABLE", 312, 9, lime, 1, "right");
+  d.text("MICRO ARCADE", 312, 6, lime, 2, "right");
   d.text(
-    isTouch ? "TAP A GAME" : "ARROWS SELECT    A / ENTER PLAY",
+    isTouch ? "TAP A GAME" : "ARROWS SELECT   A / ENTER PLAY   W SWITCH GRID",
     8,
     19,
     "#b2c9ba",
   );
+  d.text(entries.length + " GAMES", 312, 19, "#a9bcb1", 1, "right");
   for (const [id, card] of entries.entries()) {
-    const x = TILE.x + (id % COLUMNS) * TILE.stepX;
-    const y = TILE.y + Math.floor(id / COLUMNS) * TILE.stepY;
+    const x = tile.x + (id % tile.columns) * tile.stepX;
+    const y = tile.y + Math.floor(id / tile.columns) * tile.stepY;
     const selected = id === selection,
       p = card.palette;
-    d.rect(x, y, TILE.width, TILE.height, selected ? lime : line);
-    d.rect(x + 1, y + 1, TILE.width - 2, TILE.height - 2, p[0]);
-    d.rect(x + 2, y + 7, 27, 9, p[1]);
-    d.c.save();
-    d.c.beginPath();
-    d.c.rect(x + 2, y + 7, 27, 9);
-    d.c.clip();
-    d.c.translate(x + 1, y + 6);
-    d.c.scale(0.49, 0.34);
-    card.preview(d, selected ? time : 0.51 + id * 0.16);
-    d.c.restore();
+    const saved = scores[card.name];
+    d.rect(x, y, tile.width, tile.height, selected ? lime : line);
+    d.rect(x + 1, y + 1, tile.width - 2, tile.height - 2, p[0]);
+    const artWidth = tile.width - 4;
+    const artHeight = compact ? 9 : 13;
+    const artTop = y + (compact ? 7 : 8);
+    d.rect(x + 2, artTop, artWidth, artHeight, p[1]);
+    const preview = renderPreview(
+      card,
+      selected ? time : 0.51 + id * 0.16,
+      selected,
+    );
+    const imageWidth = compact ? artWidth : 30;
+    d.c.drawImage(
+      preview,
+      x + Math.floor((tile.width - imageWidth) / 2),
+      artTop,
+      imageWidth,
+      artHeight,
+    );
     d.text(
       String(id + 1).padStart(2, "0"),
       x + 3,
       y + 2,
       selected ? lime : p[4],
     );
-    if (scores[card.name]?.cleared) d.rect(x + 22, y + 2, 3, 2, lime);
+    if (saved?.cleared) d.rect(x + (compact ? 22 : 13), y + 3, 3, 2, lime);
+    if (!compact) {
+      d.text(
+        String(saved?.best ?? 0),
+        x + tile.width - 4,
+        y + 2,
+        p[4],
+        1,
+        "right",
+      );
+      d.text(
+        card.name,
+        x + tile.width / 2,
+        y + 21,
+        selected ? lime : p[4],
+        1,
+        "center",
+      );
+    }
   }
   const card = currentEntry();
   d.text(card.name, 8, 152, lime, 1);
@@ -696,8 +797,11 @@ function drawGame(time: number) {
   );
   d.text(game.hud(), 8, 14, pale);
   if (game.level)
-    for (let i = 0; i < 10; i++)
+    for (let i = 0; i < 10; i++) {
+      if (i === level - 1 && evolutionFlash > 0)
+        d.rect(243 + i * 7, 14, 7, 5, p[4]);
       d.rect(244 + i * 7, 15, 5, 3, i < level ? species(level) : p[1]);
+    }
   if (scene === "play") return;
   d.rect(23, 48, 274, 86, p[1]);
   d.rect(25, 50, 270, 82, p[0]);

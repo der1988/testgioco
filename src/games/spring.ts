@@ -79,18 +79,25 @@ export const spring: Cartridge = {
                   support = t;
                   b.vy = 0;
                 } else b.vy = -122 - level * 9;
-                if (level >= 8 && t !== blocks[0] && !resting) t.hp = 0;
-                fx.effect(b.x, b.y - follow, p[3], "bounce", 2);
+                const shattered = level >= 8 && t !== blocks[0] && !resting;
+                if (shattered) t.hp = 0;
+                fx.effect(
+                  b.x,
+                  b.y - follow,
+                  p[3],
+                  shattered ? "break" : "elastic",
+                  2,
+                );
                 break;
               }
         }
-        const n = levelOf(landings, 4);
+        follow = Math.min(follow, b.y - 65, 0);
+        peak = Math.max(peak, 153 - b.y);
+        const n = Math.max(levelOf(landings, 4), levelOf(peak, 101));
         if (n > level) {
           level = n;
           fx.sound("power", n);
         }
-        follow = Math.min(follow, b.y - 65, 0);
-        peak = Math.max(peak, 153 - b.y);
         if (peak > 1000) result = "win";
         else if (b.y - follow > 184 || time > 95) result = "lose";
       },

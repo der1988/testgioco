@@ -59,12 +59,13 @@ export const fuse: Cartridge = {
             count++;
             chain++;
             best = Math.max(best, chain);
-            const n = levelOf(count, 7);
+            const n = levelOf(count, 5);
             if (n > heat) {
               heat = n;
               fx.sound("power", n);
             }
             fx.effect(cell.x - x + 65, cell.y, p[3], "break", 2);
+            if (chain % 5 === 0) fx.sound("combo", heat);
             if (count % 5 === 0 || heat >= 7) {
               const index = Math.floor((cell.x - 24) / 42);
               const neighbors = [...bands[index], ...(bands[index + 1] ?? [])];

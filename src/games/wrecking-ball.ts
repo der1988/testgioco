@@ -40,6 +40,10 @@ export const wreckingBall: Cartridge = {
     return {
       step(dt, i) {
         elapsed += dt;
+        if (elapsed >= 110) {
+          result = "lose";
+          return;
+        }
         const a = Math.sin(elapsed * 2.8) * 0.94;
         if (attached) {
           b.x = 160 + Math.sin(a) * 75;
@@ -63,7 +67,7 @@ export const wreckingBall: Cartridge = {
             bounce(b, t, 1.04);
             b.vx += b.vx < 0 ? -8 : 8;
             fx.effect(b.x, b.y, p[t.kind + 2], "impact", level >= 8 ? 3 : 1);
-            if (level >= 4)
+            if (level >= 6)
               for (const next of bricks)
                 if (
                   next.hp &&
@@ -72,6 +76,32 @@ export const wreckingBall: Cartridge = {
                   next.hp = 0;
                   hits++;
                 }
+            if (level === 10) {
+              for (let row = 5; row >= 0; row--)
+                for (let col = 0; col < 12; col++) {
+                  const unsupported = bricks[row * 12 + col];
+                  if (!unsupported.hp) continue;
+                  const below = (row + 1) * 12;
+                  const supported = bricks
+                    .slice(
+                      below + Math.max(0, col - 1),
+                      below + Math.min(12, col + 2),
+                    )
+                    .some(
+                      (base) =>
+                        base.hp && Math.abs(base.x - unsupported.x) < base.w,
+                    );
+                  if (supported) continue;
+                  unsupported.hp = 0;
+                  hits++;
+                  fx.effect(
+                    unsupported.x + 8,
+                    unsupported.y + 3,
+                    p[unsupported.kind + 2],
+                    "break",
+                  );
+                }
+            }
             break;
           }
         if (b.y + b.r >= 165 && b.vy > 0) {
@@ -87,7 +117,7 @@ export const wreckingBall: Cartridge = {
           if (target)
             b.vx = 0.35 * b.vx + 0.65 * (target.x + target.w / 2 - b.x) * 2.5;
           hits += 3;
-          fx.effect(b.x, 165, p[4], "bounce", 2);
+          fx.effect(b.x, 165, p[4], "elastic", 2);
           if (Math.abs(b.vx) < 35) b.vx = b.x < 160 ? 62 : -62;
         }
         const next = levelOf(hits, 4);

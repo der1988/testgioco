@@ -102,10 +102,10 @@ const entry = (cart: Cartridge, mechanic: string): Entry => ({
 const additions = experiments.flatMap(([games, labels]) =>
   games.map((cart, i) => entry(cart, labels[i])),
 );
-const mixed = original.flatMap((cart, i) => [
+export const originalCatalog = original.map((cart, i) =>
   entry(cart, originalMechanics[i]),
-  additions[i],
-]);
+);
+const mixed = originalCatalog.flatMap((card, i) => [card, additions[i]]);
 export const catalog: Entry[] = [
   ...mixed,
   ...additions.slice(original.length),

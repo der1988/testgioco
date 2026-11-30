@@ -31,7 +31,8 @@ export const magnet: Cartridge = {
       Array.from({ length: 8 }, (_, col) =>
         block(13 + col * 37, 126 + row * 72, 35, 10, col % 2, 1),
       ),
-    ).flat();
+    );
+    const gates = barriers.flat();
     const metal = Array.from({ length: 170 }, (_, j) => ({
       x: rand(19, 300),
       y: 62 + j * 4.9,
@@ -83,7 +84,7 @@ export const magnet: Cartridge = {
               m.held = true;
               held.push(m);
               gained++;
-              const n = levelOf(gained, 6);
+              const n = levelOf(gained, 4);
               if (n > level) {
                 level = n;
                 fx.sound("power", level);
@@ -92,10 +93,12 @@ export const magnet: Cartridge = {
           }
           m.x += m.vx * dt;
           m.y += m.vy * dt;
-          for (const t of barriers)
+          if (m.vy <= 100) continue;
+          const row = barriers[Math.round((m.y - 126) / 72)];
+          if (!row) continue;
+          for (const t of row)
             if (
               t.hp &&
-              m.vy > 100 &&
               m.x > t.x - 2 &&
               m.x < t.x + t.w + 2 &&
               Math.abs(m.y - t.y) < 7
@@ -107,7 +110,7 @@ export const magnet: Cartridge = {
               break;
             }
         }
-        const wall = barriers.find(
+        const wall = barriers[Math.floor((b.y + 6 - 126) / 72)]?.find(
           (t) =>
             t.hp &&
             b.x + 5 > t.x &&
@@ -122,7 +125,7 @@ export const magnet: Cartridge = {
       },
       draw(d) {
         const offset = b.y - 62;
-        paintBlocks(d, barriers, p, offset);
+        paintBlocks(d, gates, p, offset);
         for (const m of metal)
           if (!m.spent) d.rect(m.x, m.y - offset, 2, 2, m.held ? p[4] : p[2]);
         d.ring(b.x, 62, 15 + level * 2, repulse ? p[3] : p[1]);

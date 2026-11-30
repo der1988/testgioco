@@ -50,9 +50,11 @@ export const yoyo: Cartridge = {
           } else combo = 0;
           fx.sound("metal", level);
         }
-        len += ((out ? 103 + level * 8 : 16) - len) * dt * 5;
+        const mass = 1 + (level - 1) * 0.09;
+        len +=
+          (((out ? 103 + level * 8 : 16) - len) * dt * 5) / Math.sqrt(mass);
         b.vy += 121 * dt;
-        if (out) b.vx += i.x * 46 * dt;
+        if (out) b.vx += (i.x * 46 * dt) / mass;
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         const dx = b.x - anchor.x,
@@ -81,6 +83,7 @@ export const yoyo: Cartridge = {
               t.hp = 0;
               broken++;
               combo++;
+              if (combo % 4 === 0) fx.sound("combo", level);
               charge += t.kind === 2 ? 5 : 1;
               b.vx += t.kind === 2 ? 35 : 7;
               b.vy -= 20;
@@ -106,6 +109,14 @@ export const yoyo: Cartridge = {
         d.line(anchor.x, anchor.y, b.x, b.y, p[3]);
         d.rect(anchor.x - 3, anchor.y - 3, 7, 7, p[4]);
         paintBall(d, b, species(level));
+        const angle = time * (12 + level * 3);
+        d.line(
+          b.x,
+          b.y,
+          b.x + Math.cos(angle) * b.r * 0.8,
+          b.y + Math.sin(angle) * b.r * 0.8,
+          p[1],
+        );
       },
       hud: () =>
         `LINE ${Math.floor(len)}  LEFT ${targets.length - broken}  CHAIN ${combo}`,

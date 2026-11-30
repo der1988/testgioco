@@ -1,6 +1,8 @@
 import { VerticalDive } from "../dive";
-import { type Cartridge, arena, clamp, grid, levelOf, species } from "../kit";
+import { type Cartridge, arena, clamp, levelOf, species } from "../kit";
 const p = ["#171322", "#322940", "#90668c", "#cf777a", "#ffe3a8"] as const;
+const floor = 1540;
+const cordCount = 21;
 export const knife: Cartridge = {
   name: "KNIFE",
   controls: "A  FLICK",
@@ -11,33 +13,33 @@ export const knife: Cartridge = {
     d.line(30, 17 + Math.sin(t * 5) * 8, 35, 10 + Math.sin(t * 5) * 8, p[4], 2);
   },
   create(fx) {
-    const cords = grid(9, 1, (row) => ({
-      x: 12,
-      y: 52 + row * 66,
-      w: 295,
-      h: 2,
-      kind: row % 3,
-      hp: 1,
+    const cords = Array.from({ length: cordCount }, (_, row) => ({
+      y: 53 + row * 70,
+      color: p[2 + (row % 3)],
+      bend: 0,
+      severed: 0,
     }));
     let y = 39,
       vy = 32,
       level = 1,
       charge = 0,
       combo = 0,
+      cut = 0,
       elapsed = 0;
     const dive = new VerticalDive(0.6);
     let done: "win" | "lose" | undefined;
     const width = () => 14 + level * 1.8;
     const camera = () => Math.max(0, y - 72);
-    function grow() {
-      charge++;
-      const next = levelOf(charge, 2);
+    function grow(amount: number) {
+      charge += amount;
+      const next = levelOf(charge, 3);
       if (next > level) fx.sound("power", next);
       level = next;
     }
     return {
       step(dt, i) {
         elapsed += dt;
+        for (const cord of cords) cord.bend *= Math.exp(-dt * 9);
         if (i.pressed("a")) {
           vy = -123 - level * 3;
           dive.release();
@@ -58,28 +60,40 @@ export const knife: Cartridge = {
         }
         if (dive.locked) vy = Math.max(vy, 118);
         y += vy * dt;
-        const blade = Math.sin(dive.angle),
-          tip = width();
-        const reach = Math.abs(blade) * tip * 0.72 + 3;
+        const blade = Math.sin(dive.angle);
+        const length = width();
+        const reach =
+          Math.max(blade * length * 0.72, -blade * length * 0.55) + 2;
         for (const cord of cords) {
-          if (!cord.hp || vy <= 0 || old > cord.y + 2 || y + reach < cord.y)
+          const surface = cord.y + cord.bend;
+          if (cord.severed || vy <= 0 || old > surface || y + reach < surface)
             continue;
-          if (blade > 0.22 - level * 0.035 && vy > 26) {
-            cord.hp = 0;
+          cord.bend = clamp(vy * 0.065, 3, 12);
+          if (blade > 0.43 - level * 0.023 && vy > 47 - level * 1.7) {
+            cord.severed = elapsed;
+            cut++;
             combo++;
-            grow();
+            grow(2);
             vy *= dive.locked ? 0.94 : 0.78;
             if (dive.locked) dive.consume(0.045);
-            fx.effect(160, cord.y - camera(), p[cord.kind + 2], "break", 2);
+            fx.effect(
+              160,
+              cord.y + cord.bend - camera(),
+              cord.color,
+              "break",
+              2,
+            );
+            if (combo % 3 === 0) fx.sound("combo", level);
           } else {
             dive.release();
-            vy = -145 - level * 5;
-            y = cord.y - reach - 1;
+            const handleDown = blade < -0.3;
+            vy = handleDown ? -140 - level * 5 : -85 - level * 2;
+            y = surface - reach - 1;
             combo = 0;
-            if (blade < -0.28) {
-              grow();
+            if (handleDown) {
+              grow(1);
               fx.effect(160, y - camera(), species(level), "power", 2);
-            } else fx.effect(160, y - camera(), p[4], "bounce");
+            } else fx.effect(160, y - camera(), cord.color, "elastic");
           }
           break;
         }
@@ -87,18 +101,35 @@ export const knife: Cartridge = {
           y = 30;
           vy = Math.abs(vy) * 0.8;
         }
-        if (y > 632) done = cords.every((c) => !c.hp) ? "win" : "lose";
-        if (elapsed > 95) done = "lose";
+        if (y >= floor) done = cut === cords.length ? "win" : "lose";
+        else if (elapsed > 115) done = "lose";
       },
       draw(d) {
         arena(d, p, elapsed);
         const offset = camera();
         for (const cord of cords) {
           const yy = cord.y - offset;
-          if (!cord.hp || yy < 28 || yy > 169) continue;
-          const sag = Math.max(0, 10 - Math.abs(cord.y - y)) * 0.65;
-          d.line(13, yy, 160, yy + sag, p[cord.kind + 2], 2);
-          d.line(160, yy + sag, 306, yy, p[cord.kind + 2], 2);
+          if (yy < 28 || yy > 169) continue;
+          const age = cord.severed ? elapsed - cord.severed : 0;
+          if (age < 0.25) {
+            const separation = age * 174;
+            d.line(
+              13,
+              yy,
+              160 - separation,
+              yy + cord.bend - age * 13,
+              cord.color,
+              2,
+            );
+            d.line(
+              160 + separation,
+              yy + cord.bend - age * 13,
+              306,
+              yy,
+              cord.color,
+              2,
+            );
+          }
           d.rect(10, yy - 3, 5, 7, p[1]);
           d.rect(305, yy - 3, 5, 7, p[1]);
         }
@@ -118,9 +149,8 @@ export const knife: Cartridge = {
         );
       },
       hud: () =>
-        `CORDS ${cords.filter((c) => c.hp).length}  COMBO ${combo}  POWER ${Math.round(100 * dive.fraction)}%`,
-      score: () =>
-        cords.filter((c) => !c.hp).length * 100 + Math.floor(clamp(y, 0, 632)),
+        `CORDS ${cords.length - cut}  COMBO ${combo}  POWER ${Math.round(100 * dive.fraction)}%`,
+      score: () => cut * 100 + Math.floor(clamp(y, 0, floor)),
       outcome: () => done,
       level: () => level,
     };

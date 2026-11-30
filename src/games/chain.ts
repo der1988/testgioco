@@ -49,10 +49,16 @@ export const chain: Cartridge = {
       upgrades = 0,
       level = 1,
       loose = false;
+    let caught: { crate: (typeof crates)[number]; until: number } | undefined;
     let result: "win" | "lose" | undefined;
     return {
       step(dt, i) {
         time += dt;
+        if (caught && time >= caught.until) {
+          const tail = links.at(-1)!;
+          fx.effect(tail.x, tail.y, p[caught.crate.kind + 2], "break", 2);
+          caught = undefined;
+        }
         anchor = clamp(anchor + i.x * 118 * dt, 27, 293);
         if (i.pressed("a")) {
           loose = !loose;
@@ -67,9 +73,10 @@ export const chain: Cartridge = {
           ((loose ? (126 + level * 3) * (i.power ?? 1) : 29) - reach) * dt * 4;
         const rest = reach / (links.length - 1);
         for (let j = 1; j < links.length; j++) {
-          const l = links[j],
-            dx = (l.x - l.px) * 0.985,
-            dy = (l.y - l.py) * 0.985;
+          const l = links[j];
+          const drag = caught && j === links.length - 1 ? 0.91 : 0.985;
+          const dx = (l.x - l.px) * drag,
+            dy = (l.y - l.py) * drag;
           l.px = l.x;
           l.py = l.y;
           l.x += dx + (loose ? i.x * 0.19 : Math.sin(time * 4) * 0.2);
@@ -116,6 +123,12 @@ export const chain: Cartridge = {
             ) {
               t.hp = 0;
               swept++;
+              const tail = links.at(-1)!;
+              if (
+                !caught &&
+                distance(tail, { x: t.x + t.w / 2, y: t.y + t.h / 2 }) < 12
+              )
+                caught = { crate: t, until: time + 0.28 };
               if (t.kind === 2 || swept % 7 === 0) {
                 upgrades++;
                 const n = levelOf(upgrades, 2);
@@ -128,7 +141,7 @@ export const chain: Cartridge = {
               }
               fx.effect(t.x + 7, t.y, p[t.kind + 2], "metal");
             }
-        if (swept === crates.length) result = "win";
+        if (swept === crates.length && !caught) result = "win";
         else if (time > 100) result = "lose";
       },
       draw(d) {
@@ -141,6 +154,18 @@ export const chain: Cartridge = {
           d.ring(b.x, b.y, 2, species(level));
         }
         d.rect(anchor - 5, 32, 11, 4, p[4]);
+        if (caught) {
+          const tail = links.at(-1)!;
+          const crate = caught.crate;
+          d.rect(
+            tail.x - crate.w / 2,
+            tail.y + 2,
+            crate.w,
+            crate.h,
+            p[crate.kind + 2],
+          );
+          d.rect(tail.x - crate.w / 2 + 2, tail.y + 3, crate.w - 4, 1, p[4]);
+        }
       },
       hud: () => `LINKS ${links.length}  BROKEN ${swept}/${crates.length}`,
       score: () => swept * 100 + level,

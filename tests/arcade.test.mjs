@@ -68,37 +68,74 @@ function play(cart, attempt, neutral = false) {
         );
       }
     }
-    return game.outcome();
+    return { outcome: game.outcome(), level: game.level?.() };
   } finally {
     Math.random = random;
   }
 }
 
-test("all 20 cartridges launch, render and have a reachable victory", async (t) => {
+test("the 20 original cartridges launch, can win and can reach their final stage", async (t) => {
   const vite = await createServer({
     server: { middlewareMode: true, hmr: false },
   });
   try {
     const { carts } = await vite.ssrLoadModule("/src/games/index.ts");
-    assert.equal(carts.length, 20);
-    assert.equal(new Set(carts.map((cart) => cart.name)).size, 20);
+    const { originalCatalog } = await vite.ssrLoadModule("/src/catalog.ts");
+    const names = [
+      "WRECKING BALL",
+      "SAWFALL",
+      "MULTIPLY",
+      "MAGNET",
+      "SPIN",
+      "GRAVITY",
+      "HAMMER",
+      "VOLTAGE",
+      "CHAIN",
+      "AVALANCHE",
+      "KNIFE",
+      "DRILL",
+      "DOMINO",
+      "YOYO",
+      "INFLATE",
+      "SPRING",
+      "PAINT",
+      "FUSE",
+      "PENDULUM",
+      "ECHO",
+    ];
+    assert.deepEqual(
+      originalCatalog.map((entry) => entry.name),
+      names,
+    );
+    assert.deepEqual(
+      originalCatalog.map((entry) => entry.cart),
+      carts,
+    );
     for (const cart of carts) {
       await t.test(cart.name, () => {
         cart.preview(drawing, 0.7);
+        const hasStages = Boolean(cart.create(effects).level);
+        let won = false;
+        let finalStage = false;
         for (let attempt = 0; attempt < 12; attempt++) {
-          if (play(cart, attempt) === "win") return;
+          const result = play(cart, attempt);
+          won ||= result.outcome === "win";
+          finalStage ||= result.level === 10;
+          if (won && (finalStage || !hasStages)) break;
         }
-        assert.fail("Scripted inputs did not reach victory");
+        assert(won, "Scripted inputs did not reach victory");
+        if (hasStages)
+          assert(finalStage, "Scripted runs never reached stage ten");
       });
     }
-    await t.test("missed paddle and inactive drill lose", () => {
-      for (const title of ["MULTIPLY", "DRILL"])
+    await t.test("inactivity can cause a loss", () => {
+      for (const title of ["WRECKING BALL", "MULTIPLY", "DRILL", "DOMINO"])
         assert.equal(
           play(
             carts.find((c) => c.name === title),
             0,
             true,
-          ),
+          ).outcome,
           "lose",
         );
     });

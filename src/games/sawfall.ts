@@ -7,10 +7,10 @@ import {
   hit,
   integrate,
   levelOf,
-  paintBlocks,
   species,
 } from "../kit";
 const p = ["#241917", "#473431", "#a27d54", "#829b9a", "#f0ce96"] as const;
+const material = [p[2], "#966c83", p[3], p[4]] as const;
 export const sawfall: Cartridge = {
   name: "SAWFALL",
   controls: "LEFT RIGHT  STEER   A  REVERSE",
@@ -29,16 +29,24 @@ export const sawfall: Cartridge = {
       );
   },
   create(fx) {
-    const wall = grid(64, 9, (r, c) =>
-      block(
+    const wall = grid(64, 9, (r, c) => {
+      const kind =
+        (r + c * 3) % 7 === 0
+          ? 3
+          : (r + c * 2) % 11 === 0
+            ? 2
+            : (c + r) % 3 === 0
+              ? 1
+              : 0;
+      return block(
         18 + c * 32,
         67 + r * 49,
         28,
-        8,
-        (r + c * 3) % 7 === 0 ? 2 : (c + r) % 3 === 0 ? 1 : 0,
-        (r + c * 3) % 7 === 0 ? 2 : 1,
-      ),
-    );
+        kind === 1 ? 4 : 8,
+        kind,
+        kind >= 2 ? 2 : 1,
+      );
+    });
     const b = ball(160, 38, 5, 0, 45);
     let peak = 38,
       time = 0,
@@ -65,13 +73,19 @@ export const sawfall: Cartridge = {
         angle += dir * (9 + level * 0.7) * dt;
         for (const tile of wall)
           if (tile.hp && hit(b, tile) && !cooldown) {
-            if (tile.kind === 2 && tile.hp > 1) {
+            if (tile.kind === 3 && tile.hp > 1) {
               tile.hp--;
               b.vy = -67 - level * 3;
               b.y = tile.y - b.r - 1;
               charge += 4;
               cooldown = 0.2;
-              fx.effect(b.x, 75, p[4], "power", 2);
+              fx.effect(b.x, 75, p[4], "elastic", 2);
+            } else if (tile.kind === 2 && tile.hp > 1 && level < 6) {
+              tile.hp--;
+              b.vy = -46;
+              b.y = tile.y - b.r - 1;
+              cooldown = 0.14;
+              fx.effect(b.x, 75, p[3], "metal", 2);
             } else {
               tile.hp = 0;
               cut++;
@@ -80,8 +94,8 @@ export const sawfall: Cartridge = {
               fx.effect(
                 b.x,
                 75,
-                p[tile.kind + 2],
-                tile.kind === 1 ? "metal" : "break",
+                material[tile.kind],
+                tile.kind === 2 ? "metal" : "break",
               );
             }
             break;
@@ -98,7 +112,22 @@ export const sawfall: Cartridge = {
       },
       draw(d) {
         const offset = Math.max(0, b.y - 70);
-        paintBlocks(d, wall, p, offset);
+        for (const tile of wall) {
+          const y = tile.y - offset;
+          if (!tile.hp || y + tile.h < 24 || y > 179) continue;
+          d.rect(tile.x + 1, y + 2, tile.w, tile.h, p[0]);
+          d.rect(tile.x, y, tile.w, tile.h, material[tile.kind]);
+          if (tile.kind === 1) {
+            for (let xx = tile.x + 2; xx < tile.x + tile.w; xx += 4)
+              d.rect(xx, y, 1, tile.h, p[1]);
+          } else {
+            d.rect(tile.x + 2, y + 1, tile.w - 4, 1, tile.hp > 1 ? p[4] : p[1]);
+            if (tile.kind === 3) {
+              d.line(tile.x + 4, y + 5, tile.x + 11, y + 2, p[1]);
+              d.line(tile.x + 15, y + 5, tile.x + 22, y + 2, p[1]);
+            }
+          }
+        }
         d.disk(b.x, b.y - offset, b.r, species(level));
         for (let j = 0; j < 7 + level; j++) {
           const a = angle + (j * Math.PI * 2) / (7 + level);

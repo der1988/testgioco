@@ -1,7 +1,15 @@
 import { Pixels } from "./pixels";
 
 export type Tone =
-  "impact" | "bounce" | "metal" | "break" | "power" | "win" | "lose";
+  | "impact"
+  | "bounce"
+  | "elastic"
+  | "metal"
+  | "break"
+  | "power"
+  | "combo"
+  | "win"
+  | "lose";
 export type Point = { x: number; y: number };
 export type Ball = Point & { vx: number; vy: number; r: number };
 export type Block = Point & { w: number; h: number; kind: number; hp: number };

@@ -40,7 +40,8 @@ export const echo: Cartridge = {
       r: number;
       power: number;
       duration: number;
-      seen: Set<number>;
+      seen: Uint8Array;
+      paths: { x: number; y: number }[];
     }[] = [];
     let time = 0,
       charge = 1,
@@ -61,7 +62,14 @@ export const echo: Cartridge = {
             r: 1,
             power,
             duration: 59 + level * 7,
-            seen: new Set(),
+            seen: new Uint8Array(targets.length),
+            paths: [
+              { x: b.x, y: b.y },
+              { x: 20 - b.x, y: b.y },
+              { x: 620 - b.x, y: b.y },
+              { x: b.x, y: 54 - b.y },
+              { x: b.x, y: 336 - b.y },
+            ],
           });
           fx.sound("metal", level);
         }
@@ -75,30 +83,25 @@ export const echo: Cartridge = {
               x: target.x + target.w / 2,
               y: target.y + target.h / 2,
             };
-            const paths = [
-              wave,
-              { x: 20 - wave.x, y: wave.y },
-              { x: 620 - wave.x, y: wave.y },
-              { x: wave.x, y: 54 - wave.y },
-              { x: wave.x, y: 336 - wave.y },
-            ];
-            const wavesHere = paths
-              .map((path, id) => ({ id, d: distance(path, point) }))
-              .filter(
-                (path) =>
-                  !wave.seen.has(j * 5 + path.id) &&
-                  path.d >= old &&
-                  path.d <= wave.r + 5,
-              );
-            if (!wavesHere.length) continue;
+            let wavesHere = 0;
+            for (const [id, path] of wave.paths.entries()) {
+              const flag = 1 << id;
+              if (wave.seen[j] & flag) continue;
+              const length = distance(path, point);
+              if (length < old || length > wave.r + 5) continue;
+              wave.seen[j] |= flag;
+              wavesHere++;
+            }
+            if (!wavesHere) continue;
             const interference =
-              wavesHere.length > 1 ||
+              wavesHere > 1 ||
               waves.some(
                 (other) =>
                   other !== wave &&
-                  Math.abs(distance(other, point) - other.r) < 10,
+                  other.paths.some(
+                    (path) => Math.abs(distance(path, point) - other.r) < 10,
+                  ),
               );
-            for (const path of wavesHere) wave.seen.add(j * 5 + path.id);
             target.hp -= interference || wave.power > 1.9 ? 2 : 1;
             if (target.hp <= 0) {
               count++;

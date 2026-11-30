@@ -1,6 +1,6 @@
 # Moonybaboon Micro Arcade
 
-A single pixel-art catalog with 51 playable games, including Shorebird, Crossline and Sheepdog.
+The arcade opens on the 20 original cartridges in a 5 × 4 grid. **All 51** (or **W**) opens the full catalog, including Shorebird, Crossline and Sheepdog. Both views share your records.
 
 ## Run locally
 
