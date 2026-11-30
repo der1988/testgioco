@@ -37,7 +37,7 @@ export const voltage: Cartridge = {
           spark.y = origin.y + Math.sin(angle) * 11;
           if (i.pressed("a")) {
             fired = true;
-            vx = Math.cos(angle) * 173;
+            vx = Math.cos(angle) * 173 * (i.power ?? 1);
             vy = Math.sin(angle) * 173;
             fx.sound("metal", level);
           }

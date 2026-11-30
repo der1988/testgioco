@@ -55,7 +55,7 @@ export const sawfall: Cartridge = {
         cooldown = Math.max(0, cooldown - dt);
         if (i.pressed("a")) {
           dir *= -1;
-          b.vx += dir * 36;
+          b.vx += dir * 36 * (i.power ?? 1);
           fx.sound("metal", level);
         }
         b.vx += (i.x * 104 + dir * 20 - b.vx) * dt * 7;

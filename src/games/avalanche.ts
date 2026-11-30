@@ -45,7 +45,7 @@ export const avalanche: Cartridge = {
           303 - radius(),
         );
         if (i.pressed("a") && height === 0) {
-          vy = 72;
+          vy = 72 * (i.power ?? 1);
           fx.sound("bounce", level);
         }
         if (height || vy > 0) {

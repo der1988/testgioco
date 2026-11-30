@@ -42,7 +42,15 @@ export const multiply: Cartridge = {
           const source = balls.slice(0, 160 - balls.length);
           charges--;
           for (const b of source)
-            balls.push(ball(b.x, b.y, b.r, b.vx * 0.78 + 40, b.vy * 0.91 - 20));
+            balls.push(
+              ball(
+                b.x,
+                b.y,
+                b.r,
+                b.vx * 0.78 + 40 * (i.power ?? 1),
+                b.vy * 0.91 - 20,
+              ),
+            );
           fx.sound("power", Math.min(10, combo));
         }
         const paddle = block(x - 24, 156, 48, 4);

@@ -48,7 +48,7 @@ export const wreckingBall: Cartridge = {
             attached = false;
             free = 0;
             launches++;
-            b.vx = Math.cos(elapsed * 2.8) * 96;
+            b.vx = Math.cos(elapsed * 2.8) * 96 * (i.power ?? 1);
             b.vy = 12;
           }
           return;

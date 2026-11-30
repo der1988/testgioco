@@ -46,7 +46,7 @@ export const domino: Cartridge = {
         for (let j = 0; j < tiles.length; j++) {
           const t = tiles[j];
           if (t.fall < 0 || t.fall >= 1) continue;
-          t.fall += dt * 3.4;
+          t.fall += dt * 3.4 * (i.power ?? 1);
           if (t.fall < 1) continue;
           fallen++;
           streak++;

@@ -46,7 +46,7 @@ export const yoyo: Cartridge = {
           out = !out;
           if (out) {
             b.vx = Math.sin(time * 3.5) * 122;
-            b.vy = 144;
+            b.vy = 144 * (i.power ?? 1);
           } else combo = 0;
           fx.sound("metal", level);
         }

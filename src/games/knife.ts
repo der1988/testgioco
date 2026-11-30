@@ -1,3 +1,4 @@
+import { VerticalDive } from "../dive";
 import { type Cartridge, arena, clamp, grid, levelOf, species } from "../kit";
 const p = ["#171322", "#322940", "#90668c", "#cf777a", "#ffe3a8"] as const;
 export const knife: Cartridge = {
@@ -20,11 +21,11 @@ export const knife: Cartridge = {
     }));
     let y = 39,
       vy = 32,
-      rotation = 0.6,
       level = 1,
       charge = 0,
       combo = 0,
       elapsed = 0;
+    const dive = new VerticalDive(0.6);
     let done: "win" | "lose" | undefined;
     const width = () => 14 + level * 1.8;
     const camera = () => Math.max(0, y - 72);
@@ -37,16 +38,27 @@ export const knife: Cartridge = {
     return {
       step(dt, i) {
         elapsed += dt;
-        rotation += dt * (3.8 + level * 0.19);
         if (i.pressed("a")) {
           vy = -123 - level * 3;
-          rotation += 0.2;
+          dive.release();
+          dive.angle += 0.2;
           fx.sound("bounce", level);
         }
         const old = y;
         vy = Math.min(185, vy + 220 * dt);
+        if (
+          dive.update(
+            dt,
+            3.8 + level * 0.19,
+            vy > 28,
+            (0.33 + level * 0.055) * (i.power ?? 1),
+          )
+        ) {
+          fx.sound("power", level);
+        }
+        if (dive.locked) vy = Math.max(vy, 118);
         y += vy * dt;
-        const blade = Math.sin(rotation),
+        const blade = Math.sin(dive.angle),
           tip = width();
         const reach = Math.abs(blade) * tip * 0.72 + 3;
         for (const cord of cords) {
@@ -56,9 +68,11 @@ export const knife: Cartridge = {
             cord.hp = 0;
             combo++;
             grow();
-            vy *= 0.78;
+            vy *= dive.locked ? 0.94 : 0.78;
+            if (dive.locked) dive.consume(0.045);
             fx.effect(160, cord.y - camera(), p[cord.kind + 2], "break", 2);
           } else {
+            dive.release();
             vy = -145 - level * 5;
             y = cord.y - reach - 1;
             combo = 0;
@@ -89,9 +103,10 @@ export const knife: Cartridge = {
           d.rect(305, yy - 3, 5, 7, p[1]);
         }
         const len = width(),
-          ux = Math.cos(rotation),
-          uy = Math.sin(rotation),
+          ux = Math.cos(dive.angle),
+          uy = Math.sin(dive.angle),
           yy = y - offset;
+        if (dive.locked) d.rect(158, yy - 47, 3, 23 * dive.fraction, p[3]);
         d.line(160 - ux * len * 0.55, yy - uy * len * 0.55, 160, yy, p[3], 3);
         d.line(
           160,
@@ -102,7 +117,8 @@ export const knife: Cartridge = {
           level > 7 ? 4 : 2,
         );
       },
-      hud: () => `CORDS ${cords.filter((c) => c.hp).length}  COMBO ${combo}`,
+      hud: () =>
+        `CORDS ${cords.filter((c) => c.hp).length}  COMBO ${combo}  POWER ${Math.round(100 * dive.fraction)}%`,
       score: () =>
         cords.filter((c) => !c.hp).length * 100 + Math.floor(clamp(y, 0, 632)),
       outcome: () => done,

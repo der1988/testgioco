@@ -63,7 +63,8 @@ export const chain: Cartridge = {
           }
           fx.sound("metal");
         }
-        reach += ((loose ? 126 + level * 3 : 29) - reach) * dt * 4;
+        reach +=
+          ((loose ? (126 + level * 3) * (i.power ?? 1) : 29) - reach) * dt * 4;
         const rest = reach / (links.length - 1);
         for (let j = 1; j < links.length; j++) {
           const l = links[j],

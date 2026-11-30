@@ -52,7 +52,7 @@ export const spring: Cartridge = {
           b.x >= support.x &&
           b.x <= support.x + support.w
         )
-          charge = clamp(charge + dt * 1.7, 0, 1);
+          charge = clamp(charge + dt * 1.7 * (i.power ?? 1), 0, 1);
         else {
           if (resting) {
             b.vy = -132 - charge * 115 - level * 8;

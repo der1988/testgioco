@@ -44,7 +44,8 @@ export const inflate: Cartridge = {
       step(dt, i) {
         time += dt;
         pressure = clamp(
-          pressure + dt * (i.held("s") ? -69 : i.held("a") ? 30 : 0),
+          pressure +
+            dt * (i.held("s") ? -69 : i.held("a") ? 30 * (i.power ?? 1) : 0),
           0,
           100,
         );

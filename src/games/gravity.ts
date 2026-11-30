@@ -45,6 +45,7 @@ export const gravity: Cartridge = {
           if ((len < radius || (level >= 9 && pull)) && (pull || active)) {
             const rate =
               (pull ? 149 : -173) *
+              (i.power ?? 1) *
               (1 + level * 0.1) *
               (len > radius ? 0.48 : 1);
             b.vx += ((core.x - b.x) / len) * rate * dt;

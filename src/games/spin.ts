@@ -48,7 +48,7 @@ export const spin: Cartridge = {
           lock = 0.49;
           fx.sound("bounce");
         }
-        const velocity = dash ? 245 : 91 + level * 4;
+        const velocity = dash ? 245 * (i.power ?? 1) : 91 + level * 4;
         b.x = clamp(b.x + i.x * velocity * dt, 16, 304);
         b.y = clamp(b.y + i.y * velocity * dt, 35, 159);
         theta += dt * (7 + energy * 0.25);

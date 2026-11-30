@@ -53,7 +53,9 @@ export const pendulum: Cartridge = {
         if (!free) {
           const old = len;
           len = clamp(
-            len + dt * (i.held("a") ? -67 : i.held("down") ? 66 : 0),
+            len +
+              dt *
+                (i.held("a") ? -67 * (i.power ?? 1) : i.held("down") ? 66 : 0),
             25,
             125,
           );

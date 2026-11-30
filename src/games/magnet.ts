@@ -60,7 +60,7 @@ export const magnet: Cartridge = {
           held.forEach((m, j) => {
             m.held = false;
             m.vx = ((j % 7) - 3) * 24;
-            m.vy = 172 + level * 9;
+            m.vy = (172 + level * 9) * (i.power ?? 1);
           });
           fx.sound("metal", level);
         }

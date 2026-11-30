@@ -53,7 +53,7 @@ export const echo: Cartridge = {
         move(b, i, dt, 99);
         charge = Math.min(1, charge + dt * 0.92);
         if (i.pressed("a") && charge >= 0.3) {
-          const power = charge + level * 0.2;
+          const power = (charge + level * 0.2) * (i.power ?? 1);
           charge = 0;
           waves.push({
             x: b.x,

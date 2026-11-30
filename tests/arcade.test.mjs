@@ -106,3 +106,112 @@ test("all 20 cartridges launch, render and have a reachable victory", async (t) 
     await vite.close();
   }
 });
+
+test("the vertical dive holds its angle, spends power, resumes rotation and can rearm", async () => {
+  const vite = await createServer({
+    server: { middlewareMode: true, hmr: false },
+  });
+  try {
+    const { VerticalDive } = await vite.ssrLoadModule("/src/dive.ts");
+    const dive = new VerticalDive(Math.PI / 2 - 0.03);
+    assert.equal(dive.update(0.01, 5, true, 0.4), true);
+    assert.equal(dive.angle, Math.PI / 2);
+    dive.update(0.15, 5, true, 0.4);
+    assert.equal(dive.angle, Math.PI / 2);
+    assert(dive.fraction > 0.5 && dive.fraction < 1);
+    dive.consume(0.3);
+    assert(!dive.locked);
+    const resumed = dive.angle;
+    dive.update(0.01, 5, true, 0.4);
+    assert(dive.angle > resumed);
+    for (let i = 0; i < 160 && !dive.locked; i++)
+      dive.update(0.01, 5, true, 0.4);
+    assert(dive.locked);
+    dive.update(0.01, 5, false, 0.4);
+    assert(!dive.locked);
+  } finally {
+    await vite.close();
+  }
+});
+
+test("all six sections contain eight distinct playable prototypes", async (t) => {
+  const vite = await createServer({
+    server: { middlewareMode: true, hmr: false },
+  });
+  try {
+    const { sections } = await vite.ssrLoadModule("/src/catalog.ts");
+    const { carts } = await vite.ssrLoadModule("/src/games/index.ts");
+    const full = sections.flatMap((section) => section.games);
+    const additions = full.filter((cart) => !carts.includes(cart));
+    assert.deepEqual(
+      sections.map((section) => section.games.length),
+      [8, 8, 8, 8, 8, 8],
+    );
+    assert.equal(new Set(full.map((cart) => cart.name)).size, 48);
+    assert.equal(additions.length, 28);
+    for (const cart of additions)
+      await t.test(cart.name, () => {
+        cart.preview(drawing, 0.7);
+        const game = cart.create(effects);
+        for (let tick = 0; tick < 14400 && !game.outcome(); tick++) {
+          game.step(1 / 120, {
+            x: Math.sin(tick / 142),
+            y: Math.cos(tick / 103),
+            power: 1.22,
+            held: (key) => key === "a" && tick % 200 < 113,
+            pressed: (key) =>
+              (key === "a" && tick % 83 === 0) ||
+              (key === "s" && tick % 317 === 0) ||
+              (key === "left" && tick % 181 === 10) ||
+              (key === "right" && tick % 117 === 0),
+          });
+          if (tick % 240 === 0) {
+            game.draw(drawing);
+            assert(Number.isFinite(game.score()));
+            assert(game.hud().length > 0);
+          }
+        }
+        assert(["win", "lose"].includes(game.outcome()));
+        assert.equal(cart.create(effects).outcome(), undefined);
+      });
+    await t.test("Patchwork has a constructive solution", () => {
+      const game = full
+        .find((cart) => cart.name === "PATCHWORK")
+        .create(effects);
+      let x = 0,
+        y = 0;
+      const push = (key) =>
+        game.step(1 / 120, {
+          x: 0,
+          y: 0,
+          held: () => false,
+          pressed: (k) => k === key,
+        });
+      for (const value of [0, 8, 11, 15, 17, 24, 28, 33]) {
+        const tx = value % 7,
+          ty = Math.floor(value / 7);
+        while (x < tx) {
+          push("right");
+          x++;
+        }
+        while (x > tx) {
+          push("left");
+          x--;
+        }
+        while (y < ty) {
+          push("down");
+          y++;
+        }
+        while (y > ty) {
+          push("up");
+          y--;
+        }
+        for (let i = 0; i < 22; i++) push("");
+        push("a");
+      }
+      assert.equal(game.outcome(), "win");
+    });
+  } finally {
+    await vite.close();
+  }
+});

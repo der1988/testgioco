@@ -78,6 +78,19 @@ const mod = (value, period) => ((value % period) + period) % period;
 const hash = n => ((Math.imul(n ^ 0x9e3779b9, 1597334677) >>> 0) % 997) / 997;
 
 const embeddedGame = new URLSearchParams(location.search).get('game');
+let labPaused = false;
+let labSettings = {pace:1, steering:1, power:1};
+window.addEventListener('message', event => {
+  if (!embeddedGame || event.origin !== location.origin || event.source !== window.parent ||
+    event.data?.type !== 'moonybaboon:lab') return;
+  labPaused = Boolean(event.data.paused);
+  for (const key of ['pace','steering','power']) {
+    const value = event.data.values?.[key];
+    if (Number.isFinite(value)) labSettings[key] = Math.max(0.5, Math.min(1.6, value));
+  }
+  flightKeys.clear();
+  cameraKeys.clear();
+});
 let state = embeddedGame === 'shorebird' ? 'title' : 'games', player;
 let gameIndex = 0;
 let lastFrame = 0, flightTime = 0;
@@ -342,8 +355,8 @@ function updateCrowd(dt) {
   const ax = rightY + Number(flightKeys.has('KeyK')) - Number(flightKeys.has('KeyI'));
   const armLength = Math.hypot(ax, ay);
   if (armLength > 0) {
-    crowd.armX = ax * 19 / armLength;
-    crowd.armY = ay * 19 / armLength;
+    crowd.armX = ax * 19 * labSettings.power / armLength;
+    crowd.armY = ay * 19 * labSettings.power / armLength;
   }
   const player = crowd.selected;
   const holding = activePad?.buttons[7]?.pressed || activePad?.buttons[7]?.value > 0.35 || flightKeys.has('Space');
@@ -365,14 +378,14 @@ function updateCrowd(dt) {
   }
   const elapsed = dt;
   crowd.time += elapsed;
-  const speed = crowd.grabbed ? 85 : 114;
+  const speed = (crowd.grabbed ? 85 : 114) * labSettings.steering;
   stepRunner(player, mx * speed * dt, my * speed * dt);
   for (const runner of crowd.runners) {
     if (runner.status !== 'running') continue;
     if (runner === crowd.grabbed) {
       const x = player.x + crowd.armX, y = player.y + crowd.armY;
       stepRunner(runner, clamp(x - runner.x, -125 * dt, 125 * dt), clamp(y - runner.y, -125 * dt, 125 * dt));
-      if (Math.hypot(runner.x - player.x, runner.y - player.y) > 32) crowd.grabbed = null;
+      if (Math.hypot(runner.x - player.x, runner.y - player.y) > 32 * labSettings.power) crowd.grabbed = null;
     } else if (runner !== player) {
       const obstacle = covers.find(cover => runner.y >= cover.y - 3 && runner.y < cover.y + cover.h + 19 &&
         runner.x > cover.x - 6 && runner.x < cover.x + cover.w + 6);
@@ -634,11 +647,11 @@ function drift(dt, beat) {
     player.vy = -48;
   }
   const drag = Math.exp(-(skimming ? 4.5 : 8) * dt);
-  const speed = skimming ? 23 : 103;
+  const speed = (skimming ? 23 : 103) * labSettings.steering;
   player.vx = player.vx * drag + ((skimming ? 0 : 17) + (dx * cosYaw + dy * sinYaw) * speed) * (1 - drag);
   player.vz = player.vz * drag + (-dx * sinYaw + dy * cosYaw) * speed * (1 - drag);
   const fall = 7 + stageAt(beat) * 0.6;
-  player.vy = player.vy * drag + (-altitude * 111 + fall) * (1 - drag);
+  player.vy = player.vy * drag + (-altitude * 111 * labSettings.power + fall) * (1 - drag);
   player.x += player.vx * dt;
   player.y = clamp(player.y + player.vy * dt, 28, 149);
   player.z += player.vz * dt;
@@ -998,8 +1011,9 @@ function draw(now, beat) {
 
 function frame(ms) {
   const now = ms / 1000;
-  const dt = Math.min(now - lastFrame, 0.04);
+  const dt = Math.min(now - lastFrame, 0.04) * (labPaused ? 0 : labSettings.pace);
   lastFrame = now;
+  if (labPaused) {requestAnimationFrame(frame);return;}
   pollController();
   if (state === 'flight') flightTime += dt;
   const beat = flightTime * 2;

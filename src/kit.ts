@@ -11,6 +11,7 @@ export type Controls = {
   pressed(key: string): boolean;
   x: number;
   y: number;
+  power?: number;
 };
 export type Services = {
   effect(

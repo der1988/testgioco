@@ -55,7 +55,10 @@ export const paint: Cartridge = {
           flash = 0.32;
           fx.effect(b.x, b.y, p[mode + 2], "power", 2);
           for (const t of targets)
-            if (distance(b, { x: t.x + t.w / 2, y: t.y + t.h / 2 }) < 49)
+            if (
+              distance(b, { x: t.x + t.w / 2, y: t.y + t.h / 2 }) <
+              49 * (i.power ?? 1)
+            )
               stain(t, mode);
         }
         for (const t of targets)

@@ -1,3 +1,4 @@
+import { VerticalDive } from "../dive";
 import {
   type Cartridge,
   arena,
@@ -29,17 +30,17 @@ export const hammer: Cartridge = {
     let y = 38,
       vy = 0,
       time = 0,
-      angle = 0,
       level = 1,
       charge = 0,
       depth = 38,
       combo = 0,
       falling = false;
+    const dive = new VerticalDive(0);
     let result: "win" | "lose" | undefined;
     return {
       step(dt, i) {
         time += dt;
-        angle += dt * (4 + level * 0.19);
+
         if (i.pressed("a")) {
           if (!falling) {
             falling = true;
@@ -49,8 +50,20 @@ export const hammer: Cartridge = {
         }
         if (falling) {
           vy = Math.min(155, vy + 168 * dt);
-          y += vy * dt;
         }
+        if (
+          dive.update(
+            dt,
+            4 + level * 0.19,
+            falling && vy > 34,
+            (0.37 + level * 0.062) * (i.power ?? 1),
+          )
+        ) {
+          fx.sound("power", level);
+        }
+        if (dive.locked) vy = Math.max(vy, 125);
+        if (falling) y += vy * dt;
+        const angle = dive.angle;
         const offset = Math.max(0, y - 67),
           len = 15 + level;
         const head = ball(
@@ -69,7 +82,8 @@ export const hammer: Cartridge = {
             slab.hp--;
             combo++;
             charge++;
-            vy *= 0.78;
+            vy *= dive.locked ? 0.92 : 0.78;
+            if (dive.locked) dive.consume(0.042);
             fx.effect(head.x, head.y - offset, p[slab.kind + 2], "impact", 2);
             if (level >= 8)
               for (const other of slabs)
@@ -83,6 +97,7 @@ export const hammer: Cartridge = {
             break;
           }
           if (hit(handle, slab)) {
+            dive.release();
             vy = -121;
             combo = 0;
             charge++;
@@ -108,6 +123,9 @@ export const hammer: Cartridge = {
         const offset = Math.max(0, y - 67);
         arena(d, p, time);
         paintBlocks(d, slabs, p, offset);
+        const angle = dive.angle;
+        if (dive.locked)
+          d.rect(158, y - offset - 45, 3, 22 * dive.fraction, p[3]);
         const len = 15 + level,
           hx = 160 + Math.cos(angle) * len,
           hy = y - offset + Math.sin(angle) * len;
@@ -128,7 +146,8 @@ export const hammer: Cartridge = {
           5 + level * 0.45,
         );
       },
-      hud: () => `DEPTH ${Math.floor(depth)}  COMBO ${combo}`,
+      hud: () =>
+        `DEPTH ${Math.floor(depth)}  COMBO ${combo}  POWER ${Math.round(100 * dive.fraction)}%`,
       score: () => Math.floor(depth) + slabs.filter((t) => !t.hp).length * 48,
       outcome: () => result,
       level: () => level,

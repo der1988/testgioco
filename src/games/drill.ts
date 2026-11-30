@@ -60,7 +60,7 @@ export const drill: Cartridge = {
             y < t.y + t.h,
         );
         if (target && firing) {
-          work += dt * (3.5 + level * 0.5);
+          work += dt * (3.5 + level * 0.5) * (i.power ?? 1);
           if (work > 1) {
             work = 0;
             target.hp--;
