@@ -1,4 +1,4 @@
-import { dailyEdition } from "./daily";
+import { dailyEdition, releasedGames, romeDate } from "./daily";
 import { Pixels } from "./pixels";
 import { Audio } from "./audio";
 import {
@@ -124,6 +124,19 @@ const libraryGrid = {
   height: 18,
 };
 let entries = originalCatalog;
+const pageSize = 54;
+const pageStart = () => Math.floor(selection / pageSize) * pageSize;
+const pageButton = document.querySelector<HTMLButtonElement>("#page")!;
+function updatePageButton() {
+  pageButton.hidden = scene !== "catalog" || entries.length <= pageSize;
+  const label = `${Math.floor(selection / pageSize) + 1}/${Math.ceil(entries.length / pageSize)}`;
+  if (pageButton.textContent !== label) pageButton.textContent = label;
+}
+pageButton.addEventListener("click", () => {
+  const next = pageStart() + pageSize;
+  selection = next < entries.length ? next : 0;
+  canvas.focus({ preventScroll: true });
+});
 let tile = originalGrid;
 const labButton = document.querySelector<HTMLButtonElement>("#lab")!;
 const dailyButton = document.querySelector<HTMLButtonElement>("#daily")!;
@@ -330,6 +343,7 @@ function view(next: Scene) {
     Boolean(daily) ||
     !["ready", "play", "paused", "lab", "classic"].includes(next);
   libraryButton.hidden = dailyButton.hidden = next !== "catalog";
+  updatePageButton();
   classic.hidden = next !== "classic";
   if (next !== "classic" && !(next === "lab" && labReturn === "classic"))
     classicTouchScene = "";
@@ -344,18 +358,16 @@ function view(next: Scene) {
   }
   syncTouchUI();
 }
-function scoreKey() {
-  return daily ? `DAILY ${daily.date} ${daily.game}` : currentCart().name;
-}
 function startDaily() {
   const edition = dailyEdition();
-  const card = fullCatalog.find(
-    (entry) => entry.name === edition.game && entry.cart,
-  );
-  if (!card) return;
+  if (!edition) return;
   audio.unlock();
   daily = edition;
-  dailyCard = card;
+  dailyCard = {
+    ...edition.cart,
+    cart: edition.cart,
+    mechanic: edition.mechanic,
+  };
   launch();
 }
 dailyButton.addEventListener("click", startDaily);
@@ -365,12 +377,10 @@ function launch() {
     return;
   }
   const cart = currentCart();
-  values = daily
-    ? { pace: daily.pace, steering: daily.steering, power: daily.power }
-    : { ...defaults, ...dials[cart.name] };
-  mixedRun = !daily && !defaultRun();
+  values = daily ? { ...defaults } : { ...defaults, ...dials[cart.name] };
+  mixedRun = !defaultRun();
   game = cart.create({ effect, sound: (kind, n) => audio.play(kind, n) });
-  record = scores[scoreKey()] ?? { best: 0, cleared: false };
+  record = scores[cart.name] ?? { best: 0, cleared: false };
   level = game.level?.() ?? 1;
   shake = stop = evolutionFlash = 0;
   particles.length = 0;
@@ -409,11 +419,25 @@ window.addEventListener("message", (event) => {
   }
 });
 catalogButton.addEventListener("click", () => view("catalog"));
-libraryButton.textContent = "ALL " + fullCatalog.length;
+let catalogDate = "";
+let library: Entry[] = [];
+function refreshReleases() {
+  const now = new Date();
+  const date = romeDate(now);
+  if (date === catalogDate) return;
+  catalogDate = date;
+  const showingLibrary = entries === library;
+  library = [...fullCatalog, ...releasedGames(now)];
+  if (showingLibrary) entries = library;
+  else libraryButton.textContent = "ALL " + library.length;
+  dailyButton.disabled = !dailyEdition(now);
+}
+refreshReleases();
+setInterval(refreshReleases, 1000);
 function toggleLibrary() {
   const selected = currentEntry().name;
   const showAll = entries === originalCatalog;
-  entries = showAll ? fullCatalog : originalCatalog;
+  entries = showAll ? library : originalCatalog;
   tile = showAll ? libraryGrid : originalGrid;
   selection = Math.max(
     0,
@@ -421,7 +445,7 @@ function toggleLibrary() {
   );
   libraryButton.textContent = showAll
     ? "ORIGINAL " + originalCatalog.length
-    : "ALL " + fullCatalog.length;
+    : "ALL " + library.length;
   libraryButton.setAttribute("aria-pressed", String(showAll));
   view("catalog");
 }
@@ -552,10 +576,11 @@ function cellAt(event: PointerEvent | MouseEvent) {
   const { x, y } = canvasPoint(event);
   const col = Math.floor((x - tile.x) / tile.stepX),
     row = Math.floor((y - tile.y) / tile.stepY);
-  const slot = row * tile.columns + col;
+  const slot = pageStart() + row * tile.columns + col;
   return col >= 0 &&
     col < tile.columns &&
     row >= 0 &&
+    row * tile.columns + col < pageSize &&
     slot < entries.length &&
     (x - tile.x) % tile.stepX < tile.width &&
     (y - tile.y) % tile.stepY < tile.height
@@ -674,7 +699,7 @@ function update(dt: number) {
         best: Math.max(record.best, game.score()),
         cleared: record.cleared || win,
       };
-      scores[scoreKey()] = record;
+      scores[currentCart().name] = record;
       store("moonybaboon.micro.records.v1", scores);
     }
     audio.play(win ? "win" : "lose", level);
@@ -682,6 +707,8 @@ function update(dt: number) {
   }
 }
 function catalog(time: number) {
+  updatePageButton();
+  const start = pageStart();
   const compact = tile === libraryGrid;
   d.rect(0, 0, 320, 180, ink);
   d.text("MOONYBABOON", 8, 6, pale, 2);
@@ -693,9 +720,10 @@ function catalog(time: number) {
     "#b2c9ba",
   );
   d.text(entries.length + " GAMES", 312, 19, "#a9bcb1", 1, "right");
-  for (const [id, card] of entries.entries()) {
-    const x = tile.x + (id % tile.columns) * tile.stepX;
-    const y = tile.y + Math.floor(id / tile.columns) * tile.stepY;
+  for (const [slot, card] of entries.slice(start, start + pageSize).entries()) {
+    const id = start + slot;
+    const x = tile.x + (slot % tile.columns) * tile.stepX;
+    const y = tile.y + Math.floor(slot / tile.columns) * tile.stepY;
     const selected = id === selection,
       p = card.palette;
     const saved = scores[card.name];
@@ -768,7 +796,7 @@ function drawLab() {
       ? currentEntry().classic === "crossline"
         ? "GRIP REACH"
         : "ALTITUDE THRUST"
-      : powerLabel[currentCart().name];
+      : (powerLabel[currentCart().name] ?? "POWER");
   for (const [index, key] of dialKeys.entries()) {
     const y = 59 + index * 23;
     const label = ["SIM SPEED", "STEERING", special][index];
@@ -846,17 +874,8 @@ function drawGame(time: number) {
   d.text(title, 160, 60, p[4], 3, "center");
   if (scene === "ready") {
     d.text(cart.goal, 160, 85, pale, 1, "center");
-    if (daily) {
-      d.text(`DAILY ${daily.date}  ${daily.title}`, 160, 76, lime, 1, "center");
-      d.text(
-        `SPEED ${daily.pace}X  POWER ${daily.power}X`,
-        160,
-        107,
-        p[4],
-        1,
-        "center",
-      );
-    }
+    if (daily)
+      d.text(`DAILY RELEASE ${daily.date}`, 160, 76, lime, 1, "center");
     const instructions = isTouch
       ? cart.controls.replace(/\bS\b/g, "B").replace(/\bARROWS\b/g, "PAD")
       : cart.controls;

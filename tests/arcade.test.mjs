@@ -310,31 +310,38 @@ test("51 flat entries cap each gameplay mechanic at two", async (t) => {
   }
 });
 
-test("Daily Lab changes at Rome midnight and schedules playable cartridges", async () => {
+test("Daily Lab unlocks distinct games at Rome midnight and keeps earlier releases", async () => {
   const vite = await createServer({
     server: { middlewareMode: true, hmr: false },
   });
   try {
-    const { dailyEdition } = await vite.ssrLoadModule("/src/daily.ts");
+    const { dailyEdition, releasedGames, releases, romeDate } =
+      await vite.ssrLoadModule("/src/daily.ts");
     const { catalog } = await vite.ssrLoadModule("/src/catalog.ts");
-    for (const [before, after] of [
-      ["2026-11-30T22:59:59Z", "2026-11-30T23:00:00Z"],
-      ["2026-07-14T21:59:59Z", "2026-07-14T22:00:00Z"],
-    ]) {
-      assert.notEqual(
-        dailyEdition(new Date(before)).date,
-        dailyEdition(new Date(after)).date,
-      );
+    const before = new Date("2026-11-30T22:59:59Z");
+    const after = new Date("2026-11-30T23:00:00Z");
+    assert.equal(dailyEdition(before), undefined);
+    assert.equal(dailyEdition(after).cart.name, "AMBER PRESS");
+    assert.equal(romeDate(new Date("2026-07-14T22:00:00Z")), "2026-07-15");
+    assert.deepEqual(
+      releasedGames(new Date("2026-12-03T08:00:00Z")).map((x) => x.name),
+      ["AMBER PRESS", "MOTH POST", "SEAM RIDER"],
+    );
+    for (const { cart } of releases) {
+      assert(!catalog.some((entry) => entry.name === cart.name));
+      const game = cart.create(effects);
+      cart.preview(drawing, 1);
+      game.draw(drawing);
+      for (let frame = 0; frame < 8400 && !game.outcome(); frame++) {
+        game.step(1 / 120, {
+          x: 0,
+          y: 0,
+          pressed: () => false,
+          held: () => false,
+        });
+      }
+      assert.equal(game.outcome(), "lose");
     }
-    const variants = new Set();
-    for (let day = 0; day < 32; day++) {
-      const edition = dailyEdition(new Date(Date.UTC(2026, 11, 1 + day, 12)));
-      assert(
-        catalog.find((entry) => entry.cart && entry.name === edition.game),
-      );
-      variants.add(edition.game + "/" + edition.title);
-    }
-    assert.equal(variants.size, 32);
   } finally {
     await vite.close();
   }

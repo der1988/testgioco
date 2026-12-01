@@ -1,3 +1,6 @@
+import type { Entry } from "./catalog";
+import { amberPress, mothPost, seamRider } from "./oddities/daily-games";
+
 const rome = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Rome",
   year: "numeric",
@@ -5,42 +8,26 @@ const rome = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
-// Slot order is part of the calendar. Add dated editions below to publish new experiments.
-const games = [
-  "SHEEPDOG",
-  "KNIFE",
-  "PAPER HARBOR",
-  "DOMINO",
-  "ECHO",
-  "HAMMER",
-  "INK DEBT",
-  "MELT CLOCK",
-];
-const rules = [
-  { title: "QUICK SHIFT", pace: 1.2, steering: 1, power: 1 },
-  { title: "SOFT TOUCH", pace: 1, steering: 1, power: 0.8 },
-  { title: "HEAVY HAND", pace: 1, steering: 1, power: 1.25 },
-  { title: "SLOW MOTION", pace: 0.8, steering: 1, power: 1 },
+export const releases = [
+  { date: "2026-12-01", cart: amberPress, mechanic: "TIMED PRESSURE RELEASE" },
+  { date: "2026-12-02", cart: mothPost, mechanic: "SHUTTER TIMING" },
+  { date: "2026-12-03", cart: seamRider, mechanic: "THREAD MATCHING" },
 ] as const;
 
-type Edition = {
-  game: string;
-  title: string;
-  pace: number;
-  steering: number;
-  power: number;
-};
-const datedEditions: Record<string, Edition> = {};
-
-export function dailyEdition(now = new Date()) {
+export function romeDate(now = new Date()) {
   const parts = rome.formatToParts(now);
   const part = (key: string) => parts.find(({ type }) => type === key)!.value;
-  const date = [part("year"), part("month"), part("day")].join("-");
-  const day = Date.parse(date) / 86400000;
-  const modulo = (value: number, size: number) =>
-    ((value % size) + size) % size;
-  const index = modulo(day, games.length);
-  const rule =
-    rules[modulo(Math.floor(day / games.length) + index, rules.length)];
-  return { date, ...(datedEditions[date] ?? { game: games[index], ...rule }) };
+  return [part("year"), part("month"), part("day")].join("-");
+}
+
+export function dailyEdition(now = new Date()) {
+  const date = romeDate(now);
+  return releases.filter((release) => release.date <= date).at(-1);
+}
+
+export function releasedGames(now = new Date()): Entry[] {
+  const date = romeDate(now);
+  return releases
+    .filter((release) => release.date <= date)
+    .map(({ cart, mechanic }) => ({ ...cart, cart, mechanic }));
 }

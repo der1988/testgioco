@@ -31,6 +31,6 @@ The build produces a static site in `dist/`. On Vercel, use the Vite framework p
 
 ## Daily Lab
 
-Choose **Daily Lab** or press **D** in the catalog. A gameplay variant unlocks at midnight in Rome. The daily edition stays fixed through a run and its retries, and its record is stored separately from standard play. The calendar runs in the browser without a scheduled deployment.
+The **Daily Lab** button (or **D**) opens the latest release. New cartridges unlock at midnight in Rome and stay playable in the full catalog, with one record per cartridge.
 
-The built-in rotation has 32 combinations of cartridges and rules. To publish a hand-designed edition, add its date and settings to `datedEditions` in `src/daily.ts`. Use the name of a playable cartridge in the full catalog. New mechanics can be registered as cartridges and scheduled the same way.
+The initial calendar covers December 1–3, 2026. To extend it, add a playable cartridge and an entry to `releases` in `src/daily.ts`, in date order. The browser unlocks the queued releases automatically. Once the queue runs out, the latest release stays featured until a new cartridge is scheduled.

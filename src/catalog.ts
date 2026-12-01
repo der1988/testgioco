@@ -145,6 +145,9 @@ export const catalog: Entry[] = [
 ];
 
 export const powerLabel: Record<string, string> = {
+  "AMBER PRESS": "PRESS RATE",
+  "MOTH POST": "POST SPEED",
+  "SEAM RIDER": "STITCH TOLERANCE",
   SHEEPDOG: "HERDING RANGE",
   "WRECKING BALL": "RELEASE FORCE",
   SAWFALL: "REVERSAL KICK",
