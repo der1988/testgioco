@@ -21,6 +21,90 @@ const spring = (obj, target, amount) => {
   obj.y += (target.y - obj.y) * amount;
 };
 
+const patrols = [
+  [
+    [63, 135],
+    [82, 112],
+    [85, 78],
+    [71, 57],
+    [49, 81],
+    [39, 113],
+  ],
+  [
+    [71, 148],
+    [146, 146],
+    [247, 151],
+    [278, 116],
+    [276, 69],
+    [228, 67],
+    [171, 97],
+    [82, 103],
+  ],
+  [
+    [68, 108],
+    [86, 42],
+    [156, 39],
+    [213, 55],
+    [181, 83],
+    [147, 109],
+    [98, 138],
+  ],
+].map((points) => [home, ...points.map(([x, y]) => ({ x, y }))]);
+
+export function antColony() {
+  return Array.from({ length: 7 }, (_, index) => {
+    const patrol = patrols[index % patrols.length];
+    const start = index < 3 ? 0 : (index * 2) % patrol.length;
+    return {
+      ...patrol[start],
+      patrol,
+      next: (start + 1) % patrol.length,
+      pace: 20 + index * 2.8,
+      phase: index * 0.53,
+      angle: 0,
+      route: null,
+      i: 0,
+    };
+  });
+}
+
+export function advanceAnts(ants, trail, dt) {
+  const first = trail[0],
+    last = trail.at(-1);
+  const connected =
+    first &&
+    gap(first, home) < 22 &&
+    gap(last, food) < 20 &&
+    trail.every(
+      (point, index) => index === 0 || gap(point, trail[index - 1]) < 13,
+    );
+  let delivered = 0;
+  for (const ant of ants) {
+    if (!ant.route && connected && gap(ant, home) < 6) {
+      ant.route = [home, ...trail, food, ...[...trail].reverse(), home];
+      ant.i = 0;
+    }
+    const target = ant.route ? ant.route[ant.i] : ant.patrol[ant.next];
+    const distance = gap(ant, target);
+    if (distance > 0.5)
+      ant.angle = Math.atan2(target.y - ant.y, target.x - ant.x);
+    const step = dt * (ant.route ? 53 : ant.pace);
+    if (distance > step) {
+      spring(ant, target, step / distance);
+      continue;
+    }
+    ant.x = target.x;
+    ant.y = target.y;
+    if (!ant.route) ant.next = (ant.next + 1) % ant.patrol.length;
+    else if (++ant.i === ant.route.length) {
+      ant.route = null;
+      ant.next = 1;
+      delivered++;
+    }
+  }
+  return delivered;
+}
+
 export function ecology(kind) {
   let energy = 1,
     visits = 0,
@@ -87,38 +171,9 @@ export function ecology(kind) {
         disk(g, home.x, home.y, 10, shade);
         disk(g, home.x, home.y, 5, ink);
         disk(g, food.x, food.y, 7, light);
-        const first = s.trail[0],
-          last = s.trail.at(-1);
-        const connected =
-          first && last && gap(first, home) < 22 && gap(last, food) < 20;
-        for (const [j, f] of s.followers.entries()) {
-          if (
-            !f.route &&
-            connected &&
-            Math.floor(t * 2) % s.followers.length === j
-          ) {
-            f.route = [home, ...s.trail, food, ...[...s.trail].reverse(), home];
-            f.i = 0;
-            f.x = home.x;
-            f.y = home.y;
-          }
-          if (!f.route) continue;
-          const waypoint = f.route[f.i],
-            distance = gap(f, waypoint);
-          spring(f, waypoint, Math.min(1, (dt * 59) / Math.max(1, distance)));
-          if (distance < 2 && ++f.i === f.route.length) {
-            f.route = null;
-            visits++;
-          }
-          bug(
-            g,
-            f.x,
-            f.y,
-            3,
-            t,
-            Math.atan2(waypoint.y - f.y, waypoint.x - f.x),
-          );
-        }
+        visits += advanceAnts(s.followers, s.trail, dt);
+        for (const ant of s.followers)
+          bug(g, ant.x, ant.y, 3, t + ant.phase, ant.angle);
         for (let i = 0; i < Math.min(12, visits); i++)
           rect(g, home.x - 9 + i * 2, home.y + 12, 1, 2, light);
       }

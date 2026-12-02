@@ -20,7 +20,7 @@ export const specimens = [
   [
     "Formica",
     "Le tracce chimiche possono orientare altre formiche.",
-    "Collega il nido al cibo con una traccia continua attorno alle rocce.",
+    "Osserva le compagne esplorare e guidale dal nido al cibo con una traccia continua attorno alle rocce.",
     "Stick / frecce: cammina · R2 / X: traccia",
   ],
   [

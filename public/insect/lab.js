@@ -1,6 +1,6 @@
-import { ecology } from "./ecology.js";
+import { antColony, ecology } from "./ecology.js";
 import { specimens } from "./specimens.js";
-import { habitat, bug, pigments, line, disk, rect } from "./art.js";
+import { habitat, bug, pigments, line, disk, rect, isSideView } from "./art.js";
 import { spiderWorld, chamber } from "./web.js";
 const $ = (id) => document.getElementById(id),
   grid = $("grid"),
@@ -52,15 +52,19 @@ function reset() {
     vx: 0,
     vy: 0,
     a: 0,
+    facing: 1,
     charge: 0,
     ground: true,
     trail: [],
     particles: [],
-    followers: Array.from({ length: 7 }, () => ({
-      x: rnd(20, 300),
-      y: rnd(20, 155),
-      i: 0,
-    })),
+    followers:
+      id === 3
+        ? antColony()
+        : Array.from({ length: 7 }, () => ({
+            x: rnd(20, 300),
+            y: rnd(20, 155),
+            i: 0,
+          })),
     ball: { x: 75, y: 130, vx: 0, vy: 0, r: 8 },
     bits: Array.from({ length: 35 }, () => ({
       x: rnd(20, 300),
@@ -77,6 +81,7 @@ function open(k) {
   grid.hidden = true;
   stage.hidden = false;
   $("name").textContent = specimens[k][0];
+  $("view").textContent = isSideView(k) ? "Vista laterale" : "Vista dall’alto";
   $("controls").textContent = specimens[k][3];
   $("bio").textContent = "BIOLOGIA — " + specimens[k][1];
   $("mechanic").textContent = "ESPERIMENTO — " + specimens[k][2];
@@ -173,7 +178,9 @@ function loop(ms) {
       line(g, fly.x, fly.y, fly.x - 2, fly.y - wing, "#849c9d");
       line(g, fly.x, fly.y, fly.x + 2, fly.y - wing, "#849c9d");
     }
-    bug(g, spider.x, spider.y, 0, t, spider.angle);
+    if (x && Math.abs(Math.cos(spider.angle)) > 0.7)
+      s.facing = Math.sign(x * Math.cos(spider.angle));
+    bug(g, spider.x, spider.y, 0, t, spider.angle, true, s.facing);
     rect(g, 16, 19, 45, 3, p[1]);
     rect(g, 16, 19, (45 * web.silk) / 100, 3, p[3]);
     g.fillStyle = p[3];
@@ -185,6 +192,7 @@ function loop(ms) {
   const old = { x: s.x, y: s.y };
   if ((x || y) && (k === 4 || k === 9)) s.a = Math.atan2(y, x);
   if (k === 1) {
+    if (x) s.facing = Math.sign(x);
     const oy = s.y;
     if (s.ground) {
       if (fire) s.charge = clamp(s.charge + dt * r, 0, 1);
@@ -360,7 +368,11 @@ function loop(ms) {
   environment.step(g, s, { x, y, fire }, t, dt, prev, old);
   s.x = clamp(s.x, 12, 308);
   s.y = clamp(s.y, 12, 164);
-  bug(g, s.x, s.y, k, t, s.a);
+  bug(g, s.x, s.y, k, t, s.a, true, s.facing);
+  if (k === 3) {
+    const marker = s.trail.length ? pigments[3][3] : "#ffe0aa";
+    rect(g, s.x - 1, s.y - 9, 3, 1, marker);
+  }
   g.globalAlpha = 1;
   prev = fire;
 }

@@ -38,6 +38,8 @@ function oval(g, x, y, rx, ry, c) {
   }
 }
 
+export const isSideView = (kind) => kind === 0 || kind === 1 || kind === 2;
+
 export function habitat(g, w, h, kind, t = 0) {
   const [ink, shade, foliage, light] = pigments[kind];
   rect(g, 0, 0, w, h, ink);
@@ -48,7 +50,14 @@ export function habitat(g, w, h, kind, t = 0) {
     if (kind === 9)
       rect(g, x + Math.sin(t * 0.8 + j) * 7, y + 3, 4 + (j % 9), 1, foliage);
   }
-  if (kind === 0 || kind === 1 || kind === 5 || kind === 7) {
+  if (isSideView(kind)) {
+    const floor = Math.round(h * 0.92);
+    rect(g, 6, floor, w - 12, h - floor - 5, shade);
+    line(g, 6, floor, w - 7, floor, foliage);
+    for (let x = 9; x < w - 9; x += 8)
+      rect(g, x, floor + (x % 3) + 2, 3, 1, ink);
+  }
+  if (kind === 0 || kind === 1 || kind === 2 || kind === 5 || kind === 7) {
     for (let side of [0, 1]) {
       const root = side ? w - 12 : 11,
         end = side ? w * 0.68 : w * 0.32;
@@ -80,30 +89,69 @@ export function habitat(g, w, h, kind, t = 0) {
     }
 }
 
-export function bug(g, x, y, k, t, angle = 0) {
-  const [, shadow, mid, col] = pigments[k];
-  const cos = Math.cos(angle),
-    sin = Math.sin(angle);
-  const pos = (u, v) => [x + u * cos - v * sin, y + u * sin + v * cos];
+export function bug(g, x, y, k, t, angle = 0, player = false, facing = 1) {
+  const [, shadow, mid, color] = pigments[k];
+  const col = k === 3 && player ? "#ffe0aa" : color;
+  const scale = 0.74;
+  const rotation = k === 2 ? Math.sin(angle) * 0.29 : angle;
+  const cos = Math.cos(rotation),
+    sin = Math.sin(rotation);
+  const direction = k === 2 && Math.cos(angle) < 0 ? -1 : facing;
+  const pos = (u, v) => [
+    x + scale * (u * direction * cos - v * sin),
+    y + scale * (u * direction * sin + v * cos),
+  ];
   const edge = (u, v, U, V, c) => line(g, ...pos(u, v), ...pos(U, V), c);
-  const dot = (u, v, r, c) => disk(g, ...pos(u, v), r, c);
-  const legs = k === 0 ? 4 : 3;
-  const long = k === 9 ? 13 : k === 0 ? 10 : 7;
+  const dot = (u, v, r, c) =>
+    disk(g, ...pos(u, v), Math.max(1, Math.round(r * scale)), c);
+  if (isSideView(k)) {
+    if (k === 2) {
+      const flap = Math.sin(t * 48) * 4;
+      edge(-4, -2, -10, -6 + flap, mid);
+      edge(-10, -6 + flap, 1, -3 + flap, col);
+      dot(-7, 1, 3, "#f8e98f");
+      dot(-3, -1, 4, mid);
+      dot(4, -1, 2, col);
+      edge(5, -2, 9, -5, mid);
+      return;
+    }
+    const legs = k === 0 ? 4 : 3;
+    const stride = Math.sin(t * 13);
+    for (const [phase, tint] of [
+      [-1, shadow],
+      [1, col],
+    ]) {
+      for (let j = 0; j < legs; j++) {
+        const joint = j - 1;
+        const reach = (j - 1.5) * 5 + stride * (j % 2 ? 2 : -2) * phase;
+        edge(joint, -1, reach, phase < 0 ? 2 : 3, tint);
+        edge(reach, phase < 0 ? 2 : 3, reach + 2, phase < 0 ? 5 : 6, tint);
+      }
+    }
+    if (k === 0) {
+      dot(-5, -1, 5, mid);
+      dot(1, 0, 3, col);
+      dot(5, -1, 2, col);
+      dot(5, -2, 1, "#fff8dd");
+    } else {
+      edge(-2, 1, -10, 5, mid);
+      edge(-10, 5, -15, 2, col);
+      edge(-10, -2, 4, 0, mid);
+      dot(-1, -1, 3, col);
+      dot(5, -2, 2, col);
+      edge(6, -2, 11, -7, mid);
+    }
+    return;
+  }
   for (const side of [-1, 1])
-    for (let j = 0; j < legs; j++) {
-      const at = (j - (legs - 1) / 2) * 3;
+    for (let j = 0; j < 3; j++) {
+      const at = (j - 1) * 3;
       const stride = Math.sin(t * 13 + j * 2 + side) * 2;
       const knee = at + (j - 1) * 3;
-      edge(at, 0, knee, side * (long - 3), mid);
-      edge(knee, side * (long - 3), knee + stride - 3, side * long, col);
+      const reach = k === 9 ? 13 : 7;
+      edge(at, 0, knee, side * (reach - 3), mid);
+      edge(knee, side * (reach - 3), knee + stride - 3, side * reach, col);
     }
-  if (k === 1) {
-    for (const side of [-1, 1]) {
-      edge(-4, side * 2, -11, side * 8, col);
-      edge(-11, side * 8, -17, side * 3, mid);
-    }
-    edge(-12, 0, 6, 0, mid);
-  }
   if (k === 5) {
     edge(-15, 0, 9, 0, mid);
     edge(-14, -1, 8, -1, col);
@@ -111,7 +159,7 @@ export function bug(g, x, y, k, t, angle = 0) {
     edge(7, 0, 15, -3, col);
     return;
   }
-  if (k === 2 || k === 7) {
+  if (k === 7) {
     const wing = 3 + Math.abs(Math.sin(t * 62)) * 3;
     for (const side of [-1, 1]) {
       dot(-2, side * wing, 3, mid);
@@ -120,7 +168,7 @@ export function bug(g, x, y, k, t, angle = 0) {
   }
   dot(-5, 0, k === 3 ? 4 : 5, mid);
   dot(0, 0, k === 3 ? 2 : 4, col);
-  dot(k === 0 ? 4 : 6, 0, k === 0 ? 3 : 2, col);
+  dot(6, 0, 2, col);
   if (k === 4 || k === 6) {
     edge(-10, 0, -1, 0, shadow);
     edge(-8, -2, -2, -2, col);
@@ -131,13 +179,7 @@ export function bug(g, x, y, k, t, angle = 0) {
   }
   if (k === 8)
     for (let j = 0; j < 3; j++) edge(-10 + j * 3, -3, -10 + j * 3, 3, shadow);
-  if (k === 2) dot(-8, 0, 2, "#f8e98f");
-  if (k === 0) {
-    dot(5, -1, 1, "#fff8dd");
-    dot(5, 1, 1, "#fff8dd");
-  } else {
-    dot(7, -1, 1, shadow);
-    edge(7, 0, 11, -4, mid);
-    edge(7, 0, 11, 4, mid);
-  }
+  dot(7, -1, 1, shadow);
+  edge(7, 0, 11, -4, mid);
+  edge(7, 0, 11, 4, mid);
 }
