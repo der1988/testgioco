@@ -325,14 +325,21 @@ test("Daily Lab unlocks distinct games at Rome midnight and keeps earlier releas
     assert.equal(romeDate(new Date("2026-07-14T22:00:00Z")), "2026-07-15");
     assert.deepEqual(
       releasedGames(new Date("2026-12-03T08:00:00Z")).map((x) => x.name),
-      ["AMBER PRESS", "MOTH POST", "SEAM RIDER"],
+      [
+        "AMBER PRESS",
+        "MOTH POST",
+        "ANT TRAIL",
+        "DRAGONFLY",
+        "DUNG ROLL",
+        "SEAM RIDER",
+      ],
     );
     for (const { cart } of releases) {
       assert(!catalog.some((entry) => entry.name === cart.name));
       const game = cart.create(effects);
       cart.preview(drawing, 1);
       game.draw(drawing);
-      for (let frame = 0; frame < 8400 && !game.outcome(); frame++) {
+      for (let frame = 0; frame < 10800 && !game.outcome(); frame++) {
         game.step(1 / 120, {
           x: 0,
           y: 0,
