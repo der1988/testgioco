@@ -1,3 +1,4 @@
+import { flyTargeting } from "./targeting.js";
 import { aquarium, beetleArena, gnats, stickHunter } from "./nature.js";
 import { samplePlayStation } from "./spider-vs-fly/pad-controls.js";
 import {
@@ -110,6 +111,7 @@ const flyFood = Array.from({ length: 12 }, (_, i) => ({
   y: 33 + ((i * 31) % 123),
   cool: 0,
 }));
+let targeting = flyTargeting();
 let hopStride = 0;
 let spiderPaused = false;
 let optionsHeld = false;
@@ -158,6 +160,8 @@ for (const button of document.querySelectorAll("[data-key]")) {
 }
 const held = (code) => keys.has(code) || touchKeys.has(code);
 function reset() {
+  targeting = flyTargeting();
+  audio.chase(false);
   spiderShoulders = undefined;
   spiderPaused = false;
   web =
@@ -203,8 +207,8 @@ function open(index) {
   $("touch-direction").hidden = k === 4;
   $("touch-direction").textContent = aimLabel;
   $("touch-direction").setAttribute("aria-label", aimLabel);
-  $("jump").hidden = k !== 0 && k !== 11;
-  $("jump").textContent = k === 11 ? "FLIP" : "SALTO";
+  $("jump").hidden = k !== 0 && k !== 11 && k !== 10;
+  $("jump").textContent = k === 10 ? "TARGET" : k === 11 ? "FLIP" : "SALTO";
   $("spider-hud").hidden = k !== 0;
   $("action").hidden = k === 5;
   $("action").textContent =
@@ -286,6 +290,7 @@ function loop(ms) {
   requestAnimationFrame(loop);
   let dt = last ? Math.min(id === 0 ? 0.05 : 0.033, (ms - last) / 1000) : 0;
   last = ms;
+  audio.chase(id === 10 && Boolean(targeting.state.target) && !targeting.state.selecting && !document.hidden);
   let pad;
   try {
     pad = Array.from(navigator.getGamepads?.() || []).find((p) => p?.connected);
@@ -426,12 +431,17 @@ function loop(ms) {
   }
   const state = animal.state;
   const before = { x: state.x, y: state.y };
+  let flyInput = { x, y, aim };
+  if (k === 10) {
+    const scale = targeting.step(dt, Boolean(pad?.buttons[5]?.pressed) || held("KeyZ"), aim,
+      state, swarm.motes);
+    dt *= scale;
+    flyInput = targeting.assist(x, y, targeting.state.selecting ? { x: 0, y: 0 } : aim, state);
+  }
   animal.step(
     dt,
     {
-      x,
-      y,
-      aim,
+      ...flyInput,
       action: fire,
       flip: Boolean(pad?.buttons[5]?.pressed) || held("KeyZ"),
     },
@@ -546,7 +556,9 @@ function loop(ms) {
       if (!flake.cool) rect(g, flake.x, flake.y, 2, 1, "#bb8458");
     drawFish(g, state);
   } else {
-    swarm.step(dt, state, t, true);
+    const captured = swarm.collected;
+    swarm.step(dt, state, timeAlive, true, targeting.state.target);
+    if (swarm.collected > captured) audio.play(k, "delivery");
     if (state.wings) audio.play(k, "buzz");
     for (const mote of swarm.motes)
       if (!mote.cool) {
@@ -564,7 +576,22 @@ function loop(ms) {
         audio.play(k, "delivery");
       }
     }
-    drawFly(g, state, t);
+    drawFly(g, state, timeAlive);
+    const lock = targeting.state;
+    if (lock.target && !lock.target.cool) {
+      const tx = lock.target.x, ty = lock.target.y - lock.target.z - 5;
+      line(g, tx - 3, ty - 3, tx + 3, ty - 3, "#c43c36");
+      line(g, tx - 3, ty - 3, tx, ty, "#c43c36");
+      line(g, tx + 3, ty - 3, tx, ty, "#c43c36");
+    }
+    if (lock.selecting) {
+      const { x: cx, y: cy } = lock.cursor;
+      const ink = lock.candidate ? "#c43c36" : "#eff3c8";
+      line(g, cx - 4, cy, cx + 4, cy, ink);
+      line(g, cx, cy - 4, cx, cy + 4, ink);
+      g.fillStyle = "#243c2d"; g.font = "8px monospace";
+      g.fillText("SLOW · MIRA · RILASCIA R1", 75, 171);
+    }
     g.fillStyle = p[3];
     g.font = "9px monospace";
     g.fillText(state.wings ? "ALI ON" : "ALI OFF", 14, 18);

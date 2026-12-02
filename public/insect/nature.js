@@ -15,7 +15,7 @@ export function gnats(count = 9) {
     get collected() {
       return collected;
     },
-    step(dt, animal, time, airborne = true) {
+    step(dt, animal, time, airborne = true, target) {
       for (const mote of motes) {
         mote.cool = Math.max(0, mote.cool - dt);
         if (mote.cool) continue;
@@ -33,9 +33,15 @@ export function gnats(count = 9) {
           const dx = mote.x - animal.x,
             dy = mote.y - animal.y,
             len = Math.hypot(dx, dy) || 1;
-          if (len < 45 && Math.abs(mote.z - animal.z) < 18) {
-            mote.x = clamp(mote.x + (dx / len) * dt * 24, 18, 302);
-            mote.y = clamp(mote.y + (dy / len) * dt * 24, 22, 157);
+          const alarmed = target === mote;
+          const evade = alarmed ? 53 : 24;
+          if ((alarmed || len < 45) && (alarmed || Math.abs(mote.z - animal.z) < 18)) {
+            mote.x = clamp(mote.x + (dx / len) * dt * evade, 18, 302);
+            mote.y = clamp(mote.y + (dy / len) * dt * evade, 22, 157);
+            if (alarmed) {
+              mote.x = clamp(mote.x + Math.cos(time * 10 + mote.phase) * dt * 23, 18, 302);
+              mote.z = clamp(mote.z + Math.sin(time * 7 + mote.phase) * dt * 19, 5, Math.min(64, mote.y - 15));
+            }
           }
         }
         const distance =

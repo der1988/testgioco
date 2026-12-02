@@ -27,7 +27,7 @@ export const specimens = [
     "Mosca",
     "Le mosche governano il volo con due ali e puliscono spesso zampe e antenne.",
     "Prendi quota, spegni le ali per lasciarti cadere e osserva la mosca quando riposa.",
-    "Levetta sinistra / frecce: spostamento. Levetta destra su e giù / W e S / pad Quota: sali o scendi. Premi R2 / X / Ali per attivare o disattivare le ali. A terra puoi camminare con le ali spente.",
+    "Levetta sinistra / frecce: spostamento. Levetta destra su e giù / W e S / pad Quota: sali o scendi. Premi R2 / X / Ali per attivare o disattivare le ali. A terra puoi camminare con le ali spente. Tieni R1 / Z / Target per rallentare: mira col destro / WASD / pad Quota e rilascia per agganciare il moscerino vicino al mirino. Il triangolo rosso indica il bersaglio: fugge più velocemente, hai un lieve aiuto di inseguimento. Premi e rilascia R1 senza mirare per togliere il lock.",
   ],
   [
     "Rasbora",

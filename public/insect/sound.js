@@ -36,6 +36,7 @@ export function labSound() {
     ambientAt = 0,
     stepAt = 0;
   let previousTone = -1;
+  let chaseBus, chaseAt = 0, chaseBeat = 0, chasing = false;
   function enable() {
     try {
       context ??= new AudioContext();
@@ -84,6 +85,31 @@ export function labSound() {
   return {
     enable,
     play,
+    chase(active) {
+      if (!context || !output) return;
+      if (!chaseBus) { chaseBus = context.createGain(); chaseBus.gain.value = 0; chaseBus.connect(output); }
+      const now = context.currentTime;
+      if (active !== chasing) {
+        chaseBus.gain.cancelScheduledValues(now);
+        chaseBus.gain.setTargetAtTime(active ? .32 : 0, now, .025);
+        chasing = active;
+        if (active) { chaseAt = now; chaseBeat = 0; }
+      }
+      if (!active || context.state !== "running" || now < chaseAt) return;
+      // A restrained minor ostinato, driven by the audio clock at 150 BPM.
+      const notes = [0, 7, 12, 10, 0, 3, 7, 15];
+      const osc = context.createOscillator(), envelope = context.createGain();
+      const beat = chaseBeat++;
+      osc.type = beat % 2 ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(110 * 2 ** (notes[beat % 8] / 12), now);
+      envelope.gain.setValueAtTime(.001, now);
+      envelope.gain.exponentialRampToValueAtTime(beat % 4 === 0 ? .22 : .13, now + .008);
+      envelope.gain.exponentialRampToValueAtTime(.001, now + .15);
+      osc.connect(envelope); envelope.connect(chaseBus);
+      osc.start(now); osc.stop(now + .16);
+      osc.onended = () => { osc.disconnect(); envelope.disconnect(); };
+      chaseAt = Math.max(chaseAt + .2, now + .01);
+    },
     toggle() {
       muted = !muted;
       if (output) output.gain.value = muted ? 0 : 0.42;
