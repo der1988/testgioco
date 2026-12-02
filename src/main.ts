@@ -1,3 +1,4 @@
+import { reef } from "./games/reef";
 import {
   catalogDirection,
   catalogRepeat,
@@ -114,7 +115,6 @@ let terrariums: Terrarium[] = [];
 const selectedBasic = new Set([
   "GRAVITY",
   "MOTH LENS",
-  "CHAIN",
   "PARITY OAR",
   "CROSSLINE",
   "SHEEPDOG",
@@ -210,10 +210,12 @@ function syncTouchUI() {
       : running
         ? { axis: "both", aim: "ARMS", a: "GRAB" }
         : scene === "play"
-          ? ["CHAIN", "GRAVITY"].includes(currentCart().name)
+          ? ["CHAIN", "GRAVITY", "REEF AMBUSH"].includes(currentCart().name)
             ? currentCart().name === "CHAIN"
               ? { axis: "horizontal", aim: "ARM", a: "EXTEND", b: "FIX" }
-              : { axis: "both", aim: "ARM", a: "ATTRACT" }
+              : currentCart().name === "REEF AMBUSH"
+                ? { axis: "both", aim: "ARM", a: "STRIKE" }
+                : { axis: "both", aim: "ARM", a: "ATTRACT" }
             : currentCart().name === "PARITY OAR"
               ? { axis: "vertical", aim: "RIGHT OAR" }
               : touchLayout(currentCart().controls)
@@ -451,7 +453,7 @@ function refreshReleases() {
   basicEntries = [...fullCatalog, ...releases].filter((entry) =>
     selectedBasic.has(entry.name),
   );
-  insectEntries = terrariums;
+  insectEntries = [...terrariums, { name: reef.name, goal: reef.goal, palette: reef.palette, preview: reef.preview, mechanic: "STEALTH PREDATION", cart: reef }];
   entries = category === "basic" ? basicEntries : insectEntries;
   selection = Math.max(
     0,

@@ -20,6 +20,7 @@ import {
   drawBird,
   drawFish,
   drawGrasshopper,
+  drawMeadow,
 } from "./art.js";
 import { spiderWorld, WIDTH, HEIGHT } from "./web.js";
 import { renderHunt, drawPlatform } from "./spider-vs-fly/hunt-render.js";
@@ -354,6 +355,7 @@ function loop(ms) {
         : touchDirection;
   if (k <= 1) {
     if (k === 1) {
+      drawMeadow(g, t);
       const was = { x: hopper.state.x, y: hopper.state.y };
       hopper.step(dt, { x, y, aim, charging: fire }, (event) =>
         audio.play(k, event),
@@ -393,6 +395,7 @@ function loop(ms) {
       }
       drawBird(g, predator, t);
       drawGrasshopper(g, hop, hopStride);
+      drawMeadow(g, t, true);
       return;
     }
     const originPad = pad ? samplePlayStation(pad, spiderShoulders) : undefined;

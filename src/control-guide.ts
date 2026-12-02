@@ -1,6 +1,8 @@
 import type { Entry } from "./catalog";
 
 const special: Record<string, string> = {
+  "REEF AMBUSH":
+    "Left or right stick guides the moray out slowly. Small deflections are quieter; approach prey from behind. Press R2 to dash at the nearest animal within reach and retreat automatically. Wait inside the den, then emerge again. Keyboard arrows or I/J/K/O, A strikes. Touch Move / Strike.",
   HAMMER:
     "Press A once to drop. Impacts and rebounds determine the rest of the attempt.",
   CHAIN:

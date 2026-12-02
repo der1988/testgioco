@@ -1,4 +1,4 @@
-import { ledges } from "./jump.js";
+import { ledges, hiddenInGrass } from "./jump.js";
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const approach = (v, target, rate, dt) =>
@@ -188,7 +188,7 @@ export function birdWorld() {
   function step(dt, prey, sound) {
     state.timer += dt;
     const distance = Math.hypot(prey.x - state.x, prey.y - state.y);
-    const visible = ledges.every(([x, y, width]) => {
+    const visible = !hiddenInGrass(prey) && ledges.every(([x, y, width]) => {
       if (state.y < y === prey.y < y) return true;
       const cross =
         state.x + ((prey.x - state.x) * (y - state.y)) / (prey.y - state.y);

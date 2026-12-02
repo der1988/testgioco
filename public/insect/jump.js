@@ -1,3 +1,5 @@
+export const grassPatches = [[22, 72], [134, 174], [244, 294]];
+export const hiddenInGrass = (prey) => prey.support === "floor" && prey.y >= 160 && grassPatches.some(([a, b]) => prey.x >= a && prey.x <= b);
 export const ledges = [
   [45, 120, 65],
   [125, 75, 65],

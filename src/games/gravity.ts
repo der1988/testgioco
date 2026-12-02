@@ -13,8 +13,10 @@ export const gravity: Cartridge = {
   },
   create(fx) {
     const core = ball(160, 98, 5),
-      bits = Array.from({ length: 110 }, (_, i) =>
-        ball(17 + ((i * 37) % 287), 33 + ((i * 29) % 129), 1 + (i % 3)),
+      bits = Array.from({ length: 110 }, () => ({
+        ...ball(17 + Math.random() * 287, 33 + Math.random() * 129, .35 + Math.random() * .75),
+        response: .6 + Math.random() * 1.1, drift: Math.random() * Math.PI * 2,
+      }),
       );
     let aim = { x: 1, y: 0 },
       previous = 0,
@@ -32,12 +34,14 @@ export const gravity: Cartridge = {
         const strength = i.rightTrigger ?? Number(i.held("a"));
         const release = previous > 0.04 && strength <= 0.04;
         for (const bit of bits) {
+          bit.vx += Math.cos(time * .7 + bit.drift) * dt * 3;
+          bit.vy += Math.sin(time * .9 + bit.drift) * dt * 3;
           const target = { x: core.x + aim.x * 9, y: core.y + aim.y * 9 };
           const dx = target.x - bit.x,
             dy = target.y - bit.y,
             gap = Math.hypot(dx, dy) || 1;
           if (strength > 0.01) {
-            const force = (strength * strength * 420) / Math.max(1, gap / 40);
+            const force = (strength * strength * 420 * bit.response / (.65 + bit.r * bit.r)) / Math.max(1, gap / 40);
             bit.vx += (dx / gap) * force * dt;
             bit.vy += (dy / gap) * force * dt;
             const damping = Math.exp(-dt * (0.5 + strength * 4));
@@ -57,8 +61,8 @@ export const gravity: Cartridge = {
         previous = strength;
       },
       draw(d) {
-        arena(d, p, time);
-        for (const b of bits) d.disk(b.x, b.y, b.r, p[3]);
+        arena(d, ["#ced5ce", "#b3c1b9", "#718e88", "#4b6563", "#eee4c6"], time);
+        for (const b of bits) d.disk(b.x, b.y, b.r, "#080b0b");
         d.disk(core.x, core.y, 5, p[4]);
         const x = core.x + aim.x * 25,
           y = core.y + aim.y * 25;

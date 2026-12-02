@@ -1,3 +1,4 @@
+import { grassPatches } from "./jump.js";
 import { approvedSprites } from "./approved-sprites.js";
 export const pigments = [
   ["#c2cf92", "#638155", "#82945f", "#243c2d"],
@@ -64,7 +65,7 @@ export function habitat(g, w, h, kind, t = 0) {
     }
   }
   if (isSideView(kind)) {
-    const floor = Math.round(h * 0.92);
+    const floor = Math.round(h * (kind === 1 ? 165 / 180 : 0.92));
     rect(g, 6, floor, w - 12, h - floor - 5, shade);
     line(g, 6, floor, w - 7, floor, foliage);
     for (let x = 9; x < w - 9; x += 8)
@@ -241,8 +242,12 @@ export function drawGrasshopper(g, hop, stride) {
   g.scale(0.55, 0.55);
   const pose =
     hop.charge > 0.03 ? 1 : !hop.support ? 2 : Math.floor(stride * 13) % 2;
-  const crouch = hop.charge * 2;
-  drawApproved(g, "Cavalletta", pose, 0, crouch, hop.angle, hop.facing);
+  const sprite = approvedSprites.Cavalletta[pose];
+  const foot = sprite.reduce((last, row, j) => row.some(Boolean) ? j : last, 0);
+  // Match the visible foot to the collision offset, including on ledges and walls.
+  const offset = hop.support ? 4 / .55 - (foot - 13) : 0;
+  drawApproved(g, "Cavalletta", pose, -Math.sin(hop.angle) * offset,
+    Math.cos(hop.angle) * offset, hop.angle, hop.facing);
   g.restore();
 }
 
@@ -333,4 +338,18 @@ export function drawFish(g, fish) {
   if (fish.mouth) rect(g, x + 8 * facing, y, 2, 1, "#f5efd0");
   for (const pixel of pixels.values())
     rect(context, pixel.x, pixel.y, 1, 1, pixel.color);
+}
+
+export function drawMeadow(g, time, foreground = false) {
+  for (const [a, b] of grassPatches) {
+    for (let x = a; x <= b; x += 3) {
+      const tall = 10 + (x * 7 % 13);
+      const sway = Math.sin(time * 1.2 + x * .2) * 1.2;
+      if ((x % 2 === 0) !== foreground) continue;
+      const ink = foreground ? "#526e3e" : "#81955a";
+      line(g, x, 165, x - 2 + sway, 165 - tall, ink);
+      line(g, x, 164, x + 3 + sway, 170 - tall, ink);
+      if (x % 9 === 0) rect(g, x - 2 + sway, 163 - tall, 2, 3, "#b0a974");
+    }
+  }
 }
