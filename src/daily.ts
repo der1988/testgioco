@@ -1,6 +1,8 @@
 import type { Entry } from "./catalog";
 import { amberPress, mothPost, seamRider } from "./oddities/daily-games";
 
+import { antTrail, dragonfly, dungRoll } from "./oddities/insect-lab";
+
 const rome = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Rome",
   year: "numeric",
@@ -11,6 +13,9 @@ const rome = new Intl.DateTimeFormat("en-CA", {
 export const releases = [
   { date: "2026-12-01", cart: amberPress, mechanic: "TIMED PRESSURE RELEASE" },
   { date: "2026-12-02", cart: mothPost, mechanic: "SHUTTER TIMING" },
+  { date: "2026-12-02", cart: antTrail, mechanic: "PHEROMONE TRAIL" },
+  { date: "2026-12-02", cart: dragonfly, mechanic: "PREDICTIVE INTERCEPTION" },
+  { date: "2026-12-02", cart: dungRoll, mechanic: "MASS AND INERTIA" },
   { date: "2026-12-03", cart: seamRider, mechanic: "THREAD MATCHING" },
 ] as const;
 
