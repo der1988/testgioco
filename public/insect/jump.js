@@ -17,6 +17,17 @@ export function jumpVelocity(direction, charge, power = 1) {
   };
 }
 
+// Keep the full outward semicircle available, apart from 10° at each tangent.
+export function surfaceJumpDirection(direction, support) {
+  const normal = { floor: -Math.PI / 2, ceiling: Math.PI / 2, left: 0, right: Math.PI }[support];
+  if (normal === undefined) return direction;
+  const desired = Math.atan2(direction.y, direction.x);
+  const delta = Math.atan2(Math.sin(desired - normal), Math.cos(desired - normal));
+  const arc = 80 * Math.PI / 180;
+  const angle = normal + limit(delta, -arc, arc);
+  return { x: Math.cos(angle), y: Math.sin(angle) };
+}
+
 export function advanceFlight(point, dt) {
   const x = point.x + point.vx * dt;
   const y = point.y + point.vy * dt + 92 * dt * dt;
@@ -94,7 +105,7 @@ export function hopWorld({ sling = false } = {}) {
       const magnitude = Math.hypot(aim?.x ?? 0, aim?.y ?? 0);
       charging = Boolean(state.support && magnitude > .22);
       if (charging) {
-        state.aim = { x: -aim.x / magnitude, y: -aim.y / magnitude };
+        state.aim = surfaceJumpDirection({ x: -aim.x / magnitude, y: -aim.y / magnitude }, state.support);
         // Remember the deepest pull while the spring returns through its deadzone.
         state.charge = Math.max(state.charge, limit((magnitude - .22) / .78, 0, 1));
         if (Math.abs(state.aim.x) > .1) state.facing = Math.sign(state.aim.x);
