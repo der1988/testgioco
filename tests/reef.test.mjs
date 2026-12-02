@@ -58,7 +58,13 @@ test('reef arm extends only under right-stick input and holds its pose at rest',
     const start = pose();
     for (let j = 0; j < 180; j++) game.step(1 / 120, neutral);
     assert.deepEqual(pose(), start);
-    for (let j = 0; j < 180; j++) game.step(1 / 120, { ...neutral, rx: .7, ry: -.4 });
+    for (let j = 0; j < 180; j++) {
+      const before = pose().at(-1);
+      game.step(1 / 120, { ...neutral, rx: .7, ry: -.4 });
+      const after = pose().at(-1);
+      assert(Math.hypot(after[2] - before[2], after[3] - before[3]) < 2,
+        'new joints must not produce a five-pixel tip jump');
+    }
     const extended = pose();
     assert(extended.length > start.length);
     assert.notDeepEqual(extended, start);

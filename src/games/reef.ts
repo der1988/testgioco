@@ -9,13 +9,17 @@ export const reef: Cartridge = {
     d.disk(17, 26, 12, p[1]);
     d.disk(18, 24, 6, p[0]);
     d.line(18, 25, 38, 16, p[2], 1);
-    d.disk(40, 16, 1.5, p[3]);
+    d.line(38, 16, 42, 12, p[3]);
+    d.line(42, 12, 44, 15, p[4]);
+    d.line(38, 16, 43, 19, p[3]);
+    d.line(43, 19, 45, 16, p[4]);
   },
   create(fx) {
     const home = { x: 35, y: 145 }, head = { ...home };
     const body = Array.from({ length: 5 }, (_, j) => ({ x: home.x + j * 3, y: home.y }));
     Object.assign(head, body.at(-1)!);
-    let fixed = 0, grow = 0;
+    const lengths = [0, 3, 3, 3, 3];
+    let fixed = 0, steerX = 0, steerY = 0, clawAngle = 0, jaw = .85;
     const prey = Array.from({ length: 12 }, (_, j) => ({
       x: 85 + Math.random() * 210, y: 45 + Math.random() * 100,
       angle: Math.random() * Math.PI * 2, crab: j % 4 === 0, fear: 0, cool: 0,
@@ -52,24 +56,27 @@ export const reef: Cartridge = {
             fx.sound("power");
           }
           if (steering) {
-            grow += dt;
-            if (grow > .6 && body.length < 70) {
-              grow = 0;
-              const end = body.at(-1)!;
-              const len = Math.hypot(sx, sy);
-              body.push({ x: end.x + sx / len * 5, y: end.y + sy / len * 5 });
+            const blend = 1 - Math.exp(-dt * 12);
+            steerX += (sx - steerX) * blend;
+            steerY += (sy - steerY) * blend;
+            if (lengths.at(-1)! >= 5 && body.length < 70) {
+              // A new joint starts coincident with the tip, with no position jump.
+              body.push({ ...body.at(-1)! });
+              lengths.push(0);
             }
-          }
+            const last = lengths.length - 1;
+            lengths[last] = Math.min(5, lengths[last] + dt * (5 / .6) * Math.min(1, Math.hypot(sx, sy)));
+          } else { steerX = 0; steerY = 0; }
           if (steering || dx !== 0) {
             const curve = (x: number) => Math.sign(x) * (.8 * Math.abs(x) + .4 * x * x);
             const end = body.at(-1)!;
-            if (steering) { end.x += curve(sx) * 190 * dt; end.y += curve(sy) * 190 * dt; }
+            if (steering) { end.x += curve(steerX) * 190 * dt; end.y += curve(steerY) * 190 * dt; }
             for (let pass = 0; pass < 14; pass++) {
               Object.assign(body[0], home);
               for (let j = fixed + 1; j < body.length; j++) {
                 const a = body[j - 1], b = body[j];
                 const dx = b.x - a.x, dy = b.y - a.y;
-                const len = Math.hypot(dx, dy) || 1, error = (len - 5) / len;
+                const len = Math.hypot(dx, dy) || 1, error = (len - lengths[j]) / len;
                 if (j > fixed + 1) { a.x += dx * error * .5; a.y += dy * error * .5; }
                 const weight = j === fixed + 1 ? 1 : .5;
                 b.x = clamp(b.x - dx * error * weight, 12, 308);
@@ -85,7 +92,7 @@ export const reef: Cartridge = {
           head.x += dx / (gap || 1) * step; head.y += dy / (gap || 1) * step;
           if (gap < 6) {
             if (phase === "strike") { prey[target].cool = 7; carry = true; phase = "return"; fx.sound("power"); }
-            else { if (carry) caught++; carry = false; phase = "rest"; timer = 0; fixed = 0; grow = 0; body.splice(5); body.forEach((v) => Object.assign(v, home)); Object.assign(head, home); }
+            else { if (carry) caught++; carry = false; phase = "rest"; timer = 0; fixed = 0; steerX = 0; steerY = 0; body.splice(5); lengths.splice(5); lengths.fill(0); body.forEach((v) => Object.assign(v, home)); Object.assign(head, home); }
           } else if (phase === "strike" && timer > .65) phase = "return";
         } else if (timer > 1.2) { phase = "stalk"; target = -1; }
         // Only the explicit attack/retreat may move the body without stick input.
@@ -96,6 +103,10 @@ export const reef: Cartridge = {
             body[j].y = home.y + (head.y - home.y) * t;
           }
         }
+        const neck = body.at(-2)!;
+        if (Math.hypot(head.x - neck.x, head.y - neck.y) > .05)
+          clawAngle = Math.atan2(head.y - neck.y, head.x - neck.x);
+        jaw += ((carry || phase === "return" ? .12 : .85) - jaw) * (1 - Math.exp(-dt * 18));
         const speed = Math.hypot(head.x - before.x, head.y - before.y) / Math.max(dt, .001);
         for (const v of prey) {
           if (v.cool > 0) { v.cool -= dt; if (v.cool <= 0) { v.x = 280; v.y = v.crab ? 148 : 50 + Math.random() * 80; } continue; }
@@ -131,9 +142,19 @@ export const reef: Cartridge = {
           if (v.fear > 0) d.ring(v.x, v.y, 6, p[2]);
         }
         for (let j = 1; j < body.length; j++) d.line(body[j-1].x, body[j-1].y, body[j].x, body[j].y, j <= fixed ? p[3] : p[2], 1.2);
-        d.disk(head.x, head.y, 1.6, p[4]);
-        d.disk(head.x + 1, head.y - 1, .7, p[0]);
-        if (carry) d.disk(head.x + 4, head.y, 2, p[3]);
+        d.disk(head.x, head.y, 1.3, p[4]);
+        // Two articulated fingers follow the terminal segment and close on capture.
+        for (const sign of [-1, 1]) {
+          const angle = clawAngle + sign * jaw;
+          const hingeX = head.x + Math.cos(angle) * 3.5;
+          const hingeY = head.y + Math.sin(angle) * 3.5;
+          const tipAngle = angle - sign * (jaw + .65);
+          d.line(head.x, head.y, hingeX, hingeY, p[3], 1);
+          d.line(hingeX, hingeY, hingeX + Math.cos(tipAngle) * 2.7,
+            hingeY + Math.sin(tipAngle) * 2.7, p[4], .8);
+        }
+        if (carry) d.disk(head.x + Math.cos(clawAngle) * 3,
+          head.y + Math.sin(clawAngle) * 3, 1.6, p[3]);
         d.disk(home.x - 11, 145, 22, p[1]); d.disk(home.x - 1, 145, 10, p[0]);
         d.line(home.x - 15, 128, home.x + 5, 129, p[2], 3);
 
