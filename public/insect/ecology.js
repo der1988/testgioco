@@ -122,7 +122,7 @@ export function ecology(kind) {
     get energy() {
       return energy;
     },
-    step(g, s, input, t, dt, previous, old) {
+    step(g, s, input, t, dt, previous, old, sound) {
       const { x, y, fire } = input;
       const [ink, shade, middle, light] = pigments[kind];
       if (kind === 1) {
@@ -171,7 +171,9 @@ export function ecology(kind) {
         disk(g, home.x, home.y, 10, shade);
         disk(g, home.x, home.y, 5, ink);
         disk(g, food.x, food.y, 7, light);
-        visits += advanceAnts(s.followers, s.trail, dt);
+        const harvest = advanceAnts(s.followers, s.trail, dt);
+        if (harvest) sound?.("delivery");
+        visits += harvest;
         for (const ant of s.followers)
           bug(g, ant.x, ant.y, 3, t + ant.phase, ant.angle);
         for (let i = 0; i < Math.min(12, visits); i++)
@@ -183,6 +185,7 @@ export function ecology(kind) {
         disk(g, 273, 143, 8, ink);
         if (b.r >= 17 && gap(b, { x: 273, y: 143 }) < 13) {
           shell++;
+          sound?.("delivery");
           b.r = 8;
           b.x = 75;
           b.y = 130;
@@ -210,6 +213,8 @@ export function ecology(kind) {
         disk(g, scout.x, scout.y, 12, camouflaged ? shade : middle);
         disk(g, scout.x, scout.y, 3, ink);
         if (gap(s, scout) < 20 && !camouflaged) spring(s, old, 1);
+        if (camouflaged && !s.camouflaged) sound?.("delivery");
+        s.camouflaged = camouflaged;
         if (camouflaged) g.globalAlpha = 0.35;
       }
       if (kind === 6) {
@@ -262,6 +267,7 @@ export function ecology(kind) {
         prey.x += dt * 17;
         if (gap(prey, pit) < pit.depth) spring(prey, pit, dt * 2);
         if (prey.x > 309 || (pit.depth > 6 && gap(prey, pit) < 4)) {
+          if (prey.x <= 309) sound?.("caught");
           prey = { x: 17, y: 50 + ((visits * 31) % 110) };
           visits++;
         }

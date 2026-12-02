@@ -1,4 +1,5 @@
 import {
+  aimMarker,
   type Cartridge,
   arena,
   ball,
@@ -35,11 +36,13 @@ export const wreckingBall: Cartridge = {
       hits = 0,
       elapsed = 0,
       free = 0,
-      attached = true;
+      attached = true,
+      throwPower = 1;
     let result: "win" | "lose" | undefined;
     return {
       step(dt, i) {
         elapsed += dt;
+        throwPower = i.power ?? 1;
         if (elapsed >= 110) {
           result = "lose";
           return;
@@ -52,7 +55,7 @@ export const wreckingBall: Cartridge = {
             attached = false;
             free = 0;
             launches++;
-            b.vx = Math.cos(elapsed * 2.8) * 96 * (i.power ?? 1);
+            b.vx = Math.cos(elapsed * 2.8) * 96 * throwPower;
             b.vy = 12;
           }
           return;
@@ -136,7 +139,24 @@ export const wreckingBall: Cartridge = {
         arena(d, p, elapsed);
         paintBlocks(d, bricks, p);
         d.rect(12, 165, 296, 3, p[3]);
-        if (attached) d.line(160, 37, b.x, b.y, p[2], 2);
+        if (attached) {
+          d.line(160, 37, b.x, b.y, p[2]);
+          const vx = Math.cos(elapsed * 2.8) * 96 * throwPower;
+          const guide = ball(b.x, b.y, b.r, vx, 12);
+          for (let k = 1; k <= 72; k++) {
+            integrate(guide, 1 / 120, 160);
+            enclosure(guide, false);
+            if (
+              bricks.some((block) => block.hp && hit(guide, block)) ||
+              guide.y + guide.r >= 165 ||
+              k === 72
+            ) {
+              aimMarker(d, guide.x, guide.y, p[4], p[0]);
+              break;
+            }
+            if (k % 8 === 0) d.rect(guide.x, guide.y, 1, 1, p[3]);
+          }
+        }
         paintBall(d, b, species(level));
       },
       hud: () =>

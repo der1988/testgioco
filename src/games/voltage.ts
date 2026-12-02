@@ -1,4 +1,11 @@
-import { type Cartridge, arena, distance, levelOf, species } from "../kit";
+import {
+  aimMarker,
+  type Cartridge,
+  arena,
+  distance,
+  levelOf,
+  species,
+} from "../kit";
 const p = ["#14242a", "#294550", "#527a89", "#67bfad", "#e6ef9d"] as const;
 export const voltage: Cartridge = {
   name: "VOLTAGE",
@@ -128,6 +135,8 @@ export const voltage: Cartridge = {
           spark.y + b * (fired ? -12 : 18),
           p[3],
         );
+        if (!fired)
+          aimMarker(d, spark.x + a * 18, spark.y + b * 18, p[4], p[0]);
         d.disk(spark.x, spark.y, 2 + level * 0.25, species(level));
       },
       hud: () => `NODES ${energized}/20  COMBO ${combo}`,

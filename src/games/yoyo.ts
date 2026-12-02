@@ -1,4 +1,5 @@
 import {
+  aimMarker,
   type Cartridge,
   arena,
   ball,
@@ -108,6 +109,17 @@ export const yoyo: Cartridge = {
         paintBlocks(d, targets, p);
         d.line(anchor.x, anchor.y, b.x, b.y, p[3]);
         d.rect(anchor.x - 3, anchor.y - 3, 7, 7, p[4]);
+        if (!out) {
+          const dx = Math.sin(time * 3.5) * 122;
+          const velocity = Math.hypot(dx, 144);
+          aimMarker(
+            d,
+            b.x + (dx * 15) / velocity,
+            Math.min(168, b.y + (144 * 15) / velocity),
+            p[4],
+            p[0],
+          );
+        }
         paintBall(d, b, species(level));
         const angle = time * (12 + level * 3);
         d.line(

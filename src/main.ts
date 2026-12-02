@@ -1,3 +1,4 @@
+import { controlGuide } from "./control-guide";
 import { dailyEdition, releasedGames, romeDate } from "./daily";
 import { Pixels } from "./pixels";
 import { Audio } from "./audio";
@@ -22,27 +23,11 @@ const classic = document.querySelector<HTMLDivElement>("#classic")!;
 const cabinet = document.querySelector<HTMLIFrameElement>("#cabinet")!;
 const d = new Pixels(canvas.getContext("2d", { alpha: false })!);
 d.c.imageSmoothingEnabled = false;
-const stillPreviews = new Map<Entry, HTMLCanvasElement>();
-function previewSurface() {
-  const surface = document.createElement("canvas");
-  surface.width = 60;
-  surface.height = 32;
-  return new Pixels(surface.getContext("2d")!);
-}
-const livePreview = previewSurface();
-function renderPreview(card: Entry, time: number, live: boolean) {
-  if (live) {
-    livePreview.c.clearRect(0, 0, 60, 32);
-    card.preview(livePreview, time);
-    return livePreview.c.canvas;
-  }
-  const cached = stillPreviews.get(card);
-  if (cached) return cached;
-  const preview = previewSurface();
-  card.preview(preview, time);
-  stillPreviews.set(card, preview.c.canvas);
-  return preview.c.canvas;
-}
+const catalogScreen = document.querySelector<HTMLElement>("#catalog-screen")!;
+const gameGrid = document.querySelector<HTMLElement>("#game-grid")!;
+const gameStage = document.querySelector<HTMLElement>("#stage")!;
+let cards: HTMLButtonElement[] = [];
+let catalogChanged = true;
 
 type Save = { best: number; cleared: boolean };
 type Scene =
@@ -94,7 +79,8 @@ mute.addEventListener("click", () => {
   audio.muted = !audio.muted;
   audio.unlock();
   syncAudio();
-  canvas.focus();
+  if (scene === "catalog") catalogScreen.focus();
+  else canvas.focus();
 });
 
 let scene: Scene = "catalog";
@@ -105,39 +91,7 @@ let daily: ReturnType<typeof dailyEdition> | undefined;
 let dailyCard: Entry | undefined;
 const currentEntry = () => dailyCard ?? entries[selection];
 const currentCart = () => currentEntry().cart!;
-const originalGrid = {
-  columns: 5,
-  x: 8,
-  y: 28,
-  stepX: 61,
-  stepY: 30,
-  width: 58,
-  height: 27,
-};
-const libraryGrid = {
-  columns: 9,
-  x: 8,
-  y: 27,
-  stepX: 34,
-  stepY: 20,
-  width: 31,
-  height: 18,
-};
 let entries = originalCatalog;
-const pageSize = 54;
-const pageStart = () => Math.floor(selection / pageSize) * pageSize;
-const pageButton = document.querySelector<HTMLButtonElement>("#page")!;
-function updatePageButton() {
-  pageButton.hidden = scene !== "catalog" || entries.length <= pageSize;
-  const label = `${Math.floor(selection / pageSize) + 1}/${Math.ceil(entries.length / pageSize)}`;
-  if (pageButton.textContent !== label) pageButton.textContent = label;
-}
-pageButton.addEventListener("click", () => {
-  const next = pageStart() + pageSize;
-  selection = next < entries.length ? next : 0;
-  canvas.focus({ preventScroll: true });
-});
-let tile = originalGrid;
 const labButton = document.querySelector<HTMLButtonElement>("#lab")!;
 const dailyButton = document.querySelector<HTMLButtonElement>("#daily")!;
 const libraryButton = document.querySelector<HTMLButtonElement>("#library")!;
@@ -299,6 +253,7 @@ const keyMap: Record<string, string> = {
   KeyS: "s",
   KeyD: "d",
   KeyW: "w",
+  KeyI: "insect",
   KeyL: "lab",
   Enter: "enter",
   Escape: "esc",
@@ -337,13 +292,16 @@ function view(next: Scene) {
   }
   pending.clear();
   held.clear();
+  padHeld.clear();
   reveal = 0.16;
   canvas.hidden = next === "classic";
+  catalogScreen.hidden = next !== "catalog";
+  gameStage.hidden = next === "catalog";
+  document.body.toggleAttribute("data-catalog", next === "catalog");
   labButton.disabled =
     Boolean(daily) ||
     !["ready", "play", "paused", "lab", "classic"].includes(next);
   libraryButton.hidden = dailyButton.hidden = next !== "catalog";
-  updatePageButton();
   classic.hidden = next !== "classic";
   if (next !== "classic" && !(next === "lab" && labReturn === "classic"))
     classicTouchScene = "";
@@ -354,7 +312,10 @@ function view(next: Scene) {
       !(next === "lab" && labReturn === "classic")
     )
       cabinet.removeAttribute("src");
-    canvas.focus({ preventScroll: true });
+    if (next === "catalog") {
+      catalogChanged = true;
+      catalogScreen.focus({ preventScroll: true });
+    } else canvas.focus({ preventScroll: true });
   }
   syncTouchUI();
 }
@@ -428,8 +389,11 @@ function refreshReleases() {
   catalogDate = date;
   const showingLibrary = entries === library;
   library = [...fullCatalog, ...releasedGames(now)];
-  if (showingLibrary) entries = library;
-  else libraryButton.textContent = "ALL " + library.length;
+  if (showingLibrary) {
+    entries = library;
+    selection = Math.min(selection, entries.length - 1);
+    catalogChanged = true;
+  } else libraryButton.textContent = "ALL " + library.length;
   dailyButton.disabled = !dailyEdition(now);
 }
 refreshReleases();
@@ -438,7 +402,6 @@ function toggleLibrary() {
   const selected = currentEntry().name;
   const showAll = entries === originalCatalog;
   entries = showAll ? library : originalCatalog;
-  tile = showAll ? libraryGrid : originalGrid;
   selection = Math.max(
     0,
     entries.findIndex((card) => card.name === selected),
@@ -456,7 +419,7 @@ document
 
 function menuInput(key: string) {
   const accept = key === "enter" || key === "a";
-  const back = key === "esc" || key === "s";
+  const back = key === "esc" || key === "s" || key === "back";
   if (scene === "catalog") {
     if (key === "d") {
       startDaily();
@@ -466,7 +429,14 @@ function menuInput(key: string) {
       toggleLibrary();
       return;
     }
-    const { columns } = tile;
+    if (key === "insect") {
+      location.href = "./insect-lab.html";
+      return;
+    }
+    const columns = Math.max(
+      1,
+      getComputedStyle(gameGrid).gridTemplateColumns.split(" ").length,
+    );
     const rows = Math.ceil(entries.length / columns);
     const col = selection % columns;
     const row = Math.floor(selection / columns);
@@ -483,11 +453,13 @@ function menuInput(key: string) {
       selection = next * columns + col;
     }
     if (accept) launch();
+    else if (["left", "right", "up", "down"].includes(key))
+      selectCard(selection, true);
   } else if (scene === "ready") {
     if (back) view("catalog");
     else if (accept) view("play");
   } else if (scene === "paused") {
-    if (key === "s") view("catalog");
+    if (key === "s" || key === "back") view("catalog");
     if (key === "d") {
       launch();
       view("play");
@@ -541,7 +513,8 @@ window.addEventListener("keydown", (event) => {
   if (
     scene === "classic" ||
     (event.target instanceof HTMLElement &&
-      event.target.closest("button,input"))
+      event.target.closest("button,input") &&
+      !event.target.closest("#game-grid"))
   )
     return;
   const key = keyMap[event.code];
@@ -561,6 +534,7 @@ window.addEventListener("blur", () => {
   if (scene === "play") view("paused");
   else {
     held.clear();
+    padHeld.clear();
     pending.clear();
   }
 });
@@ -572,28 +546,6 @@ function canvasPoint(event: PointerEvent | MouseEvent) {
     y: ((event.clientY - r.top) * 180) / r.height,
   };
 }
-function cellAt(event: PointerEvent | MouseEvent) {
-  const { x, y } = canvasPoint(event);
-  const col = Math.floor((x - tile.x) / tile.stepX),
-    row = Math.floor((y - tile.y) / tile.stepY);
-  const slot = pageStart() + row * tile.columns + col;
-  return col >= 0 &&
-    col < tile.columns &&
-    row >= 0 &&
-    row * tile.columns + col < pageSize &&
-    slot < entries.length &&
-    (x - tile.x) % tile.stepX < tile.width &&
-    (y - tile.y) % tile.stepY < tile.height
-    ? slot
-    : -1;
-}
-canvas.addEventListener("pointermove", (event) => {
-  if (scene !== "catalog") return;
-  const id = cellAt(event);
-  canvas.style.cursor = id >= 0 ? "pointer" : "default";
-  if (id < 0) return;
-  selection = id;
-});
 canvas.addEventListener("click", (event) => {
   canvas.focus();
   audio.unlock();
@@ -619,16 +571,17 @@ canvas.addEventListener("click", (event) => {
     view("play");
     return;
   }
-  if (scene !== "catalog") return;
-  const id = cellAt(event);
-  if (id < 0) return;
-  selection = id;
-  launch();
 });
 
 let padKeys: string[] = [];
+const padHeld = new Set<string>();
+let padMove: { x: number; y: number } | undefined;
 function gamepad() {
-  if (scene === "classic") return;
+  if (scene === "classic") {
+    padMove = undefined;
+    padKeys = [];
+    return;
+  }
   let pad: Gamepad | undefined;
   try {
     pad =
@@ -645,13 +598,36 @@ function gamepad() {
     if ((pad.axes[1] || 0) > 0.46 || pad.buttons[13]?.pressed)
       keys.push("down");
     if (pad.buttons[0]?.pressed) keys.push("a");
-    if (pad.buttons[1]?.pressed) keys.push(scene === "play" ? "s" : "esc");
-    if (pad.buttons[3]?.pressed) keys.push("lab");
-    if (pad.buttons[2]?.pressed && scene === "catalog") keys.push("w");
+    if (pad.buttons[1]?.pressed) keys.push("s");
+    if (pad.buttons[3]?.pressed)
+      keys.push(scene === "catalog" ? "insect" : "lab");
+    if (pad.buttons[2]?.pressed) keys.push(scene === "catalog" ? "w" : "d");
+    if (pad.buttons[4]?.pressed && scene === "catalog") keys.push("d");
     if (pad.buttons[9]?.pressed) keys.push("esc");
   }
-  for (const old of padKeys) if (!keys.includes(old)) held.delete(old);
-  for (const key of keys) if (!padKeys.includes(key)) keyDown(key);
+  const axis = (value: number) =>
+    (Math.sign(value) * Math.max(0, Math.abs(value) - 0.18)) / 0.82;
+  padMove = pad
+    ? {
+        x:
+          pad.buttons[14]?.pressed || pad.buttons[15]?.pressed
+            ? 0
+            : axis(pad.axes[0] || 0),
+        y:
+          pad.buttons[12]?.pressed || pad.buttons[13]?.pressed
+            ? 0
+            : axis(pad.axes[1] || 0),
+      }
+    : undefined;
+  for (const old of padKeys) if (!keys.includes(old)) padHeld.delete(old);
+  for (const key of keys) {
+    if (padKeys.includes(key)) continue;
+    audio.unlock();
+    if (scene === "play" && key !== "esc" && key !== "lab") {
+      padHeld.add(key);
+      pending.add(key);
+    } else keyDown(key);
+  }
   padKeys = keys;
 }
 function update(dt: number) {
@@ -663,12 +639,18 @@ function update(dt: number) {
   }
   shake = Math.max(0, shake - dt * 20);
   evolutionFlash = Math.max(0, evolutionFlash - dt);
-  const isHeld = (key: string) => held.has(key) || touch.held.has(key);
+  const direct = (key: string) => held.has(key) || touch.held.has(key);
+  const isHeld = (key: string) => direct(key) || padHeld.has(key);
+  const direction = (positive: string, negative: string, axis = 0) => {
+    const digital = Number(isHeld(positive)) - Number(isHeld(negative));
+    const override = direct(positive) || direct(negative);
+    return (axis && !override ? axis : digital) * values.steering;
+  };
   const input: Controls = {
     held: isHeld,
     pressed: (key) => pending.has(key) || touch.pressed.has(key),
-    x: (Number(isHeld("right")) - Number(isHeld("left"))) * values.steering,
-    y: (Number(isHeld("down")) - Number(isHeld("up"))) * values.steering,
+    x: direction("right", "left", padMove?.x),
+    y: direction("down", "up", padMove?.y),
     power: values.power,
   };
   game.step(dt, input);
@@ -706,85 +688,56 @@ function update(dt: number) {
     view("result");
   }
 }
-function catalog(time: number) {
-  updatePageButton();
-  const start = pageStart();
-  const compact = tile === libraryGrid;
-  d.rect(0, 0, 320, 180, ink);
-  d.text("MOONYBABOON", 8, 6, pale, 2);
-  d.text("MICRO ARCADE", 312, 6, lime, 2, "right");
-  d.text(
-    isTouch ? "TAP A GAME" : "ARROWS SELECT   A PLAY   D DAILY   W ALL",
-    8,
-    19,
-    "#b2c9ba",
-  );
-  d.text(entries.length + " GAMES", 312, 19, "#a9bcb1", 1, "right");
-  for (const [slot, card] of entries.slice(start, start + pageSize).entries()) {
-    const id = start + slot;
-    const x = tile.x + (slot % tile.columns) * tile.stepX;
-    const y = tile.y + Math.floor(slot / tile.columns) * tile.stepY;
-    const selected = id === selection,
-      p = card.palette;
-    const saved = scores[card.name];
-    d.rect(x, y, tile.width, tile.height, selected ? lime : line);
-    d.rect(x + 1, y + 1, tile.width - 2, tile.height - 2, p[0]);
-    const artWidth = tile.width - 4;
-    const artHeight = compact ? 9 : 13;
-    const artTop = y + (compact ? 7 : 8);
-    d.rect(x + 2, artTop, artWidth, artHeight, p[1]);
-    const preview = renderPreview(
-      card,
-      selected ? time : 0.51 + id * 0.16,
-      selected,
-    );
-    const imageWidth = compact ? artWidth : 30;
-    d.c.drawImage(
-      preview,
-      x + Math.floor((tile.width - imageWidth) / 2),
-      artTop,
-      imageWidth,
-      artHeight,
-    );
-    d.text(
-      String(id + 1).padStart(2, "0"),
-      x + 3,
-      y + 2,
-      selected ? lime : p[4],
-    );
-    if (saved?.cleared) d.rect(x + (compact ? 22 : 13), y + 3, 3, 2, lime);
-    if (!compact) {
-      d.text(
-        String(saved?.best ?? 0),
-        x + tile.width - 4,
-        y + 2,
-        p[4],
-        1,
-        "right",
-      );
-      d.text(
-        card.name,
-        x + tile.width / 2,
-        y + 21,
-        selected ? lime : p[4],
-        1,
-        "center",
-      );
-    }
+function selectCard(index: number, focus = false) {
+  selection = index;
+  for (const [j, card] of cards.entries()) {
+    card.tabIndex = j === index ? 0 : -1;
+    card.toggleAttribute("data-selected", j === index);
   }
-  const card = currentEntry();
-  d.text(card.name, 8, 152, lime, 1);
-  d.text(card.mechanic, 312, 152, "#a9bcb1", 1, "right");
-  d.text(card.goal, 8, 163, pale);
-  if (!card.classic)
-    d.text(
-      "BEST " + (scores[card.name]?.best ?? 0),
-      312,
-      172,
-      "#a9bcb1",
-      1,
-      "right",
-    );
+  if (focus) {
+    cards[index]?.focus({ preventScroll: true });
+    cards[index]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}
+
+function catalog() {
+  if (!catalogChanged) return;
+  catalogChanged = false;
+  cards = entries.map((entry, index) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "game-card";
+    card.style.setProperty("--card-ink", entry.palette[0]);
+    card.style.setProperty("--card-plane", entry.palette[1]);
+    card.style.setProperty("--card-light", entry.palette[4]);
+    const preview = document.createElement("canvas");
+    preview.width = 60;
+    preview.height = 32;
+    preview.setAttribute("aria-hidden", "true");
+    entry.preview(new Pixels(preview.getContext("2d")!), 0.6 + index * 0.19);
+    const heading = document.createElement("strong");
+    heading.textContent = `${String(index + 1).padStart(2, "0")} · ${entry.name}`;
+    const goal = document.createElement("span");
+    goal.textContent = entry.goal;
+    const controls = document.createElement("small");
+    controls.textContent = controlGuide(entry);
+    card.append(preview, heading, goal, controls);
+    if (!entry.classic) {
+      const best = document.createElement("small");
+      const data = scores[entry.name];
+      best.textContent = `BEST ${data?.best ?? 0}${data?.cleared ? " · CLEARED" : ""}`;
+      card.append(best);
+    }
+    card.addEventListener("focus", () => selectCard(index));
+    card.addEventListener("click", () => {
+      selectCard(index);
+      audio.unlock();
+      launch();
+    });
+    return card;
+  });
+  gameGrid.replaceChildren(...cards);
+  selectCard(selection);
 }
 
 function drawLab() {
@@ -929,10 +882,10 @@ function frame(stamp: number) {
     update(1 / 120);
     accumulator -= 1 / 120;
   }
-  if (scene === "catalog") catalog(stamp / 1000);
+  if (scene === "catalog") catalog();
   else if (scene === "lab") drawLab();
   else if (scene !== "classic") drawGame(stamp / 1000);
-  if (reveal > 0 && scene !== "classic") {
+  if (reveal > 0 && !["catalog", "classic"].includes(scene)) {
     const amount = reveal * 5;
     for (let y = 0; y < 180; y += 12)
       for (let x = 0; x < 320; x += 16)
@@ -942,5 +895,5 @@ function frame(stamp: number) {
   requestAnimationFrame(frame);
 }
 if (coarsePointer.matches) activateTouch();
-canvas.focus();
+view("catalog");
 requestAnimationFrame(frame);

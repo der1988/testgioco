@@ -17,7 +17,7 @@ function cage(d:Pixels,p:Palette) {
   for(let x=12;x<310;x+=18) {d.rect(x,28,1,5,p[2]);d.rect(x,163,1,5,p[2]);}
   d.rect(10,27,300,2,p[3]);d.rect(10,167,300,2,p[3]);
 }
-export const antTrail=odd("ANT TRAIL","ARROWS MOVE   HOLD A TRAIL","LAY A TRAIL FROM NEST TO FOOD",3,(fx,p)=>{
+export const antTrail=odd("ANT TRAIL","ARROWS MOVE   HOLD A TRAIL   S CLEAR","LAY A TRAIL FROM NEST TO FOOD",3,(fx,p)=>{
  const ant={x:32,y:100}, nest={x:32,y:100}, food={x:280,y:100};
  const trail:Point[]=[]; let delivered=0,progress=0,active=false,energy=100;
  return session(p,75,{

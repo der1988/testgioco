@@ -4,6 +4,41 @@ import { spiderWorld } from "../public/insect/web.js";
 
 import { antColony, advanceAnts } from "../public/insect/ecology.js";
 
+import { hopWorld } from "../public/insect/jump.js";
+
+test("the hopper lands on the preview point for a tap and a full charge", () => {
+  function measure(hold) {
+    const world = hopWorld();
+    const still = { x: 0, y: 0 };
+    for (let i = 0; i < hold; i++) {
+      world.step(1 / 120, {
+        ...still,
+        aim: i === hold - 1 ? { x: 0.81, y: -0.39 } : { x: -1, y: -0.5 },
+        charging: true,
+      });
+    }
+    assert(world.state.aim.x > 0);
+    const target = world.preview().at(-1);
+    const expectedCharge = world.state.charge;
+    const events = [];
+    const step = () =>
+      world.step(1 / 120, { ...still, charging: false }, (event) =>
+        events.push(event),
+      );
+    step();
+    for (let i = 0; i < 360 && !world.state.support; i++) step();
+    assert.equal(world.state.x, target.x);
+    assert.equal(world.state.y, target.y);
+    assert.deepEqual(events, ["launch", "land"]);
+    return { target, expectedCharge };
+  }
+  const tap = measure(2),
+    full = measure(120);
+  assert(tap.expectedCharge < 0.05);
+  assert.equal(full.expectedCharge, 1);
+  assert(full.target.x > tap.target.x + 30);
+});
+
 test("the ant colony explores before being recruited to carry food home", () => {
   const ants = antColony();
   const startingPositions = ants.map(({ x, y }) => [x, y]);
@@ -43,8 +78,13 @@ const left = { x: -1, y: 0 };
 
 test("the Endless adapter produces identical results at different frame rates", () => {
   const script = [
-    { x: -1 }, { y: -1 }, { jump: true, x: 1 }, { x: 1 },
-    { action: true, aim: left }, { y: -1 }, { y: 1 },
+    { x: -1 },
+    { y: -1 },
+    { jump: true, x: 1 },
+    { x: 1 },
+    { action: true, aim: left },
+    { y: -1 },
+    { y: 1 },
   ];
   const fast = spiderWorld(42);
   const slow = spiderWorld(42);
@@ -85,7 +125,7 @@ test("the silk fixes on contact, not on trigger release; down detaches in midair
   assert(original);
   air.step(frame, { y: -1 });
   assert(air.run.spider.rope.length < 38);
-  air.step(frame, { action: true, aim: { x: 0, y: .9 } });
+  air.step(frame, { action: true, aim: { x: 0, y: 0.9 } });
   assert.notEqual(air.run.spider.rope, original);
   assert(air.run.spider.firstAnchor);
   air.step(frame, { y: 1 });
@@ -97,7 +137,9 @@ test("a fly caught by a strand scores and the next prey resets the clock", () =>
   const w = spiderWorld(42);
   assert.equal(w.run.hunt.time, 20);
   w.run.hunt.strands.push({
-    from: { x: 52, y: 60 }, to: { x: 52, y: 99 }, shakeUntil: 0,
+    from: { x: 52, y: 60 },
+    to: { x: 52, y: 99 },
+    shakeUntil: 0,
     expiresAt: 10,
   });
   for (let i = 0; i < 120 && w.run.hunt.score === 0; i++) w.step(frame);

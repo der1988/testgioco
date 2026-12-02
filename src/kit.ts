@@ -190,3 +190,14 @@ export function arena(d: Pixels, p: Palette, time = 0) {
   d.rect(310, 26, 1, 144, p[1]);
   d.rect(11 + ((time * 24) % 284), 169, 5, 1, p[2]);
 }
+
+export function aimMarker(
+  d: Pixels,
+  x: number,
+  y: number,
+  color: string,
+  ink: string,
+) {
+  d.rect(x - 1, y - 1, 3, 3, color);
+  d.rect(x, y, 1, 1, ink);
+}

@@ -1,5 +1,5 @@
 import { session } from "../experiments/common";
-import { clamp } from "../kit";
+import { aimMarker, clamp } from "../kit";
 import { odd } from "./common";
 
 export const amberPress = odd(
@@ -54,6 +54,8 @@ export const mothPost = odd(
   1,
   (fx, p) => {
     let x = 160,
+      launchX = 0,
+      launchSpeed = 127,
       letter: { x: number; y: number; vx: number } | undefined;
     let sent = 0,
       missed = 0;
@@ -61,10 +63,12 @@ export const mothPost = odd(
     return session(p, 65, {
       step(dt, i, t) {
         x = clamp(x + i.x * 126 * dt, 28, 292);
-        if (i.pressed("a") && !letter) letter = { x, y: 145, vx: i.x * 40 };
+        launchX = i.x * 40;
+        launchSpeed = 127 * (i.power ?? 1);
+        if (i.pressed("a") && !letter) letter = { x, y: 145, vx: launchX };
         if (!letter) return;
         letter.x = clamp(letter.x + letter.vx * dt, 22, 298);
-        letter.y -= 127 * dt * (i.power ?? 1);
+        letter.y -= launchSpeed * dt;
         if (
           Math.abs(letter.y - 94) < 5 &&
           Math.abs(letter.x - shutter(t)) < 45
@@ -83,6 +87,22 @@ export const mothPost = odd(
         d.rect(shutter(t) - 42, 91, 84, 6, p[2]);
         d.rect(x - 6, 146, 12, 8, p[4]);
         if (letter) d.rect(letter.x - 3, letter.y, 7, 4, p[4]);
+        else {
+          const targetX = clamp(
+            x + (launchX * (145 - 94)) / launchSpeed,
+            22,
+            298,
+          );
+          for (let frame = 1; frame < 6; frame++)
+            d.rect(
+              x + ((targetX - x) * frame) / 6,
+              145 - (51 * frame) / 6,
+              1,
+              1,
+              p[3],
+            );
+          aimMarker(d, targetX, 94, p[4], p[0]);
+        }
       },
       hud: () => `SENT ${sent}/6  LOST ${missed}/4`,
       score: () => sent * 100,

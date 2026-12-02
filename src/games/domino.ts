@@ -1,4 +1,4 @@
-import { type Cartridge, arena, distance } from "../kit";
+import { aimMarker, type Cartridge, arena, distance } from "../kit";
 const p = ["#221a2a", "#472f48", "#ad7caa", "#db9c88", "#f5ddad"] as const;
 export const domino: Cartridge = {
   name: "DOMINO",
@@ -143,6 +143,13 @@ export const domino: Cartridge = {
           t.x + Math.cos(time * 4.5) * 12,
           t.y + Math.sin(time * 4.5) * 12,
           p[4],
+        );
+        aimMarker(
+          d,
+          t.x + Math.cos(time * 4.5) * 12,
+          t.y + Math.sin(time * 4.5) * 12,
+          p[4],
+          p[0],
         );
       },
       hud: () =>

@@ -1,6 +1,6 @@
 # Moonybaboon Micro Arcade
 
-The arcade opens on the 20 original cartridges in a 5 × 4 grid. **All 51** (or **W**) opens the full catalog, including Shorebird, Crossline and Sheepdog. Both views share your records.
+The arcade opens on the 20 original cartridges in a responsive grid. **All 51** (or **W**) opens the full catalog, including Shorebird, Crossline and Sheepdog. Both views share your records.
 
 ## Run locally
 
@@ -44,3 +44,10 @@ classifica del gioco originale. I moduli JavaScript in
 `public/insect/spider-vs-fly/` sono una copia senza tipi dei corrispondenti moduli
 TypeScript. `web.js` adatta il tempo e gli input del Lab al motore; la grafica e
 i comandi touch rimangono nel Lab.
+
+
+## Controller navigation
+
+In Micro Arcade use the left stick or D-pad to select, **A** to confirm, **X** for All, **Y** for Insect Lab, and **L1** for the daily release. Press **Start** to pause a microgame and **B** from pause to return to the catalog. Each card includes the objective and action bindings.
+
+In Insect Lab use **A** to enter a terrarium, **B** to go back, and **X** to reset. For the grasshopper, aim with the right stick and hold then release **R2** to charge and jump. On keyboard the equivalent is **WASD** and **X**. Touch players can drag on **Mira** while holding **Salto**. The boxed target predicts the first contact with a surface. A browser may require a keyboard or touch gesture before enabling Web Audio.

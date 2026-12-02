@@ -8,7 +8,7 @@ import { platforms, WIDTH, HEIGHT } from "./spider-vs-fly/hunt.js";
 
 export { platforms as chamber, WIDTH, HEIGHT };
 
-export function spiderWorld(seed) {
+export function spiderWorld(seed, emit) {
   const run = createArena("loop", seed);
   let remainder = 0;
   let previousFire = false;
@@ -16,17 +16,26 @@ export function spiderWorld(seed) {
   let fire = false;
   let jump = false;
 
-  function step(dt, {
-    x = 0, y = 0, action = false, jump: jumpHeld = false, aim,
-  } = {}) {
+  function step(
+    dt,
+    {
+      x = 0,
+      y = 0,
+      action = false,
+      jump: jumpHeld = false,
+      aim,
+      firePressed = false,
+      jumpPressed = false,
+    } = {},
+  ) {
     if (run.hunt.phase === "over") return;
-    fire ||= action && !previousFire;
-    jump ||= jumpHeld && !previousJump;
+    fire ||= firePressed || (action && !previousFire);
+    jump ||= jumpPressed || (jumpHeld && !previousJump);
     previousFire = action;
     previousJump = jumpHeld;
-    remainder += Math.min(dt, .05);
+    remainder += Math.min(dt, 0.05);
     while (remainder + 1e-9 >= arenaStep && run.hunt.phase !== "over") {
-      advanceArena(run, arenaInput({ x, y }, aim, jump, fire));
+      advanceArena(run, arenaInput({ x, y }, aim, jump, fire), emit);
       fire = jump = false;
       remainder -= arenaStep;
     }

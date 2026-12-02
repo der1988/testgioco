@@ -100,6 +100,58 @@
     #touch button:active {
       background: #61796a;
     }
+    #grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+    }
+    #grid button {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      line-height: 1.35;
+      scroll-margin-block: 12px;
+    }
+    #grid button span,
+    #grid button small {
+      display: block;
+      font-size: 12px;
+      text-transform: none;
+    }
+    #grid button.selected {
+      outline: 2px solid #e9ce99;
+    }
+    #sound {
+      margin-bottom: 12px;
+    }
+    #touch-direction {
+      min-width: 68px;
+      min-height: 68px;
+    }
+    @media (any-pointer: coarse) and (orientation: landscape) {
+      body:has(#stage:not([hidden])) {
+        padding: 8px;
+      }
+      #touch-direction {
+        min-height: 48px;
+      }
+      body:has(#stage:not([hidden])) > :is(a, h1, p, #sound) {
+        display: none;
+      }
+      #stage #screen {
+        width: min(100%, calc((100dvh - 106px) * 16 / 9));
+        margin: auto;
+      }
+      #stage h2 {
+        display: inline;
+        margin-inline: 6px;
+        font-size: 16px;
+      }
+      #stage > button {
+        padding: 5px 8px;
+      }
+      #touch {
+        margin-top: 1px;
+      }
+    }
     @media (any-pointer: coarse) {
       #touch {
         display: flex;
@@ -107,7 +159,11 @@
     }</style
   ><a href="./">← LAB</a>
   <h1>INSECT LAB</h1>
-  <p>Esplora dieci terrari, dalla tela del ragno alla superficie dell’acqua.</p>
+  <p>
+    Levetta sinistra o frecce per scegliere · A o Invio per entrare · B o Esc
+    per tornare · X sul pad o R su tastiera per riavviare
+  </p>
+  <button id="sound" type="button">SUONO ON</button>
   <div id="grid"></div>
   <section id="stage" hidden>
     <button id="back">← TERRARI</button> <button id="reset">RESET</button>
@@ -122,6 +178,13 @@
         ><button data-key="ArrowRight">→</button>
       </div>
       <div>
+        <button
+          id="touch-direction"
+          type="button"
+          aria-label="Direzione della mira"
+        >
+          MIRA<br />＋
+        </button>
         <button id="action" data-key="KeyX">AZIONE</button
         ><button id="jump" data-key="KeyZ">SALTO</button>
       </div>

@@ -1,4 +1,5 @@
 import {
+  aimMarker,
   type Cartridge,
   arena,
   ball,
@@ -127,6 +128,16 @@ export const pendulum: Cartridge = {
             d.rect(t.x - 1, t.y - 1, 3, 3, p[4]);
           }
         if (!free) d.line(anchor.x, anchor.y, b.x, b.y, p[3]);
+        if (!free && Math.hypot(b.vx, b.vy) > 9) {
+          const velocity = Math.hypot(b.vx, b.vy);
+          aimMarker(
+            d,
+            clamp(b.x + (b.vx * 16) / velocity, 11, 308),
+            clamp(b.y + (b.vy * 16) / velocity, 28, 168),
+            p[4],
+            p[0],
+          );
+        }
         paintBall(d, b, species(level));
       },
       hud: () => `TARGETS ${30 - hits}  MASS ${level}  CHAIN ${combo}`,

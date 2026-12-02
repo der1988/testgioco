@@ -9,7 +9,14 @@
 </head>
 <body>
 <main id="arcade">
-  <div id="stage">
+  <section id="catalog-screen" tabindex="-1" aria-label="Micro Arcade catalog">
+    <header>
+      <h1>Moonybaboon <span>Micro Arcade</span></h1>
+      <p>Left stick / arrows · A or Enter to select · X or W for All · Y or I for Insect Lab</p>
+    </header>
+    <div id="game-grid"></div>
+  </section>
+  <div id="stage" hidden>
     <div id="playfield">
       <canvas id="screen" width="320" height="180" tabindex="0" aria-label="Moonybaboon Micro Arcade. Arrows navigate. A or Enter selects. Escape pauses or goes back."></canvas>
       <div id="classic" hidden>
@@ -44,7 +51,6 @@
   </div>
   <nav aria-label="Arcade controls">
     <button id="catalog" type="button">MICRO ARCADE</button>
-    <button id="page" type="button" aria-label="Next catalog page" hidden></button>
     <button id="daily" type="button">ELEMENTARY LAB</button>
     <button type="button" onclick="location.href='./insect-lab.html'">INSECT LAB</button>
     <button id="library" type="button" aria-pressed="false">ALL 51</button>
