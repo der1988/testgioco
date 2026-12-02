@@ -215,7 +215,7 @@ function syncTouchUI() {
               ? { axis: "horizontal", aim: "ARM", a: "EXTEND", b: "FIX" }
               : currentCart().name === "REEF AMBUSH"
                 ? { axis: "both", aim: "ARM", a: "STRIKE" }
-                : { axis: "both", aim: "ARM", a: "ATTRACT" }
+                : { axis: "both", aim: "ARM", a: "ATTRACT", b: "REPEL" }
             : currentCart().name === "PARITY OAR"
               ? { axis: "vertical", aim: "RIGHT OAR" }
               : touchLayout(currentCart().controls)
@@ -836,7 +836,7 @@ function update(dt: number) {
       touch.state.aim.y ||
       padAxes.ry ||
       Number(held.has("aimDown")) - Number(held.has("aimUp")),
-    leftTrigger: Math.max(padAxes.left, Number(isHeld("a"))),
+    leftTrigger: Math.max(padAxes.left, Number(isHeld(currentCart().name === "GRAVITY" ? "s" : "a"))),
     rightTrigger:
       currentCart().name === "GRAVITY"
         ? Math.max(padAxes.right, Number(isHeld("a")))

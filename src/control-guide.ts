@@ -12,7 +12,7 @@ const special: Record<string, string> = {
   "AMBER PRESS":
     "Hold A to build pressure, release A to press. Move left/right.",
   GRAVITY:
-    "Left stick moves. Right stick aims. Squeeze R2 to concentrate matter, release R2 to launch it. Keyboard arrows, I/J/K/O aim, hold/release A. Touch Move, Aim and A.",
+    "Left stick moves. Right stick aims. Squeeze R2 to attract, L2 to repel: trigger pressure controls force. Equal pressure cancels the forces. Release R2 to launch unless L2 is active. Keyboard arrows, I/J/K/O aim, hold A to attract / S to repel. Touch Move, Aim, Attract and Repel.",
   SPRING:
     "Steer left/right. Hold A on a platform to compress, release to launch.",
   PENDULUM:

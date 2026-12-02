@@ -2,7 +2,7 @@ import { type Cartridge, ball, clamp } from "../kit";
 const p = ["#000000", "#171717", "#777777", "#cccccc", "#ffffff"] as const;
 export const gravity: Cartridge = {
   name: "GRAVITY",
-  controls: "ARROWS MOVE   HOLD A ATTRACT   S RELEASE",
+  controls: "ARROWS MOVE   HOLD A ATTRACT   HOLD S REPEL",
   goal: "CONCENTRATE MATTER AND AIM ITS RELEASE",
   palette: p,
   preview(d, t) {
@@ -21,6 +21,7 @@ export const gravity: Cartridge = {
       );
     let aim = { x: 1, y: 0 },
       previous = 0,
+      repulsion = 0,
       time = 0;
     return {
       sandbox: true,
@@ -33,7 +34,10 @@ export const gravity: Cartridge = {
           aim = { x: i.rx! / len, y: i.ry! / len };
         }
         const strength = i.rightTrigger ?? Number(i.held("a"));
-        const release = previous > 0.04 && strength <= 0.04;
+        repulsion = clamp(i.leftTrigger ?? Number(i.held("s")), 0, 1);
+        const field = strength * strength - repulsion * repulsion;
+        const activity = Math.max(strength, repulsion);
+        const release = previous > 0.04 && strength <= 0.04 && repulsion <= 0.04;
         for (const bit of bits) {
           bit.vx += Math.cos(time * .7 + bit.drift) * dt * 3;
           bit.vy += Math.sin(time * .9 + bit.drift) * dt * 3;
@@ -41,11 +45,11 @@ export const gravity: Cartridge = {
           const dx = target.x - bit.x,
             dy = target.y - bit.y,
             gap = Math.hypot(dx, dy) || 1;
-          if (strength > 0.01) {
-            const force = (strength * strength * 420 * bit.response / (.65 + bit.r * bit.r)) / Math.max(1, gap / 40);
+          if (activity > 0.01) {
+            const force = (field * 420 * bit.response / (.65 + bit.r * bit.r)) / Math.max(1, gap / 40);
             bit.vx += (dx / gap) * force * dt;
             bit.vy += (dy / gap) * force * dt;
-            const damping = Math.exp(-dt * (0.5 + strength * 4));
+            const damping = Math.exp(-dt * (0.5 + activity * 4));
             bit.vx *= damping;
             bit.vy *= damping;
           }
@@ -69,7 +73,7 @@ export const gravity: Cartridge = {
           y = core.y + aim.y * 25;
         d.ring(x, y, 1.5, p[4]);
       },
-      hud: () => `ATTRACTION ${Math.round(previous * 100)}%`,
+      hud: () => `ATTRACT ${Math.round(previous * 100)}%  REPEL ${Math.round(repulsion * 100)}%`,
       score: () => 0,
       outcome: () => undefined,
     };
