@@ -1,3 +1,9 @@
+import {
+  beetleWorld,
+  birdWorld,
+  flyWorld,
+  stickWorld,
+} from "../public/insect/simulation.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spiderWorld } from "../public/insect/web.js";
@@ -151,7 +157,7 @@ test("a fly caught by a strand scores and the next prey resets the clock", () =>
   assert(w.run.hunt.time > 19 && w.run.hunt.time <= 20);
 });
 
-test("the public Lab boots, draws all ten cages, and handles input and reset", async () => {
+test("the public Lab boots, draws five terrariums, and handles input and reset", async () => {
   const context = new Proxy(
     {},
     {
@@ -200,13 +206,13 @@ test("the public Lab boots, draws all ten cages, and handles input and reset", a
       for (let i = 0; i < frames; i++) callback((time += 16));
     };
     const grid = elements.get("grid");
-    assert.equal(grid.children.length, 10);
+    assert.equal(grid.children.length, 5);
     tick(10);
     for (const [index, button] of grid.children.entries()) {
       button.onclick();
       assert.equal(
         elements.get("view").textContent,
-        index < 3 ? "Vista laterale" : "Vista dall’alto",
+        index < 2 ? "Vista laterale" : "Vista dall’alto",
       );
       assert.equal(elements.get("stage").hidden, false);
       for (const code of ["ArrowRight", "ArrowUp", "KeyX", "KeyZ"])
@@ -226,4 +232,56 @@ test("the public Lab boots, draws all ten cages, and handles input and reset", a
       else delete globalThis[key];
     }
   }
+});
+
+test("the beetle rolls only on contact and the ball coasts after release", () => {
+  const { step, state, ball } = beetleWorld();
+  const input = { x: 1, y: 0 };
+  for (let i = 0; i < 55; i++) step(frame, input);
+  assert(state.pushing && ball.vx > 0);
+  assert(Math.hypot(ball.x - state.x, ball.y - state.y) >= ball.radius + 5.99);
+  const x = ball.x,
+    velocity = ball.vx;
+  step(frame, { x: 0, y: 0 });
+  assert(!state.pushing && ball.x > x && ball.vx < velocity);
+});
+
+test("stick rotation is independent of walking and stops when released", () => {
+  const { step, state } = stickWorld();
+  const { x, y } = state;
+  step(0.03, { x: 0, y: 0, aim: { x: 0, y: 1 } });
+  assert(state.angle > 0 && state.x === x && state.y === y);
+  step(0.03, { x: 1, y: 0 });
+  const stopped = { ...state };
+  step(0.03, { x: 0, y: 0 });
+  assert.equal(state.x, stopped.x);
+  assert.equal(state.y, stopped.y);
+  assert.equal(state.angle, stopped.angle);
+  assert.equal(state.stride, stopped.stride);
+});
+
+test("the fly lifts, toggles without repeating, falls and grooms after landing", () => {
+  const { step, state } = flyWorld();
+  const sounds = [];
+  const tone = (event) => sounds.push(event);
+  for (let i = 0; i < 88; i++)
+    step(frame, { x: 1, y: 0, aim: { x: 0, y: -1 }, action: true }, tone);
+  assert(state.wings && state.z > 24 && state.x > 80);
+  step(frame, { x: 0, y: 0 }, tone);
+  step(frame, { x: 0, y: 0, action: true }, tone);
+  for (let i = 0; i < 1000 && !state.grooming; i++)
+    step(frame, { x: 0, y: 0 }, tone);
+  assert(!state.wings && state.z === 0 && state.grooming);
+  assert.deepEqual(sounds, ["launch", "off", "land"]);
+});
+
+test("the bird alerts before pursuing, and a ledge can break the pursuit", () => {
+  const { step, state } = birdWorld();
+  const visible = { x: 260, y: 64 };
+  step(frame, visible);
+  assert.equal(state.phase, "alert");
+  for (let i = 0; i < 85; i++) step(frame, visible);
+  assert.equal(state.phase, "chase");
+  step(frame, { x: 251, y: 146 });
+  assert.equal(state.phase, "scan");
 });

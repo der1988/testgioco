@@ -1,7 +1,23 @@
 import { samplePlayStation } from "./spider-vs-fly/pad-controls.js";
-import { antColony, ecology } from "./ecology.js";
-import { specimens } from "./specimens.js";
-import { habitat, bug, pigments, line, disk, rect, isSideView } from "./art.js";
+import {
+  beetleWorld,
+  birdWorld,
+  branches,
+  flyWorld,
+  stickWorld,
+} from "./simulation.js";
+import { specimens, specimenKinds } from "./specimens.js";
+import {
+  habitat,
+  bug,
+  pigments,
+  line,
+  disk,
+  rect,
+  isSideView,
+  drawFly,
+  drawBird,
+} from "./art.js";
 import { spiderWorld, WIDTH, HEIGHT } from "./web.js";
 import { renderHunt, drawPlatform } from "./spider-vs-fly/hunt-render.js";
 import { hopWorld, ledges } from "./jump.js";
@@ -20,17 +36,11 @@ const route =
     : new URLSearchParams(location.search).get("specimen");
 const specimen = route !== null && /^\d+$/.test(route) ? Number(route) : -1;
 const embedded =
-  specimen >= 0 &&
-  specimen < specimens.length &&
-  window.parent &&
-  window.parent !== window;
+  specimenKinds.includes(specimen) && window.parent && window.parent !== window;
 if (embedded) document.body.classList.add("embedded");
-let id = -1,
-  s,
-  prev = false,
-  last = 0;
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
-  rnd = (a, b) => a + Math.random() * (b - a);
+let id = -1;
+let last = 0;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let selected = 0;
 const buttons = [];
 const previews = specimens.map((v, k) => {
@@ -84,7 +94,8 @@ function navigate(dx, dy) {
     select(next, true);
   }
 }
-let web, hopper, environment;
+let web, hopper, bird, animal;
+let hopStride = 0;
 let spiderPaused = false;
 let optionsHeld = false;
 let touchDirection,
@@ -109,7 +120,10 @@ aimPad.onpointermove = (event) => {
 };
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
   aimPad.addEventListener?.(type, (event) => {
-    if (event.pointerId === aimPointer) aimPointer = undefined;
+    if (event.pointerId === aimPointer) {
+      aimPointer = undefined;
+      if (id === 5 || id === 10) touchDirection = undefined;
+    }
   });
 $("sound").onclick = () => {
   audio.enable();
@@ -136,54 +150,42 @@ function reset() {
       ? spiderWorld(undefined, (event) => audio.play(0, event))
       : undefined;
   hopper = id === 1 ? hopWorld() : undefined;
+  bird = id === 1 ? birdWorld() : undefined;
+  animal =
+    id === 4
+      ? beetleWorld()
+      : id === 5
+        ? stickWorld()
+        : id === 10
+          ? flyWorld()
+          : undefined;
   touchDirection = undefined;
   aimPointer = undefined;
-  environment = ecology(id);
-  s = {
-    x: 40,
-    y: 150,
-    vx: 0,
-    vy: 0,
-    a: 0,
-    facing: 1,
-    charge: 0,
-    ground: true,
-    trail: [],
-    particles: [],
-    followers:
-      id === 3
-        ? antColony()
-        : Array.from({ length: 7 }, () => ({
-            x: rnd(20, 300),
-            y: rnd(20, 155),
-            i: 0,
-          })),
-    ball: { x: 75, y: 130, vx: 0, vy: 0, r: 8 },
-    bits: Array.from({ length: 35 }, () => ({
-      x: rnd(20, 300),
-      y: rnd(25, 155),
-    })),
-    light: 0,
-  };
-  prev = false;
+  hopStride = 0;
 }
-function open(k) {
+function open(index) {
+  const k = specimenKinds[index];
   id = k;
   c.width = k === 0 ? WIDTH : 320;
   c.height = k === 0 ? HEIGHT : 180;
   audio.enable();
-  $("touch-direction").hidden = k > 1;
+  const aimLabel = k === 5 ? "ORIENTA" : k === 10 ? "QUOTA" : "MIRA";
+  $("touch-direction").hidden = k === 4;
+  $("touch-direction").textContent = aimLabel;
+  $("touch-direction").setAttribute("aria-label", aimLabel);
   $("jump").hidden = k !== 0;
   $("spider-hud").hidden = k !== 0;
-  $("action").textContent = k === 0 ? "FILO" : k === 1 ? "SALTO" : "AZIONE";
+  $("action").hidden = k === 5;
+  $("action").textContent =
+    k === 0 ? "FILO" : k === 1 ? "SALTO" : k === 4 ? "FRENA" : "ALI";
   reset();
   grid.hidden = true;
   stage.hidden = false;
-  $("name").textContent = specimens[k][0];
+  $("name").textContent = specimens[index][0];
   $("view").textContent = isSideView(k) ? "Vista laterale" : "Vista dall’alto";
-  $("controls").textContent = specimens[k][3];
-  $("bio").textContent = "BIOLOGIA — " + specimens[k][1];
-  $("mechanic").textContent = "ESPERIMENTO — " + specimens[k][2];
+  $("controls").textContent = specimens[index][3];
+  $("bio").textContent = "BIOLOGIA — " + specimens[index][1];
+  $("mechanic").textContent = "ESPERIMENTO — " + specimens[index][2];
 }
 function back() {
   if (embedded) {
@@ -213,7 +215,7 @@ window.onkeydown = (e) => {
       "Escape",
       "Enter",
     ].includes(e.code) ||
-    (id >= 0 && id <= 1 && /^Key[WASD]$/.test(e.code))
+    (id >= 0 && id !== 4 && /^Key[WASD]$/.test(e.code))
   ) {
     e.preventDefault();
     audio.enable();
@@ -239,6 +241,7 @@ window.onkeyup = (e) => keys.delete(e.code);
 window.onblur = () => {
   keys.clear();
   touchKeys.clear();
+  touchDirection = undefined;
 };
 function loop(ms) {
   requestAnimationFrame(loop);
@@ -276,15 +279,23 @@ function loop(ms) {
       (Math.abs(pad?.axes[1] || 0) > 0.15 ? pad.axes[1] : 0);
   x = clamp(x, -1, 1);
   y = clamp(y, -1, 1);
-  let r = Math.max(+held("KeyX"), pad?.buttons[7]?.value || 0),
-    a = held("KeyZ") || pad?.buttons[0]?.pressed,
-    fire = r > 0.12;
+  const fire =
+    held("KeyX") ||
+    Boolean(pad?.buttons[7]?.pressed) ||
+    (pad?.buttons[7]?.value ?? 0) > 0.12;
   if (id < 0) {
     if (Math.floor(ms / 90) !== Math.floor((ms - dt * 1000) / 90))
-      previews.forEach((ctx, k) => {
+      previews.forEach((ctx, index) => {
+        const k = specimenKinds[index];
         habitat(ctx, 120, 66, k, ms / 1000);
         if (k === 0) line(ctx, 29, 11, 70, 53, pigments[k][2]);
-        bug(ctx, 60 + Math.sin(ms / 790 + k) * 17, 34, k, ms / 1000);
+        if (k === 10)
+          drawFly(
+            ctx,
+            { x: 60, y: 40, z: 8, wings: true, angle: 0 },
+            ms / 1000,
+          );
+        else bug(ctx, 60, 34, k, k === 5 ? 0 : ms / 1000);
       });
     return;
   }
@@ -292,19 +303,18 @@ function loop(ms) {
     k = id;
   if (k !== 0) habitat(g, 320, 180, k, t);
   audio.play(k, "ambient");
+  const padAim = { x: pad?.axes[2] || 0, y: pad?.axes[3] || 0 };
+  const keyAim = {
+    x: +held("KeyD") - +held("KeyA"),
+    y: +held("KeyS") - +held("KeyW"),
+  };
+  const aim =
+    Math.hypot(padAim.x, padAim.y) >= 0.22
+      ? padAim
+      : keyAim.x || keyAim.y
+        ? keyAim
+        : touchDirection;
   if (k <= 1) {
-    const padAim = { x: pad?.axes[2] || 0, y: pad?.axes[3] || 0 };
-    const keyAim = {
-      x: +held("KeyD") - +held("KeyA"),
-      y: +held("KeyS") - +held("KeyW"),
-    };
-    const strength = Math.hypot(padAim.x, padAim.y);
-    const aim =
-      strength >= 0.22
-        ? { x: padAim.x / strength, y: padAim.y / strength }
-        : keyAim.x || keyAim.y
-          ? keyAim
-          : touchDirection;
     if (k === 1) {
       const was = { x: hopper.state.x, y: hopper.state.y };
       hopper.step(dt, { x, y, aim, charging: fire }, (event) =>
@@ -326,7 +336,17 @@ function loop(ms) {
         rect(g, end.x, end.y, 1, 1, p[0]);
         if (fire) rect(g, 15, 16, 50 * hop.charge, 2, p[3]);
       }
-      bug(g, hop.x, hop.y, k, t, hop.angle, true, hop.facing);
+      const moved = Math.hypot(hop.x - was.x, hop.y - was.y);
+      hopStride += moved * 0.017;
+      if (bird.step(dt, hop, (event) => audio.play(k, event)))
+        hopper = hopWorld();
+      const predator = bird.state;
+      if (predator.phase === "alert") {
+        line(g, predator.x, predator.y, hop.x, hop.y, "#a07e49");
+        rect(g, predator.x - 1, predator.y - 11, 2, 4, "#664029");
+      }
+      drawBird(g, predator, t);
+      bug(g, hop.x, hop.y, k, hopStride, hop.angle, true, hop.facing);
       return;
     }
     const originPad = pad ? samplePlayStation(pad, spiderShoulders) : undefined;
@@ -355,140 +375,66 @@ function loop(ms) {
     if (hud.textContent !== status) hud.textContent = status;
     return;
   }
-  const old = { x: s.x, y: s.y };
-  if (fire && !prev && k !== 6) audio.play(k, "action");
-  if (!fire && prev) audio.play(k, k === 6 || k === 7 ? "launch" : "off");
-  if ((x || y) && (k === 4 || k === 9)) s.a = Math.atan2(y, x);
-  if (k === 4 || k === 9) {
-    let drag = k === 4 && fire ? 8 : k === 9 ? 0.7 : 2;
-    s.vx += (x * 180 - s.vx * drag) * dt;
-    s.vy += (y * 180 - s.vy * drag) * dt;
-    if (k === 9 && fire && !prev) {
-      s.vx += x * 100;
-      s.vy += y * 100;
-      s.particles.push({ x: s.x, y: s.y, l: 1 });
-    }
-    s.x += s.vx * dt;
-    s.y += s.vy * dt;
-    if (k === 4) {
-      let b = s.ball,
-        dx = b.x - s.x,
-        dy = b.y - s.y,
-        l = Math.hypot(dx, dy) || 1;
-      if (l < b.r + 10) {
-        b.vx += (dx / l) * (1200 / b.r) * dt;
-        b.vy += (dy / l) * (1200 / b.r) * dt;
-      }
-      b.x = clamp(b.x + b.vx * dt, 12 + b.r, 308 - b.r);
-      b.y = clamp(b.y + b.vy * dt, 12 + b.r, 164 - b.r);
-      b.vx *= Math.exp(-dt * (fire ? 5 : 1));
-      b.vy *= Math.exp(-dt * (fire ? 5 : 1));
-      s.bits = s.bits.filter((q) => {
-        if (Math.hypot(q.x - b.x, q.y - b.y) < b.r + 3) {
-          b.r = Math.min(25, b.r + 0.5);
-          return false;
-        }
-        disk(g, q.x, q.y, 2, "#8d7855");
-        return true;
-      });
-      disk(g, b.x, b.y, b.r, "#8d7855");
-    } else {
-      for (let j = 0; j < 12; j++)
-        line(g, 10, 15 + j * 13, 310, 15 + j * 13, "#294a50");
-      for (let p of s.particles) {
-        p.l -= dt;
-        g.strokeStyle = "#78a8a6";
-        g.beginPath();
-        g.arc(p.x, p.y, (1 - p.l) * 40 + 2, 0, 7);
-        g.stroke();
-      }
-      s.particles = s.particles.filter((p) => p.l > 0);
-    }
-  } else {
-    s.x += x * 85 * dt;
-    s.y += y * 85 * dt;
-    if (x || y) s.a = Math.atan2(y, x);
-    if (k === 2) {
-      s.light += ((fire ? r : 0) - s.light) * dt * 6;
-      rect(g, 6, 6, 308, 168, "#05090b");
-      let gr = g.createRadialGradient(
-        s.x,
-        s.y,
-        1,
-        s.x,
-        s.y,
-        15 + s.light * environment.energy * 85,
+  const state = animal.state;
+  const before = { x: state.x, y: state.y };
+  animal.step(dt, { x, y, aim, action: fire }, (event) => audio.play(k, event));
+  const p = pigments[k];
+  if (k === 4) {
+    const { ball, crumbs } = animal;
+    rect(g, 7, 119, 306, 49, "#bea981");
+    for (let i = 0; i < 34; i++)
+      rect(g, 11 + ((i * 23) % 295), 122 + ((i * 13) % 42), 2, 1, "#9f865f");
+    for (const crumb of crumbs)
+      if (!crumb.collected) rect(g, crumb.x, crumb.y, 2, 2, p[2]);
+    disk(g, ball.x + 2, ball.y + 3, ball.radius, p[1]);
+    disk(g, ball.x, ball.y, ball.radius, p[3]);
+    disk(g, ball.x - 1, ball.y - 1, ball.radius - 2, p[2]);
+    for (let i = 0; i < 3; i++) {
+      const angle = ball.roll + i * 2.15;
+      rect(
+        g,
+        ball.x + Math.cos(angle) * ball.radius * 0.58,
+        ball.y + Math.sin(angle) * ball.radius * 0.58,
+        2,
+        2,
+        p[0],
       );
-      gr.addColorStop(0, "#b4aa55");
-      gr.addColorStop(1, "#05090b");
-      g.fillStyle = gr;
-      g.fillRect(6, 6, 308, 168);
     }
-    if (k === 3 || k === 7) {
-      if (
-        fire &&
-        (!s.trail.length ||
-          Math.hypot(s.x - s.trail.at(-1).x, s.y - s.trail.at(-1).y) > 5)
-      ) {
-        s.trail.push({ x: s.x, y: s.y, l: 24 });
-        if (s.trail.length > 180) s.trail.shift();
+    bug(
+      g,
+      state.x,
+      state.y,
+      k,
+      state.stride,
+      state.angle + (state.pushing ? Math.PI : 0),
+    );
+  } else if (k === 5) {
+    for (const [a, b, c, d] of branches) {
+      line(g, a, b + 1, c, d + 1, p[3]);
+      line(g, a, b, c, d, p[2]);
+      for (let i = 1; i < 8; i++) {
+        const x = a + ((c - a) * i) / 8,
+          y = b + ((d - b) * i) / 8;
+        line(g, x, y, x + 8, y - 7, p[2]);
+        rect(g, x + 5, y - 8, 6, 2, p[1]);
       }
-      for (let q of s.trail) {
-        if (k === 3) q.l -= dt;
-        disk(g, q.x, q.y, 1, "#6f9c68");
-      }
-      s.trail = s.trail.filter((q) => q.l > 0);
     }
-    if (k === 5) {
-      if (fire) s.a += dt * 2;
-      for (let j = 0; j < 5; j++)
-        line(g, 25, 25 + j * 29, 295, 50 + j * 29, "#788565");
-      if (
-        Math.abs(Math.sin(s.a - 0.09)) < 0.2 &&
-        Math.abs((s.y - 25 - ((s.x - 25) * 25) / 270 + 290) % 29) < 5
-      )
-        g.globalAlpha = 0.3;
-    }
-    if (k === 6) {
-      if (fire) s.charge = clamp(s.charge + dt, 0, environment.energy);
-      if (!fire && prev) {
-        for (let j = 0; j < 25; j++)
-          s.particles.push({
-            x: s.x,
-            y: s.y,
-            vx: -Math.cos(s.a) * 150 * s.charge + rnd(-30, 30),
-            vy: -Math.sin(s.a) * 150 * s.charge + rnd(-30, 30),
-            l: 1,
-          });
-        s.charge = 0;
-      }
-      for (let p of s.particles) {
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.l -= dt;
-        disk(g, p.x, p.y, 2, "#e5a264");
-      }
-      s.particles = s.particles.filter((p) => p.l > 0);
-      rect(g, 12, 12, s.charge * 60, 3, "#e5a264");
-    }
+    if (state.camouflaged) g.globalAlpha = 0.6;
+    bug(g, state.x, state.y, k, state.stride, state.angle);
+    g.globalAlpha = 1;
+  } else {
+    drawFly(g, state, t);
+    g.fillStyle = p[3];
+    g.font = "9px monospace";
+    g.fillText(state.wings ? "ALI ON" : "ALI OFF", 14, 18);
+    g.fillText("QUOTA " + Math.round(state.z), 232, 18);
   }
-  environment.step(g, s, { x, y, fire }, t, dt, prev, old, (event) =>
-    audio.play(k, event),
-  );
   if (
-    (k === 3 || k === 4 || k === 5 || k === 6 || k === 8) &&
-    Math.hypot(s.x - old.x, s.y - old.y) > 0.3
+    (k !== 10 || state.z === 0) &&
+    Math.hypot(state.x - before.x, state.y - before.y) > 0.25
   )
     audio.play(k, "step");
-  s.x = clamp(s.x, 12, 308);
-  s.y = clamp(s.y, 12, 164);
-  bug(g, s.x, s.y, k, t, s.a, true, s.facing);
-  if (k === 3) {
-    const marker = s.trail.length ? pigments[3][3] : "#ffe0aa";
-    rect(g, s.x - 1, s.y - 9, 3, 1, marker);
-  }
-  g.globalAlpha = 1;
-  prev = fire;
 }
-if (specimen >= 0 && specimen < specimens.length) open(specimen);
+const initialIndex = specimenKinds.indexOf(specimen);
+if (initialIndex >= 0) open(initialIndex);
 requestAnimationFrame(loop);

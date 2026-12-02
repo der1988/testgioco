@@ -1,6 +1,6 @@
 # Moonybaboon Micro Arcade
 
-The arcade opens on the selected Basic games. Use L1/R1, Q/E or the category buttons to switch to Insects, which includes the three insect games and all Insect Lab terrariums. Each selection shows its position, goal and controls. The menu restores its selection and scroll position when you return.
+The arcade opens on the selected Basic games. Use L1/R1, Q/E or the category buttons to switch to Insects, which includes spider, grasshopper, dung beetle, stick insect and fly. Each selection shows its position, goal and controls. The menu restores its selection and scroll position when you return.
 
 ## Run locally
 
@@ -50,3 +50,6 @@ TypeScript. `web.js` adatta il tempo e gli input del Lab al motore; i comandi to
 In the unified catalog, use the left stick or D-pad to select and **A / Cross** to play. Hold a direction to move faster. **B / Circle** returns to the selected card. For games that use **B** as an action, press **Start** to pause first. The catalog also supports arrow keys, Home/End, **Enter**, and touch.
 
 In Insect Lab use **A** to enter a terrarium, **B** to go back, and **X** to reset. For the grasshopper, aim with the right stick and hold then release **R2** to charge and jump. On keyboard the equivalent is **WASD** and **X**. Touch players can drag on **Mira** while holding **Salto**. The boxed target predicts the first contact with a surface. A browser may require a keyboard or touch gesture before enabling Web Audio.
+
+
+The grasshopper faces a simplified bird predator with a line-of-sight check against the platforms. The beetle simulation uses contact, ground drag and a size-based mass for the ball. Stick insects blend with branches when stationary and aligned. The fly uses a simplified vertical thrust model with horizontal inertia and gravity when its wings are off.

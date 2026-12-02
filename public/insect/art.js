@@ -9,6 +9,7 @@ export const pigments = [
   ["#c7ca94", "#a7b27a", "#758853", "#414e2b"],
   ["#c8b68b", "#af9b74", "#886d4e", "#49392c"],
   ["#91ada2", "#77978a", "#557a6c", "#2f5044"],
+  ["#bec99d", "#a5b484", "#718960", "#334733"],
 ];
 
 export function rect(g, x, y, w, h, color) {
@@ -49,6 +50,15 @@ export function habitat(g, w, h, kind, t = 0) {
     rect(g, x, y, 2 + (j % 7), 1, shade);
     if (kind === 9)
       rect(g, x + Math.sin(t * 0.8 + j) * 7, y + 3, 4 + (j % 9), 1, foliage);
+  }
+  if (kind === 10) {
+    for (let j = 0; j < 5; j++) {
+      const x = w * ((j * 0.23 + 0.18) % 0.84) + 4;
+      const y = h * (0.31 + (j % 3) * 0.19);
+      oval(g, x, y + 2, 6, 2, shade);
+      line(g, x - 5, y, x + 5, y, foliage);
+      rect(g, x - 1, y - 2, 4, 1, shade);
+    }
   }
   if (isSideView(kind)) {
     const floor = Math.round(h * 0.92);
@@ -186,4 +196,49 @@ export function bug(g, x, y, k, t, angle = 0, player = false, facing = 1) {
   dot(7, -1, 1, ground === "#172920" ? mid : "#eff3c8");
   edge(7, 0, 11, -4, mid);
   edge(7, 0, 11, 4, mid);
+}
+
+export function drawFly(g, state, time) {
+  const { x, y, z, angle, wings, grooming } = state;
+  const yy = y - z;
+  const ink = "#2d382e",
+    cream = "#eff3c8";
+  const point = (u, v) => [
+    x + u * Math.cos(angle) - v * Math.sin(angle),
+    yy + u * Math.sin(angle) + v * Math.cos(angle),
+  ];
+  const pixel = (u, v, color) => rect(g, ...point(u, v), 1, 1, color);
+  const stroke = (u, v, a, b, color) =>
+    line(g, ...point(u, v), ...point(a, b), color);
+  rect(g, x - 4, y, 8, 2, z > 25 ? "#9bac78" : "#819361");
+  const spread = wings ? 4 + Math.round((1 + Math.sin(time * 45)) * 2) : 2;
+  for (const side of [-1, 1]) {
+    stroke(-2, side, -6, side * spread, ink);
+    stroke(-1, side, -5, side * spread, cream);
+    stroke(
+      1,
+      side,
+      4 + (grooming ? Math.sin(time * 18) * 2 : 0),
+      side * 3,
+      ink,
+    );
+  }
+  stroke(-4, 0, 3, 0, ink);
+  stroke(-3, -1, 3, -1, ink);
+  stroke(-3, 1, 3, 1, ink);
+  pixel(3, -1, "#a15345");
+  pixel(3, 1, "#a15345");
+}
+
+export function drawBird(g, bird, time) {
+  const { x, y, facing, phase } = bird;
+  const ink = "#33372b";
+  rect(g, x - 6, y - 2, 12, 5, ink);
+  rect(g, x - 5, y + 1, 9, 3, "#d4c862");
+  rect(g, x + facing * 5 - 3, y - 5, 6, 5, ink);
+  rect(g, x + facing * 6 - 1, y - 3, 3, 2, "#f2ecd3");
+  rect(g, x + facing * 9 - 1, y - 3, 2, 1, ink);
+  const lift = phase === "alert" ? 0 : Math.round(Math.sin(time * 26) * 5);
+  line(g, x, y, x - facing * 7, y - 3 + lift, "#648072");
+  line(g, x, y + 1, x - facing * 11, y + 2, ink);
 }

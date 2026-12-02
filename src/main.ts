@@ -125,7 +125,6 @@ const selectedBasic = new Set([
   "SHEEPDOG",
   "MOTH POST",
 ]);
-const insectGames = new Set(["ANT TRAIL", "DRAGONFLY", "DUNG ROLL"]);
 let category: "basic" | "insects" = "basic";
 let basicEntries: CatalogEntry[] = [];
 let insectEntries: CatalogEntry[] = [];
@@ -447,11 +446,7 @@ function refreshReleases() {
   basicEntries = [...fullCatalog, ...releases].filter((entry) =>
     selectedBasic.has(entry.name),
   );
-  insectEntries = [
-    ...fullCatalog.filter((entry) => insectGames.has(entry.name)),
-    ...releases.filter((entry) => insectGames.has(entry.name)),
-    ...terrariums,
-  ];
+  insectEntries = terrariums;
   entries = category === "basic" ? basicEntries : insectEntries;
   selection = Math.max(
     0,
@@ -506,20 +501,27 @@ async function startCatalog() {
     );
     terrariums = (data.specimens as string[][]).map(
       ([name, , goal, controls], index) => {
-        const [, shade, , light] = art.pigments[index];
+        const kind = data.specimenKinds[index];
+        const [, shade] = art.pigments[kind];
         return {
           name,
           goal,
           controls,
-          terrarium: index,
-          palette: ["#142329", shade, shade, "#eff3c8", light],
+          terrarium: kind,
+          palette: ["#142329", shade, shade, "#eff3c8", "#eff3c8"],
           preview(d, time) {
             if (index === 0) {
               d.c.imageSmoothingEnabled = false;
               d.c.drawImage(source, 0, 0, 60, 32);
             } else {
-              art.habitat(d.c, 60, 32, index, time);
-              art.bug(d.c, 29, 18, index, time);
+              art.habitat(d.c, 60, 32, kind, time);
+              if (kind === 10)
+                art.drawFly(
+                  d.c,
+                  { x: 29, y: 22, z: 5, wings: true, angle: 0 },
+                  time,
+                );
+              else art.bug(d.c, 29, 18, kind, time);
             }
           },
         };
@@ -887,12 +889,8 @@ function catalog() {
     preview.setAttribute("aria-hidden", "true");
     entry.preview(new Pixels(preview.getContext("2d")!), 0.6 + index * 0.19);
     const heading = document.createElement("strong");
-    heading.textContent = `${String(index + 1).padStart(2, "0")} · ${entry.name}`;
-    const goal = document.createElement("span");
-    goal.textContent = entry.goal;
-    const controls = document.createElement("small");
-    controls.textContent = instructions(entry);
-    card.append(preview, heading, goal, controls);
+    heading.textContent = entry.name;
+    card.append(preview, heading);
     if (entry.cart) {
       const best = document.createElement("small");
       const data = scores[entry.name];

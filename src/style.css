@@ -253,3 +253,21 @@ body[data-terrarium][data-touch] #playfield { width:100%; }
 
 .categories { display:flex; gap:4px; }
 .categories [aria-selected="true"] { color:#102018; background:#e8ff9b; border-color:#e8ff9b; }
+
+.game-card {
+  gap: 7px;
+  min-height: 100px;
+}
+.game-card small { margin-top:auto; }
+.game-card canvas { height:clamp(54px, 10vh, 86px); }
+#catalog-detail p { overflow-wrap:anywhere; }
+#selected-controls {
+  padding-top:10px;
+  border-top:1px solid #526663;
+  color:#d5e0d1;
+}
+@media (max-width:760px) and (orientation:landscape) {
+  .catalog-body { grid-template-columns:minmax(0,1fr) minmax(216px,37%); }
+  .game-card canvas { height:48px; }
+  .game-card { min-height:84px; }
+}
