@@ -1,13 +1,14 @@
-import { type Cartridge, ball, clamp, arena } from "../kit";
-const p = ["#17212b", "#314351", "#83a9b0", "#d4b68a", "#eee4c6"] as const;
+import { type Cartridge, ball, clamp } from "../kit";
+const p = ["#000000", "#171717", "#777777", "#cccccc", "#ffffff"] as const;
 export const gravity: Cartridge = {
   name: "GRAVITY",
   controls: "ARROWS MOVE   HOLD A ATTRACT   S RELEASE",
   goal: "CONCENTRATE MATTER AND AIM ITS RELEASE",
   palette: p,
   preview(d, t) {
-    d.disk(30, 17, 5, p[1]);
-    d.ring(30, 17, 10, p[3]);
+    d.rect(0, 0, 60, 34, p[0]);
+    d.disk(30, 17, 5, p[4]);
+    d.ring(40, 17, 1.5, p[4]);
     for (let j = 0; j < 5; j++)
       d.disk(30 + Math.cos(t + j) * 15, 17 + Math.sin(t + j) * 11, 1, p[4]);
   },
@@ -61,13 +62,12 @@ export const gravity: Cartridge = {
         previous = strength;
       },
       draw(d) {
-        arena(d, ["#ced5ce", "#b3c1b9", "#718e88", "#4b6563", "#eee4c6"], time);
-        for (const b of bits) d.disk(b.x, b.y, b.r, "#080b0b");
+        d.rect(0, 0, 320, 180, p[0]);
+        for (const b of bits) d.disk(b.x, b.y, b.r, p[4]);
         d.disk(core.x, core.y, 5, p[4]);
         const x = core.x + aim.x * 25,
           y = core.y + aim.y * 25;
-        d.line(core.x, core.y, x, y, p[2]);
-        d.ring(x, y, 3, p[4]);
+        d.ring(x, y, 1.5, p[4]);
       },
       hud: () => `ATTRACTION ${Math.round(previous * 100)}%`,
       score: () => 0,
