@@ -66,7 +66,7 @@ export function advanceFlight(point, dt) {
 }
 
 export function jumpPreview(state, direction, charge) {
-  let point = { x: state.x, y: state.y, ...jumpVelocity(direction, charge, state.lowJump ? 1 / 3 : 1) };
+  let point = { x: state.x, y: state.y, ...jumpVelocity(direction, charge, state.lowJump ? 1 / 2 : 1) };
   const path = [point];
   for (let frame = 1; frame <= 360; frame++) {
     point = advanceFlight(point, tick);
@@ -112,7 +112,7 @@ export function hopWorld({ sling = false } = {}) {
       }
     } else if (aim && Math.hypot(aim.x, aim.y) >= 0.22) state.aim = aim;
     if (held && !charging && state.support) {
-      Object.assign(state, jumpVelocity(state.aim, state.charge, state.lowJump ? 1 / 3 : 1), {
+      Object.assign(state, jumpVelocity(state.aim, state.charge, state.lowJump ? 1 / 2 : 1), {
         support: undefined,
         charge: 0,
       });

@@ -377,7 +377,7 @@ function loop(ms) {
       if (hop.lowJump) {
         g.fillStyle = "#243c2d";
         g.font = "8px monospace";
-        g.fillText("SALTO BASSO · 1/3", 14, 18);
+        g.fillText("SALTO BASSO · 1/2", 14, 18);
       }
       const captured = swarm.collected;
       swarm.step(dt, hop, t, !hop.support);
