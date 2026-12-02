@@ -159,9 +159,10 @@ export function mountTouchControls(onChange: () => void) {
       left.hidden = !next || next.axis === "none";
       right.hidden = !next?.a && !next?.b && !next?.aim;
       move.dataset.axis = next?.axis ?? "none";
+      left.querySelector(".touch-caption")!.textContent = next?.aim === "RIGHT OAR" ? "LEFT OAR" : "MOVE";
       move.setAttribute(
         "aria-label",
-        next?.aim ? "Move stick" : "Direction pad",
+        next?.aim === "RIGHT OAR" ? "Left oar" : next?.aim ? "Move stick" : "Direction pad",
       );
       aim.hidden = aimLabel.hidden = !next?.aim;
       aim.setAttribute("aria-label", next?.aim ?? "");

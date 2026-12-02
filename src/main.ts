@@ -214,7 +214,9 @@ function syncTouchUI() {
             ? currentCart().name === "CHAIN"
               ? { axis: "horizontal", aim: "ARM", a: "EXTEND", b: "FIX" }
               : { axis: "both", aim: "ARM", a: "ATTRACT" }
-            : touchLayout(currentCart().controls)
+            : currentCart().name === "PARITY OAR"
+              ? { axis: "vertical", aim: "RIGHT OAR" }
+              : touchLayout(currentCart().controls)
           : undefined,
   );
   const first =
@@ -820,7 +822,9 @@ function update(dt: number) {
     held: isHeld,
     pressed: (key) => pending.has(key) || touch.pressed.has(key),
     x: direction("right", "left", padMove?.x),
-    y: direction("down", "up", padMove?.y),
+    y: currentCart().name === "PARITY OAR"
+      ? (touch.state.move.y || padMove?.y || Number(held.has("down")) - Number(held.has("up")))
+      : direction("down", "up", padMove?.y),
     power: values.power,
     rx:
       touch.state.aim.x ||

@@ -160,7 +160,7 @@ export const skyStaple = odd(
 
 export const parity = odd(
   "PARITY OAR",
-  "A LEFT STROKE   S RIGHT STROKE",
+  "UP DOWN LEFT OAR   I K RIGHT OAR",
   "ALTERNATE STROKES TO AIM AND CROSS THE BUOYS",
   2,
   (fx, p) => {
@@ -183,33 +183,34 @@ export const parity = odd(
     ];
     return session(p, 70, {
       step(dt, i) {
-        const pressureLeft =
-          i.leftTrigger ?? Number(i.held("a") || i.pressed("a"));
-        const pressureRight =
-          i.rightTrigger ?? Number(i.held("s") || i.pressed("s"));
-        left = Math.max(0, left - dt * 3);
-        right = Math.max(0, right - dt * 3);
-        for (const [side, pressure, previous] of [
-          ["a", pressureLeft, previousLeft],
-          ["s", pressureRight, previousRight],
+        // A stroke works away from centre; recovery does not undo the thrust.
+        const strokeAxis = (value: number) => {
+          const magnitude = Math.abs(value);
+          return magnitude <= 0.12 ? 0 : Math.sign(value) * Math.min(1, (magnitude - 0.12) / 0.88);
+        };
+        left = strokeAxis(i.y);
+        right = strokeAxis(i.ry ?? 0);
+        for (const [side, stroke, previous] of [
+          ["left", left, previousLeft],
+          ["right", right, previousRight],
         ] as const) {
-          const increase = Math.max(0, pressure - previous);
-          if (increase <= 0.015) continue;
-          const sign = side === "a" ? 1 : -1;
-          spin += sign * increase * 1.6;
-          const impulse = increase * 39 * (i.power ?? 1);
+          const prior = Math.sign(previous) === Math.sign(stroke) ? Math.abs(previous) : 0;
+          const increase = Math.max(0, Math.abs(stroke) - prior);
+          if (increase === 0) continue;
+          const thrust = Math.sign(stroke) * increase;
+          // Screen-down is a backward pull, driving the boat forwards.
+          spin += (side === "left" ? 1 : -1) * thrust * 1.6;
+          const impulse = thrust * 39 * (i.power ?? 1);
           boat.vx += Math.cos(heading) * impulse;
           boat.vy += Math.sin(heading) * impulse;
-          if (side === "a") left = pressure;
-          else right = pressure;
-          if (previous < 0.1) {
+          if (prior === 0) {
             streak = side === last ? 0 : Math.min(4, streak + 1);
             last = side;
             fx.sound("bounce");
           }
         }
-        previousLeft = pressureLeft;
-        previousRight = pressureRight;
+        previousLeft = left;
+        previousRight = right;
         heading += spin * dt;
         spin *= Math.exp(-dt * 5);
         boat.vx *= Math.pow(0.26, dt);
@@ -243,11 +244,11 @@ export const parity = odd(
             ay + Math.sin(angle) * 12,
             p[3],
           );
-          if (stroke > 0)
+          if (Math.abs(stroke) > 0)
             d.ring(
               ax + Math.cos(angle) * 12,
               ay + Math.sin(angle) * 12,
-              2 + (1 - stroke) * 7,
+              2 + (1 - Math.abs(stroke)) * 7,
               p[2],
             );
         }
@@ -261,13 +262,6 @@ export const parity = odd(
           boat.y + Math.sin(heading) * 8,
           p[4],
           5,
-        );
-        d.line(
-          boat.x - Math.sin(heading) * 8,
-          boat.y + Math.cos(heading) * 8,
-          boat.x + Math.sin(heading) * 8,
-          boat.y - Math.cos(heading) * 8,
-          p[3],
         );
       },
       hud: () => `BUOYS ${next}/5  ALTERNATION ${streak}`,

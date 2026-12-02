@@ -6,7 +6,7 @@ const special: Record<string, string> = {
   CHAIN:
     "Left stick moves base. Right stick guides arm. Press R2 to extend/retract, R1 to fix. Keyboard arrows, I/J/K/O aim, A extend, S fix. Touch Base / Arm / Extend / Fix.",
   "PARITY OAR":
-    "L2 rows left, R2 rows right. Squeeze harder for a stronger stroke, release to re-arm. Keys A/S or touch A/B give full strokes.",
+    "Left stick rows left, right stick rows right. Pull down to move forwards, push up to reverse. Further travel gives stronger strokes; return to centre to recover. Unequal or opposite strokes turn the boat. Keyboard Up/Down = left oar, I/K = right oar. Touch: two oar sticks.",
   "AMBER PRESS":
     "Hold A to build pressure, release A to press. Move left/right.",
   GRAVITY:
