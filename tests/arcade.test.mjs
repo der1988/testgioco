@@ -429,3 +429,17 @@ test("Hammer ignores further presses after its one drop gesture", async () => {
     await vite.close();
   }
 });
+
+test("Chain grows only while its free end is actively steered",async()=>{
+ const vite=await createServer({server:{middlewareMode:true,hmr:false}});
+ try{
+ const {chain}=await vite.ssrLoadModule("/src/games/chain.ts");
+ const game=chain.create(effects);
+ const input=(pressed=false,rx=0)=>({x:0,y:0,rx,ry:0,held:()=>false,pressed:key=>pressed&&key==="a"});
+ game.step(1/120,input(true));
+ for(let j=0;j<240;j++)game.step(1/120,input());
+ assert.match(game.hud(),/SEGMENTS 5 /);
+ for(let j=0;j<240;j++)game.step(1/120,input(false,.8));
+ assert(!game.hud().includes("SEGMENTS 5 "));
+ }finally{await vite.close();}
+});

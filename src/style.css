@@ -3,7 +3,7 @@ html { color-scheme: dark; }
 body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #0d151a; color: #e8e6cb; }
 #arcade { width: min(100vw, calc((100dvh - 46px) * 16 / 9), 1280px); }
 #screen, #classic { display: block; width: 100%; aspect-ratio: 16 / 9; background: #101a20; }
-#screen { height: auto; image-rendering: pixelated; outline: none; }
+#screen { height: auto; image-rendering: auto; outline: none; }
 #classic { position: relative; }
 #classic[hidden], #screen[hidden] { display: none; }
 iframe { width: 100%; height: 100%; border: 0; display: block; }
@@ -185,7 +185,7 @@ body[data-catalog] nav {
 }
 .game-card strong { color: var(--card-light); font-size: 15px; }
 .game-card small { color: #d3ddce; font-size: 12px; }
-.game-card canvas { width: 100%; height: 60px; object-fit: contain; image-rendering: pixelated; background: var(--card-plane); }
+.game-card canvas { width: 100%; height: 60px; object-fit: contain; image-rendering: auto; background: var(--card-plane); }
 .game-card[data-selected], .game-card:hover { outline: 2px solid #b7e98b; outline-offset: -2px; }
 
 body[data-catalog] #arcade {

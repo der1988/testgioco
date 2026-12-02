@@ -16,12 +16,17 @@ export const moth = odd(
       { x: 251, y: 135 },
       { x: 163, y: 126 },
       { x: 46, y: 101 },
+      { x: 265, y: 45 },
+      { x: 61, y: 146 },
+      { x: 269, y: 145 },
+      { x: 48, y: 43 },
+      { x: 280, y: 95 },
     ];
     const shadow = { x: 156, y: 91 };
     let next = 0,
       warnings = 0,
       grace = 0;
-    return session(p, 65, {
+    return session(p, 150, {
       step(dt, i, t) {
         slide(lamp, i, dt, 135);
         const attraction = i.held("a") ? -2.1 : 3.7 * (i.power ?? 1);
@@ -38,6 +43,7 @@ export const moth = odd(
           fx.effect(f.x, f.y, p[4], "power");
         }
         shadow.y = 94 + Math.sin(t * 1.9) * 38;
+        shadow.x = 156 + Math.sin(t * 0.75) * 80;
         grace = Math.max(0, grace - dt);
         if (distance(b, shadow) < 19 && grace === 0) {
           warnings++;
@@ -64,9 +70,9 @@ export const moth = odd(
         );
         paintBall(d, b, p[2]);
       },
-      hud: () => `FLOWERS ${next}/5  SHOCKS ${warnings}/4`,
+      hud: () => `FLOWERS ${next}/10  SHOCKS ${warnings}/4`,
       score: () => next * 100,
-      win: () => next === 5,
+      win: () => next === flowers.length,
       lose: () => warnings >= 4,
     });
   },

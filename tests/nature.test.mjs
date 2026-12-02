@@ -59,3 +59,12 @@ test("beetles must touch the opposing ball while detached to disrupt it", () => 
   assert(world.enemy.ball.radius < old);
   assert(world.enemy.ball.displaced > 0);
 });
+
+test("Rasbora horizontal flip happens once per press",()=>{
+ const fish=aquarium();
+ fish.state.angle=.3;
+ fish.step(.01,{x:0,y:0,flip:true});
+ assert(Math.abs(fish.state.angle-(Math.PI-.3))<1e-8);
+ fish.step(.01,{x:0,y:0,flip:true});
+ assert(Math.abs(fish.state.angle-(Math.PI-.3))<1e-8);
+});

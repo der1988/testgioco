@@ -46,14 +46,14 @@ export const chain: Cartridge = {
           fixed = Math.max(0, nodes.length - 2);
           fx.sound("power");
         }
-        if (extended) {
+        if (extended && Math.hypot(i.rx ?? 0, i.ry ?? 0) > 0.12) {
           grow += dt;
           if (grow > 0.6 && nodes.length < 70) {
             grow = 0;
             const end = nodes.at(-1)!;
             nodes.push({ ...end, y: end.y + 4, py: end.y });
           }
-        } else if (nodes.length > 5) {
+        } else if (!extended && nodes.length > 5) {
           grow += dt;
           if (grow > 0.05) {
             nodes.pop();
@@ -61,7 +61,7 @@ export const chain: Cartridge = {
           }
         }
         const curve = (x: number) =>
-          Math.sign(x) * (0.3 * Math.abs(x) + 2.2 * x * x);
+          Math.sign(x) * (0.8 * Math.abs(x) + 0.4 * x * x);
         for (let j = fixed + 1; j < nodes.length; j++) {
           const n = nodes[j],
             vx = (n.x - n.px) * 0.93,

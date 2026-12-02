@@ -1,113 +1,73 @@
-import {
-  type Cartridge,
-  arena,
-  ball,
-  clamp,
-  distance,
-  levelOf,
-  move,
-  rand,
-  species,
-} from "../kit";
-const p = ["#16172b", "#322f50", "#7f70b0", "#ab8bdd", "#e1d1ff"] as const;
+import { type Cartridge, ball, clamp, arena } from "../kit";
+const p = ["#17212b", "#314351", "#83a9b0", "#d4b68a", "#eee4c6"] as const;
 export const gravity: Cartridge = {
   name: "GRAVITY",
-  controls: "ARROWS  MOVE   HOLD A  ATTRACT",
-  goal: "ABSORB THE FIELD BEFORE TIME RUNS OUT",
+  controls: "ARROWS MOVE   HOLD A ATTRACT   S RELEASE",
+  goal: "CONCENTRATE MATTER AND AIM ITS RELEASE",
   palette: p,
   preview(d, t) {
-    d.disk(30, 17, 7, p[1]);
-    d.ring(30, 17, 8, p[3]);
-    for (let j = 0; j < 4; j++) {
-      const a = t * 4 + j * 1.6;
-      d.rect(30 + Math.cos(a) * 13, 17 + Math.sin(a) * 12, 2, 2, p[4]);
-    }
+    d.disk(30, 17, 5, p[1]);
+    d.ring(30, 17, 10, p[3]);
+    for (let j = 0; j < 5; j++)
+      d.disk(30 + Math.cos(t + j) * 15, 17 + Math.sin(t + j) * 11, 1, p[4]);
   },
   create(fx) {
-    const core = ball(160, 101, 5);
-    let bits = Array.from({ length: 66 }, () => ({
-      ...ball(rand(19, 302), rand(38, 159), rand(1, 3)),
-      size: rand(1, 3),
-    }));
-    let count = 0,
-      time = 0,
-      level = 1,
-      active = false;
-    let result: "win" | "lose" | undefined;
+    const core = ball(160, 98, 5),
+      bits = Array.from({ length: 110 }, (_, i) =>
+        ball(17 + ((i * 37) % 287), 33 + ((i * 29) % 129), 1 + (i % 3)),
+      );
+    let aim = { x: 1, y: 0 },
+      previous = 0,
+      time = 0;
     return {
+      sandbox: true,
       step(dt, i) {
         time += dt;
-        const pull = i.held("a"),
-          radius = 34 + level * 8;
-        move(core, i, dt, pull ? 87 : 109);
-        for (const b of bits) {
-          const len = distance(core, b) || 0.1;
-          if ((len < radius || (level >= 9 && pull)) && (pull || active)) {
-            const rate =
-              (pull ? 149 : -173) *
-              (i.power ?? 1) *
-              (1 + level * 0.1) *
-              (len > radius ? 0.48 : 1);
-            b.vx += ((core.x - b.x) / len) * rate * dt;
-            b.vy += ((core.y - b.y) / len) * rate * dt;
-            if (active && !pull) {
-              b.vx -= ((core.x - b.x) / len) * 57;
-              b.vy -= ((core.y - b.y) / len) * 57;
-            }
-          }
-          b.vx *= 0.992;
-          b.vy *= 0.992;
-          b.x += b.vx * dt;
-          b.y += b.vy * dt;
-          if (b.x < 13 || b.x > 307) {
-            b.x = clamp(b.x, 13, 307);
-            b.vx *= -0.7;
-          }
-          if (b.y < 30 || b.y > 165) {
-            b.y = clamp(b.y, 30, 165);
-            b.vy *= -0.7;
-          }
-          if (pull && len < core.r + 2) {
-            b.size = 0;
-            count++;
-            fx.effect(b.x, b.y, p[3], "impact");
-          }
+        core.x = clamp(core.x + i.x * 85 * dt, 18, 302);
+        core.y = clamp(core.y + i.y * 85 * dt, 35, 160);
+        if (Math.hypot(i.rx ?? 0, i.ry ?? 0) > 0.12) {
+          const len = Math.hypot(i.rx!, i.ry!);
+          aim = { x: i.rx! / len, y: i.ry! / len };
         }
-        bits = bits.filter((b) => b.size > 0);
-        active = pull;
-        const n = levelOf(count, 6);
-        if (n > level) {
-          level = n;
-          core.r = 5 + n * 0.68;
-          fx.sound("power", n);
+        const strength = i.rightTrigger ?? Number(i.held("a"));
+        const release = previous > 0.04 && strength <= 0.04;
+        for (const bit of bits) {
+          const target = { x: core.x + aim.x * 9, y: core.y + aim.y * 9 };
+          const dx = target.x - bit.x,
+            dy = target.y - bit.y,
+            gap = Math.hypot(dx, dy) || 1;
+          if (strength > 0.01) {
+            const force = (strength * strength * 420) / Math.max(1, gap / 40);
+            bit.vx += (dx / gap) * force * dt;
+            bit.vy += (dy / gap) * force * dt;
+            const damping = Math.exp(-dt * (0.5 + strength * 4));
+            bit.vx *= damping;
+            bit.vy *= damping;
+          }
+          if (release && gap < 48) {
+            bit.vx = aim.x * (110 + previous * 190);
+            bit.vy = aim.y * (110 + previous * 190);
+          }
+          bit.x = clamp(bit.x + bit.vx * dt, 13, 307);
+          bit.y = clamp(bit.y + bit.vy * dt, 30, 166);
+          if (bit.x === 13 || bit.x === 307) bit.vx *= -0.7;
+          if (bit.y === 30 || bit.y === 166) bit.vy *= -0.7;
         }
-        if (!bits.length) result = "win";
-        else if (time > 70) result = "lose";
+        if (release) fx.sound("metal");
+        previous = strength;
       },
       draw(d) {
         arena(d, p, time);
-        for (const b of bits) d.rect(b.x, b.y, b.size, b.size, p[3]);
-        if (active)
-          for (let j = 0; j < 5; j++) {
-            const a = j * 1.26 + time * 0.8,
-              r = 14 + level * 2;
-            d.line(
-              core.x,
-              core.y,
-              core.x + Math.cos(a) * r,
-              core.y + Math.sin(a) * r,
-              p[1],
-              3,
-            );
-          }
-        d.ring(core.x, core.y, core.r + 3, species(level));
-        d.disk(core.x, core.y, core.r, p[0]);
+        for (const b of bits) d.disk(b.x, b.y, b.r, p[3]);
+        d.disk(core.x, core.y, 5, p[4]);
+        const x = core.x + aim.x * 25,
+          y = core.y + aim.y * 25;
+        d.line(core.x, core.y, x, y, p[2]);
+        d.ring(x, y, 3, p[4]);
       },
-      hud: () =>
-        `MASS ${count}  LEFT ${bits.length}  TIME ${Math.max(0, Math.ceil(70 - time))}`,
-      score: () => count * 100,
-      outcome: () => result,
-      level: () => level,
+      hud: () => `ATTRACTION ${Math.round(previous * 100)}%`,
+      score: () => 0,
+      outcome: () => undefined,
     };
   },
 };

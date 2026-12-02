@@ -3,7 +3,7 @@ export const specimens = [
     "Ragno",
     "Aracnide: produce seta e si sposta sulle superfici.",
     "Cattura la mosca con la tela. Hai 20 secondi per ogni preda.",
-    "Stick sinistro / frecce: muoviti, in su risali o afferra la tela, in giù staccati. Stick destro / WASD / Mira touch: punta. Tieni R1 / X / Filo per lanciare e sollevarti, rilascia per fissare il filo, L1 / Z / Salto per saltare. Rilascia per poter premere di nuovo. Start / P: pausa.",
+    "Stick sinistro / frecce: muoviti, in su risali o afferra la tela, in giù staccati. Stick destro / WASD / Mira touch: punta. Premi R1 / X / Filo per lanciare come in Spider vs Fly, L1 / Z / Salto per saltare. Rilascia per poter premere di nuovo. Start / P: pausa.",
   ],
   [
     "Cavalletta",
@@ -33,7 +33,7 @@ export const specimens = [
     "Rasbora",
     "Piccolo ciprinide d’acqua dolce, nuota con movimenti della coda e delle pinne.",
     "Esplora l’acquario e raccogli il cibo che affonda tra le piante.",
-    "Levetta sinistra / frecce: nuota. Levetta destra / WASD / Orienta touch: ruota il pesce. Tieni R2 / X / Spinta per accelerare, rilascia per rallentare gradualmente.",
+    "Levetta sinistra / frecce: nuota. Levetta destra / WASD / Orienta touch: ruota il pesce. Tieni R2 / X / Spinta per accelerare, rilascia per rallentare gradualmente. Premi R1 / Z per ribaltare orizzontalmente il pesce.",
   ],
 ];
 

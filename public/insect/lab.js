@@ -185,9 +185,16 @@ function reset() {
 function open(index) {
   const k = specimenKinds[index];
   id = k;
-  c.width = 360;
-  c.height = 204;
-  g.setTransform(k === 0 ? 1 : 360 / 320, 0, 0, k === 0 ? 1 : 204 / 180, 0, 0);
+  c.width = 1920;
+  c.height = 1080;
+  g.setTransform(
+    k === 0 ? 1920 / WIDTH : 1920 / 320,
+    0,
+    0,
+    k === 0 ? 1080 / HEIGHT : 1080 / 180,
+    0,
+    0,
+  );
   g.imageSmoothingEnabled = false;
   audio.enable();
   const aimLabel =
@@ -195,7 +202,8 @@ function open(index) {
   $("touch-direction").hidden = k === 4;
   $("touch-direction").textContent = aimLabel;
   $("touch-direction").setAttribute("aria-label", aimLabel);
-  $("jump").hidden = k !== 0;
+  $("jump").hidden = k !== 0 && k !== 11;
+  $("jump").textContent = k === 11 ? "FLIP" : "SALTO";
   $("spider-hud").hidden = k !== 0;
   $("action").hidden = k === 5;
   $("action").textContent =
@@ -366,7 +374,9 @@ function loop(ms) {
         rect(g, end.x, end.y, 1, 1, p[0]);
         if (fire) rect(g, 15, 16, 50 * hop.charge, 2, p[3]);
       }
+      const captured = swarm.collected;
       swarm.step(dt, hop, t, !hop.support);
+      if (swarm.collected > captured) audio.play(k, "delivery");
       for (const mote of swarm.motes)
         if (!mote.cool) {
           rect(g, mote.x, mote.y, 2, 1, "#243c2d");
@@ -397,7 +407,6 @@ function loop(ms) {
         action: held("KeyX"),
         jump: held("KeyZ"),
         firePressed: originPad?.fire,
-        holdWeb: held("KeyX") || Boolean(pad?.buttons[5]?.pressed),
         jumpPressed: originPad?.jump,
       });
 
@@ -414,7 +423,17 @@ function loop(ms) {
   }
   const state = animal.state;
   const before = { x: state.x, y: state.y };
-  animal.step(dt, { x, y, aim, action: fire }, (event) => audio.play(k, event));
+  animal.step(
+    dt,
+    {
+      x,
+      y,
+      aim,
+      action: fire,
+      flip: Boolean(pad?.buttons[5]?.pressed) || held("KeyZ"),
+    },
+    (event) => audio.play(k, event),
+  );
   const p = pigments[k];
   timeAlive += dt;
   if (k === 4) {
@@ -452,9 +471,6 @@ function loop(ms) {
       rival.state.angle + (rival.state.pushing ? Math.PI : 0),
     );
 
-    rect(g, 7, 119, 306, 49, "#bea981");
-    for (let i = 0; i < 34; i++)
-      rect(g, 11 + ((i * 23) % 295), 122 + ((i * 13) % 42), 2, 1, "#9f865f");
     for (const crumb of crumbs)
       if (!crumb.collected) rect(g, crumb.x, crumb.y, 2, 2, p[2]);
     disk(g, ball.x + 2, ball.y + 3, ball.radius, p[1]);
@@ -528,6 +544,7 @@ function loop(ms) {
     drawFish(g, state);
   } else {
     swarm.step(dt, state, t, true);
+    if (state.wings) audio.play(k, "buzz");
     for (const mote of swarm.motes)
       if (!mote.cool) {
         const yy = mote.y - mote.z;

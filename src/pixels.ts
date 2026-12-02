@@ -67,31 +67,26 @@ export class Pixels {
     );
   }
   line(x: number, y: number, x2: number, y2: number, color: string, width = 1) {
-    const steps = Math.ceil(Math.max(Math.abs(x2 - x), Math.abs(y2 - y)));
-    for (let i = 0; i <= steps; i++) {
-      const t = i / Math.max(1, steps);
-      this.rect(
-        x + (x2 - x) * t - (width - 1) / 2,
-        y + (y2 - y) * t - (width - 1) / 2,
-        width,
-        width,
-        color,
-      );
-    }
+    this.c.strokeStyle = color;
+    this.c.lineWidth = width;
+    this.c.lineCap = "round";
+    this.c.beginPath();
+    this.c.moveTo(x, y);
+    this.c.lineTo(x2, y2);
+    this.c.stroke();
   }
   disk(x: number, y: number, r: number, color: string) {
-    const size = Math.max(1, Math.round(r));
-    for (let row = -size; row <= size; row++) {
-      const span = Math.floor(Math.sqrt(size * size - row * row));
-      this.rect(x - span, y + row, 2 * span + 1, 1, color);
-    }
+    this.c.fillStyle = color;
+    this.c.beginPath();
+    this.c.arc(x, y, Math.max(0.5, r), 0, Math.PI * 2);
+    this.c.fill();
   }
   ring(x: number, y: number, r: number, color: string) {
-    const count = Math.min(440, Math.max(10, Math.ceil(r * 6)));
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2;
-      this.rect(x + Math.cos(angle) * r, y + Math.sin(angle) * r, 1, 1, color);
-    }
+    this.c.strokeStyle = color;
+    this.c.lineWidth = 0.65;
+    this.c.beginPath();
+    this.c.arc(x, y, Math.max(0.5, r), 0, Math.PI * 2);
+    this.c.stroke();
   }
   text(
     value: string,

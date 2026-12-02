@@ -11,13 +11,13 @@
 </style>
 </head>
 <body>
-<canvas width="360" height="204" aria-label="Moonybaboon Arcade. Choose Shorebird or Crossline with the arrow keys or controller. Enter or A to play."></canvas>
+<canvas width="1920" height="1080" aria-label="Moonybaboon Arcade. Choose Shorebird or Crossline with the arrow keys or controller. Enter or A to play."></canvas>
 <script>
 'use strict';
 
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
-ctx.setTransform(360/320,0,0,204/180,0,0);
+ctx.setTransform(1920/320,0,0,1080/180,0,0);
 const tracks = [
   {id:'neon', name:'DUNE LIGHT',
     palette:['#25363a', '#456c71', '#a5bbb8', '#667d7b', '#dcd1ac', '#f1dfad', '#fff4d9', '#a5b9ac']},

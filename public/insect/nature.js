@@ -29,6 +29,15 @@ export function gnats(count = 9) {
           22,
           157,
         );
+        if (animal.z !== undefined) {
+          const dx = mote.x - animal.x,
+            dy = mote.y - animal.y,
+            len = Math.hypot(dx, dy) || 1;
+          if (len < 45 && Math.abs(mote.z - animal.z) < 18) {
+            mote.x = clamp(mote.x + (dx / len) * dt * 24, 18, 302);
+            mote.y = clamp(mote.y + (dy / len) * dt * 24, 22, 157);
+          }
+        }
         const distance =
           animal.z === undefined
             ? gap(animal, mote)
@@ -205,14 +214,17 @@ export function aquarium() {
   }));
   let time = 0,
     eaten = 0;
+  let flipHeld = false;
   return {
     state,
     food,
     get eaten() {
       return eaten;
     },
-    step(dt, { x, y, action, aim }, sound) {
+    step(dt, { x, y, action, aim, flip }, sound) {
       time += dt;
+      if (flip && !flipHeld) state.angle = Math.PI - state.angle;
+      flipHeld = Boolean(flip);
       const norm = Math.max(1, Math.hypot(x, y));
       const rate = 1 - Math.exp(-dt * 3);
       const speed = action ? 92 : 58;

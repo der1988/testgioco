@@ -9,7 +9,8 @@ const special: Record<string, string> = {
     "L2 rows left, R2 rows right. Squeeze harder for a stronger stroke, release to re-arm. Keys A/S or touch A/B give full strokes.",
   "AMBER PRESS":
     "Hold A to build pressure, release A to press. Move left/right.",
-  GRAVITY: "Move. Hold A to attract, release to push away.",
+  GRAVITY:
+    "Left stick moves. Right stick aims. Squeeze R2 to concentrate matter, release R2 to launch it. Keyboard arrows, I/J/K/O aim, hold/release A. Touch Move, Aim and A.",
   SPRING:
     "Steer left/right. Hold A on a platform to compress, release to launch.",
   PENDULUM:

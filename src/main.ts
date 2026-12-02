@@ -23,7 +23,7 @@ const classic = document.querySelector<HTMLDivElement>("#classic")!;
 const cabinet = document.querySelector<HTMLIFrameElement>("#cabinet")!;
 const d = new Pixels(canvas.getContext("2d", { alpha: false })!);
 d.c.imageSmoothingEnabled = false;
-d.c.setTransform(360 / 320, 0, 0, 204 / 180, 0, 0);
+d.c.setTransform(1920 / 320, 0, 0, 1080 / 180, 0, 0);
 const catalogScreen = document.querySelector<HTMLElement>("#catalog-screen")!;
 const gameGrid = document.querySelector<HTMLElement>("#game-grid")!;
 const gameStage = document.querySelector<HTMLElement>("#stage")!;
@@ -112,9 +112,7 @@ type Terrarium = Pick<Entry, "name" | "goal" | "palette" | "preview"> & {
 type CatalogEntry = Entry | Terrarium;
 let terrariums: Terrarium[] = [];
 const selectedBasic = new Set([
-  "MAGNET",
   "GRAVITY",
-  "HAMMER",
   "MOTH LENS",
   "CHAIN",
   "PARITY OAR",
@@ -212,8 +210,10 @@ function syncTouchUI() {
       : running
         ? { axis: "both", aim: "ARMS", a: "GRAB" }
         : scene === "play"
-          ? currentCart().name === "CHAIN"
-            ? { axis: "horizontal", aim: "ARM", a: "EXTEND", b: "FIX" }
+          ? ["CHAIN", "GRAVITY"].includes(currentCart().name)
+            ? currentCart().name === "CHAIN"
+              ? { axis: "horizontal", aim: "ARM", a: "EXTEND", b: "FIX" }
+              : { axis: "both", aim: "ARM", a: "ATTRACT" }
             : touchLayout(currentCart().controls)
           : undefined,
   );
@@ -831,7 +831,10 @@ function update(dt: number) {
       padAxes.ry ||
       Number(held.has("aimDown")) - Number(held.has("aimUp")),
     leftTrigger: Math.max(padAxes.left, Number(isHeld("a"))),
-    rightTrigger: Math.max(padAxes.right, Number(isHeld("s"))),
+    rightTrigger:
+      currentCart().name === "GRAVITY"
+        ? Math.max(padAxes.right, Number(isHeld("a")))
+        : Math.max(padAxes.right, Number(isHeld("s"))),
   };
   game.step(dt, input);
   pending.clear();

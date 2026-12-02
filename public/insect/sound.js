@@ -13,6 +13,7 @@ const themes = [
   [280, "sine"],
 ];
 const events = {
+  buzz: [1, 1.08, 0.12, 0.026],
   step: [0.52, 0.42, 0.045, 0.074],
   launch: [0.7, 1.9, 0.13, 0.115],
   land: [0.86, 0.33, 0.13, 0.14],
@@ -51,8 +52,8 @@ export function labSound() {
     const [frequency, shape] = themes[kind];
     const [from, to, duration, volume] = events[event];
     const start = context.currentTime;
-    if (event === "step" && start < stepAt) return;
-    if (event === "step") stepAt = start + 0.17;
+    if ((event === "step" || event === "buzz") && start < stepAt) return;
+    if (event === "step" || event === "buzz") stepAt = start + 0.1;
     if (event === "ambient") {
       if (start < ambientAt) return;
       ambientAt = start + 3.1 + kind * 0.14;
