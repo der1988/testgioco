@@ -19,6 +19,7 @@ import {
   drawFly,
   drawBird,
   drawFish,
+  drawGrasshopper,
 } from "./art.js";
 import { spiderWorld, WIDTH, HEIGHT } from "./web.js";
 import { renderHunt, drawPlatform } from "./spider-vs-fly/hunt-render.js";
@@ -184,11 +185,14 @@ function reset() {
 function open(index) {
   const k = specimenKinds[index];
   id = k;
-  c.width = k === 0 ? WIDTH : 320;
-  c.height = k === 0 ? HEIGHT : 180;
+  c.width = 360;
+  c.height = 204;
+  g.setTransform(k === 0 ? 1 : 360 / 320, 0, 0, k === 0 ? 1 : 204 / 180, 0, 0);
+  g.imageSmoothingEnabled = false;
   audio.enable();
-  const aimLabel = k === 5 ? "ORIENTA" : k === 10 ? "QUOTA" : "MIRA";
-  $("touch-direction").hidden = k === 4 || k === 11;
+  const aimLabel =
+    k === 5 || k === 11 ? "ORIENTA" : k === 10 ? "QUOTA" : "MIRA";
+  $("touch-direction").hidden = k === 4;
   $("touch-direction").textContent = aimLabel;
   $("touch-direction").setAttribute("aria-label", aimLabel);
   $("jump").hidden = k !== 0;
@@ -378,7 +382,7 @@ function loop(ms) {
         rect(g, predator.x - 1, predator.y - 11, 2, 4, "#664029");
       }
       drawBird(g, predator, t);
-      bug(g, hop.x, hop.y, k, hopStride, hop.angle, true, hop.facing);
+      drawGrasshopper(g, hop, hopStride);
       return;
     }
     const originPad = pad ? samplePlayStation(pad, spiderShoulders) : undefined;
@@ -527,7 +531,9 @@ function loop(ms) {
     for (const mote of swarm.motes)
       if (!mote.cool) {
         const yy = mote.y - mote.z;
-        rect(g, mote.x, yy, 1, mote.z > 30 ? 1 : 2, "#4c6245");
+        rect(g, mote.x - 1, mote.y, 3, 1, mote.z > 30 ? "#a8b68d" : "#819361");
+        rect(g, mote.x - 1, yy, 3, 2, "#4c6245");
+        rect(g, mote.x, yy - 1, 1, 1, "#eff3c8");
       }
     for (const crumb of flyFood) {
       crumb.cool = Math.max(0, crumb.cool - dt);

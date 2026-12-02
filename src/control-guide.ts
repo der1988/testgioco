@@ -1,6 +1,12 @@
 import type { Entry } from "./catalog";
 
 const special: Record<string, string> = {
+  HAMMER:
+    "Press A once to drop. Impacts and rebounds determine the rest of the attempt.",
+  CHAIN:
+    "Left stick moves base. Right stick guides arm. Press R2 to extend/retract, R1 to fix. Keyboard arrows, I/J/K/O aim, A extend, S fix. Touch Base / Arm / Extend / Fix.",
+  "PARITY OAR":
+    "L2 rows left, R2 rows right. Squeeze harder for a stronger stroke, release to re-arm. Keys A/S or touch A/B give full strokes.",
   "AMBER PRESS":
     "Hold A to build pressure, release A to press. Move left/right.",
   GRAVITY: "Move. Hold A to attract, release to push away.",

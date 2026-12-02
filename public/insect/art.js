@@ -11,7 +11,7 @@ export const pigments = [
   ["#c8b68b", "#af9b74", "#886d4e", "#49392c"],
   ["#91ada2", "#77978a", "#557a6c", "#2f5044"],
   ["#bec99d", "#a5b484", "#718960", "#334733"],
-  ["#9abca9", "#789d8a", "#4c7864", "#294d48"],
+  ["#526f73", "#8ba59b", "#9dba9f", "#e7d6a4"],
 ];
 
 export function rect(g, x, y, w, h, color) {
@@ -235,16 +235,36 @@ function drawApproved(g, name, pose, x, y, angle = 0, facing = 1) {
       );
     }
 }
+export function drawGrasshopper(g, hop, stride) {
+  g.save();
+  g.translate(Math.round(hop.x), Math.round(hop.y));
+  g.scale(0.55, 0.55);
+  const pose =
+    hop.charge > 0.03 ? 1 : !hop.support ? 2 : Math.floor(stride * 13) % 2;
+  const crouch = hop.charge * 2;
+  drawApproved(g, "Cavalletta", pose, 0, crouch, hop.angle, hop.facing);
+  g.restore();
+}
+
 export function drawFly(g, state, time) {
-  rect(g, state.x - 4, state.y, 8, 2, "#87996f");
+  rect(g, state.x - 3, state.y, 6, 1, state.z > 30 ? "#a8b68d" : "#819361");
+  g.save();
+  g.translate(state.x, state.y - state.z);
+  g.scale(0.86, 0.86);
   drawApproved(
     g,
     "Mosca",
     state.grooming ? 2 : state.wings ? 1 : 0,
-    state.x,
-    state.y - state.z,
+    0,
+    0,
     state.angle,
   );
+  if (state.wings) {
+    const spread = 3 + Math.round(Math.abs(Math.sin(time * 54)) * 4);
+    line(g, -3, -1, -6, -spread, "#eff3c8");
+    line(g, -3, 1, -6, spread, "#eff3c8");
+  }
+  g.restore();
 }
 
 export function drawBird(g, bird, time) {
@@ -261,9 +281,28 @@ export function drawBird(g, bird, time) {
 }
 
 export function drawFish(g, fish) {
-  const x = fish.x,
-    y = fish.y,
-    facing = Math.cos(fish.angle) >= 0 ? 1 : -1;
+  const x = 0,
+    y = 0,
+    facing = 1;
+  const pixels = new Map();
+  const context = g;
+  const cosine = Math.cos(fish.angle),
+    sine = Math.sin(fish.angle);
+  g = {
+    set fillStyle(value) {
+      this.color = value;
+    },
+    fillRect(px, py, w, h) {
+      for (let j = 0; j < h; j++)
+        for (let i = 0; i < w; i++) {
+          const a = px + i,
+            b = py + j;
+          const xx = Math.round(fish.x + a * cosine - b * sine),
+            yy = Math.round(fish.y + a * sine + b * cosine);
+          pixels.set(xx + "," + yy, { x: xx, y: yy, color: this.color });
+        }
+    },
+  };
   const wag = Math.round(Math.sin(fish.stride * 5) * 2);
   const ink = "#304b45",
     flesh = "#d5aa80";
@@ -292,4 +331,6 @@ export function drawFish(g, fish) {
   rect(g, x + 4 * facing, y - 2, 1, 1, "#f5efd0");
   line(g, x - 1, y - 3, x - 3 * facing, y - 6, "#b48765");
   if (fish.mouth) rect(g, x + 8 * facing, y, 2, 1, "#f5efd0");
+  for (const pixel of pixels.values())
+    rect(context, pixel.x, pixel.y, 1, 1, pixel.color);
 }

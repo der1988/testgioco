@@ -33,7 +33,7 @@ export const specimens = [
     "Rasbora",
     "Piccolo ciprinide d’acqua dolce, nuota con movimenti della coda e delle pinne.",
     "Esplora l’acquario e raccogli il cibo che affonda tra le piante.",
-    "Levetta sinistra / frecce: nuota. Tieni R2 / X / Spinta per accelerare, rilascia per rallentare gradualmente.",
+    "Levetta sinistra / frecce: nuota. Levetta destra / WASD / Orienta touch: ruota il pesce. Tieni R2 / X / Spinta per accelerare, rilascia per rallentare gradualmente.",
   ],
 ];
 

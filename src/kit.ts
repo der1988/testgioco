@@ -20,6 +20,10 @@ export type Controls = {
   x: number;
   y: number;
   power?: number;
+  rx?: number;
+  ry?: number;
+  leftTrigger?: number;
+  rightTrigger?: number;
 };
 export type Services = {
   effect(
@@ -38,6 +42,7 @@ export type Game = {
   score(): number;
   outcome(): "win" | "lose" | undefined;
   level?(): number;
+  sandbox?: boolean;
 };
 export type Cartridge = {
   name: string;

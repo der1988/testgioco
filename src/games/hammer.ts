@@ -24,7 +24,7 @@ export const hammer: Cartridge = {
     d.rect(x - 4, y - 2, 9, 5, p[4]);
   },
   create(fx) {
-    const slabs = grid(42, 3, (r, c) =>
+    const slabs = grid(18, 3, (r, c) =>
       block(119 + c * 27, 67 + r * 35, 23, 8, r % 3, r % 6 === 5 ? 2 : 1),
     );
     let y = 38,
@@ -34,7 +34,8 @@ export const hammer: Cartridge = {
       charge = 0,
       depth = 38,
       combo = 0,
-      falling = false;
+      falling = false,
+      used = false;
     const dive = new VerticalDive(0);
     const waves: { x: number; y: number; radius: number; peak: number }[] = [];
     let result: "win" | "lose" | undefined;
@@ -65,12 +66,13 @@ export const hammer: Cartridge = {
           if (wave.radius >= wave.peak) waves.splice(j, 1);
         }
 
-        if (i.pressed("a")) {
+        if (i.pressed("a") && !used) {
+          used = true;
           if (!falling) {
             falling = true;
             vy = 92;
             fx.sound("bounce");
-          } else if (vy < 40) vy = 85;
+          }
         }
         if (falling) {
           vy = Math.min(155, vy + 168 * dt);
@@ -106,7 +108,16 @@ export const hammer: Cartridge = {
             slab.hp--;
             combo++;
             charge++;
-            vy *= dive.locked ? 0.92 : 0.78;
+            const impact = Math.abs(vy);
+            const alignment = Math.abs(Math.sin(angle));
+            vy =
+              slab.hp > 0
+                ? -impact * (0.38 + alignment * 0.42)
+                : impact * (0.56 + alignment * 0.35);
+            if (vy < 0) {
+              dive.release();
+              y = slab.y - Math.max(head.r + Math.sin(angle) * len, 3) - 1;
+            }
             if (dive.locked) dive.consume(0.042);
             fx.effect(
               head.x,
@@ -127,7 +138,10 @@ export const hammer: Cartridge = {
           }
           if (hit(handle, slab)) {
             dive.release();
-            vy = -121;
+            vy = -Math.min(
+              245,
+              Math.abs(vy) * (0.55 + 0.55 * Math.abs(Math.sin(angle))) + 22,
+            );
             combo = 0;
             charge++;
             fx.effect(handle.x, handle.y - hitOffset, p[4], "elastic", 2);
@@ -137,20 +151,23 @@ export const hammer: Cartridge = {
         if (y < 36) {
           y = 36;
           vy = 0;
-          falling = false;
+          falling = used;
         }
-        const next = levelOf(charge, 6);
+        const next = levelOf(charge, 2);
         if (next > level) {
           level = next;
           fx.sound("power", level);
         }
         depth = Math.max(depth, y);
-        if (y > 1520) result = "win";
+        if (y > 710) result = "win";
         else if (time > 90) result = "lose";
       },
       draw(d) {
-        const offset = Math.max(0, y - 67);
+        const offset = 0;
         arena(d, p, time);
+        d.c.save();
+        d.c.translate(72, 26);
+        d.c.scale(0.55, 0.2);
         paintBlocks(d, slabs, p, offset);
         for (const wave of waves)
           d.ring(
@@ -181,6 +198,7 @@ export const hammer: Cartridge = {
           species(level),
           5 + level * 0.45,
         );
+        d.c.restore();
       },
       hud: () =>
         `DEPTH ${Math.floor(depth)}  COMBO ${combo}  POWER ${Math.round(100 * dive.fraction)}%`,

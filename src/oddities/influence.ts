@@ -162,7 +162,12 @@ export const parity = odd(
     let heading = 0,
       next = 0,
       last = "",
-      streak = 0;
+      streak = 0,
+      left = 0,
+      right = 0,
+      previousLeft = 0,
+      previousRight = 0,
+      spin = 0;
     const gates = [
       { x: 83, y: 92 },
       { x: 129, y: 69 },
@@ -172,17 +177,35 @@ export const parity = odd(
     ];
     return session(p, 70, {
       step(dt, i) {
-        for (const side of ["a", "s"])
-          if (i.pressed(side)) {
-            const turn = side === "a" ? 0.27 : -0.27;
-            heading += turn;
+        const pressureLeft =
+          i.leftTrigger ?? Number(i.held("a") || i.pressed("a"));
+        const pressureRight =
+          i.rightTrigger ?? Number(i.held("s") || i.pressed("s"));
+        left = Math.max(0, left - dt * 3);
+        right = Math.max(0, right - dt * 3);
+        for (const [side, pressure, previous] of [
+          ["a", pressureLeft, previousLeft],
+          ["s", pressureRight, previousRight],
+        ] as const) {
+          const increase = Math.max(0, pressure - previous);
+          if (increase <= 0.015) continue;
+          const sign = side === "a" ? 1 : -1;
+          spin += sign * increase * 1.6;
+          const impulse = increase * 39 * (i.power ?? 1);
+          boat.vx += Math.cos(heading) * impulse;
+          boat.vy += Math.sin(heading) * impulse;
+          if (side === "a") left = pressure;
+          else right = pressure;
+          if (previous < 0.1) {
             streak = side === last ? 0 : Math.min(4, streak + 1);
             last = side;
-            const impulse = (25 + streak * 4) * (i.power ?? 1);
-            boat.vx += Math.cos(heading) * impulse;
-            boat.vy += Math.sin(heading) * impulse;
             fx.sound("bounce");
           }
+        }
+        previousLeft = pressureLeft;
+        previousRight = pressureRight;
+        heading += spin * dt;
+        spin *= Math.exp(-dt * 5);
         boat.vx *= Math.pow(0.26, dt);
         boat.vy *= Math.pow(0.26, dt);
         integrate(boat, dt);
@@ -200,6 +223,28 @@ export const parity = odd(
         }
       },
       draw(d) {
+        for (const [sign, stroke] of [
+          [-1, left],
+          [1, right],
+        ]) {
+          const ax = boat.x - Math.sin(heading) * sign * 4,
+            ay = boat.y + Math.cos(heading) * sign * 4;
+          const angle = heading + sign * (1.1 + stroke * 0.8);
+          d.line(
+            ax,
+            ay,
+            ax + Math.cos(angle) * 12,
+            ay + Math.sin(angle) * 12,
+            p[3],
+          );
+          if (stroke > 0)
+            d.ring(
+              ax + Math.cos(angle) * 12,
+              ay + Math.sin(angle) * 12,
+              2 + (1 - stroke) * 7,
+              p[2],
+            );
+        }
         gates.forEach((g, j) => {
           d.ring(g.x, g.y, 15, j === next ? p[4] : p[2]);
         });

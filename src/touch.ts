@@ -93,7 +93,7 @@ export function mountTouchControls(onChange: () => void) {
   let layout: Layout | undefined;
 
   function change() {
-    if (!layout?.aim) {
+    if (!layout?.aim || layout.aim === "ARM") {
       const { x, y } = state.move;
       const keys = [
         Math.abs(x) > 0.22 && (x < 0 ? "left" : "right"),

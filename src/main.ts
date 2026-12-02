@@ -23,6 +23,7 @@ const classic = document.querySelector<HTMLDivElement>("#classic")!;
 const cabinet = document.querySelector<HTMLIFrameElement>("#cabinet")!;
 const d = new Pixels(canvas.getContext("2d", { alpha: false })!);
 d.c.imageSmoothingEnabled = false;
+d.c.setTransform(360 / 320, 0, 0, 204 / 180, 0, 0);
 const catalogScreen = document.querySelector<HTMLElement>("#catalog-screen")!;
 const gameGrid = document.querySelector<HTMLElement>("#game-grid")!;
 const gameStage = document.querySelector<HTMLElement>("#stage")!;
@@ -115,12 +116,8 @@ const selectedBasic = new Set([
   "GRAVITY",
   "HAMMER",
   "MOTH LENS",
-  "SKY STAPLE",
   "CHAIN",
   "PARITY OAR",
-  "AVALANCHE",
-  "INFLATE",
-  "ICE COURIER",
   "CROSSLINE",
   "SHEEPDOG",
   "MOTH POST",
@@ -215,7 +212,9 @@ function syncTouchUI() {
       : running
         ? { axis: "both", aim: "ARMS", a: "GRAB" }
         : scene === "play"
-          ? touchLayout(currentCart().controls)
+          ? currentCart().name === "CHAIN"
+            ? { axis: "horizontal", aim: "ARM", a: "EXTEND", b: "FIX" }
+            : touchLayout(currentCart().controls)
           : undefined,
   );
   const first =
@@ -312,6 +311,10 @@ const keyMap: Record<string, string> = {
   Home: "home",
   End: "end",
   KeyL: "lab",
+  KeyI: "aimUp",
+  KeyJ: "aimLeft",
+  KeyK: "aimDown",
+  KeyO: "aimRight",
   Enter: "enter",
   Escape: "esc",
 };
@@ -712,6 +715,7 @@ canvas.addEventListener("click", (event) => {
 
 let padKeys: string[] = [];
 const padHeld = new Set<string>();
+let padAxes = { rx: 0, ry: 0, left: 0, right: 0 };
 let padMove: { x: number; y: number } | undefined;
 const repeatDirection = catalogRepeat();
 function gamepad(now: number) {
@@ -727,6 +731,12 @@ function gamepad(now: number) {
       Array.from(navigator.getGamepads?.() || []).find((p) => p?.connected) ??
       undefined;
   } catch {}
+  padAxes = {
+    rx: pad?.axes[2] ?? 0,
+    ry: pad?.axes[3] ?? 0,
+    left: pad?.buttons[6]?.value ?? 0,
+    right: pad?.buttons[7]?.value ?? 0,
+  };
   const keys: string[] = [];
   if (pad) {
     if (scene !== "catalog") {
@@ -745,6 +755,10 @@ function gamepad(now: number) {
     )
       keys.push("category");
     if (pad.buttons[0]?.pressed) keys.push("a");
+    if (scene === "play" && currentCart().name === "CHAIN") {
+      if (pad.buttons[7]?.pressed) keys.push("a");
+      if (pad.buttons[5]?.pressed) keys.push("s");
+    }
     if (pad.buttons[1]?.pressed) keys.push("s");
     if (pad.buttons[3]?.pressed && scene !== "catalog") keys.push("lab");
     if (pad.buttons[2]?.pressed && scene !== "catalog") keys.push("d");
@@ -808,6 +822,16 @@ function update(dt: number) {
     x: direction("right", "left", padMove?.x),
     y: direction("down", "up", padMove?.y),
     power: values.power,
+    rx:
+      touch.state.aim.x ||
+      padAxes.rx ||
+      Number(held.has("aimRight")) - Number(held.has("aimLeft")),
+    ry:
+      touch.state.aim.y ||
+      padAxes.ry ||
+      Number(held.has("aimDown")) - Number(held.has("aimUp")),
+    leftTrigger: Math.max(padAxes.left, Number(isHeld("a"))),
+    rightTrigger: Math.max(padAxes.right, Number(isHeld("s"))),
   };
   game.step(dt, input);
   pending.clear();
@@ -856,7 +880,7 @@ function selectCard(index: number, focus = false) {
     selectionName.textContent = entry.name;
     selectionGoal.textContent = entry.goal;
     selectionControls.textContent = instructions(entry);
-    selectionRecord.hidden = !entry.cart;
+    selectionRecord.hidden = !entry.cart || entry.name === "CHAIN";
     selectionRecord.textContent = entry.cart
       ? `Record ${scores[entry.name]?.best ?? 0}`
       : "";
@@ -893,7 +917,7 @@ function catalog() {
     const heading = document.createElement("strong");
     heading.textContent = entry.name;
     card.append(preview, heading);
-    if (entry.cart) {
+    if (entry.cart && entry.name !== "CHAIN") {
       const best = document.createElement("small");
       const data = scores[entry.name];
       best.textContent = `BEST ${data?.best ?? 0}${data?.cleared ? " · CLEARED" : ""}`;
@@ -971,14 +995,15 @@ function drawGame(time: number) {
   d.rect(0, 0, 320, 24, p[0]);
   d.rect(0, 23, 320, 1, p[1]);
   d.text(cart.name + (mixedRun ? " / LAB" : ""), 8, 5, p[4]);
-  d.text(
-    "SCORE " + game.score() + "  BEST " + record.best,
-    312,
-    5,
-    pale,
-    1,
-    "right",
-  );
+  if (!game.sandbox)
+    d.text(
+      "SCORE " + game.score() + "  BEST " + record.best,
+      312,
+      5,
+      pale,
+      1,
+      "right",
+    );
   d.text(game.hud(), 8, 14, pale);
   if (game.level)
     for (let i = 0; i < 10; i++) {

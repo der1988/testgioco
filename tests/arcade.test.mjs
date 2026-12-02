@@ -114,6 +114,21 @@ test("the 20 original cartridges launch, can win and can reach their final stage
     for (const cart of carts) {
       await t.test(cart.name, () => {
         cart.preview(drawing, 0.7);
+        if (cart.create(effects).sandbox) {
+          const game = cart.create(effects);
+          for (let frame = 0; frame < 14400; frame++)
+            game.step(1 / 120, {
+              x: Math.sin(frame / 90),
+              y: 0,
+              rx: Math.sin(frame / 60),
+              ry: Math.cos(frame / 80),
+              held: () => false,
+              pressed: (key) => key === "a" && frame % 400 === 0,
+            });
+          game.draw(drawing);
+          assert.equal(game.outcome(), undefined);
+          return;
+        }
         const hasStages = Boolean(cart.create(effects).level);
         let won = false;
         let finalStage = false;
@@ -385,6 +400,31 @@ test("the catalog moves once per tap, accelerates when held, and reaches the las
     assert.equal(moveSelection(63, "down", 66, 4), 65);
     assert.equal(moveSelection(65, "up", 66, 4), 61);
     assert.equal(moveSelection(0, "left", 66, 4), 0);
+  } finally {
+    await vite.close();
+  }
+});
+
+test("Hammer ignores further presses after its one drop gesture", async () => {
+  const vite = await createServer({
+    server: { middlewareMode: true, hmr: false },
+  });
+  try {
+    const { hammer } = await vite.ssrLoadModule("/src/games/hammer.ts");
+    const a = hammer.create(effects),
+      b = hammer.create(effects);
+    for (let frame = 0; frame < 10000 && !a.outcome(); frame++) {
+      const input = (press) => ({
+        x: 0,
+        y: 0,
+        held: () => false,
+        pressed: (key) => key === "a" && press,
+      });
+      a.step(1 / 120, input(frame === 0));
+      b.step(1 / 120, input(frame % 60 === 0));
+      assert.equal(a.hud(), b.hud());
+      assert.equal(a.score(), b.score());
+    }
   } finally {
     await vite.close();
   }

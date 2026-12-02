@@ -79,9 +79,11 @@ export function beetleArena() {
     };
     const destination = gap(e, behind) > 7 ? behind : (target ?? player.ball);
     const distance = Math.max(1, gap(e, destination));
+    const displaced = enemy.ball.displaced > 0;
+    enemy.ball.displaced = Math.max(0, (enemy.ball.displaced ?? 0) - dt);
     enemy.step(dt, {
-      x: (destination.x - e.x) / distance,
-      y: (destination.y - e.y) / distance,
+      x: displaced ? 0 : (destination.x - e.x) / distance,
+      y: displaced ? 0 : (destination.y - e.y) / distance,
       action: false,
     });
     player.step(dt, input, sound);
@@ -125,31 +127,45 @@ export function beetleArena() {
         }
       }
     }
-    if (
-      !collision &&
-      (gap(player.state, e) < 13 ||
-        gap(player.ball, b) < player.ball.radius + b.radius)
-    ) {
+    const attackPlayer =
+      !player.state.pushing &&
+      gap(player.state, enemy.ball) < enemy.ball.radius + 8;
+    const attackEnemy =
+      !enemy.state.pushing &&
+      gap(enemy.state, player.ball) < player.ball.radius + 8;
+    if (!collision && (attackPlayer || attackEnemy)) {
       collision = 0.85;
-      for (const world of [player, enemy]) {
-        const ball = world.ball;
-        const loss = Math.min(
-          3,
-          Math.max(0, Math.floor((ball.radius - 11) / 0.34)),
-        );
-        ball.radius -= loss * 0.34;
-        for (let i = 0; i < loss; i++)
-          player.crumbs.push({
-            x: clamp(ball.x + Math.cos(i * 2.1) * 25, 17, 303),
-            y: clamp(ball.y + Math.sin(i * 2.1) * 25, 19, 161),
-            collected: false,
-          });
-        const dx = ball.x - (world === player ? b.x : player.ball.x),
-          dy = ball.y - (world === player ? b.y : player.ball.y),
-          len = Math.hypot(dx, dy) || 1;
-        ball.vx += (dx / len) * 28;
-        ball.vy += (dy / len) * 28;
-      }
+      const victim = attackPlayer ? enemy : player;
+      const attacker = attackPlayer ? player : enemy;
+      victim.state.pushing = false;
+      victim.ball.displaced = 1.2;
+      victim.state.x = clamp(
+        victim.state.x - 14 * Math.cos(victim.state.angle),
+        15,
+        305,
+      );
+      victim.state.y = clamp(
+        victim.state.y - 14 * Math.sin(victim.state.angle),
+        16,
+        163,
+      );
+      const ball = victim.ball;
+      const dx = ball.x - attacker.state.x,
+        dy = ball.y - attacker.state.y,
+        len = Math.hypot(dx, dy) || 1;
+      ball.vx += (dx / len) * 55;
+      ball.vy += (dy / len) * 55;
+      const loss = Math.min(
+        3,
+        Math.max(0, Math.floor((ball.radius - 11) / 0.34)),
+      );
+      ball.radius -= loss * 0.34;
+      for (let i = 0; i < loss; i++)
+        player.crumbs.push({
+          x: clamp(ball.x + Math.cos(i * 2.1) * 25, 17, 303),
+          y: clamp(ball.y + Math.sin(i * 2.1) * 25, 19, 161),
+          collected: false,
+        });
       sound?.("land");
     }
   }
@@ -195,7 +211,7 @@ export function aquarium() {
     get eaten() {
       return eaten;
     },
-    step(dt, { x, y, action }, sound) {
+    step(dt, { x, y, action, aim }, sound) {
       time += dt;
       const norm = Math.max(1, Math.hypot(x, y));
       const rate = 1 - Math.exp(-dt * 3);
@@ -204,8 +220,14 @@ export function aquarium() {
       state.vy += ((y / norm) * speed * 0.68 - state.vy) * rate;
       state.x = clamp(state.x + state.vx * dt, 20, 300);
       state.y = clamp(state.y + state.vy * dt, 20, 152);
-      if (Math.hypot(state.vx, state.vy) > 2)
-        state.angle = Math.atan2(state.vy, state.vx);
+      if (aim && Math.hypot(aim.x, aim.y) > 0.22) {
+        const target = Math.atan2(aim.y, aim.x);
+        const difference = Math.atan2(
+          Math.sin(target - state.angle),
+          Math.cos(target - state.angle),
+        );
+        state.angle += clamp(difference, -dt * 4, dt * 4);
+      }
       state.stride += dt * (2 + Math.hypot(state.vx, state.vy) * 0.1);
       state.mouth = Math.max(0, state.mouth - dt);
       for (const flake of food) {

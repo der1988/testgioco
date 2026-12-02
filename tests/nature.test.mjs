@@ -39,3 +39,23 @@ test("respawning prey, fish feeding and hidden stick prey", () => {
     arena.step(1 / 120, { x: 0, y: 0, action: false });
   assert(arena.enemy.ball.radius > 11);
 });
+
+test("Rasbora rotation follows the right stick independently of translation", () => {
+  const fish = aquarium();
+  fish.step(0.1, { x: 1, y: 0, aim: { x: 0, y: 1 } });
+  assert(fish.state.x > 110 && fish.state.angle > 0);
+  const angle = fish.state.angle;
+  fish.step(0.1, { x: -1, y: 0 });
+  assert.equal(fish.state.angle, angle);
+});
+
+test("beetles must touch the opposing ball while detached to disrupt it", () => {
+  const world = beetleArena();
+  world.enemy.ball.radius = 13;
+  world.state.x = world.enemy.ball.x - 12;
+  world.state.y = world.enemy.ball.y;
+  const old = world.enemy.ball.radius;
+  world.step(1 / 120, { x: 1, y: 0, action: false });
+  assert(world.enemy.ball.radius < old);
+  assert(world.enemy.ball.displaced > 0);
+});
