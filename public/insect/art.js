@@ -1,14 +1,14 @@
 export const pigments = [
-  ["#23283b", "#343e55", "#64728e", "#e9ce99"],
-  ["#26322c", "#475840", "#748963", "#c5df89"],
-  ["#111f28", "#203539", "#597460", "#f7df83"],
-  ["#352720", "#54382c", "#aa725a", "#e9a874"],
-  ["#342a22", "#5c4c35", "#957650", "#e3bb79"],
-  ["#30382e", "#48543a", "#738656", "#c1cf8d"],
-  ["#32272c", "#653e36", "#aa6f50", "#eeb583"],
-  ["#29372e", "#46533d", "#8c9660", "#f1ce74"],
-  ["#3c322b", "#68533e", "#a68661", "#e0ba8a"],
-  ["#1b3039", "#294951", "#578487", "#a9dbca"],
+  ["#c2cf92", "#638155", "#82945f", "#243c2d"],
+  ["#bdcf91", "#a5b97d", "#738756", "#243c2d"],
+  ["#172920", "#395237", "#7d9655", "#e4e6ac"],
+  ["#bcaa79", "#a48e62", "#7d694c", "#493a29"],
+  ["#b5a374", "#9a865e", "#765e40", "#42372a"],
+  ["#bac591", "#9eaf76", "#6f8656", "#344a31"],
+  ["#c2ae84", "#a99062", "#916a46", "#503d2c"],
+  ["#c7ca94", "#a7b27a", "#758853", "#414e2b"],
+  ["#c8b68b", "#af9b74", "#886d4e", "#49392c"],
+  ["#91ada2", "#77978a", "#557a6c", "#2f5044"],
 ];
 
 export function rect(g, x, y, w, h, color) {
@@ -90,8 +90,9 @@ export function habitat(g, w, h, kind, t = 0) {
 }
 
 export function bug(g, x, y, k, t, angle = 0, player = false, facing = 1) {
-  const [, shadow, mid, color] = pigments[k];
-  const col = k === 3 && player ? "#ffe0aa" : color;
+  const [ground, shade, mid, ink] = pigments[k];
+  const shadow = k === 2 ? "#243c2d" : ink;
+  const col = k === 3 && player ? "#62462f" : ink;
   const scale = 0.74;
   const rotation = k === 2 ? Math.sin(angle) * 0.29 : angle;
   const cos = Math.cos(rotation),
@@ -110,7 +111,8 @@ export function bug(g, x, y, k, t, angle = 0, player = false, facing = 1) {
       edge(-4, -2, -10, -6 + flap, mid);
       edge(-10, -6 + flap, 1, -3 + flap, col);
       dot(-7, 1, 3, "#f8e98f");
-      dot(-3, -1, 4, mid);
+      dot(-3, -1, 4, shadow);
+      edge(-6, -1, -2, -1, mid);
       dot(4, -1, 2, col);
       edge(5, -2, 9, -5, mid);
       return;
@@ -138,6 +140,7 @@ export function bug(g, x, y, k, t, angle = 0, player = false, facing = 1) {
       edge(-10, 5, -15, 2, col);
       edge(-10, -2, 4, 0, mid);
       dot(-1, -1, 3, col);
+      edge(-3, -1, 0, -1, shade);
       dot(5, -2, 2, col);
       edge(6, -2, 11, -7, mid);
     }
@@ -166,7 +169,8 @@ export function bug(g, x, y, k, t, angle = 0, player = false, facing = 1) {
       edge(-7, side * wing, 2, side * wing, col);
     }
   }
-  dot(-5, 0, k === 3 ? 4 : 5, mid);
+  dot(-5, 0, k === 3 ? 4 : 5, shadow);
+  edge(-8, -1, -4, -1, mid);
   dot(0, 0, k === 3 ? 2 : 4, col);
   dot(6, 0, 2, col);
   if (k === 4 || k === 6) {
@@ -179,7 +183,7 @@ export function bug(g, x, y, k, t, angle = 0, player = false, facing = 1) {
   }
   if (k === 8)
     for (let j = 0; j < 3; j++) edge(-10 + j * 3, -3, -10 + j * 3, 3, shadow);
-  dot(7, -1, 1, shadow);
+  dot(7, -1, 1, ground === "#172920" ? mid : "#eff3c8");
   edge(7, 0, 11, -4, mid);
   edge(7, 0, 11, 4, mid);
 }

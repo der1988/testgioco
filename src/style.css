@@ -187,3 +187,66 @@ body[data-catalog] nav {
 .game-card small { color: #d3ddce; font-size: 12px; }
 .game-card canvas { width: 100%; height: 60px; object-fit: contain; image-rendering: pixelated; background: var(--card-plane); }
 .game-card[data-selected], .game-card:hover { outline: 2px solid #b7e98b; outline-offset: -2px; }
+
+body[data-catalog] #arcade {
+  display:block;
+  height:100dvh;
+  min-height:0;
+  overflow:hidden;
+}
+body[data-catalog] nav { display:none; }
+#catalog-screen {
+  height:100%;
+  display:grid;
+  min-height:0;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  gap:clamp(8px,2vw,16px);
+  outline:none;
+}
+.catalog-header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.catalog-header button { min-height:36px; white-space:nowrap; }
+.catalog-body { display:grid; grid-template-columns:minmax(0,1fr) minmax(190px,29%); min-height:0; gap:12px; }
+#grid-scroll { overflow:auto; min-width:0; min-height:0; padding:3px; overscroll-behavior:contain; }
+#game-grid { grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr)); gap:8px; }
+.game-card { scroll-margin-top:0; }
+.game-card[data-selected] { outline:3px solid #e8ff9b; outline-offset:-3px; }
+.game-card:focus-visible { outline:3px solid #e8ff9b; outline-offset:-3px; }
+#catalog-detail { overflow:auto; border:1px solid #526663; padding:12px; background:#142329; }
+#catalog-detail h2 { font-size:clamp(16px,2.4vw,25px); margin:4px 0 8px; }
+#catalog-detail p { font:13px/1.45 monospace; margin:0 0 8px; }
+#catalog-position { color:#e8ff9b; font-weight:bold; }
+#selected-record { color:#a9bcb1; }
+.catalog-bar {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:6px;
+  min-height:42px;
+  font:700 12px monospace;
+  border-top:1px solid #526663;
+  padding-top:6px;
+}
+.catalog-bar small { color:#a9bcb1; }
+.catalog-bar kbd { color:#e8ff9b; }
+#catalog-play { padding:5px 9px; min-height:36px; font-size:12px; }
+body[data-terrarium] #arcade { width:min(100%,1080px); }
+body[data-terrarium] #classic { aspect-ratio:auto; height:calc(100dvh - 55px); }
+body[data-terrarium] #playfield { width:100%; }
+body[data-terrarium] #back { display:none; }
+@media (max-width:760px) and (orientation:landscape) {
+  #catalog-screen { padding:8px; }
+  .catalog-header h1 { font-size:clamp(16px,3.8vw,26px); }
+  #catalog-detail { padding:8px; }
+  #catalog-detail p { font-size:12px; }
+  .game-card { padding:8px; }
+  .game-card canvas { height:47px; }
+  .catalog-bar { min-height:38px; }
+}
+@media (orientation:portrait) and (max-width:600px) {
+  .catalog-body { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) minmax(94px,27%); gap:8px; }
+  #catalog-screen { padding:8px; }
+  .catalog-header h1 { font-size:clamp(16px,5vw,25px); }
+}
+body[data-terrarium] .sound, body[data-terrarium] #lab { display:none; }
+body[data-terrarium][data-touch] #playfield { width:100%; }

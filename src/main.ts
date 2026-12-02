@@ -1,3 +1,8 @@
+import {
+  catalogDirection,
+  catalogRepeat,
+  moveSelection,
+} from "./catalog-navigation";
 import { controlGuide } from "./control-guide";
 import { dailyEdition, releasedGames, romeDate } from "./daily";
 import { Pixels } from "./pixels";
@@ -10,12 +15,7 @@ import {
   type Tone,
   type Controls,
 } from "./kit";
-import {
-  catalog as fullCatalog,
-  originalCatalog,
-  powerLabel,
-  type Entry,
-} from "./catalog";
+import { catalog as fullCatalog, powerLabel, type Entry } from "./catalog";
 import { mountTouchControls, touchLayout } from "./touch";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#screen")!;
@@ -26,6 +26,17 @@ d.c.imageSmoothingEnabled = false;
 const catalogScreen = document.querySelector<HTMLElement>("#catalog-screen")!;
 const gameGrid = document.querySelector<HTMLElement>("#game-grid")!;
 const gameStage = document.querySelector<HTMLElement>("#stage")!;
+const gridScroll = document.querySelector<HTMLElement>("#grid-scroll")!;
+const positionText = document.querySelector<HTMLElement>("#catalog-position")!;
+const selectionName = document.querySelector<HTMLElement>("#selected-name")!;
+const selectionGoal = document.querySelector<HTMLElement>("#selected-goal")!;
+const selectionControls =
+  document.querySelector<HTMLElement>("#selected-controls")!;
+const selectionRecord =
+  document.querySelector<HTMLElement>("#selected-record")!;
+const playButton = document.querySelector<HTMLButtonElement>("#catalog-play")!;
+let storedScroll = 0;
+let restoreScroll = false;
 let cards: HTMLButtonElement[] = [];
 let catalogChanged = true;
 
@@ -91,10 +102,30 @@ let daily: ReturnType<typeof dailyEdition> | undefined;
 let dailyCard: Entry | undefined;
 const currentEntry = () => dailyCard ?? entries[selection];
 const currentCart = () => currentEntry().cart!;
-let entries = originalCatalog;
+type Terrarium = Pick<Entry, "name" | "goal" | "palette" | "preview"> & {
+  terrarium: number;
+  controls: string;
+  cart?: never;
+  classic?: never;
+};
+type CatalogEntry = Entry | Terrarium;
+let terrariums: Terrarium[] = [];
+let entries: CatalogEntry[] = [...fullCatalog];
+function isTerrarium(entry: CatalogEntry): entry is Terrarium {
+  return "terrarium" in entry;
+}
+function terrariumOpen() {
+  return scene === "classic" && isTerrarium(currentEntry());
+}
+function instructions(entry: CatalogEntry) {
+  if (isTerrarium(entry)) return entry.controls;
+  const guide = controlGuide(entry);
+  return entry.cart && /\bS\b/.test(entry.cart.controls)
+    ? guide + " · Start / Esc: pausa. Poi B / S per il catalogo."
+    : guide;
+}
 const labButton = document.querySelector<HTMLButtonElement>("#lab")!;
 const dailyButton = document.querySelector<HTMLButtonElement>("#daily")!;
-const libraryButton = document.querySelector<HTMLButtonElement>("#library")!;
 const primary = document.querySelector<HTMLButtonElement>("#touch-primary")!;
 const secondary =
   document.querySelector<HTMLButtonElement>("#touch-secondary")!;
@@ -136,7 +167,7 @@ function sendClassic(paused: boolean) {
   );
 }
 function sendClassicTouch() {
-  if (scene !== "classic" || !isTouch) return;
+  if (scene !== "classic" || terrariumOpen() || !isTouch) return;
   cabinet.contentWindow?.postMessage(
     { type: "moonybaboon:touch", ...touch.state },
     location.origin,
@@ -202,7 +233,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) touch.clear();
 });
 function openLab() {
-  if (daily) return;
+  if (daily || terrariumOpen()) return;
   if (
     scene !== "play" &&
     scene !== "paused" &&
@@ -252,8 +283,8 @@ const keyMap: Record<string, string> = {
   KeyA: "a",
   KeyS: "s",
   KeyD: "d",
-  KeyW: "w",
-  KeyI: "insect",
+  Home: "home",
+  End: "end",
   KeyL: "lab",
   Enter: "enter",
   Escape: "esc",
@@ -285,6 +316,9 @@ function effect(x: number, y: number, color: string, kind: Tone, weight = 1) {
 }
 
 function view(next: Scene) {
+  if (scene === "catalog" && next !== "catalog")
+    storedScroll = gridScroll.scrollTop;
+  const returning = scene !== "catalog" && next === "catalog";
   scene = next;
   if (next === "catalog") {
     daily = undefined;
@@ -298,10 +332,11 @@ function view(next: Scene) {
   catalogScreen.hidden = next !== "catalog";
   gameStage.hidden = next === "catalog";
   document.body.toggleAttribute("data-catalog", next === "catalog");
+  document.body.toggleAttribute("data-terrarium", terrariumOpen());
   labButton.disabled =
     Boolean(daily) ||
+    terrariumOpen() ||
     !["ready", "play", "paused", "lab", "classic"].includes(next);
-  libraryButton.hidden = dailyButton.hidden = next !== "catalog";
   classic.hidden = next !== "classic";
   if (next !== "classic" && !(next === "lab" && labReturn === "classic"))
     classicTouchScene = "";
@@ -314,6 +349,7 @@ function view(next: Scene) {
       cabinet.removeAttribute("src");
     if (next === "catalog") {
       catalogChanged = true;
+      restoreScroll = returning;
       catalogScreen.focus({ preventScroll: true });
     } else canvas.focus({ preventScroll: true });
   }
@@ -333,7 +369,7 @@ function startDaily() {
 }
 dailyButton.addEventListener("click", startDaily);
 function launch() {
-  if (currentEntry().classic) {
+  if (currentEntry().classic || isTerrarium(currentEntry())) {
     openClassic();
     return;
   }
@@ -349,15 +385,21 @@ function launch() {
   view("ready");
 }
 function openClassic() {
+  const entry = currentEntry();
   view("classic");
   values = { ...defaults, ...dials[tuningId()] };
-  cabinet.src = `./classics.html?game=${currentEntry().classic}`;
+  cabinet.title = entry.name;
+  cabinet.src = isTerrarium(entry)
+    ? `./insect-lab.html?specimen=${entry.terrarium}`
+    : `./classics.html?game=${entry.classic}`;
   cabinet.addEventListener(
     "load",
     () => {
       if (scene === "classic") {
-        sendClassic(false);
-        sendClassicTouch();
+        if (!terrariumOpen()) {
+          sendClassic(false);
+          sendClassicTouch();
+        }
         cabinet.contentWindow?.focus();
       }
     },
@@ -381,38 +423,84 @@ window.addEventListener("message", (event) => {
 });
 catalogButton.addEventListener("click", () => view("catalog"));
 let catalogDate = "";
-let library: Entry[] = [];
 function refreshReleases() {
   const now = new Date();
   const date = romeDate(now);
   if (date === catalogDate) return;
   catalogDate = date;
-  const showingLibrary = entries === library;
-  library = [...fullCatalog, ...releasedGames(now)];
-  if (showingLibrary) {
-    entries = library;
-    selection = Math.min(selection, entries.length - 1);
-    catalogChanged = true;
-  } else libraryButton.textContent = "ALL " + library.length;
-  dailyButton.disabled = !dailyEdition(now);
-}
-refreshReleases();
-setInterval(refreshReleases, 1000);
-function toggleLibrary() {
-  const selected = currentEntry().name;
-  const showAll = entries === originalCatalog;
-  entries = showAll ? library : originalCatalog;
+  const selected = entries[selection]?.name;
+  entries = [...fullCatalog, ...releasedGames(now), ...terrariums];
   selection = Math.max(
     0,
-    entries.findIndex((card) => card.name === selected),
+    entries.findIndex((entry) => entry.name === selected),
   );
-  libraryButton.textContent = showAll
-    ? "ORIGINAL " + originalCatalog.length
-    : "ALL " + library.length;
-  libraryButton.setAttribute("aria-pressed", String(showAll));
-  view("catalog");
+  catalogChanged = true;
+  dailyButton.disabled = !dailyEdition(now);
 }
-libraryButton.addEventListener("click", toggleLibrary);
+
+async function startCatalog() {
+  const localModule = (path: string) =>
+    import(/* @vite-ignore */ new URL(path, document.baseURI).href);
+  playButton.disabled = true;
+  try {
+    const [data, art, web, reference] = await Promise.all([
+      localModule("insect/specimens.js"),
+      localModule("insect/art.js"),
+      localModule("insect/web.js"),
+      localModule("insect/spider-vs-fly/hunt-render.js"),
+    ]);
+    const origin = web.spiderWorld(42).run;
+    const source = document.createElement("canvas");
+    source.width = web.WIDTH;
+    source.height = web.HEIGHT;
+    reference.renderHunt(
+      source.getContext("2d"),
+      origin.hunt,
+      origin.spider,
+      origin.aim,
+      { time: 0, beat: 0 },
+    );
+    terrariums = (data.specimens as string[][]).map(
+      ([name, , goal, controls], index) => {
+        const [, shade, , light] = art.pigments[index];
+        return {
+          name,
+          goal,
+          controls,
+          terrarium: index,
+          palette: ["#142329", shade, shade, "#eff3c8", light],
+          preview(d, time) {
+            if (index === 0) {
+              d.c.imageSmoothingEnabled = false;
+              d.c.drawImage(source, 0, 0, 60, 32);
+            } else {
+              art.habitat(d.c, 60, 32, index, time);
+              art.bug(d.c, 29, 18, index, time);
+            }
+          },
+        };
+      },
+    );
+  } catch (error) {
+    console.error("Could not load terrariums", error);
+    const link = document.createElement("a");
+    link.href = "./insect-lab.html";
+    link.textContent = "Apri Insect Lab";
+    catalogScreen.querySelector("header")?.append(link);
+  }
+  refreshReleases();
+  setInterval(refreshReleases, 1000);
+  playButton.disabled = false;
+  view("catalog");
+  requestAnimationFrame(frame);
+}
+
+function launchSelected() {
+  audio.unlock();
+  launch();
+  if (scene === "ready") view("play");
+}
+playButton.addEventListener("click", launchSelected);
 document
   .querySelector("#back")!
   .addEventListener("click", () => view("catalog"));
@@ -425,36 +513,19 @@ function menuInput(key: string) {
       startDaily();
       return;
     }
-    if (key === "w") {
-      toggleLibrary();
+    if (key === "home" || key === "end") {
+      selectCard(key === "home" ? 0 : entries.length - 1, true);
       return;
     }
-    if (key === "insect") {
-      location.href = "./insect-lab.html";
+    if (key === "left" || key === "right" || key === "up" || key === "down") {
+      const columns = Math.max(
+        1,
+        getComputedStyle(gameGrid).gridTemplateColumns.split(" ").length,
+      );
+      selectCard(moveSelection(selection, key, entries.length, columns), true);
       return;
     }
-    const columns = Math.max(
-      1,
-      getComputedStyle(gameGrid).gridTemplateColumns.split(" ").length,
-    );
-    const rows = Math.ceil(entries.length / columns);
-    const col = selection % columns;
-    const row = Math.floor(selection / columns);
-    const count = Math.min(columns, entries.length - row * columns);
-    if (key === "left" || key === "right") {
-      selection =
-        row * columns + ((col + (key === "left" ? count - 1 : 1)) % count);
-    }
-    if (key === "up" || key === "down") {
-      const direction = key === "up" ? rows - 1 : 1;
-      let next = (row + direction) % rows;
-      while (next * columns + col >= entries.length)
-        next = (next + direction) % rows;
-      selection = next * columns + col;
-    }
-    if (accept) launch();
-    else if (["left", "right", "up", "down"].includes(key))
-      selectCard(selection, true);
+    if (accept) launchSelected();
   } else if (scene === "ready") {
     if (back) view("catalog");
     else if (accept) view("play");
@@ -494,7 +565,13 @@ function keyDown(key: string) {
     return;
   }
   if (held.has(key)) return;
-  if (scene === "play" && key !== "esc") {
+  if (
+    scene === "play" &&
+    key === "s" &&
+    !/\bS\b/.test(currentCart().controls)
+  ) {
+    view("catalog");
+  } else if (scene === "play" && key !== "esc") {
     held.add(key);
     pending.add(key);
   } else menuInput(key);
@@ -513,14 +590,26 @@ window.addEventListener("keydown", (event) => {
   if (
     scene === "classic" ||
     (event.target instanceof HTMLElement &&
-      event.target.closest("button,input") &&
-      !event.target.closest("#game-grid"))
+      (event.target.closest("input") ||
+        (event.target.closest("button") &&
+          !event.target.closest("#game-grid") &&
+          !(
+            scene === "catalog" &&
+            (event.code.startsWith("Arrow") ||
+              event.code === "Home" ||
+              event.code === "End")
+          ))))
   )
     return;
   const key = keyMap[event.code];
   if (!key) return;
   event.preventDefault();
-  if (!event.repeat) {
+  if (
+    !event.repeat ||
+    (scene === "catalog" &&
+      keyMap[event.code] &&
+      event.code.startsWith("Arrow"))
+  ) {
     audio.unlock();
     keyDown(key);
   }
@@ -576,8 +665,10 @@ canvas.addEventListener("click", (event) => {
 let padKeys: string[] = [];
 const padHeld = new Set<string>();
 let padMove: { x: number; y: number } | undefined;
-function gamepad() {
+const repeatDirection = catalogRepeat();
+function gamepad(now: number) {
   if (scene === "classic") {
+    repeatDirection(undefined, now);
     padMove = undefined;
     padKeys = [];
     return;
@@ -590,21 +681,27 @@ function gamepad() {
   } catch {}
   const keys: string[] = [];
   if (pad) {
-    if ((pad.axes[0] || 0) < -0.46 || pad.buttons[14]?.pressed)
-      keys.push("left");
-    if ((pad.axes[0] || 0) > 0.46 || pad.buttons[15]?.pressed)
-      keys.push("right");
-    if ((pad.axes[1] || 0) < -0.46 || pad.buttons[12]?.pressed) keys.push("up");
-    if ((pad.axes[1] || 0) > 0.46 || pad.buttons[13]?.pressed)
-      keys.push("down");
+    if (scene !== "catalog") {
+      if ((pad.axes[0] || 0) < -0.46 || pad.buttons[14]?.pressed)
+        keys.push("left");
+      if ((pad.axes[0] || 0) > 0.46 || pad.buttons[15]?.pressed)
+        keys.push("right");
+      if ((pad.axes[1] || 0) < -0.46 || pad.buttons[12]?.pressed)
+        keys.push("up");
+      if ((pad.axes[1] || 0) > 0.46 || pad.buttons[13]?.pressed)
+        keys.push("down");
+    }
     if (pad.buttons[0]?.pressed) keys.push("a");
     if (pad.buttons[1]?.pressed) keys.push("s");
-    if (pad.buttons[3]?.pressed)
-      keys.push(scene === "catalog" ? "insect" : "lab");
-    if (pad.buttons[2]?.pressed) keys.push(scene === "catalog" ? "w" : "d");
-    if (pad.buttons[4]?.pressed && scene === "catalog") keys.push("d");
+    if (pad.buttons[3]?.pressed && scene !== "catalog") keys.push("lab");
+    if (pad.buttons[2]?.pressed && scene !== "catalog") keys.push("d");
     if (pad.buttons[9]?.pressed) keys.push("esc");
   }
+  const move = repeatDirection(
+    scene === "catalog" ? catalogDirection(pad) : undefined,
+    now,
+  );
+  if (move) menuInput(move);
   const axis = (value: number) =>
     (Math.sign(value) * Math.max(0, Math.abs(value) - 0.18)) / 0.82;
   padMove = pad
@@ -623,7 +720,13 @@ function gamepad() {
   for (const key of keys) {
     if (padKeys.includes(key)) continue;
     audio.unlock();
-    if (scene === "play" && key !== "esc" && key !== "lab") {
+    if (
+      scene === "play" &&
+      key === "s" &&
+      !/\bS\b/.test(currentCart().controls)
+    ) {
+      view("catalog");
+    } else if (scene === "play" && key !== "esc" && key !== "lab") {
       padHeld.add(key);
       pending.add(key);
     } else keyDown(key);
@@ -694,9 +797,28 @@ function selectCard(index: number, focus = false) {
     card.tabIndex = j === index ? 0 : -1;
     card.toggleAttribute("data-selected", j === index);
   }
+  const entry = entries[index];
+  if (entry) {
+    positionText.textContent = `${index + 1} di ${entries.length}`;
+    selectionName.textContent = entry.name;
+    selectionGoal.textContent = entry.goal;
+    selectionControls.textContent = instructions(entry);
+    selectionRecord.hidden = !entry.cart;
+    selectionRecord.textContent = entry.cart
+      ? `Record ${scores[entry.name]?.best ?? 0}`
+      : "";
+  }
   if (focus) {
-    cards[index]?.focus({ preventScroll: true });
-    cards[index]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const card = cards[index];
+    card?.focus({ preventScroll: true });
+    if (card) {
+      const rect = card.getBoundingClientRect();
+      const bounds = gridScroll.getBoundingClientRect();
+      if (rect.top < bounds.top || rect.height > bounds.height)
+        gridScroll.scrollTop -= bounds.top - rect.top + 3;
+      else if (rect.bottom > bounds.bottom)
+        gridScroll.scrollTop += rect.bottom - bounds.bottom + 3;
+    }
   }
 }
 
@@ -720,23 +842,25 @@ function catalog() {
     const goal = document.createElement("span");
     goal.textContent = entry.goal;
     const controls = document.createElement("small");
-    controls.textContent = controlGuide(entry);
+    controls.textContent = instructions(entry);
     card.append(preview, heading, goal, controls);
-    if (!entry.classic) {
+    if (entry.cart) {
       const best = document.createElement("small");
       const data = scores[entry.name];
       best.textContent = `BEST ${data?.best ?? 0}${data?.cleared ? " · CLEARED" : ""}`;
       card.append(best);
     }
     card.addEventListener("focus", () => selectCard(index));
-    card.addEventListener("click", () => {
-      selectCard(index);
-      audio.unlock();
-      launch();
-    });
+    card.addEventListener("click", () => selectCard(index, true));
+    card.addEventListener("dblclick", launchSelected);
     return card;
   });
   gameGrid.replaceChildren(...cards);
+  if (restoreScroll) {
+    restoreScroll = false;
+    gridScroll.scrollTop = storedScroll;
+    cards[selection]?.focus({ preventScroll: true });
+  }
   selectCard(selection);
 }
 
@@ -876,7 +1000,7 @@ function drawGame(time: number) {
 function frame(stamp: number) {
   const dt = Math.min(0.05, (stamp - previous) / 1000);
   previous = stamp;
-  gamepad();
+  gamepad(stamp);
   accumulator += dt * (scene === "play" ? values.pace : 1);
   while (accumulator >= 1 / 120) {
     update(1 / 120);
@@ -895,5 +1019,4 @@ function frame(stamp: number) {
   requestAnimationFrame(frame);
 }
 if (coarsePointer.matches) activateTouch();
-view("catalog");
-requestAnimationFrame(frame);
+void startCatalog();

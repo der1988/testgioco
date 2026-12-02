@@ -353,3 +353,39 @@ test("Daily Lab unlocks distinct games at Rome midnight and keeps earlier releas
     await vite.close();
   }
 });
+
+test("the catalog moves once per tap, accelerates when held, and reaches the last card", async () => {
+  const vite = await createServer({
+    server: { middlewareMode: true, hmr: false },
+  });
+  try {
+    const { catalogDirection, catalogRepeat, moveSelection } =
+      await vite.ssrLoadModule("/src/catalog-navigation.ts");
+    const pad = {
+      axes: [0.6, 0.6],
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false })),
+    };
+    assert.equal(catalogDirection(pad), "right");
+    pad.buttons[14].pressed = true;
+    assert.equal(catalogDirection(pad), "left");
+    const repeat = catalogRepeat();
+    assert.equal(repeat("right", 0), "right");
+    assert.equal(repeat("right", 110), undefined);
+    assert.equal(repeat(undefined, 115), undefined);
+    assert.equal(repeat("right", 145), "right");
+    assert.equal(repeat("right", 474), undefined);
+    assert.equal(repeat("right", 475), "right");
+    assert.equal(repeat("right", 1197), "right");
+    assert.equal(repeat("right", 1267), "right");
+    let index = 0;
+    for (let step = 0; step < 65; step++)
+      index = moveSelection(index, "right", 66, 4);
+    assert.equal(index, 65);
+    assert.equal(moveSelection(index, "right", 66, 4), 65);
+    assert.equal(moveSelection(63, "down", 66, 4), 65);
+    assert.equal(moveSelection(65, "up", 66, 4), 61);
+    assert.equal(moveSelection(0, "left", 66, 4), 0);
+  } finally {
+    await vite.close();
+  }
+});

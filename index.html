@@ -10,18 +10,32 @@
 <body>
 <main id="arcade">
   <section id="catalog-screen" tabindex="-1" aria-label="Micro Arcade catalog">
-    <header>
+    <header class="catalog-header">
       <h1>Moonybaboon <span>Micro Arcade</span></h1>
-      <p>Left stick / arrows · A or Enter to select · X or W for All · Y or I for Insect Lab</p>
+      <button id="daily" type="button">Uscita del giorno</button>
     </header>
-    <div id="game-grid"></div>
+    <div class="catalog-body">
+      <div id="grid-scroll"><div id="game-grid"></div></div>
+      <aside id="catalog-detail" aria-live="polite">
+        <p id="catalog-position"></p>
+        <h2 id="selected-name"></h2>
+        <p id="selected-goal"></p>
+        <p id="selected-controls"></p>
+        <p id="selected-record" hidden></p>
+      </aside>
+    </div>
+    <footer class="catalog-bar" aria-label="Comandi del catalogo">
+      <span><kbd>✚ / LS</kbd> Seleziona <small>Frecce</small></span>
+      <button id="catalog-play" type="button"><kbd>A / ✕</kbd> Avvia <small>Invio</small></button>
+      <span><kbd>B / ○</kbd> Indietro <small>Esc</small></span>
+    </footer>
   </section>
   <div id="stage" hidden>
     <div id="playfield">
       <canvas id="screen" width="320" height="180" tabindex="0" aria-label="Moonybaboon Micro Arcade. Arrows navigate. A or Enter selects. Escape pauses or goes back."></canvas>
       <div id="classic" hidden>
         <iframe id="cabinet" title="Classic arcade cabinet"></iframe>
-        <button id="back" type="button">ESC · ARCADE</button>
+        <button id="back" type="button">B / ○ · CATALOGO</button>
       </div>
     </div>
     <div id="touch-left" class="touch-side" hidden>
@@ -51,9 +65,6 @@
   </div>
   <nav aria-label="Arcade controls">
     <button id="catalog" type="button">MICRO ARCADE</button>
-    <button id="daily" type="button">ELEMENTARY LAB</button>
-    <button type="button" onclick="location.href='./insect-lab.html'">INSECT LAB</button>
-    <button id="library" type="button" aria-pressed="false">ALL 51</button>
     <button id="lab" type="button" disabled>LAB</button>
     <div class="touch-menu">
       <button id="touch-primary" type="button" hidden></button>

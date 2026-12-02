@@ -3,7 +3,7 @@ export const specimens = [
     "Ragno",
     "Aracnide: produce seta e si sposta sulle superfici.",
     "La caccia di Spider vs Fly in versione Endless: arrampicati, salta, dondola e tendi un filo nella traiettoria della mosca. Hai 20 secondi per ogni preda.",
-    "Stick sinistro / frecce: muoviti, in su risali o afferra la tela, in giù staccati. Stick destro / WASD / Mira touch: punta. Premi R1 / X / Filo per lanciare, L1 / Z / Salto per saltare. Rilascia per poter premere di nuovo.",
+    "Stick sinistro / frecce: muoviti, in su risali o afferra la tela, in giù staccati. Stick destro / WASD / Mira touch: punta. Premi R1 / X / Filo per lanciare, L1 / Z / Salto per saltare. Rilascia per poter premere di nuovo. Start / P: pausa.",
   ],
   [
     "Cavalletta",

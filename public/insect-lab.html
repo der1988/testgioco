@@ -122,6 +122,24 @@
     #sound {
       margin-bottom: 12px;
     }
+    body.embedded > :is(a, h1, p, #sound) {
+      display: none;
+    }
+    body.embedded {
+      padding: 8px;
+    }
+    body.embedded #stage {
+      max-width: min(100%, calc((100dvh - 45px) * 16 / 9));
+    }
+    body.embedded #stage > h2 {
+      display: inline;
+      font-size: 16px;
+      margin-inline: 7px;
+    }
+    #spider-hud {
+      margin-inline: 8px;
+      color: #e8e6cb;
+    }
     #touch-direction {
       min-width: 68px;
       min-height: 68px;
@@ -169,6 +187,7 @@
     <button id="back">← TERRARI</button> <button id="reset">RESET</button>
     <h2 id="name"></h2>
     <small id="view"></small>
+    <small id="spider-hud" hidden></small>
     <canvas id="screen" width="320" height="180"></canvas>
     <div id="touch" aria-label="Comandi touch">
       <div>

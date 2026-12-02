@@ -178,7 +178,7 @@ function pollController() {
   if (direction && direction !== menuDirection) moveSelection(direction);
   menuDirection = direction;
   previousButtons = buttons;
-  if (back) goBack();
+  if (back) goBack(true);
   else if (confirm) confirmSelection();
 }
 
@@ -232,8 +232,9 @@ function moveSelection(direction) {
   else if (state === 'title') selectTrack(trackIndex + direction);
 }
 
-function goBack() {
-  if (embeddedGame && (state === 'games' || state === 'title' || state === 'crowd')) {
+function goBack(toCatalog = false) {
+  if (embeddedGame && window.parent !== window &&
+      (toCatalog || state === 'games' || state === 'title' || state === 'crowd')) {
     window.parent.postMessage('moonybaboon:arcade', location.origin);
     return;
   }
@@ -267,7 +268,7 @@ window.addEventListener('keydown', event => {
     flightKeys.add(code);
   }
   if (event.repeat) return;
-  if (code === 'Escape') goBack();
+  if (code === 'Escape') goBack(true);
   if (code === 'ArrowLeft' || code === 'ArrowUp') moveSelection(-1);
   if (code === 'ArrowRight' || code === 'ArrowDown') moveSelection(1);
   if (code === 'Enter') confirmSelection();

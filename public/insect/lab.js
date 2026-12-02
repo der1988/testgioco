@@ -2,7 +2,8 @@ import { samplePlayStation } from "./spider-vs-fly/pad-controls.js";
 import { antColony, ecology } from "./ecology.js";
 import { specimens } from "./specimens.js";
 import { habitat, bug, pigments, line, disk, rect, isSideView } from "./art.js";
-import { spiderWorld, chamber, WIDTH, HEIGHT } from "./web.js";
+import { spiderWorld, WIDTH, HEIGHT } from "./web.js";
+import { renderHunt, drawPlatform } from "./spider-vs-fly/hunt-render.js";
 import { hopWorld, ledges } from "./jump.js";
 import { labSound } from "./sound.js";
 import { padMenuIntent } from "./navigation.js";
@@ -13,6 +14,17 @@ const $ = (id) => document.getElementById(id),
   c = $("screen"),
   g = c.getContext("2d"),
   keys = new Set();
+const route =
+  typeof location === "undefined"
+    ? null
+    : new URLSearchParams(location.search).get("specimen");
+const specimen = route !== null && /^\d+$/.test(route) ? Number(route) : -1;
+const embedded =
+  specimen >= 0 &&
+  specimen < specimens.length &&
+  window.parent &&
+  window.parent !== window;
+if (embedded) document.body.classList.add("embedded");
 let id = -1,
   s,
   prev = false,
@@ -73,6 +85,8 @@ function navigate(dx, dy) {
   }
 }
 let web, hopper, environment;
+let spiderPaused = false;
+let optionsHeld = false;
 let touchDirection,
   aimPointer,
   spiderShoulders,
@@ -116,6 +130,7 @@ for (const button of document.querySelectorAll("[data-key]")) {
 const held = (code) => keys.has(code) || touchKeys.has(code);
 function reset() {
   spiderShoulders = undefined;
+  spiderPaused = false;
   web =
     id === 0
       ? spiderWorld(undefined, (event) => audio.play(0, event))
@@ -154,9 +169,12 @@ function reset() {
 }
 function open(k) {
   id = k;
+  c.width = k === 0 ? WIDTH : 320;
+  c.height = k === 0 ? HEIGHT : 180;
   audio.enable();
   $("touch-direction").hidden = k > 1;
   $("jump").hidden = k !== 0;
+  $("spider-hud").hidden = k !== 0;
   $("action").textContent = k === 0 ? "FILO" : k === 1 ? "SALTO" : "AZIONE";
   reset();
   grid.hidden = true;
@@ -168,6 +186,10 @@ function open(k) {
   $("mechanic").textContent = "ESPERIMENTO — " + specimens[k][2];
 }
 function back() {
+  if (embedded) {
+    window.parent.postMessage("moonybaboon:arcade", location.origin);
+    return;
+  }
   id = -1;
   grid.hidden = false;
   stage.hidden = true;
@@ -187,6 +209,7 @@ window.onkeydown = (e) => {
       "KeyX",
       "KeyZ",
       "KeyR",
+      "KeyP",
       "Escape",
       "Enter",
     ].includes(e.code) ||
@@ -207,6 +230,8 @@ window.onkeydown = (e) => {
     }
     keys.add(e.code);
     if (e.code === "KeyR" && !e.repeat && id >= 0) reset();
+    if (e.code === "KeyP" && !e.repeat && id === 0)
+      spiderPaused = !spiderPaused;
     if (e.code === "Escape") back();
   }
 };
@@ -217,12 +242,15 @@ window.onblur = () => {
 };
 function loop(ms) {
   requestAnimationFrame(loop);
-  let dt = Math.min(0.033, (ms - last) / 1000 || 0.016);
+  let dt = last ? Math.min(id === 0 ? 0.05 : 0.033, (ms - last) / 1000) : 0;
   last = ms;
   let pad;
   try {
     pad = Array.from(navigator.getGamepads?.() || []).find((p) => p?.connected);
   } catch {}
+  const options = Boolean(pad?.buttons[9]?.pressed);
+  if (id === 0 && options && !optionsHeld) spiderPaused = !spiderPaused;
+  optionsHeld = options;
   const intent = padMenuIntent(pad, padState);
   padState = intent.state;
   if (intent.back) {
@@ -262,7 +290,7 @@ function loop(ms) {
   }
   let t = ms / 1000,
     k = id;
-  habitat(g, 320, 180, k, t);
+  if (k !== 0) habitat(g, 320, 180, k, t);
   audio.play(k, "ambient");
   if (k <= 1) {
     const padAim = { x: pad?.axes[2] || 0, y: pad?.axes[3] || 0 };
@@ -285,8 +313,7 @@ function loop(ms) {
       const hop = hopper.state,
         p = pigments[k];
       for (const [a, b, w] of ledges) {
-        rect(g, a, b, w, 5, p[1]);
-        rect(g, a, b, w, 1, p[2]);
+        drawPlatform(g, { x: a, y: b, w, h: 5 }, 0);
       }
       if (hop.support) {
         if (Math.hypot(hop.x - was.x, hop.y - was.y) > 0.2)
@@ -306,81 +333,26 @@ function loop(ms) {
     spiderShoulders = originPad?.shoulders;
     const dx = +held("ArrowRight") - +held("ArrowLeft");
     const dy = +held("ArrowDown") - +held("ArrowUp");
-    web.step(dt, {
-      x: dx || originPad?.movement.x || 0,
-      y: dy || originPad?.movement.y || 0,
-      aim: originPad?.aim ?? aim,
-      action: held("KeyX"),
-      jump: held("KeyZ"),
-      firePressed: originPad?.fire,
-      jumpPressed: originPad?.jump,
-    });
+    if (!spiderPaused && !document.hidden)
+      web.step(dt, {
+        x: dx || originPad?.movement.x || 0,
+        y: dy || originPad?.movement.y || 0,
+        aim: originPad?.aim ?? aim,
+        action: held("KeyX"),
+        jump: held("KeyZ"),
+        firePressed: originPad?.fire,
+        jumpPressed: originPad?.jump,
+      });
 
-    const { hunt, spider, aim: direction } = web.run;
-    const p = pigments[0];
-    const sx = (x) => (x * 320) / WIDTH;
-    const sy = (y) => (y * 180) / HEIGHT;
-    for (const { x, y, w, h } of chamber) {
-      rect(g, sx(x), sy(y), sx(w), sy(h), p[1]);
-      rect(g, sx(x), sy(y), sx(w), 1, p[2]);
-    }
-    const drawLine = (a, b, color) =>
-      line(g, sx(a.x), sy(a.y), sx(b.x), sy(b.y), color);
-    for (const strand of hunt.strands) {
-      const remaining = (strand.expiresAt ?? Infinity) - hunt.clock;
-      if (remaining > 2 || Math.floor(remaining * 10) % 2 === 0)
-        drawLine(
-          strand.from,
-          strand.to,
-          strand.shakeUntil > hunt.clock ? p[3] : p[2],
-        );
-    }
-    if (spider.firstAnchor) drawLine(spider.firstAnchor, spider, p[2]);
-    if (spider.rope) {
-      drawLine(spider.rope, spider, p[3]);
-      disk(g, sx(spider.rope.x), sy(spider.rope.y), 2, p[3]);
-    }
-    const fly = hunt.fly.p;
-    const fx = sx(fly.x),
-      fy = sy(fly.y);
-    const wing = 1 + Math.abs(Math.sin(t * 55)) * 3;
-    disk(g, fx, fy, 2, hunt.phase === "caught" ? p[3] : "#c5dba4");
-    line(g, fx, fy, fx - 2, fy - wing, "#849c9d");
-    line(g, fx, fy, fx + 2, fy - wing, "#849c9d");
-
-    const angle =
-      { floor: 0, ceiling: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[
-        spider.support
-      ] ??
-      (spider.rope
-        ? Math.atan2(spider.y - spider.rope.y, spider.x - spider.rope.x) -
-          Math.PI / 2
-        : 0);
-    bug(g, sx(spider.x), sy(spider.y), 0, t, angle, true, spider.facing);
-    g.fillStyle = p[3];
-    g.font = "7px monospace";
-    g.fillText("TEMPO " + Math.ceil(hunt.time), 14, 17);
-    g.fillText("PREDE " + hunt.score, 254, 17);
-    if (hunt.phase !== "over") {
-      const edgeX = direction.x > 0 ? WIDTH - 3 - spider.x : spider.x - 2;
-      const edgeY = direction.y > 0 ? HEIGHT - 3 - spider.y : spider.y - 2;
-      const reach = Math.min(
-        16,
-        edgeX / Math.abs(direction.x),
-        edgeY / Math.abs(direction.y),
-      );
-      const tipX = sx(spider.x + direction.x * reach);
-      const tipY = sy(spider.y + direction.y * reach);
-      rect(g, tipX - 1, tipY - 1, 3, 3, p[3]);
-      rect(g, tipX, tipY, 1, 1, p[0]);
-    } else {
-      rect(g, 78, 71, 164, 34, p[0]);
-      g.fillStyle = p[3];
-      g.textAlign = "center";
-      g.fillText("TEMPO SCADUTO", 160, 85);
-      g.fillText("RESET PER RIPROVARE", 160, 97);
-      g.textAlign = "start";
-    }
+    const { hunt, spider, aim: castDirection } = web.run;
+    renderHunt(g, hunt, spider, castDirection, { time: hunt.clock, beat: 0 });
+    const hud = $("spider-hud");
+    const status = spiderPaused
+      ? "Pausa · Start / P per riprendere"
+      : hunt.phase === "over"
+        ? "Tempo scaduto · RESET per riprovare"
+        : `${Math.ceil(hunt.time)} s · Prede ${hunt.score}`;
+    if (hud.textContent !== status) hud.textContent = status;
     return;
   }
   const old = { x: s.x, y: s.y };
@@ -518,4 +490,5 @@ function loop(ms) {
   g.globalAlpha = 1;
   prev = fire;
 }
+if (specimen >= 0 && specimen < specimens.length) open(specimen);
 requestAnimationFrame(loop);
