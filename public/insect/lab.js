@@ -1,7 +1,8 @@
 import { antColony, ecology } from "./ecology.js";
 import { specimens } from "./specimens.js";
 import { habitat, bug, pigments, line, disk, rect, isSideView } from "./art.js";
-import { spiderWorld, chamber } from "./web.js";
+import { spiderWorld, chamber, WIDTH, HEIGHT } from "./web.js";
+import { aimHit } from "./spider-vs-fly/spider.js";
 const $ = (id) => document.getElementById(id),
   grid = $("grid"),
   stage = $("stage"),
@@ -44,7 +45,7 @@ for (const button of document.querySelectorAll("[data-key]")) {
 }
 const held = (code) => keys.has(code) || touchKeys.has(code);
 function reset() {
-  web = spiderWorld();
+  web = id === 0 ? spiderWorld() : undefined;
   environment = ecology(id);
   s = {
     x: 40,
@@ -77,6 +78,7 @@ function reset() {
 function open(k) {
   id = k;
   $("jump").hidden = k !== 0;
+  $("action").textContent = k === 0 ? "FILO" : "AZIONE";
   reset();
   grid.hidden = true;
   stage.hidden = false;
@@ -105,7 +107,7 @@ window.onkeydown = (e) => {
       "KeyX",
       "KeyZ",
       "Escape",
-    ].includes(e.code)
+    ].includes(e.code) || (id === 0 && /^Key[WASD]$/.test(e.code))
   ) {
     e.preventDefault();
     keys.add(e.code);
@@ -155,38 +157,67 @@ function loop(ms) {
     k = id;
   habitat(g, 320, 180, k, t);
   if (k === 0) {
-    const steps = Math.max(1, Math.ceil(dt * 120));
-    for (let j = 0; j < steps; j++)
-      web.step(dt / steps, { x, y, action: fire, jump: a }, t);
+    const padAim = { x: pad?.axes[2] || 0, y: pad?.axes[3] || 0 };
+    const keyAim = {
+      x: +held("KeyD") - +held("KeyA"),
+      y: +held("KeyS") - +held("KeyW"),
+    };
+    const touchAim = touchKeys.has("KeyX") && (x || y) ? { x, y } : undefined;
+    const aim = Math.hypot(padAim.x, padAim.y) >= .22
+      ? padAim
+      : keyAim.x || keyAim.y ? keyAim : touchAim;
+    web.step(dt, {
+      x, y, aim,
+      action: held("KeyX") || pad?.buttons[5]?.pressed,
+      jump: held("KeyZ") || pad?.buttons[4]?.pressed,
+    });
+
+    const { hunt, spider, aim: direction } = web.run;
     const p = pigments[0];
-    for (const [x, y, w, h] of chamber) {
-      rect(g, x, y + 2, w, h, p[0]);
-      rect(g, x, y, w, h, p[1]);
-      rect(g, x, y, w, 1, p[2]);
-      for (let n = x + 8; n < x + w - 5; n += 13) rect(g, n, y + 2, 1, 2, p[2]);
+    const sx = (x) => x * 320 / WIDTH;
+    const sy = (y) => y * 180 / HEIGHT;
+    for (const { x, y, w, h } of chamber) {
+      rect(g, sx(x), sy(y), sx(w), sy(h), p[1]);
+      rect(g, sx(x), sy(y), sx(w), 1, p[2]);
     }
-    for (const { a, b } of web.threads) line(g, a.x, a.y, b.x, b.y, p[2]);
-    const spider = web.spider;
-    if (web.tether) {
-      const q = web.tether;
-      line(g, q.x, q.y, spider.x, spider.y, p[3]);
-      disk(g, q.x, q.y, 2, p[3]);
+    const drawLine = (a, b, color) => line(g, sx(a.x), sy(a.y), sx(b.x), sy(b.y), color);
+    for (const strand of hunt.strands) {
+      const remaining = (strand.expiresAt ?? Infinity) - hunt.clock;
+      if (remaining > 2 || Math.floor(remaining * 10) % 2 === 0)
+        drawLine(strand.from, strand.to, strand.shakeUntil > hunt.clock ? p[3] : p[2]);
     }
-    for (const fly of web.flies) {
-      disk(g, fly.x, fly.y, 2, fly.caught ? p[3] : "#c5dba4");
-      const wing = 1 + Math.abs(Math.sin(t * 55 + fly.phase)) * 3;
-      line(g, fly.x, fly.y, fly.x - 2, fly.y - wing, "#849c9d");
-      line(g, fly.x, fly.y, fly.x + 2, fly.y - wing, "#849c9d");
+    if (spider.firstAnchor) drawLine(spider.firstAnchor, spider, p[2]);
+    if (spider.rope) {
+      drawLine(spider.rope, spider, p[3]);
+      disk(g, sx(spider.rope.x), sy(spider.rope.y), 2, p[3]);
     }
-    if (x && Math.abs(Math.cos(spider.angle)) > 0.7)
-      s.facing = Math.sign(x * Math.cos(spider.angle));
-    bug(g, spider.x, spider.y, 0, t, spider.angle, true, s.facing);
-    rect(g, 16, 19, 45, 3, p[1]);
-    rect(g, 16, 19, (45 * web.silk) / 100, 3, p[3]);
+    const fly = hunt.fly.p;
+    const fx = sx(fly.x), fy = sy(fly.y);
+    const wing = 1 + Math.abs(Math.sin(t * 55)) * 3;
+    disk(g, fx, fy, 2, hunt.phase === "caught" ? p[3] : "#c5dba4");
+    line(g, fx, fy, fx - 2, fy - wing, "#849c9d");
+    line(g, fx, fy, fx + 2, fy - wing, "#849c9d");
+
+    const angle = { floor: 0, ceiling: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[spider.support]
+      ?? (spider.rope ? Math.atan2(spider.y - spider.rope.y, spider.x - spider.rope.x) - Math.PI / 2 : 0);
+    bug(g, sx(spider.x), sy(spider.y), 0, t, angle, true, spider.facing);
     g.fillStyle = p[3];
     g.font = "7px monospace";
-    g.fillText("SETA", 66, 23);
-    g.fillText("PREDE " + web.caught, 253, 23);
+    g.fillText("TEMPO " + Math.ceil(hunt.time), 14, 17);
+    g.fillText("PREDE " + hunt.score, 254, 17);
+    if (hunt.phase !== "over") {
+      const target = { x: spider.x + direction.x * 70, y: spider.y + direction.y * 70 };
+      const anchor = aimHit(spider, chamber, target);
+      if (anchor) disk(g, sx(anchor.x), sy(anchor.y), 1, p[3]);
+      disk(g, sx(spider.x + direction.x * 14), sy(spider.y + direction.y * 14), 1, p[2]);
+    } else {
+      rect(g, 78, 71, 164, 34, p[0]);
+      g.fillStyle = p[3];
+      g.textAlign = "center";
+      g.fillText("TEMPO SCADUTO", 160, 85);
+      g.fillText("RESET PER RIPROVARE", 160, 97);
+      g.textAlign = "start";
+    }
     return;
   }
   const old = { x: s.x, y: s.y };

@@ -38,29 +38,75 @@ test("the ant colony explores before being recruited to carry food home", () => 
   assert(delivered > 0);
 });
 
-test("silk anchors to the cage, reels in, and leaves a thread that traps flies", () => {
-  const world = spiderWorld();
-  const idle = { x: 0, y: 0, action: false, jump: false };
-  world.step(1 / 120, { ...idle, action: true }, 0);
-  assert(world.tether);
-  assert(world.silk < 100);
-  const initialLength = world.tether.length;
-  for (let i = 1; i < 22; i++)
-    world.step(1 / 120, { ...idle, action: true, y: -1 }, i / 120);
-  assert(world.tether.length < initialLength);
-  world.step(1 / 120, idle, 0.19);
-  assert.equal(world.tether, null);
-  const [thread] = world.threads;
-  assert(thread);
-  const [fly] = world.flies;
-  fly.x = (thread.a.x + thread.b.x) / 2;
-  fly.y = thread.a.y + 8;
-  world.step(1 / 120, idle, 0.2);
-  assert.equal(fly.caught, thread);
-  fly.x = world.spider.x + 3;
-  fly.y = world.spider.y;
-  world.step(1 / 120, idle, 0.21);
-  assert.equal(world.caught, 1);
+const frame = 1 / 120;
+const left = { x: -1, y: 0 };
+
+test("the Endless adapter produces identical results at different frame rates", () => {
+  const script = [
+    { x: -1 }, { y: -1 }, { jump: true, x: 1 }, { x: 1 },
+    { action: true, aim: left }, { y: -1 }, { y: 1 },
+  ];
+  const fast = spiderWorld(42);
+  const slow = spiderWorld(42);
+  for (const input of script) {
+    for (let i = 0; i < 24; i++) fast.step(frame, input);
+    for (let i = 0; i < 6; i++) slow.step(frame * 4, input);
+  }
+  assert.deepEqual(fast.run, slow.run);
+});
+
+test("press to jump, release to re-arm, and earn another double jump on landing", () => {
+  const w = spiderWorld(42);
+  w.step(frame, { jump: true });
+  assert.equal(w.run.spider.support, undefined);
+  for (let i = 0; i < 10; i++) w.step(frame, { jump: true });
+  assert.equal(w.run.spider.airJump, true);
+  w.step(frame);
+  w.step(frame, { jump: true });
+  assert.equal(w.run.spider.airJump, false);
+  assert(w.run.spider.vy < -150);
+  for (let i = 0; i < 160; i++) w.step(frame);
+  assert.equal(w.run.spider.support, "floor");
+  assert.equal(w.run.spider.airJump, true);
+});
+
+test("the silk fixes on contact, not on trigger release; down detaches in midair", () => {
+  const ground = spiderWorld(42);
+  ground.step(frame, { action: true, aim: left });
+  assert.equal(ground.run.spider.rope, undefined);
+  assert.equal(ground.run.hunt.strands[0].expiresAt, 10);
+  ground.step(frame);
+  assert.equal(ground.run.hunt.strands.length, 1);
+
+  const air = spiderWorld(42);
+  air.step(frame, { jump: true, aim: left });
+  air.step(frame, { action: true });
+  const original = air.run.spider.rope;
+  assert(original);
+  air.step(frame, { y: -1 });
+  assert(air.run.spider.rope.length < 38);
+  air.step(frame, { action: true, aim: { x: 0, y: .9 } });
+  assert.notEqual(air.run.spider.rope, original);
+  assert(air.run.spider.firstAnchor);
+  air.step(frame, { y: 1 });
+  assert.equal(air.run.spider.rope, undefined);
+  assert.equal(air.run.spider.firstAnchor, undefined);
+});
+
+test("a fly caught by a strand scores and the next prey resets the clock", () => {
+  const w = spiderWorld(42);
+  assert.equal(w.run.hunt.time, 20);
+  w.run.hunt.strands.push({
+    from: { x: 52, y: 60 }, to: { x: 52, y: 99 }, shakeUntil: 0,
+    expiresAt: 10,
+  });
+  for (let i = 0; i < 120 && w.run.hunt.score === 0; i++) w.step(frame);
+  assert.equal(w.run.hunt.score, 1);
+  assert.equal(w.run.hunt.phase, "caught");
+  for (let i = 0; i < 90; i++) w.step(frame);
+  assert.equal(w.run.hunt.phase, "hunting");
+  assert.equal(w.run.hunt.strands.length, 0);
+  assert(w.run.hunt.time > 19 && w.run.hunt.time <= 20);
 });
 
 test("the public Lab boots, draws all ten cages, and handles input and reset", async () => {

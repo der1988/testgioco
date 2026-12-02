@@ -2,8 +2,8 @@ export const specimens = [
   [
     "Ragno",
     "Aracnide: produce seta e si sposta sulle superfici.",
-    "Ancora la seta, oscilla e lascia fili nella gabbia. Le mosche sfuggono al ragno e possono restare impigliate nei fili.",
-    "Stick / frecce: movimento e mira · tieni R2 / X per il filo, su per accorciarlo · A / Z: salto",
+    "La caccia di Spider vs Fly in versione Endless: arrampicati, salta, dondola e tendi un filo nella traiettoria della mosca. Hai 20 secondi per ogni preda.",
+    "Frecce / stick sinistro: movimento · WASD / stick destro: mira · X / R1: lancia il filo · Z / L1: salta o salta di nuovo · ↑: risali o afferra una tela · ↓: staccati. Su touch, tieni una direzione e tocca FILO per mirare.",
   ],
   [
     "Cavalletta",

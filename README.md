@@ -34,3 +34,13 @@ The build produces a static site in `dist/`. On Vercel, use the Vite framework p
 The **Daily Lab** button (or **D**) opens the latest release. New cartridges unlock at midnight in Rome and stay playable in the full catalog, with one record per cartridge.
 
 The initial calendar covers December 1–3, 2026. To extend it, add a playable cartridge and an entry to `releases` in `src/daily.ts`, in date order. The browser unlocks the queued releases automatically. Once the queue runs out, the latest release stays featured until a new cartridge is scheduled.
+
+
+## Insect Lab: ragno
+
+Il terrario del ragno esegue il motore della modalità Endless di Spider vs Fly
+(commit `cf9dc8090318d56802edff8d2d5eefb3c5e9e7ee`), senza menu, musica, o
+classifica del gioco originale. I moduli JavaScript in
+`public/insect/spider-vs-fly/` sono una copia senza tipi dei corrispondenti moduli
+TypeScript. `web.js` adatta il tempo e gli input del Lab al motore; la grafica e
+i comandi touch rimangono nel Lab.
