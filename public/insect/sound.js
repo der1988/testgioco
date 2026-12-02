@@ -10,6 +10,7 @@ const themes = [
   [92, "triangle"],
   [510, "sine"],
   [535, "triangle"],
+  [280, "sine"],
 ];
 const events = {
   step: [0.52, 0.42, 0.045, 0.074],

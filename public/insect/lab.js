@@ -1,3 +1,4 @@
+import { aquarium, beetleArena, gnats, stickHunter } from "./nature.js";
 import { samplePlayStation } from "./spider-vs-fly/pad-controls.js";
 import {
   beetleWorld,
@@ -17,6 +18,7 @@ import {
   isSideView,
   drawFly,
   drawBird,
+  drawFish,
 } from "./art.js";
 import { spiderWorld, WIDTH, HEIGHT } from "./web.js";
 import { renderHunt, drawPlatform } from "./spider-vs-fly/hunt-render.js";
@@ -94,7 +96,18 @@ function navigate(dx, dy) {
     select(next, true);
   }
 }
-let web, hopper, bird, animal;
+let web,
+  hopper,
+  bird,
+  animal,
+  swarm,
+  hunter,
+  timeAlive = 0;
+const flyFood = Array.from({ length: 12 }, (_, i) => ({
+  x: 30 + ((i * 43) % 260),
+  y: 33 + ((i * 31) % 123),
+  cool: 0,
+}));
 let hopStride = 0;
 let spiderPaused = false;
 let optionsHeld = false;
@@ -151,14 +164,19 @@ function reset() {
       : undefined;
   hopper = id === 1 ? hopWorld() : undefined;
   bird = id === 1 ? birdWorld() : undefined;
+  swarm = gnats();
+  hunter = stickHunter();
+  timeAlive = 0;
   animal =
     id === 4
-      ? beetleWorld()
+      ? beetleArena()
       : id === 5
         ? stickWorld()
         : id === 10
           ? flyWorld()
-          : undefined;
+          : id === 11
+            ? aquarium()
+            : undefined;
   touchDirection = undefined;
   aimPointer = undefined;
   hopStride = 0;
@@ -170,14 +188,22 @@ function open(index) {
   c.height = k === 0 ? HEIGHT : 180;
   audio.enable();
   const aimLabel = k === 5 ? "ORIENTA" : k === 10 ? "QUOTA" : "MIRA";
-  $("touch-direction").hidden = k === 4;
+  $("touch-direction").hidden = k === 4 || k === 11;
   $("touch-direction").textContent = aimLabel;
   $("touch-direction").setAttribute("aria-label", aimLabel);
   $("jump").hidden = k !== 0;
   $("spider-hud").hidden = k !== 0;
   $("action").hidden = k === 5;
   $("action").textContent =
-    k === 0 ? "FILO" : k === 1 ? "SALTO" : k === 4 ? "FRENA" : "ALI";
+    k === 0
+      ? "FILO"
+      : k === 1
+        ? "SALTO"
+        : k === 4
+          ? "FRENA"
+          : k === 11
+            ? "SPINTA"
+            : "ALI";
   reset();
   grid.hidden = true;
   stage.hidden = false;
@@ -336,6 +362,12 @@ function loop(ms) {
         rect(g, end.x, end.y, 1, 1, p[0]);
         if (fire) rect(g, 15, 16, 50 * hop.charge, 2, p[3]);
       }
+      swarm.step(dt, hop, t, !hop.support);
+      for (const mote of swarm.motes)
+        if (!mote.cool) {
+          rect(g, mote.x, mote.y, 2, 1, "#243c2d");
+          rect(g, mote.x - 1, mote.y - 1, 1, 1, "#eff3c8");
+        }
       const moved = Math.hypot(hop.x - was.x, hop.y - was.y);
       hopStride += moved * 0.017;
       if (bird.step(dt, hop, (event) => audio.play(k, event)))
@@ -361,6 +393,7 @@ function loop(ms) {
         action: held("KeyX"),
         jump: held("KeyZ"),
         firePressed: originPad?.fire,
+        holdWeb: held("KeyX") || Boolean(pad?.buttons[5]?.pressed),
         jumpPressed: originPad?.jump,
       });
 
@@ -379,16 +412,56 @@ function loop(ms) {
   const before = { x: state.x, y: state.y };
   animal.step(dt, { x, y, aim, action: fire }, (event) => audio.play(k, event));
   const p = pigments[k];
+  timeAlive += dt;
   if (k === 4) {
     const { ball, crumbs } = animal;
+    for (const terrain of animal.terrain) {
+      disk(
+        g,
+        terrain.x,
+        terrain.y,
+        terrain.r,
+        terrain.type === "pit" ? "#8b7453" : "#ccb990",
+      );
+      disk(
+        g,
+        terrain.x,
+        terrain.y,
+        terrain.r - 4,
+        terrain.type === "pit" ? "#66563e" : "#ddcaa0",
+      );
+    }
+    const rival = animal.enemy;
+    disk(
+      g,
+      rival.ball.x,
+      rival.ball.y - rival.ball.z,
+      rival.ball.radius,
+      "#6b4e38",
+    );
+    bug(
+      g,
+      rival.state.x,
+      rival.state.y,
+      k,
+      rival.state.stride,
+      rival.state.angle + (rival.state.pushing ? Math.PI : 0),
+    );
+
     rect(g, 7, 119, 306, 49, "#bea981");
     for (let i = 0; i < 34; i++)
       rect(g, 11 + ((i * 23) % 295), 122 + ((i * 13) % 42), 2, 1, "#9f865f");
     for (const crumb of crumbs)
       if (!crumb.collected) rect(g, crumb.x, crumb.y, 2, 2, p[2]);
     disk(g, ball.x + 2, ball.y + 3, ball.radius, p[1]);
-    disk(g, ball.x, ball.y, ball.radius, p[3]);
-    disk(g, ball.x - 1, ball.y - 1, ball.radius - 2, p[2]);
+    disk(g, ball.x, ball.y - ball.z + ball.stuck * 3, ball.radius, p[3]);
+    disk(
+      g,
+      ball.x - 1,
+      ball.y - ball.z - 1 + ball.stuck * 3,
+      ball.radius - 2,
+      p[2],
+    );
     for (let i = 0; i < 3; i++) {
       const angle = ball.roll + i * 2.15;
       rect(
@@ -419,10 +492,52 @@ function loop(ms) {
         rect(g, x + 5, y - 8, 6, 2, p[1]);
       }
     }
+    if (hunter.step(dt, state, (event) => audio.play(k, event))) {
+      state.x = 68;
+      state.y = 50;
+      state.camouflaged = false;
+    }
+    drawBird(g, hunter.state, t);
     if (state.camouflaged) g.globalAlpha = 0.6;
     bug(g, state.x, state.y, k, state.stride, state.angle);
     g.globalAlpha = 1;
+  } else if (k === 11) {
+    for (let i = 0; i < 8; i++) {
+      const x = 22 + i * 39,
+        y = 164,
+        sway = Math.sin(t * 0.8 + i) * 3;
+      line(g, x, y, x + sway, y - 35 - (i % 3) * 13, "#5a855d");
+      for (let j = 1; j < 5; j++) {
+        const h = y - j * 10;
+        line(g, x, h, x + 9 + sway, h - 5, "#78a16e");
+        line(g, x, h, x - 8 + sway, h - 4, "#78a16e");
+      }
+    }
+    for (let i = 0; i < 12; i++) {
+      const x = 18 + ((i * 47) % 280) + Math.sin(t + i) * 2,
+        y = 163 - ((t * (8 + (i % 4)) + i * 17) % 147);
+      rect(g, x, y, 2, 1, "#dbe6ca");
+      rect(g, x - 1, y + 1, 1, 2, "#88b4a1");
+    }
+    for (const flake of animal.food)
+      if (!flake.cool) rect(g, flake.x, flake.y, 2, 1, "#bb8458");
+    drawFish(g, state);
   } else {
+    swarm.step(dt, state, t, true);
+    for (const mote of swarm.motes)
+      if (!mote.cool) {
+        const yy = mote.y - mote.z;
+        rect(g, mote.x, yy, 1, mote.z > 30 ? 1 : 2, "#4c6245");
+      }
+    for (const crumb of flyFood) {
+      crumb.cool = Math.max(0, crumb.cool - dt);
+      if (crumb.cool) continue;
+      rect(g, crumb.x, crumb.y, 2, 2, "#a78253");
+      if (state.z < 3 && Math.hypot(state.x - crumb.x, state.y - crumb.y) < 7) {
+        crumb.cool = 6;
+        audio.play(k, "delivery");
+      }
+    }
     drawFly(g, state, t);
     g.fillStyle = p[3];
     g.font = "9px monospace";
@@ -430,6 +545,7 @@ function loop(ms) {
     g.fillText("QUOTA " + Math.round(state.z), 232, 18);
   }
   if (
+    k !== 11 &&
     (k !== 10 || state.z === 0) &&
     Math.hypot(state.x - before.x, state.y - before.y) > 0.25
   )

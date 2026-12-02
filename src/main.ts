@@ -125,17 +125,17 @@ const selectedBasic = new Set([
   "SHEEPDOG",
   "MOTH POST",
 ]);
-let category: "basic" | "insects" = "basic";
+let category: "basic" | "natura" = "basic";
 let basicEntries: CatalogEntry[] = [];
 let insectEntries: CatalogEntry[] = [];
 let entries: CatalogEntry[] = [];
 const categoryState = {
   basic: { name: "", scroll: 0 },
-  insects: { name: "", scroll: 0 },
+  natura: { name: "", scroll: 0 },
 };
 const basicTab = document.querySelector<HTMLButtonElement>("#category-basic")!;
-const insectsTab =
-  document.querySelector<HTMLButtonElement>("#category-insects")!;
+const naturaTab =
+  document.querySelector<HTMLButtonElement>("#category-natura")!;
 function isTerrarium(entry: CatalogEntry): entry is Terrarium {
   return "terrarium" in entry;
 }
@@ -455,7 +455,7 @@ function refreshReleases() {
   catalogChanged = true;
 }
 
-function switchCategory(next: "basic" | "insects") {
+function switchCategory(next: "basic" | "natura") {
   if (next === category || scene !== "catalog") return;
   categoryState[category] = {
     name: entries[selection]?.name ?? "",
@@ -471,11 +471,11 @@ function switchCategory(next: "basic" | "insects") {
   restoreScroll = true;
   catalogChanged = true;
   basicTab.setAttribute("aria-selected", String(category === "basic"));
-  insectsTab.setAttribute("aria-selected", String(category === "insects"));
+  naturaTab.setAttribute("aria-selected", String(category === "natura"));
   catalogScreen.focus({ preventScroll: true });
 }
 basicTab.addEventListener("click", () => switchCategory("basic"));
-insectsTab.addEventListener("click", () => switchCategory("insects"));
+naturaTab.addEventListener("click", () => switchCategory("natura"));
 
 async function startCatalog() {
   const localModule = (path: string) =>
@@ -521,6 +521,8 @@ async function startCatalog() {
                   { x: 29, y: 22, z: 5, wings: true, angle: 0 },
                   time,
                 );
+              else if (kind === 11)
+                art.drawFish(d.c, { x: 29, y: 18, angle: 0, stride: time });
               else art.bug(d.c, 29, 18, kind, time);
             }
           },
@@ -556,7 +558,7 @@ function menuInput(key: string) {
   const back = key === "esc" || key === "s" || key === "back";
   if (scene === "catalog") {
     if (key === "category") {
-      switchCategory(category === "basic" ? "insects" : "basic");
+      switchCategory(category === "basic" ? "natura" : "basic");
       return;
     }
     if (key === "home" || key === "end") {

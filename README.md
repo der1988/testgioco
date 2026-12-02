@@ -53,3 +53,8 @@ In Insect Lab use **A** to enter a terrarium, **B** to go back, and **X** to res
 
 
 The grasshopper faces a simplified bird predator with a line-of-sight check against the platforms. The beetle simulation uses contact, ground drag and a size-based mass for the ball. Stick insects blend with branches when stationary and aligned. The fly uses a simplified vertical thrust model with horizontal inertia and gravity when its wings are off.
+
+
+Natura now includes a rasbora aquarium alongside the five approved animals. R1 held lifts the spider on its cast silk, releasing R1 leaves a strand. The ecosystem models use simplified predator vision, spherical ball contacts, terrain drag, ballistic hops and fish steering. Grasshopper gnats are arcade collectibles. Dung-beetle rivalry and rapid ball growth are deliberately stylized. The rasbora swims in a side-on plane rather than a full fluid simulation.
+
+Natura interactions now extend the original Spider vs Fly rules with held R1 lift, a strand fixed on release and Up to climb a nearby strand. The aquarium, prey respawns, beetle opponent and height/depth collectibles are simplified sandbox models. Grasshopper prey capture is an arcade rule. Competition, shedding, mound hops and pit resistance model readable gameplay rather than measured biology.

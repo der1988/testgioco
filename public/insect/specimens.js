@@ -3,7 +3,7 @@ export const specimens = [
     "Ragno",
     "Aracnide: produce seta e si sposta sulle superfici.",
     "Cattura la mosca con la tela. Hai 20 secondi per ogni preda.",
-    "Stick sinistro / frecce: muoviti, in su risali o afferra la tela, in giù staccati. Stick destro / WASD / Mira touch: punta. Premi R1 / X / Filo per lanciare, L1 / Z / Salto per saltare. Rilascia per poter premere di nuovo. Start / P: pausa.",
+    "Stick sinistro / frecce: muoviti, in su risali o afferra la tela, in giù staccati. Stick destro / WASD / Mira touch: punta. Tieni R1 / X / Filo per lanciare e sollevarti, rilascia per fissare il filo, L1 / Z / Salto per saltare. Rilascia per poter premere di nuovo. Start / P: pausa.",
   ],
   [
     "Cavalletta",
@@ -29,6 +29,12 @@ export const specimens = [
     "Prendi quota, spegni le ali per lasciarti cadere e osserva la mosca quando riposa.",
     "Levetta sinistra / frecce: spostamento. Levetta destra su e giù / W e S / pad Quota: sali o scendi. Premi R2 / X / Ali per attivare o disattivare le ali. A terra puoi camminare con le ali spente.",
   ],
+  [
+    "Rasbora",
+    "Piccolo ciprinide d’acqua dolce, nuota con movimenti della coda e delle pinne.",
+    "Esplora l’acquario e raccogli il cibo che affonda tra le piante.",
+    "Levetta sinistra / frecce: nuota. Tieni R2 / X / Spinta per accelerare, rilascia per rallentare gradualmente.",
+  ],
 ];
 
-export const specimenKinds = [0, 1, 4, 5, 10];
+export const specimenKinds = [0, 1, 4, 5, 10, 11];

@@ -1,3 +1,4 @@
+import { approvedSprites } from "./approved-sprites.js";
 export const pigments = [
   ["#c2cf92", "#638155", "#82945f", "#243c2d"],
   ["#bdcf91", "#a5b97d", "#738756", "#243c2d"],
@@ -10,6 +11,7 @@ export const pigments = [
   ["#c8b68b", "#af9b74", "#886d4e", "#49392c"],
   ["#91ada2", "#77978a", "#557a6c", "#2f5044"],
   ["#bec99d", "#a5b484", "#718960", "#334733"],
+  ["#9abca9", "#789d8a", "#4c7864", "#294d48"],
 ];
 
 export function rect(g, x, y, w, h, color) {
@@ -39,7 +41,8 @@ function oval(g, x, y, rx, ry, c) {
   }
 }
 
-export const isSideView = (kind) => kind === 0 || kind === 1 || kind === 2;
+export const isSideView = (kind) =>
+  kind === 0 || kind === 1 || kind === 2 || kind === 11;
 
 export function habitat(g, w, h, kind, t = 0) {
   const [ink, shade, foliage, light] = pigments[kind];
@@ -100,6 +103,20 @@ export function habitat(g, w, h, kind, t = 0) {
 }
 
 export function bug(g, x, y, k, t, angle = 0, player = false, facing = 1) {
+  const name = { 1: "Cavalletta", 4: "Scarabeo", 5: "Insetto stecco" }[k];
+  if (name) {
+    drawApproved(
+      g,
+      name,
+      k === 5 ? (t === 0 ? 0 : 1) : Math.floor(t * 13) % 2,
+      x,
+      y,
+      angle,
+      facing,
+    );
+    return;
+  }
+
   const [ground, shade, mid, ink] = pigments[k];
   const shadow = k === 2 ? "#243c2d" : ink;
   const col = k === 3 && player ? "#62462f" : ink;
@@ -198,36 +215,36 @@ export function bug(g, x, y, k, t, angle = 0, player = false, facing = 1) {
   edge(7, 0, 11, 4, mid);
 }
 
+function drawApproved(g, name, pose, x, y, angle = 0, facing = 1) {
+  const sprite = approvedSprites[name][pose];
+  const cosine = Math.cos(angle),
+    sine = Math.sin(angle);
+  for (let row = 0; row < sprite.length; row++)
+    for (let col = 0; col < sprite[row].length; col++) {
+      const color = sprite[row][col];
+      if (!color) continue;
+      const u = (col - 16) * facing,
+        v = row - 13;
+      rect(
+        g,
+        x + u * cosine - v * sine,
+        y + u * sine + v * cosine,
+        1,
+        1,
+        color,
+      );
+    }
+}
 export function drawFly(g, state, time) {
-  const { x, y, z, angle, wings, grooming } = state;
-  const yy = y - z;
-  const ink = "#2d382e",
-    cream = "#eff3c8";
-  const point = (u, v) => [
-    x + u * Math.cos(angle) - v * Math.sin(angle),
-    yy + u * Math.sin(angle) + v * Math.cos(angle),
-  ];
-  const pixel = (u, v, color) => rect(g, ...point(u, v), 1, 1, color);
-  const stroke = (u, v, a, b, color) =>
-    line(g, ...point(u, v), ...point(a, b), color);
-  rect(g, x - 4, y, 8, 2, z > 25 ? "#9bac78" : "#819361");
-  const spread = wings ? 4 + Math.round((1 + Math.sin(time * 45)) * 2) : 2;
-  for (const side of [-1, 1]) {
-    stroke(-2, side, -6, side * spread, ink);
-    stroke(-1, side, -5, side * spread, cream);
-    stroke(
-      1,
-      side,
-      4 + (grooming ? Math.sin(time * 18) * 2 : 0),
-      side * 3,
-      ink,
-    );
-  }
-  stroke(-4, 0, 3, 0, ink);
-  stroke(-3, -1, 3, -1, ink);
-  stroke(-3, 1, 3, 1, ink);
-  pixel(3, -1, "#a15345");
-  pixel(3, 1, "#a15345");
+  rect(g, state.x - 4, state.y, 8, 2, "#87996f");
+  drawApproved(
+    g,
+    "Mosca",
+    state.grooming ? 2 : state.wings ? 1 : 0,
+    state.x,
+    state.y - state.z,
+    state.angle,
+  );
 }
 
 export function drawBird(g, bird, time) {
@@ -241,4 +258,38 @@ export function drawBird(g, bird, time) {
   const lift = phase === "alert" ? 0 : Math.round(Math.sin(time * 26) * 5);
   line(g, x, y, x - facing * 7, y - 3 + lift, "#648072");
   line(g, x, y + 1, x - facing * 11, y + 2, ink);
+}
+
+export function drawFish(g, fish) {
+  const x = fish.x,
+    y = fish.y,
+    facing = Math.cos(fish.angle) >= 0 ? 1 : -1;
+  const wag = Math.round(Math.sin(fish.stride * 5) * 2);
+  const ink = "#304b45",
+    flesh = "#d5aa80";
+  line(g, x - 9 * facing, y, x - 13 * facing, y - 4 + wag, flesh);
+  line(g, x - 9 * facing, y, x - 13 * facing, y + 4 + wag, flesh);
+  line(g, x - 13 * facing, y - 4 + wag, x - 13 * facing, y + 4 + wag, ink);
+  for (let row = -3; row <= 3; row++)
+    rect(
+      g,
+      x - 8 + Math.abs(row),
+      y + row,
+      16 - Math.abs(row) * 2,
+      1,
+      row === -3 ? ink : flesh,
+    );
+  for (let row = -2; row <= 2; row++)
+    line(
+      g,
+      x - 6 * facing,
+      y + row,
+      x + (2 - Math.abs(row) * 3) * facing,
+      y + row,
+      ink,
+    );
+  rect(g, x + 5 * facing, y - 1, 1, 1, ink);
+  rect(g, x + 4 * facing, y - 2, 1, 1, "#f5efd0");
+  line(g, x - 1, y - 3, x - 3 * facing, y - 6, "#b48765");
+  if (fish.mouth) rect(g, x + 8 * facing, y, 2, 1, "#f5efd0");
 }

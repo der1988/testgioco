@@ -157,7 +157,7 @@ test("a fly caught by a strand scores and the next prey resets the clock", () =>
   assert(w.run.hunt.time > 19 && w.run.hunt.time <= 20);
 });
 
-test("the public Lab boots, draws five terrariums, and handles input and reset", async () => {
+test("the public Lab boots, draws six nature terrariums, and handles input and reset", async () => {
   const context = new Proxy(
     {},
     {
@@ -206,13 +206,13 @@ test("the public Lab boots, draws five terrariums, and handles input and reset",
       for (let i = 0; i < frames; i++) callback((time += 16));
     };
     const grid = elements.get("grid");
-    assert.equal(grid.children.length, 5);
+    assert.equal(grid.children.length, 6);
     tick(10);
     for (const [index, button] of grid.children.entries()) {
       button.onclick();
       assert.equal(
         elements.get("view").textContent,
-        index < 2 ? "Vista laterale" : "Vista dall’alto",
+        index < 2 || index === 5 ? "Vista laterale" : "Vista dall’alto",
       );
       assert.equal(elements.get("stage").hidden, false);
       for (const code of ["ArrowRight", "ArrowUp", "KeyX", "KeyZ"])

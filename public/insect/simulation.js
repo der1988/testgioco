@@ -115,8 +115,8 @@ export function stickWorld() {
         return (
           along >= 0 &&
           along <= length &&
-          Math.abs((state.x - a) * dy - (state.y - b) * dx) / length < 5 &&
-          Math.abs(Math.sin(state.angle - Math.atan2(dy, dx))) < 0.25
+          Math.abs((state.x - a) * dy - (state.y - b) * dx) / length < 2 &&
+          Math.abs(Math.sin(state.angle - Math.atan2(dy, dx))) < 0.075
         );
       });
     if (blend && !state.camouflaged) sound?.("step");
