@@ -65,7 +65,7 @@ export function jumpPreview(state, direction, charge) {
   return path;
 }
 
-export function hopWorld() {
+export function hopWorld({ sling = false } = {}) {
   const state = {
     x: 40,
     y: 161,
@@ -88,7 +88,16 @@ export function hopWorld() {
 
   function step(dt, { x, y, aim, charging }, sound) {
     elapsed += Math.min(0.05, dt);
-    if (aim && Math.hypot(aim.x, aim.y) >= 0.22) state.aim = aim;
+    if (sling) {
+      const magnitude = Math.hypot(aim?.x ?? 0, aim?.y ?? 0);
+      charging = Boolean(state.support && magnitude > .22);
+      if (charging) {
+        state.aim = { x: -aim.x / magnitude, y: -aim.y / magnitude };
+        // Remember the deepest pull while the spring returns through its deadzone.
+        state.charge = Math.max(state.charge, limit((magnitude - .22) / .78, 0, 1));
+        if (Math.abs(state.aim.x) > .1) state.facing = Math.sign(state.aim.x);
+      }
+    } else if (aim && Math.hypot(aim.x, aim.y) >= 0.22) state.aim = aim;
     if (held && !charging && state.support) {
       Object.assign(state, jumpVelocity(state.aim, state.charge), {
         support: undefined,
@@ -101,7 +110,9 @@ export function hopWorld() {
       elapsed -= tick;
       if (state.support) {
         state.angle = angle[state.support];
-        if (charging) state.charge = Math.min(1, state.charge + tick * 1.35);
+        if (charging) {
+          if (!sling) state.charge = Math.min(1, state.charge + tick * 1.35);
+        }
         else if (state.support === "floor" || state.support === "ceiling") {
           state.x = limit(state.x + x * tick * 55, 14, 306);
           if (x) state.facing = Math.sign(x * Math.cos(state.angle));

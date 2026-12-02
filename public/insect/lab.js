@@ -139,7 +139,7 @@ for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
   aimPad.addEventListener?.(type, (event) => {
     if (event.pointerId === aimPointer) {
       aimPointer = undefined;
-      if (id === 5 || id === 10) touchDirection = undefined;
+      if (id === 1 || id === 5 || id === 10) touchDirection = undefined;
     }
   });
 $("sound").onclick = () => {
@@ -168,7 +168,7 @@ function reset() {
     id === 0
       ? spiderWorld(undefined, (event) => audio.play(0, event), { simulation: true })
       : undefined;
-  hopper = id === 1 ? hopWorld() : undefined;
+  hopper = id === 1 ? hopWorld({ sling: true }) : undefined;
   bird = id === 1 ? birdWorld() : undefined;
   swarm = gnats();
   hunter = stickHunter();
@@ -203,14 +203,14 @@ function open(index) {
   g.imageSmoothingEnabled = false;
   audio.enable();
   const aimLabel =
-    k === 5 || k === 11 ? "ORIENTA" : k === 10 ? "QUOTA" : "MIRA";
+    k === 1 ? "TIRA / RILASCIA" : k === 5 || k === 11 ? "ORIENTA" : k === 10 ? "QUOTA" : "MIRA";
   $("touch-direction").hidden = k === 4;
   $("touch-direction").textContent = aimLabel;
   $("touch-direction").setAttribute("aria-label", aimLabel);
   $("jump").hidden = k !== 0 && k !== 11 && k !== 10;
   $("jump").textContent = k === 10 ? "TARGET" : k === 11 ? "FLIP" : "SALTO";
   $("spider-hud").hidden = k !== 0;
-  $("action").hidden = k === 5;
+  $("action").hidden = k === 5 || k === 1;
   $("action").textContent =
     k === 0
       ? "FILO"
@@ -362,7 +362,7 @@ function loop(ms) {
     if (k === 1) {
       drawMeadow(g, t);
       const was = { x: hopper.state.x, y: hopper.state.y };
-      hopper.step(dt, { x, y, aim, charging: fire }, (event) =>
+      hopper.step(dt, { x, y, aim }, (event) =>
         audio.play(k, event),
       );
       const hop = hopper.state,
@@ -373,13 +373,6 @@ function loop(ms) {
       if (hop.support) {
         if (Math.hypot(hop.x - was.x, hop.y - was.y) > 0.2)
           audio.play(k, "step");
-        const path = hopper.preview();
-        for (const point of path.slice(1, -1))
-          rect(g, point.x, point.y, 1, 1, p[2]);
-        const end = path.at(-1);
-        rect(g, end.x - 1, end.y - 1, 3, 3, p[3]);
-        rect(g, end.x, end.y, 1, 1, p[0]);
-        if (fire) rect(g, 15, 16, 50 * hop.charge, 2, p[3]);
       }
       const captured = swarm.collected;
       swarm.step(dt, hop, t, !hop.support);
@@ -392,7 +385,7 @@ function loop(ms) {
       const moved = Math.hypot(hop.x - was.x, hop.y - was.y);
       hopStride += moved * 0.017;
       if (bird.step(dt, hop, (event) => audio.play(k, event)))
-        hopper = hopWorld();
+        hopper = hopWorld({ sling: true });
       const predator = bird.state;
       if (predator.phase === "alert") {
         line(g, predator.x, predator.y, hop.x, hop.y, "#a07e49");

@@ -9,7 +9,7 @@ export const specimens = [
     "Cavalletta",
     "Le zampe posteriori immagazzinano energia per il salto.",
     "Una cinciallegra pattuglia il terrario. Usa il salto e le piattaforme per distanziarla.",
-    "Stick sinistro / frecce: cammina, in aria ruota. Stick destro / WASD / Mira touch: punta anche durante la carica. Tieni R2 / X / Salto per aumentare la spinta, rilascia per saltare.",
+    "Stick sinistro / frecce: cammina, in aria ruota. Tira lo stick destro nella direzione opposta al salto, poi rilascialo al centro per saltare. Più lo inclini, più salti lontano: la carica si legge nelle zampe raccolte, senza mirino. Tastiera WASD: tieni la direzione opposta e rilascia; touch: trascina il pad Tira / Rilascia e solleva il dito.",
   ],
   [
     "Scarabeo stercorario",
