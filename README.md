@@ -1,6 +1,6 @@
 # Moonybaboon Micro Arcade
 
-The arcade opens on one responsive catalog. It includes every cartridge, released daily game and Insect Lab terrarium. Each selection shows its position, goal and controls. The menu restores its selection and scroll position when you return.
+The arcade opens on the selected Basic games. Use L1/R1, Q/E or the category buttons to switch to Insects, which includes the three insect games and all Insect Lab terrariums. Each selection shows its position, goal and controls. The menu restores its selection and scroll position when you return.
 
 ## Run locally
 

@@ -110,7 +110,33 @@ type Terrarium = Pick<Entry, "name" | "goal" | "palette" | "preview"> & {
 };
 type CatalogEntry = Entry | Terrarium;
 let terrariums: Terrarium[] = [];
-let entries: CatalogEntry[] = [...fullCatalog];
+const selectedBasic = new Set([
+  "MAGNET",
+  "GRAVITY",
+  "HAMMER",
+  "MOTH LENS",
+  "SKY STAPLE",
+  "CHAIN",
+  "PARITY OAR",
+  "AVALANCHE",
+  "INFLATE",
+  "ICE COURIER",
+  "CROSSLINE",
+  "SHEEPDOG",
+  "MOTH POST",
+]);
+const insectGames = new Set(["ANT TRAIL", "DRAGONFLY", "DUNG ROLL"]);
+let category: "basic" | "insects" = "basic";
+let basicEntries: CatalogEntry[] = [];
+let insectEntries: CatalogEntry[] = [];
+let entries: CatalogEntry[] = [];
+const categoryState = {
+  basic: { name: "", scroll: 0 },
+  insects: { name: "", scroll: 0 },
+};
+const basicTab = document.querySelector<HTMLButtonElement>("#category-basic")!;
+const insectsTab =
+  document.querySelector<HTMLButtonElement>("#category-insects")!;
 function isTerrarium(entry: CatalogEntry): entry is Terrarium {
   return "terrarium" in entry;
 }
@@ -125,7 +151,6 @@ function instructions(entry: CatalogEntry) {
     : guide;
 }
 const labButton = document.querySelector<HTMLButtonElement>("#lab")!;
-const dailyButton = document.querySelector<HTMLButtonElement>("#daily")!;
 const primary = document.querySelector<HTMLButtonElement>("#touch-primary")!;
 const secondary =
   document.querySelector<HTMLButtonElement>("#touch-secondary")!;
@@ -283,6 +308,8 @@ const keyMap: Record<string, string> = {
   KeyA: "a",
   KeyS: "s",
   KeyD: "d",
+  KeyQ: "category",
+  KeyE: "category",
   Home: "home",
   End: "end",
   KeyL: "lab",
@@ -355,19 +382,6 @@ function view(next: Scene) {
   }
   syncTouchUI();
 }
-function startDaily() {
-  const edition = dailyEdition();
-  if (!edition) return;
-  audio.unlock();
-  daily = edition;
-  dailyCard = {
-    ...edition.cart,
-    cart: edition.cart,
-    mechanic: edition.mechanic,
-  };
-  launch();
-}
-dailyButton.addEventListener("click", startDaily);
 function launch() {
   if (currentEntry().classic || isTerrarium(currentEntry())) {
     openClassic();
@@ -429,14 +443,44 @@ function refreshReleases() {
   if (date === catalogDate) return;
   catalogDate = date;
   const selected = entries[selection]?.name;
-  entries = [...fullCatalog, ...releasedGames(now), ...terrariums];
+  const releases = releasedGames(now);
+  basicEntries = [...fullCatalog, ...releases].filter((entry) =>
+    selectedBasic.has(entry.name),
+  );
+  insectEntries = [
+    ...fullCatalog.filter((entry) => insectGames.has(entry.name)),
+    ...releases.filter((entry) => insectGames.has(entry.name)),
+    ...terrariums,
+  ];
+  entries = category === "basic" ? basicEntries : insectEntries;
   selection = Math.max(
     0,
     entries.findIndex((entry) => entry.name === selected),
   );
   catalogChanged = true;
-  dailyButton.disabled = !dailyEdition(now);
 }
+
+function switchCategory(next: "basic" | "insects") {
+  if (next === category || scene !== "catalog") return;
+  categoryState[category] = {
+    name: entries[selection]?.name ?? "",
+    scroll: gridScroll.scrollTop,
+  };
+  category = next;
+  entries = category === "basic" ? basicEntries : insectEntries;
+  selection = Math.max(
+    0,
+    entries.findIndex((entry) => entry.name === categoryState[category].name),
+  );
+  storedScroll = categoryState[category].scroll;
+  restoreScroll = true;
+  catalogChanged = true;
+  basicTab.setAttribute("aria-selected", String(category === "basic"));
+  insectsTab.setAttribute("aria-selected", String(category === "insects"));
+  catalogScreen.focus({ preventScroll: true });
+}
+basicTab.addEventListener("click", () => switchCategory("basic"));
+insectsTab.addEventListener("click", () => switchCategory("insects"));
 
 async function startCatalog() {
   const localModule = (path: string) =>
@@ -509,8 +553,8 @@ function menuInput(key: string) {
   const accept = key === "enter" || key === "a";
   const back = key === "esc" || key === "s" || key === "back";
   if (scene === "catalog") {
-    if (key === "d") {
-      startDaily();
+    if (key === "category") {
+      switchCategory(category === "basic" ? "insects" : "basic");
       return;
     }
     if (key === "home" || key === "end") {
@@ -691,6 +735,11 @@ function gamepad(now: number) {
       if ((pad.axes[1] || 0) > 0.46 || pad.buttons[13]?.pressed)
         keys.push("down");
     }
+    if (
+      scene === "catalog" &&
+      (pad.buttons[4]?.pressed || pad.buttons[5]?.pressed)
+    )
+      keys.push("category");
     if (pad.buttons[0]?.pressed) keys.push("a");
     if (pad.buttons[1]?.pressed) keys.push("s");
     if (pad.buttons[3]?.pressed && scene !== "catalog") keys.push("lab");

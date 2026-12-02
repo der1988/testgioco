@@ -250,3 +250,6 @@ body[data-terrarium] #back { display:none; }
 }
 body[data-terrarium] .sound, body[data-terrarium] #lab { display:none; }
 body[data-terrarium][data-touch] #playfield { width:100%; }
+
+.categories { display:flex; gap:4px; }
+.categories [aria-selected="true"] { color:#102018; background:#e8ff9b; border-color:#e8ff9b; }

@@ -12,7 +12,10 @@
   <section id="catalog-screen" tabindex="-1" aria-label="Micro Arcade catalog">
     <header class="catalog-header">
       <h1>Moonybaboon <span>Micro Arcade</span></h1>
-      <button id="daily" type="button">Uscita del giorno</button>
+      <div class="categories" role="tablist" aria-label="Categorie">
+        <button id="category-basic" type="button" role="tab" aria-selected="true">L1 · Basic</button>
+        <button id="category-insects" type="button" role="tab" aria-selected="false">Insects · R1</button>
+      </div>
     </header>
     <div class="catalog-body">
       <div id="grid-scroll"><div id="game-grid"></div></div>
@@ -25,7 +28,7 @@
       </aside>
     </div>
     <footer class="catalog-bar" aria-label="Comandi del catalogo">
-      <span><kbd>✚ / LS</kbd> Seleziona <small>Frecce</small></span>
+      <span><kbd>✚ / LS</kbd> Seleziona <small>Frecce</small> · <kbd>L1 / R1</kbd> Categorie <small>Q / E</small></span>
       <button id="catalog-play" type="button"><kbd>A / ✕</kbd> Avvia <small>Invio</small></button>
       <span><kbd>B / ○</kbd> Indietro <small>Esc</small></span>
     </footer>
