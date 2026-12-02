@@ -210,12 +210,12 @@ function open(index) {
   $("jump").hidden = k !== 0 && k !== 11 && k !== 10;
   $("jump").textContent = k === 10 ? "TARGET" : k === 11 ? "FLIP" : "SALTO";
   $("spider-hud").hidden = k !== 0;
-  $("action").hidden = k === 5 || k === 1;
+  $("action").hidden = k === 5;
   $("action").textContent =
     k === 0
       ? "FILO"
       : k === 1
-        ? "SALTO"
+        ? "TIENI: BASSO"
         : k === 4
           ? "FRENA"
           : k === 11
@@ -362,7 +362,7 @@ function loop(ms) {
     if (k === 1) {
       drawMeadow(g, t);
       const was = { x: hopper.state.x, y: hopper.state.y };
-      hopper.step(dt, { x, y, aim }, (event) =>
+      hopper.step(dt, { x, y, aim, lowJump: fire }, (event) =>
         audio.play(k, event),
       );
       const hop = hopper.state,
@@ -373,6 +373,11 @@ function loop(ms) {
       if (hop.support) {
         if (Math.hypot(hop.x - was.x, hop.y - was.y) > 0.2)
           audio.play(k, "step");
+      }
+      if (hop.lowJump) {
+        g.fillStyle = "#243c2d";
+        g.font = "8px monospace";
+        g.fillText("SALTO BASSO · 1/3", 14, 18);
       }
       const captured = swarm.collected;
       swarm.step(dt, hop, t, !hop.support);

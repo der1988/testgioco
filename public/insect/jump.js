@@ -8,9 +8,9 @@ export const ledges = [
 const limit = (v, min, max) => Math.max(min, Math.min(max, v));
 const tick = 1 / 120;
 
-export function jumpVelocity(direction, charge) {
+export function jumpVelocity(direction, charge, power = 1) {
   const magnitude = Math.hypot(direction.x, direction.y) || 1;
-  const speed = 66 + 194 * limit(charge, 0, 1);
+  const speed = (66 + 194 * limit(charge, 0, 1)) * power;
   return {
     vx: (direction.x / magnitude) * speed,
     vy: (direction.y / magnitude) * speed,
@@ -55,7 +55,7 @@ export function advanceFlight(point, dt) {
 }
 
 export function jumpPreview(state, direction, charge) {
-  let point = { x: state.x, y: state.y, ...jumpVelocity(direction, charge) };
+  let point = { x: state.x, y: state.y, ...jumpVelocity(direction, charge, state.lowJump ? 1 / 3 : 1) };
   const path = [point];
   for (let frame = 1; frame <= 360; frame++) {
     point = advanceFlight(point, tick);
@@ -73,6 +73,7 @@ export function hopWorld({ sling = false } = {}) {
     vy: 0,
     support: "floor",
     charge: 0,
+    lowJump: false,
     facing: 1,
     angle: 0,
     aim: { x: 0.5, y: -0.866 },
@@ -86,7 +87,8 @@ export function hopWorld({ sling = false } = {}) {
     right: -Math.PI / 2,
   };
 
-  function step(dt, { x, y, aim, charging }, sound) {
+  function step(dt, { x, y, aim, charging, lowJump = false }, sound) {
+    state.lowJump = lowJump;
     elapsed += Math.min(0.05, dt);
     if (sling) {
       const magnitude = Math.hypot(aim?.x ?? 0, aim?.y ?? 0);
@@ -99,7 +101,7 @@ export function hopWorld({ sling = false } = {}) {
       }
     } else if (aim && Math.hypot(aim.x, aim.y) >= 0.22) state.aim = aim;
     if (held && !charging && state.support) {
-      Object.assign(state, jumpVelocity(state.aim, state.charge), {
+      Object.assign(state, jumpVelocity(state.aim, state.charge, state.lowJump ? 1 / 3 : 1), {
         support: undefined,
         charge: 0,
       });

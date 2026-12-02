@@ -32,3 +32,21 @@ test('neutral input and airborne stick movement cannot cause additional jumps', 
   flight.step(0, { x: 0, y: 0 }, () => count++);
   assert.equal(count, 0);
 });
+
+
+test('R2 reduces launch velocity to one third only while held at release', () => {
+  const launch = (heldAtRelease) => {
+    const world = hopWorld({ sling: true });
+    world.step(0, { x: 0, y: 0, aim: { x: -.6, y: .8 }, lowJump: true });
+    world.step(0, { x: 0, y: 0, lowJump: heldAtRelease });
+    return world.state;
+  };
+  const normal = launch(false), low = launch(true);
+  assert(Math.abs(low.vx * 3 - normal.vx) < 1e-9);
+  assert(Math.abs(low.vy * 3 - normal.vy) < 1e-9);
+  const world = hopWorld({ sling: true });
+  world.step(0, { x: 0, y: 0, lowJump: true });
+  assert.equal(world.state.lowJump, true);
+  world.step(0, { x: 0, y: 0 });
+  assert.equal(world.state.lowJump, false);
+});
