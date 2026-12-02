@@ -2,18 +2,20 @@ import { type Cartridge, clamp } from "../kit";
 const p = ["#102c34", "#234650", "#4e7771", "#c2af7b", "#dce4bf"] as const;
 export const reef: Cartridge = {
   name: "REEF AMBUSH",
-  controls: "ARROWS EMERGE   I J K O AIM   A STRIKE",
+  controls: "LEFT RIGHT BASE   I J K O ARM   A STRIKE   S FIX",
   goal: "EMERGE QUIETLY, APPROACH FROM BEHIND AND BRING PREY HOME",
   palette: p,
   preview(d, t) {
     d.disk(17, 26, 12, p[1]);
     d.disk(18, 24, 6, p[0]);
-    d.line(18, 25, 38 + Math.sin(t) * 3, 16, p[2], 4);
-    d.disk(40, 16, 3, p[3]);
+    d.line(18, 25, 38, 16, p[2], 1);
+    d.disk(40, 16, 1.5, p[3]);
   },
   create(fx) {
     const home = { x: 35, y: 145 }, head = { ...home };
-    const body = Array.from({ length: 22 }, () => ({ ...home }));
+    const body = Array.from({ length: 5 }, (_, j) => ({ x: home.x + j * 3, y: home.y }));
+    Object.assign(head, body.at(-1)!);
+    let fixed = 0, grow = 0;
     const prey = Array.from({ length: 12 }, (_, j) => ({
       x: 85 + Math.random() * 210, y: 45 + Math.random() * 100,
       angle: Math.random() * Math.PI * 2, crab: j % 4 === 0, fear: 0, cool: 0,
@@ -36,14 +38,46 @@ export const reef: Cartridge = {
           fx.sound("bounce");
         }
         trigger = pressed;
-        const sx = Math.abs(i.rx ?? 0) > .12 ? i.rx! : i.x;
-        const sy = Math.abs(i.ry ?? 0) > .12 ? i.ry! : i.y;
-        const speed = Math.min(1, Math.hypot(sx, sy)) * 27;
+        const sx = i.rx ?? 0, sy = i.ry ?? 0;
+        const steering = Math.hypot(sx, sy) > .12;
+        const before = { ...head };
         if (phase === "stalk") {
-          head.x = clamp(head.x + sx * dt * 27, 35, 285);
-          head.y = clamp(head.y + sy * dt * 27, 35, 150);
-          const reach = Math.hypot(head.x - home.x, head.y - home.y);
-          if (reach > 205) { head.x = home.x + (head.x - home.x) * 205 / reach; head.y = home.y + (head.y - home.y) * 205 / reach; }
+          // Chain's movable base, fixed joints, tip curve and segment constraints.
+          const baseX = clamp(home.x + i.x * 75 * dt, 25, 100);
+          const dx = baseX - home.x;
+          home.x = baseX;
+          for (let j = 0; j <= fixed; j++) body[j].x += dx;
+          if (i.pressed("s")) {
+            fixed = Math.max(0, body.length - 2);
+            fx.sound("power");
+          }
+          if (steering) {
+            grow += dt;
+            if (grow > .6 && body.length < 70) {
+              grow = 0;
+              const end = body.at(-1)!;
+              const len = Math.hypot(sx, sy);
+              body.push({ x: end.x + sx / len * 5, y: end.y + sy / len * 5 });
+            }
+          }
+          if (steering || dx !== 0) {
+            const curve = (x: number) => Math.sign(x) * (.8 * Math.abs(x) + .4 * x * x);
+            const end = body.at(-1)!;
+            if (steering) { end.x += curve(sx) * 190 * dt; end.y += curve(sy) * 190 * dt; }
+            for (let pass = 0; pass < 14; pass++) {
+              Object.assign(body[0], home);
+              for (let j = fixed + 1; j < body.length; j++) {
+                const a = body[j - 1], b = body[j];
+                const dx = b.x - a.x, dy = b.y - a.y;
+                const len = Math.hypot(dx, dy) || 1, error = (len - 5) / len;
+                if (j > fixed + 1) { a.x += dx * error * .5; a.y += dy * error * .5; }
+                const weight = j === fixed + 1 ? 1 : .5;
+                b.x = clamp(b.x - dx * error * weight, 12, 308);
+                b.y = clamp(b.y - dy * error * weight, 30, 150);
+              }
+            }
+          }
+          Object.assign(head, body.at(-1)!);
         } else if (phase === "strike" || phase === "return") {
           const destination = phase === "strike" ? prey[target] : home;
           const dx = destination.x - head.x, dy = destination.y - head.y, gap = Math.hypot(dx, dy);
@@ -51,14 +85,18 @@ export const reef: Cartridge = {
           head.x += dx / (gap || 1) * step; head.y += dy / (gap || 1) * step;
           if (gap < 6) {
             if (phase === "strike") { prey[target].cool = 7; carry = true; phase = "return"; fx.sound("power"); }
-            else { if (carry) caught++; carry = false; phase = "rest"; timer = 0; }
+            else { if (carry) caught++; carry = false; phase = "rest"; timer = 0; fixed = 0; grow = 0; body.splice(5); body.forEach((v) => Object.assign(v, home)); Object.assign(head, home); }
           } else if (phase === "strike" && timer > .65) phase = "return";
         } else if (timer > 1.2) { phase = "stalk"; target = -1; }
-        for (let j = 0; j < body.length; j++) {
-          const t = j / (body.length - 1);
-          body[j].x = home.x + (head.x - home.x) * t;
-          body[j].y = home.y + (head.y - home.y) * t + Math.sin(t * 9 - time * 2) * Math.sin(t * Math.PI) * 3;
+        // Only the explicit attack/retreat may move the body without stick input.
+        if (phase === "strike" || phase === "return") {
+          for (let j = 0; j < body.length; j++) {
+            const t = j / (body.length - 1);
+            body[j].x = home.x + (head.x - home.x) * t;
+            body[j].y = home.y + (head.y - home.y) * t;
+          }
         }
+        const speed = Math.hypot(head.x - before.x, head.y - before.y) / Math.max(dt, .001);
         for (const v of prey) {
           if (v.cool > 0) { v.cool -= dt; if (v.cool <= 0) { v.x = 280; v.y = v.crab ? 148 : 50 + Math.random() * 80; } continue; }
           const dx = head.x - v.x, dy = head.y - v.y, gap = Math.hypot(dx, dy);
@@ -92,13 +130,13 @@ export const reef: Cartridge = {
           }
           if (v.fear > 0) d.ring(v.x, v.y, 6, p[2]);
         }
-        for (let j = 1; j < body.length; j++) d.line(body[j-1].x, body[j-1].y, body[j].x, body[j].y, p[2], 6 - j / 10);
-        d.disk(head.x, head.y, 3.2, p[4]);
+        for (let j = 1; j < body.length; j++) d.line(body[j-1].x, body[j-1].y, body[j].x, body[j].y, j <= fixed ? p[3] : p[2], 1.2);
+        d.disk(head.x, head.y, 1.6, p[4]);
         d.disk(head.x + 1, head.y - 1, .7, p[0]);
         if (carry) d.disk(head.x + 4, head.y, 2, p[3]);
-        d.disk(24, 145, 22, p[1]); d.disk(34, 145, 10, p[0]);
-        d.line(20, 128, 40, 129, p[2], 3);
-        d.ring(head.x, head.y, 8, p[2]);
+        d.disk(home.x - 11, 145, 22, p[1]); d.disk(home.x - 1, 145, 10, p[0]);
+        d.line(home.x - 15, 128, home.x + 5, 129, p[2], 3);
+
       },
       hud: () => `${phase.toUpperCase()}  ·  PREY ${caught}  ·  R2 STRIKE`,
       score: () => caught,

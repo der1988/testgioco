@@ -2,7 +2,7 @@ import type { Entry } from "./catalog";
 
 const special: Record<string, string> = {
   "REEF AMBUSH":
-    "Left or right stick guides the moray out slowly. Small deflections are quieter; approach prey from behind. Press R2 to dash at the nearest animal within reach and retreat automatically. Wait inside the den, then emerge again. Keyboard arrows or I/J/K/O, A strikes. Touch Move / Strike.",
+    "Left stick moves the base horizontally. Right stick guides the segmented arm, with the original Chain sensitivity; it grows only while steering and stays still when released. Press R1 to fix the reached configuration. Press R2 to strike and return automatically. Keyboard Left/Right, I/J/K/O arm, A strike, S fix. Touch Base / Arm / Strike / Fix.",
   HAMMER:
     "Press A once to drop. Impacts and rebounds determine the rest of the attempt.",
   CHAIN:

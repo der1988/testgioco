@@ -214,7 +214,7 @@ function syncTouchUI() {
             ? currentCart().name === "CHAIN"
               ? { axis: "horizontal", aim: "ARM", a: "EXTEND", b: "FIX" }
               : currentCart().name === "REEF AMBUSH"
-                ? { axis: "both", aim: "ARM", a: "STRIKE" }
+                ? { axis: "horizontal", aim: "ARM", a: "STRIKE", b: "FIX" }
                 : { axis: "both", aim: "ARM", a: "ATTRACT", b: "REPEL" }
             : currentCart().name === "PARITY OAR"
               ? { axis: "vertical", aim: "RIGHT OAR" }
@@ -759,7 +759,7 @@ function gamepad(now: number) {
     )
       keys.push("category");
     if (pad.buttons[0]?.pressed) keys.push("a");
-    if (scene === "play" && currentCart().name === "CHAIN") {
+    if (scene === "play" && ["CHAIN", "REEF AMBUSH"].includes(currentCart().name)) {
       if (pad.buttons[7]?.pressed) keys.push("a");
       if (pad.buttons[5]?.pressed) keys.push("s");
     }

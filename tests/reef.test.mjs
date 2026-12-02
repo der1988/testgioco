@@ -28,7 +28,7 @@ test('reef strike automatically retreats, rests and re-arms without repeated hel
     const input = { x: 0, y: 0, rightTrigger: 1, held: () => false, pressed: () => false };
     game.step(1 / 120, input);
     assert.match(game.hud(), /^(RETURN|REST)/);
-    game.step(1 / 120, input);
+    for (let j = 0; j < 12; j++) game.step(1 / 120, input);
     assert.match(game.hud(), /^REST/);
     for (let j = 0; j < 200; j++) game.step(1 / 120, input);
     assert.match(game.hud(), /^STALK/);
@@ -37,5 +37,32 @@ test('reef strike automatically retreats, rests and re-arms without repeated hel
       for (const value of args) if (typeof value === 'number') assert(Number.isFinite(value));
     } });
     game.draw(draw);
+  } finally { await vite.close(); }
+});
+
+
+test('reef arm extends only under right-stick input and holds its pose at rest', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false } });
+  try {
+    const { reef } = await vite.ssrLoadModule('/src/games/reef.ts');
+    const game = reef.create({ effect() {}, sound() {} });
+    const neutral = { x: 0, y: 0, rx: 0, ry: 0, held: () => false, pressed: () => false };
+    function pose() {
+      const segments = [];
+      const d = new Proxy({}, { get: (_, key) => (...args) => {
+        if (key === 'line' && args[5] === 1.2) segments.push(args);
+      } });
+      game.draw(d);
+      return segments;
+    }
+    const start = pose();
+    for (let j = 0; j < 180; j++) game.step(1 / 120, neutral);
+    assert.deepEqual(pose(), start);
+    for (let j = 0; j < 180; j++) game.step(1 / 120, { ...neutral, rx: .7, ry: -.4 });
+    const extended = pose();
+    assert(extended.length > start.length);
+    assert.notDeepEqual(extended, start);
+    for (let j = 0; j < 240; j++) game.step(1 / 120, neutral);
+    assert.deepEqual(pose(), extended);
   } finally { await vite.close(); }
 });
