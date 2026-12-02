@@ -16,8 +16,9 @@ import { platforms, WIDTH, HEIGHT } from "./spider-vs-fly/hunt.js";
 
 export { platforms as chamber, WIDTH, HEIGHT };
 
-export function spiderWorld(seed, emit) {
+export function spiderWorld(seed, emit, { simulation = false } = {}) {
   const run = createArena("loop", seed);
+  run.hunt.simulation = simulation;
   let remainder = 0;
   let previousFire = false;
   let previousJump = false;

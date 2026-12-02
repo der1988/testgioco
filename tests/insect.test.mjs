@@ -285,3 +285,22 @@ test("the bird alerts before pursuing, and a ledge can break the pursuit", () =>
   step(frame, { x: 251, y: 146 });
   assert.equal(state.phase, "scan");
 });
+
+
+test("spider simulation continues without time limits, scores or clearing webs after captures", () => {
+  const world = spiderWorld(42, undefined, { simulation: true });
+  world.run.hunt.strands.push({ from: { x: 52, y: 60 }, to: { x: 52, y: 99 }, shakeUntil: 0, expiresAt: 100 });
+  let captured = false;
+  for (let j = 0; j < 120; j++) {
+    world.step(frame);
+    if (world.run.hunt.phase === 'caught') { captured = true; break; }
+  }
+  assert(captured);
+  assert.equal(world.run.hunt.score, 0);
+  for (let j = 0; j < 90; j++) world.step(frame);
+  assert(world.run.hunt.strands.length > 0);
+  for (let j = 0; j < 7200; j++) world.step(frame);
+  assert.notEqual(world.run.hunt.phase, 'over');
+  assert.equal(world.run.hunt.score, 0);
+  assert.equal(world.run.hunt.time, 20);
+});

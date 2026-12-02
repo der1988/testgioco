@@ -328,8 +328,10 @@ export function tickHunt(hunt, spider, dt) {
     if (hunt.phase === 'caught') {
         hunt.countdown -= dt;
         if (hunt.countdown <= 0) {
-            hunt.strands.length = 0;
-            hunt.loose.length = 0;
+            if (!hunt.simulation) {
+                hunt.strands.length = 0;
+                hunt.loose.length = 0;
+            }
             hunt.retired = undefined;
             hunt.difficulty = difficultyAt(hunt.score, hunt.mode);
             hunt.fly = makeFly(hunt.score, hunt.entropy, hunt.difficulty.reactionTime);
@@ -378,12 +380,13 @@ export function tickHunt(hunt, spider, dt) {
     if (winner) {
         fly.p = winner.point;
         winner.strand.shakeUntil = hunt.clock + .55;
-        hunt.score++;
+        if (!hunt.simulation) hunt.score++;
         hunt.phase = 'caught';
         hunt.countdown = .7;
         return 'catch';
     }
     fly.p = next;
+    if (hunt.simulation) return;
     hunt.time = Math.max(0, hunt.time - dt);
     if (hunt.time === 0) {
         hunt.phase = 'over';

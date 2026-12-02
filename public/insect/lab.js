@@ -166,7 +166,7 @@ function reset() {
   spiderPaused = false;
   web =
     id === 0
-      ? spiderWorld(undefined, (event) => audio.play(0, event))
+      ? spiderWorld(undefined, (event) => audio.play(0, event), { simulation: true })
       : undefined;
   hopper = id === 1 ? hopWorld() : undefined;
   bird = id === 1 ? birdWorld() : undefined;
@@ -421,11 +421,8 @@ function loop(ms) {
     const { hunt, spider, aim: castDirection } = web.run;
     renderHunt(g, hunt, spider, castDirection, { time: hunt.clock, beat: 0 });
     const hud = $("spider-hud");
-    const status = spiderPaused
-      ? "Pausa · Start / P per riprendere"
-      : hunt.phase === "over"
-        ? "Tempo scaduto · RESET per riprovare"
-        : `${Math.ceil(hunt.time)} s · Prede ${hunt.score}`;
+    hud.hidden = !spiderPaused;
+    const status = spiderPaused ? "Pausa · Start / P per riprendere" : "";
     if (hud.textContent !== status) hud.textContent = status;
     return;
   }
