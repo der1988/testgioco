@@ -7,6 +7,7 @@ import {
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spiderWorld } from "../public/insect/web.js";
+import { capStrands, tickHunt } from "../public/insect/spider-vs-fly/hunt.js";
 
 import { antColony, advanceAnts } from "../public/insect/ecology.js";
 
@@ -163,7 +164,7 @@ test("the public Lab boots, draws six nature terrariums, and handles input and r
     {
       get: (target, key) =>
         target[key] ??
-        (key === "createRadialGradient"
+        (["createRadialGradient", "createLinearGradient"].includes(key)
           ? () => ({ addColorStop() {} })
           : () => {}),
     },
@@ -303,4 +304,39 @@ test("spider simulation continues without time limits, scores or clearing webs a
   assert.notEqual(world.run.hunt.phase, 'over');
   assert.equal(world.run.hunt.score, 0);
   assert.equal(world.run.hunt.time, 20);
+});
+
+
+test("the cocoon holds the next fly until the spider collects it without restarting", () => {
+  const events = [];
+  const world = spiderWorld(42, (event) => events.push(event), { simulation: true });
+  const { hunt, spider } = world.run;
+  const silk = { from: { x: 52, y: 60 }, to: { x: 52, y: 99 }, shakeUntil: 0, expiresAt: .5 };
+  hunt.strands.push(silk);
+  for (let i = 0; i < 120 && hunt.phase === "hunting"; i++) world.step(frame);
+  assert.equal(hunt.phase, "caught");
+  assert.deepEqual(events, ["catch"]);
+  const { p } = hunt.cocoon;
+  assert.equal(tickHunt(hunt, p, frame), undefined, "must finish wrapping first");
+  for (let i = 0; i < 170; i++) world.step(frame);
+  assert.equal(hunt.phase, "caught");
+  assert(hunt.strands.includes(silk), "occupied silk cannot expire before collection");
+  for (let i = 0; i < 6; i++)
+    hunt.strands.push({ from: {x: 90, y: i}, to: {x: 180, y: i}, shakeUntil: 0 });
+  capStrands(hunt);
+  assert(hunt.strands.includes(silk), "new construction cannot evict occupied silk");
+  const oldFly = hunt.fly;
+  const oldSpider = { x: spider.x, y: spider.y };
+  assert.equal(tickHunt(hunt, p, frame), "collect");
+  assert.equal(hunt.phase, "resting");
+  assert.equal(hunt.cocoon, undefined);
+  for (let i = 0; i < 70; i++) world.step(frame);
+  assert.equal(hunt.fly, oldFly, "leaves a pause before introducing another fly");
+  for (let i = 0; i < 120; i++) world.step(frame);
+  assert.notEqual(hunt.fly, oldFly);
+  assert(events.includes("new"));
+  assert.deepEqual({ x: spider.x, y: spider.y }, oldSpider);
+  assert(hunt.strands.includes(silk));
+  assert.equal(hunt.score, 0);
+  assert.equal(hunt.time, 20);
 });

@@ -72,7 +72,7 @@ export function advanceArena(run, input, emit) {
         emit?.('release');
     }
     const axis = (n)=>Math.sign(n) * Math.max(0, (Math.abs(n) - .12) / .88);
-    const active = hunt.strands.filter((s)=>(s.expiresAt ?? Infinity) > hunt.clock + arenaStep);
+    const active = hunt.strands.filter((s)=>s === hunt.cocoon?.strand || (s.expiresAt ?? Infinity) > hunt.clock + arenaStep);
     tickCrawler(spider, platforms, {
         x: axis(move.x),
         y: axis(move.y)

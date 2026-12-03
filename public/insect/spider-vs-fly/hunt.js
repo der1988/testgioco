@@ -275,7 +275,7 @@ export function createHunt(seed = Math.floor(Math.random() * 4294967296), mode =
     };
 }
 export function expireStrands(hunt) {
-    hunt.strands = hunt.strands.filter((strand)=>strand.expiresAt === undefined || hunt.clock < strand.expiresAt);
+    hunt.strands = hunt.strands.filter((strand)=>strand === hunt.cocoon?.strand || strand.expiresAt === undefined || hunt.clock < strand.expiresAt);
 }
 function threat(from, to, strands) {
     const d = direction(from, to);
@@ -314,17 +314,35 @@ function route(hunt, spider, arrived) {
 }
 export function capStrands(hunt) {
     if (hunt.strands.length <= LIMIT) return false;
-    hunt.retired = {
-        strand: hunt.strands[0],
-        until: hunt.clock + .55
-    };
-    hunt.strands.splice(0, hunt.strands.length - LIMIT);
+    while (hunt.strands.length > LIMIT) {
+        const index = hunt.strands.findIndex(strand => strand !== hunt.cocoon?.strand);
+        const [strand] = hunt.strands.splice(index, 1);
+        hunt.retired = { strand, until: hunt.clock + .55 };
+    }
     return true;
 }
 export function tickHunt(hunt, spider, dt) {
     hunt.clock += dt;
     expireStrands(hunt);
     if (hunt.phase === 'over') return;
+    if (hunt.simulation && hunt.phase === 'resting') {
+        if (hunt.clock < hunt.arrivalAt) return;
+        hunt.entry = (hunt.entry ?? 0) + 1;
+        hunt.fly = makeFly(hunt.entry, hunt.entropy, hunt.difficulty.reactionTime);
+        hunt.phase = 'hunting';
+        return 'new';
+    }
+    if (hunt.simulation && hunt.phase === 'caught') {
+        const cocoon = hunt.cocoon;
+        if (hunt.clock < cocoon.readyAt || distance(spider, cocoon.p) > 12) return;
+        // Don't erase anything the player built when a prey is collected.
+        cocoon.strand.expiresAt = Math.max(cocoon.strand.expiresAt ?? Infinity, hunt.clock + 4);
+        cocoon.strand.shakeUntil = hunt.clock + .22;
+        hunt.cocoon = undefined;
+        hunt.phase = 'resting';
+        hunt.arrivalAt = hunt.clock + 1.5;
+        return 'collect';
+    }
     if (hunt.phase === 'caught') {
         hunt.countdown -= dt;
         if (hunt.countdown <= 0) {
@@ -380,9 +398,13 @@ export function tickHunt(hunt, spider, dt) {
     if (winner) {
         fly.p = winner.point;
         winner.strand.shakeUntil = hunt.clock + .55;
-        if (!hunt.simulation) hunt.score++;
+        if (hunt.simulation) {
+            hunt.cocoon = { p: { ...winner.point }, strand: winner.strand, readyAt: hunt.clock + .65 };
+        } else {
+            hunt.score++;
+            hunt.countdown = .7;
+        }
         hunt.phase = 'caught';
-        hunt.countdown = .7;
         return 'catch';
     }
     fly.p = next;

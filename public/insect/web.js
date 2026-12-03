@@ -136,7 +136,8 @@ export function spiderWorld(seed, emit, { simulation = false } = {}) {
 
         for (let i = before; i < hunt.strands.length; i++)
           hunt.strands[i].expiresAt = hunt.clock + WEB_SECONDS;
-        tickHunt(hunt, spider, arenaStep);
+        const event = tickHunt(hunt, spider, arenaStep);
+        if (event) emit?.(event);
       }
       fire = jump = false;
       remainder -= arenaStep;

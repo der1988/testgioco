@@ -2,7 +2,7 @@ export const specimens = [
   [
     "Ragno",
     "Aracnide: produce seta e si sposta sulle superfici.",
-    "Stanza di simulazione libera: esplora le superfici, costruisci tele e osserva le mosche. Nessun timer o punteggio.",
+    "Diorama al tramonto. Arrampicati e tendi la seta: il moscerino intrappolato diventa un bozzolo. Raggiungilo con il ragno per raccoglierlo; dopo un momento arriverà un altro moscerino. Nessun timer o punteggio.",
     "Stick sinistro / frecce: muoviti, in su risali o afferra la tela, in giù staccati. Stick destro / WASD / Mira touch: punta. Premi R1 / X / Filo per lanciare come in Spider vs Fly, L1 / Z / Salto per saltare. Rilascia per poter premere di nuovo. Start / P: pausa.",
   ],
   [
