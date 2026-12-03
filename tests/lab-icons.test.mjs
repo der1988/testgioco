@@ -20,9 +20,9 @@ function fixture(){
   return {raster,ctx,canvas:{width:96,height:96,getContext:kind=>kind==="2d"?ctx:null}};
 }
 const basic=["GRAVITY","PARITY OAR","SHEEPDOG","ORBITA DI LUCE"];
-test("the 45 active catalogue keys each have a native 24 px unique atlas sprite",()=>{
+test("the 35 active catalogue keys each have a native 24 px unique atlas sprite",()=>{
   const keys=[...specimenKinds,...basic];
-  assert.equal(keys.length,45);
+  assert.equal(keys.length,35);
   const missing=fixture();drawLabIcon(missing.canvas,"not a real cart");
   const rendered=new Set();
   for(const key of keys){

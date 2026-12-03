@@ -625,3 +625,24 @@ body[data-touch]:not([data-catalog]) .touch-actions button:not([data-active]) {
   body[data-touch]:not([data-catalog]) #stage[data-controls] #touch-left { grid-area:left; }
   body[data-touch]:not([data-catalog]) #stage[data-controls] #touch-right { grid-area:right; }
 }
+
+/* The stadium is a map landmark and link, independently of the visible catalog layers. */
+#football-stadium {
+  position:absolute; z-index:2; display:block; pointer-events:auto;
+  transform:translate(-50%,-50%); touch-action:manipulation; text-decoration:none;
+  filter:drop-shadow(1px 3px 1px #19281e8c);
+}
+#football-stadium canvas { width:100%;height:100%;display:block;image-rendering:pixelated; }
+#football-stadium span {
+  position:absolute;bottom:2%;left:50%;transform:translateX(-50%);
+  background:#422b46e6;border:1px solid #ba927b;color:#f8eab9;
+  padding:0 3px;font:700 clamp(6px,.65vw,10px) ui-monospace,monospace;white-space:nowrap;
+}
+#football-stadium:is(:hover,:focus-visible,[data-hot]) { filter:drop-shadow(0 0 4px #f4edabd9); }
+#football-stadium:is(:hover,:focus-visible,[data-hot]) span {background:#eddda2;color:#393041;}
+#football-stadium:focus-visible {outline:1px solid #fbedb0;outline-offset:1px;}
+#catalog-screen[data-map-hidden] #football-stadium {z-index:4;}
+#football-entry {
+  color:#fff0c1;background:#30233eea;border:1px solid #9b7972;border-radius:3px;text-decoration:none;
+}
+#football-entry:is(:hover,:focus-visible) {background:#5b425d;border-color:#fff0b0;}

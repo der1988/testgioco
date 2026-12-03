@@ -1,6 +1,6 @@
 import { collectionEntries } from "./collections/index.js";
 
-export const specimens = [
+const rooms = [
   [
     "Ragno",
     "Aracnide: produce seta e si sposta sulle superfici.",
@@ -133,6 +133,14 @@ export const specimens = [
   ...collectionEntries.map(({specimen}) => specimen),
 ];
 
-export const specimenKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 31, 32, 33, 34, 36, 37, 38, 39, 40, 44, 46, 47, 49, 50, 51,
+const roomKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 31, 32, 33, 34, 36, 37, 38, 39, 40, 44, 46, 47, 49, 50, 51,
   ...collectionEntries.map(({id}) => id),
 ];
+
+// Keep room IDs and their original data so an archived prototype can be restored.
+const archivedKinds = new Set([15, 18, 20, 31, 33, 37, 38, 39, 44, 50]);
+const activeRooms = roomKinds.flatMap((id, index) =>
+  archivedKinds.has(id) ? [] : [{id, specimen: rooms[index]}],
+);
+export const specimenKinds = activeRooms.map(({id}) => id);
+export const specimens = activeRooms.map(({specimen}) => specimen);

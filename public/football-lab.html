@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111d1d">
+  <title>Stadio · Moonybaboon Lab</title>
+  <link rel="stylesheet" href="./football/section.css">
+</head>
+<body>
+  <main id="football" class="shell">
+    <header class="masthead">
+      <a id="lab-return" class="pixel-button back-link" href="./" aria-label="Torna alla mappa del Lab">← MAPPA</a>
+      <div class="brand">
+        <p>MOONYBABOON LAB <span> / </span> CAMPO SPERIMENTALE</p>
+        <h1>STADIO</h1>
+      </div>
+      <span class="badge" aria-label="Reparto calcio">LAB · 01</span>
+    </header>
+
+    <section id="drill-list" aria-labelledby="drill-list-title">
+      <div class="description">
+        <h2 id="drill-list-title">Tre situazioni di calcio</h2>
+        <p>Parti vicino all’azione: trova l’angolo, usa il compagno o riconquista palla.</p>
+      </div>
+      <div id="drill-grid" class="cards">
+        <button type="button" class="drill-card is-current" data-mode="0" tabindex="0">
+          <canvas width="108" height="60" aria-hidden="true"></canvas>
+          <span class="card-copy"><span class="kicker">01 · TIRO</span><strong>Tiro al bersaglio</strong><span>Sei al limite dell’area. Scegli l’angolo e batti il portiere.</span></span>
+          <span class="card-enter" aria-hidden="true">▶</span>
+        </button>
+        <button type="button" class="drill-card" data-mode="1" tabindex="-1">
+          <canvas width="108" height="60" aria-hidden="true"></canvas>
+          <span class="card-copy"><span class="kicker">02 · PASSAGGIO</span><strong>Uno-due</strong><span>Con il compagno in appoggio, cerca lo scambio e chiudi l’azione.</span></span>
+          <span class="card-enter" aria-hidden="true">▶</span>
+        </button>
+        <button type="button" class="drill-card" data-mode="2" tabindex="-1">
+          <canvas width="108" height="60" aria-hidden="true"></canvas>
+          <span class="card-copy"><span class="kicker">03 · RECUPERO</span><strong>Recupero</strong><span>Il difensore ha il pallone. Riconquistalo e vai al tiro.</span></span>
+          <span class="card-enter" aria-hidden="true">▶</span>
+        </button>
+      </div>
+      <footer class="guide menu-guide" aria-label="Comandi del menu">
+        <span><kbd>LS / ✚</kbd> Seleziona <small>Frecce</small></span>
+        <span><kbd>×</kbd> Inizia <small>Invio</small></span>
+        <span><kbd>L2 / R2</kbd> Mappa <small>Esc</small></span>
+      </footer>
+    </section>
+
+    <section id="drill-play" aria-label="Campo di gioco" hidden>
+      <div class="field">
+        <canvas id="football-canvas" width="960" height="540" tabindex="-1" aria-label="Campo di calcio in pixel art"></canvas>
+        <div id="engine-status" class="engine-status" role="status" hidden></div>
+      </div>
+      <footer class="game-footer">
+        <div class="field-heading">
+          <h2 id="drill-name"></h2>
+          <div id="drill-outcome" class="outcome" role="status" hidden>
+            <strong id="drill-result"></strong><button id="result-reset" type="button" class="pixel-button">RIPROVA</button>
+          </div>
+          <button id="drill-return" type="button" class="pixel-button back-link">← ESERCIZI</button>
+        </div>
+        <div id="touch-controls" class="touch-controls" aria-label="Comandi touch">
+          <div id="touch-move" class="touch-move" aria-label="Tocca e trascina per muovere" role="group">
+            <span class="north">▲</span><span class="south">▼</span><span class="west">◀</span><span class="east">▶</span><i></i>
+          </div>
+          <div class="touch-actions">
+            <button type="button" data-bit="16">CAMBIA</button>
+            <button type="button" data-bit="32">FERMA</button>
+            <button type="button" data-bit="8">LUNGO<span> / SCIVOLATA</span></button>
+            <button type="button" data-bit="4">MANUALE</button>
+            <button type="button" data-bit="2">PASSA<span> / CONTRASTA</span></button>
+            <button type="button" data-bit="1" class="shot">TIRO</button>
+          </div>
+        </div>
+        <div class="guide play-guide" aria-label="Comandi di gioco">
+          <span><kbd>LS</kbd> Muovi / mira <small>Frecce / WASD</small></span>
+          <span><kbd>□</kbd> Carica e rilascia il tiro <small>Z</small></span>
+          <span><kbd>×</kbd> Passa / contrasta <small>X</small></span>
+          <span><kbd>△</kbd> Passaggio manuale <small>C</small></span>
+          <span><kbd>○</kbd> Lungo / scivolata <small>V</small></span>
+          <span><kbd>L1 / R1</kbd> Cambia / ferma <small>Q / E</small></span>
+          <span><kbd>OPTIONS</kbd> Esercizi <small>Esc</small></span>
+          <button type="button" id="drill-reset" class="guide-reset">R · RESET</button>
+        </div>
+      </footer>
+    </section>
+  </main>
+
+  <script type="module" src="./football/section.js"></script>
+</body>
+</html>

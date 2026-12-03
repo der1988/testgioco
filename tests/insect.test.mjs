@@ -214,24 +214,21 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
       for (let i = 0; i < frames; i++) callback((time += 16));
     };
     const grid = elements.get("grid");
-    assert.equal(grid.children.length, 41);
+    assert.equal(grid.children.length, 31);
     tick(10);
     const finalNames = [
-      "Gerride", "Paguro", "Onisco", "Chiocciola", "Libellula", "Rana", "Geco", "Lombrico", "Polpo piccolo", "Farfalla", "Bruco",
-      "Pipistrello", "Termite", "Medusa", "Mantide", "Stella marina", "Anemone", "Girino",
-      "Pesce arciere", "Vongola", "Millepiedi", "Reef Ambush",
-      "Ragno palombaro", "Granchio decoratore", "Planaria", "Idra",
-      "La pozza delle maree", "La stanza al buio",
-      "Collembolo", "Larva luminosa", "Rotifero", "Ragno saltatore",
+      "Gerride", "Paguro", "Onisco", "Libellula", "Rana", "Lombrico", "Farfalla", "Bruco",
+      "Pipistrello", "Termite", "Medusa", "Mantide", "Stella marina", "Anemone",
+      "Pesce arciere", "Millepiedi", "Reef Ambush", "Idra", "La stanza al buio",
+      "Collembolo", "Larva luminosa", "Ragno saltatore",
       "Zanzara", "Batterio luminoso marino", "Fungo a nido d’uccello",
     ];
-    const rightPad = new Set(["Lombrico", "Pipistrello", "Termite", "Stella marina", "Anemone", "Pesce arciere", "Reef Ambush", "Planaria", "La stanza al buio", "Ragno saltatore"]);
-    const leftPad = new Set(["Lombrico", "Pipistrello", "Mantide", "Girino", "Millepiedi", "Reef Ambush",
-      "Ragno palombaro", "Granchio decoratore", "Planaria", "Idra",
-      "La pozza delle maree", "La stanza al buio", "Collembolo", "Larva luminosa", "Ragno saltatore", "Zanzara", "Batterio luminoso marino", "Fungo a nido d’uccello"]);
-    const xOnly = new Set(["Onisco", "Chiocciola", "Mantide", "Girino", "Reef Ambush", "Larva luminosa", "Fungo a nido d’uccello"]);
-    const analog = new Set(["Pipistrello", "Termite", "Medusa", "Anemone", "Pesce arciere", "Vongola", "Ragno palombaro", "Granchio decoratore",
-      "La pozza delle maree", "La stanza al buio", "Collembolo", "Larva luminosa", "Rotifero", "Ragno saltatore", "Zanzara", "Batterio luminoso marino"]);
+    const rightPad = new Set(["Lombrico", "Pipistrello", "Termite", "Stella marina", "Anemone", "Pesce arciere", "Reef Ambush", "La stanza al buio", "Ragno saltatore"]);
+    const leftPad = new Set(["Lombrico", "Pipistrello", "Mantide", "Millepiedi", "Reef Ambush", "Idra",
+      "La stanza al buio", "Collembolo", "Larva luminosa", "Ragno saltatore", "Zanzara", "Batterio luminoso marino", "Fungo a nido d’uccello"]);
+    const xOnly = new Set(["Onisco", "Mantide", "Reef Ambush", "Larva luminosa", "Fungo a nido d’uccello"]);
+    const analog = new Set(["Pipistrello", "Termite", "Medusa", "Anemone", "Pesce arciere",
+      "La stanza al buio", "Collembolo", "Larva luminosa", "Ragno saltatore", "Zanzara", "Batterio luminoso marino"]);
     for (const [index, button] of grid.children.entries()) {
       button.onclick();
       const name = index < 6
@@ -246,10 +243,10 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
         assert.equal(elements.get("touch-direction").hidden, !rightPad.has(name));
         assert.equal(elements.get("touch-left-specimen").hidden, !leftPad.has(name));
         assert.equal(elements.get("touch-up").hidden, xOnly.has(name));
-        assert.equal(elements.get("action").hidden, analog.has(name) || ["Lombrico", "Girino", "Fungo a nido d’uccello"].includes(name));
+        assert.equal(elements.get("action").hidden, analog.has(name) || ["Lombrico", "Fungo a nido d’uccello"].includes(name));
         assert.equal(elements.get("pressure-r").hidden, !analog.has(name));
-        assert.equal(elements.get("pressure-l").hidden, !["Termite", "Granchio decoratore", "La pozza delle maree", "Larva luminosa", "Rotifero"].includes(name));
-        assert.equal(elements.get("jump").hidden, !["Reef Ambush", "Granchio decoratore", "La pozza delle maree", "La stanza al buio", "Larva luminosa", "Rotifero"].includes(name));
+        assert.equal(elements.get("pressure-l").hidden, !["Termite", "Larva luminosa"].includes(name));
+        assert.equal(elements.get("jump").hidden, !["Reef Ambush", "La stanza al buio", "Larva luminosa"].includes(name));
       }
       for (const code of ["ArrowRight", "ArrowUp", "KeyX", "KeyZ"])
         window.onkeydown({ code, preventDefault() {} });

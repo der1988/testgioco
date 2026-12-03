@@ -1,4 +1,5 @@
 import { renderLabSet } from "./lab-set";
+import { drawLabStadium, footballStadium, footballTriggerEdge, stadiumMapTarget } from "./lab-stadium";
 import { renderLabScientist } from "./lab-scientist";
 import { createMenuMusic } from "./menu-music";
 import {
@@ -47,6 +48,12 @@ const selectionBio = document.querySelector<HTMLElement>("#selected-inspiration"
 const alternateGuide = document.querySelector<HTMLDetailsElement>("#alternate-guide")!;
 const selectionAlternate = document.querySelector<HTMLElement>("#selected-alternate")!;
 const mapPins = document.querySelector<HTMLElement>("#map-pins")!;
+const stadiumLink = document.querySelector<HTMLAnchorElement>("#football-stadium")!;
+stadiumLink.style.left = `${footballStadium.x * 100 / 480}%`;
+stadiumLink.style.top = `${footballStadium.y * 100 / 270}%`;
+stadiumLink.style.width = `${footballStadium.width * 100 / 480}%`;
+stadiumLink.style.height = `${footballStadium.height * 100 / 270}%`;
+drawLabStadium(stadiumLink.querySelector<HTMLCanvasElement>("canvas")!);
 const mapPointer = document.querySelector<HTMLElement>("#map-pointer")!;
 const mapPointerName = document.querySelector<HTMLElement>("#map-pointer-name")!;
 const mapModeButton = document.querySelector<HTMLButtonElement>("#map-mode")!;
@@ -139,6 +146,8 @@ let mapMode = false;
 let mapMoving = false;
 let manualMap = false;
 let mapHot = -1;
+let stadiumHot=false;
+let footballOpening=false;
 let lastMapMove = 0;
 let habitatPadGuide = (_id:number, fallback:string) => fallback;
 
@@ -149,8 +158,9 @@ function syncMapChrome() {
   mapModeButton.setAttribute("aria-pressed",String(mapMode && hidden));
   mapModeButtonLabel.textContent = hidden && manualMap ? "Torna al menu" : "Mappa libera";
   const target = entries[mapHot];
-  mapPointerName.hidden = !target || !hidden;
-  mapPointerName.textContent = target ? titleOf(target) : "";
+  mapPointerName.hidden = !(target || stadiumHot) || !hidden;
+  mapPointerName.textContent = stadiumHot ? "Stadio · Calcio" : target ? titleOf(target) : "";
+  stadiumLink.toggleAttribute("data-hot", stadiumHot);
 }
 function paintMapPointer() {
   mapPointer.style.left = `${mapCursor.x * 100 / 480}%`;
@@ -162,6 +172,7 @@ function setMapMode(active:boolean) {
   if (!active) {
     mapMoving = false;
     manualMap = false;
+    stadiumHot = false;
   }
   catalogScreen.toggleAttribute("data-map-mode",active);
   mapPointer.hidden = !active;
@@ -173,6 +184,7 @@ function pointAt(index:number) {
   if (!pos) return;
   mapCursor = {...pos};
   mapHot = index;
+  stadiumHot = false;
   paintMapPointer();
   syncMapChrome();
 }
@@ -191,6 +203,7 @@ function moveMapCursor(now:number, rx:number, ry:number) {
   mapMoving = true;
   mapCursor = advanceMapCursor(mapCursor,rx,ry,dt);
   mapHot = mapTarget(mapCursor,markerPoints);
+  stadiumHot = mapHot < 0 && stadiumMapTarget(mapCursor);
   if (!mapMode) setMapMode(true);
   if (mapHot >= 0 && mapHot !== selection) selectCard(mapHot,false,true);
   paintMapPointer();
@@ -399,6 +412,7 @@ const keyMap: Record<string, string> = {
   Home: "home",
   End: "end",
   KeyL: "lab",
+  KeyF: "football",
   KeyI: "aimUp",
   KeyJ: "aimLeft",
   KeyK: "aimDown",
@@ -615,6 +629,13 @@ async function startCatalog() {
   requestAnimationFrame(frame);
 }
 
+function openFootball() {
+  if (scene !== "catalog" || footballOpening) return;
+  footballOpening=true;
+  window.location.assign(footballStadium.url);
+}
+window.addEventListener("pageshow",()=> {footballOpening=false; stadiumTriggers=undefined;});
+
 function launchSelected() {
   if (!entries.length || scene !== "catalog") return;
   audio.unlock();
@@ -642,6 +663,10 @@ function menuInput(key: string) {
         const cols = Number(getComputedStyle(gameGrid).getPropertyValue("--tile-columns")) || 4;
         selectCard(moveSelection(selection,key,entries.length,cols),true);
       }
+      return;
+    }
+    if (key === "football" || (accept && mapMode && stadiumHot)) {
+      openFootball();
       return;
     }
     if (accept && entries.length && (!mapMode || mapHot>=0)) launchSelected();
@@ -680,6 +705,7 @@ function menuInput(key: string) {
   else if (scene === "play" && key === "back") view("catalog");
 }
 function keyDown(key: string) {
+  if (key === "football" && scene !== "catalog") return;
   if (key === "lab" && scene !== "lab") {
     openLab();
     return;
@@ -722,7 +748,7 @@ window.addEventListener("keydown", (event) => {
             scene === "catalog" &&
             (event.code.startsWith("Arrow") ||
               event.code === "Home" ||
-              event.code === "End" || /^Key[IJKO]$/.test(event.code))
+              event.code === "End" || /^Key[FIJKO]$/.test(event.code))
           ))))
   )
     return;
@@ -792,19 +818,26 @@ const padHeld = new Set<string>();
 let padAxes = { rx: 0, ry: 0, left: 0, right: 0 };
 let padMove: { x: number; y: number } | undefined;
 const repeatDirection = catalogRepeat();
+let stadiumTriggers: {left:boolean;right:boolean}|undefined;
 function gamepad(now: number) {
-  if (scene === "classic") {
-    repeatDirection(undefined, now);
-    padMove = undefined;
-    padKeys = [];
-    return;
-  }
   let pad: Gamepad | undefined;
   try {
     pad =
       Array.from(navigator.getGamepads?.() || []).find((p) => p?.connected) ??
       undefined;
   } catch {}
+  const triggerValue=(index:number)=>Math.max(pad?.buttons[index]?.value??0,Number(!!pad?.buttons[index]?.pressed));
+  if (pad) {
+    const {state,open}=footballTriggerEdge(stadiumTriggers,triggerValue(6),triggerValue(7),scene==="catalog");
+    stadiumTriggers=state;
+    if (open) {openFootball(); return;}
+  } else stadiumTriggers=undefined;
+  if (scene === "classic") {
+    repeatDirection(undefined, now);
+    padMove = undefined;
+    padKeys = [];
+    return;
+  }
   padAxes = {
     rx: pad?.axes[2] ?? 0,
     ry: pad?.axes[3] ?? 0,
