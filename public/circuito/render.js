@@ -1,0 +1,341 @@
+/** Native top-down pixels: world units are pixels, and the camera denotes the viewport center. */
+const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+const ink="#202b30";
+const absent={};
+const colorCache=new Map();
+const sparkColors=["#fff0c7","#f2ca87","#db9967","#a5684d"];
+function shade(color,f){
+  const key=color+"@"+f;
+  if(colorCache.has(key))return colorCache.get(key);
+  const a=/^#[\da-f]{6}$/i.test(color)?color:"#819292";
+  const rgb=[1,3,5].map(i=>parseInt(a.slice(i,i+2),16));
+  const result="#"+rgb.map(v=>Math.round(clamp(f>=1?v+(255-v)*(f-1):v*f,0,255)).toString(16).padStart(2,"0")).join("");
+  colorCache.set(key,result);
+  return result;
+}
+const finite=(n,d=0)=>Number.isFinite(n)?n:d;
+function painter(ctx,left,top,w,h){
+  const q=(x,y,n,m,c)=>{
+    x=Math.round(x);y=Math.round(y);n=Math.max(1,Math.round(n));m=Math.max(1,Math.round(m));
+    if(x>=w||y>=h||x+n<=0||y+m<=0)return;
+    const x0=Math.max(0,x),y0=Math.max(0,y),x1=Math.min(w,x+n),y1=Math.min(h,y+m);
+    ctx.fillStyle=c;ctx.fillRect(x0,y0,x1-x0,y1-y0);
+  };
+  const rect=(x,y,n,m,c)=>q(x-left,y-top,n,m,c);
+  const line=(x,y,X,Y,c,thickness=1)=>{
+    if(Math.min(x,X)>=left+w||Math.min(y,Y)>=top+h||Math.max(x,X)<left-thickness||Math.max(y,Y)<top-thickness)return;
+    const t=Math.max(1,Math.ceil(Math.abs(x-X)),Math.ceil(Math.abs(y-Y)));
+    for(let i=0;i<=t;i++)rect(x+(X-x)*i/t,y+(Y-y)*i/t,thickness,thickness,c);
+  };
+  const poly=(points,c)=>{
+    if(points.length<3)return;
+    const a=points.map(([x,y])=>[x-left,y-top]);
+    const min=Math.max(0,Math.ceil(Math.min(...a.map(p=>p[1]))));
+    const max=Math.min(h-1,Math.floor(Math.max(...a.map(p=>p[1]))));
+    for(let y=min;y<=max;y++){
+      const knots=[];
+      for(let i=0;i<a.length;i++){
+        const [u,v]=a[i],[U,V]=a[(i+1)%a.length];
+        if(v<=y&&y<V||V<=y&&y<v)knots.push(u+(U-u)*(y-v)/(V-v));
+      }
+      knots.sort((q,r)=>q-r);
+      for(let i=1;i<knots.length;i+=2){
+        const x=Math.ceil(knots[i-1]),end=Math.floor(knots[i]);
+        if(end>=x)q(x,y,end-x+1,1,c);
+      }
+    }
+  };
+  const oval=(x,y,rx,ry,c)=>{
+    rx=Math.max(.2,rx);ry=Math.max(.2,ry);
+    const lo=Math.max(Math.ceil(y-ry),Math.floor(top)-1),hi=Math.min(Math.floor(y+ry),Math.ceil(top+h)+1);
+    for(let v=lo;v<=hi;v++){
+      const u=Math.floor(rx*Math.sqrt(Math.max(0,1-((v-y)/ry)**2)));
+      rect(x-u,v,u*2+1,1,c);
+    }
+  };
+  return {rect,line,poly,oval,left,top,w,h};
+}
+function at(origin,u,v){
+  const c=Math.cos(origin.angle??0),s=Math.sin(origin.angle??0);
+  return [origin.x+u*c-v*s,origin.y+u*s+v*c];
+}
+function orient(g,o){
+  return {
+    shape:(c,...points)=>g.poly(points.map(p=>at(o,...p)),c),
+    edge:(c,u,v,U,V,w=1)=>g.line(...at(o,u,v),...at(o,U,V),c,w),
+    dot:(c,u,v,w=1,h=1)=>g.rect(...at(o,u,v),w,h,c),
+  };
+}
+function itemNear(g,o,pad=65){return o.x>=g.left-pad&&o.x<=g.left+g.w+pad&&o.y>=g.top-pad&&o.y<=g.top+g.h+pad;}
+
+function terrain(g,lot,t) {
+  const {left,top,w,h}=g;
+  g.rect(left,top,w,h,"#26322c");
+  g.rect(0,0,lot.width,lot.height,"#3e4a4b");
+  g.rect(4,4,lot.width-8,lot.height-8,"#495657");
+  for(let y=Math.max(9,Math.floor(top/4)*4);y<Math.min(lot.height-8,top+h);y+=4)
+    if((y>>2)%11===0)g.rect(6,y,lot.width-12,1,"#425051");
+  for(let gy=Math.max(0,Math.floor(top/5)-1);gy<Math.min(Math.ceil(lot.height/5),Math.ceil((top+h)/5)+1);gy++)
+    for(let gx=Math.max(0,Math.floor(left/6)-1);gx<Math.min(Math.ceil(lot.width/6),(left+w)/6+1);gx++){
+      const key=(Math.imul(gx+83,1597334677)^Math.imul(gy+159,3812015801))>>>0;
+      const x=gx*6+(key>>4&3),y=gy*5+(key>>7&3);
+      if(x<6||y<6||x>lot.width-7||y>lot.height-7)continue;
+      if(key%5<=2)g.rect(x,y,1+(key%3===0),1,["#3f4b4c","#4f5c59","#53605f","#476060"][key%4]);
+    }
+  for(const [x,y,n,m] of [[4,4,lot.width-8,3],[4,lot.height-7,lot.width-8,3],[4,7,3,lot.height-14],[lot.width-7,7,3,lot.height-14]]){
+    g.rect(x,y,n,m,"#627168");
+    if(m===3){g.rect(x,y,n,1,"#7f8a78");g.rect(x,y+2,n,1,"#374747");}
+    else {g.rect(x,y,1,m,"#7f8a78");g.rect(x+2,y,1,m,"#374747");}
+  }
+  for(const lamp of lot.lamps??[]){
+    if(!itemNear(g,lamp,70))continue;
+    const r=finite(lamp.radius,35),xx=lamp.x+finite(lamp.ox,7),yy=lamp.y+finite(lamp.oy,3);
+    g.oval(xx,yy,r,r*.79,"#bca26b1c");
+    g.oval(xx,yy,r*.73,r*.58,"#e1bd7b18");
+    for(let i=0;i<36;i++){
+      const a=i*2.399963,dr=r*Math.sqrt((i+.5)/36),pulse=Math.sin(t*.57+i);
+      if(pulse<.82)g.rect(xx+Math.cos(a)*dr,yy+Math.sin(a)*dr*.78,1,1,i%4?"#c3ab743b":"#cdb98355");
+    }
+  }
+}
+function marks(g,lot) {
+  const stripes="#acaf95";
+  for(const m of lot.markings??[]){
+    const c=m.color??(m.kind==="yellow"||m.kind==="access"?"#bba16e":m.kind==="stop"?"#d1c9a0":m.kind==="lane"?"#9aa68e":stripes);
+    const x=m.x??m.x1??m.from?.x??m[0],y=m.y??m.y1??m.from?.y??m[1];
+    const X=m.x2??m.to?.x??m[2],Y=m.y2??m.to?.y??m[3];
+    if(!Number.isFinite(x)||!Number.isFinite(y))continue;
+    if(Number.isFinite(X)&&Number.isFinite(Y)){
+      if(m.dash){
+        const d=Math.hypot(X-x,Y-y),on=typeof m.dash==="number"?m.dash:8;
+        for(let l=0;l<d;l+=on+6){
+          const a=l/d,b=Math.min(d,l+on)/d;
+          g.line(x+(X-x)*a,y+(Y-y)*a,x+(X-x)*b,y+(Y-y)*b,c,m.thickness??1);
+        }
+      } else g.line(x,y,X,Y,c,m.thickness??(m.kind==="stop"?2:1));
+    }else if(Number.isFinite(m.length)&&Number.isFinite(m.width)){
+      const q=orient(g,m);
+      q.shape(c,[-m.length/2,-m.width/2],[m.length/2,-m.width/2],[m.length/2,m.width/2],[-m.length/2,m.width/2]);
+    }else g.rect(x,y,finite(m.w,1),finite(m.h,1),c);
+  }
+  for(const k of lot.stains??[]){
+    if(itemNear(g,k,12))g.oval(k.x,k.y,finite(k.rx,4),finite(k.ry,2),"#28363774");
+  }
+}
+
+function vehicle(g,car,parked=false) {
+  const L=finite(car.length,22),W=finite(car.width,12), l=L/2, w=W/2;
+  const angle=finite(car.angle), base=car.color??"#789ea7";
+  const p=car.panels??absent, intact=k=>p[k]===undefined||p[k]>.05;
+  const roll=parked?0:clamp(finite(car.roll),-1,1), pitch=parked?0:clamp(finite(car.pitch),-1,1);
+  const face=orient(g,{...car,angle});
+  const shadow=orient(g,{...car,angle,x:car.x+2.35,y:car.y+2.55});
+  shadow.shape("#202b308c",[-l-1,-w-.4],[l,-w-.4],[l+1,w+.6],[-l-1,w+1]);
+  const bright=shade(base,1.30),mid=shade(base,1.07),dark=shade(base,.70),cut=shade(base,.51);
+  const shell=orient(g,{...car,angle,
+    x:car.x+Math.cos(angle)*pitch*.82-Math.sin(angle)*roll*1.14,
+    y:car.y+Math.sin(angle)*pitch*.82+Math.cos(angle)*roll*1.14});
+  for(const front of [-1,1])for(const side of [-1,1]){
+    const [x,y]=at(car,front*l*.61,side*(w-.6));
+    const wheel=orient(g,{x,y,angle:angle+(front>0?clamp(finite(car.steer),-1,1)*.52:0)});
+    wheel.shape("#1d262b",[-3,-1.7],[3,-1.7],[3,1.7],[-3,1.7]);
+    wheel.edge(side>0?"#4c5758":"#697270",-2,side*.95,2,side*.95);
+    wheel.dot("#83908b",.1,side*1);
+  }
+  const frontEnd=intact("frontBumper")?l-.35:l-1.6,rearEnd=intact("rearBumper")?-l+.35:-l+1.6;
+  face.shape("#323a3c",[rearEnd,-w+1],[frontEnd,-w+1],[frontEnd,w-1],[rearEnd,w-1]);
+  shell.shape(ink,[rearEnd,-w+2],[rearEnd+1.6,-w+.2],[frontEnd-1.9,-w+.2],[frontEnd,-w+2.1],
+    [frontEnd,w-2.1],[frontEnd-1.9,w-.2],[rearEnd+1.6,w-.2],[rearEnd,w-2]);
+  // Low fenders and frame are always present, even after the four outer panels go.
+  for(const side of [-1,1]){
+    shell.edge(roll*side>.34?cut:mid,rearEnd+2,side*(w-1.1),frontEnd-2,side*(w-1.1));
+    shell.edge("#35454a",rearEnd+1,side*(w-2.0),frontEnd-1,side*(w-2.0));
+  }
+  const hatch=-l*.49,hood=l*.46;
+  if(intact("hood")){
+    shell.shape(mid,[hood,-w+1.4],[frontEnd-1,-w+1.2],[frontEnd-.3,w-1.2],[hood,w-1.4]);
+    shell.edge(bright,hood+.45,-w+2.25,frontEnd-1.4,-w+2.25);
+    shell.edge(dark,hood+.3,w-1.8,frontEnd-1,w-1.8);
+    shell.edge(shade(base,.90),frontEnd-.65,-w+2,frontEnd-.65,w-2);
+  } else {
+    shell.shape("#2e383a",[hood-1,-w+1.7],[frontEnd,-w+1.3],[frontEnd,w-1.3],[hood-1,w-1.7]);
+    shell.edge("#82908c",frontEnd-.45,-w+1.5,frontEnd-.45,w-1.5);
+    shell.shape("#677579",[hood,-2],[frontEnd-1.1,-2],[frontEnd-1.1,2.4],[hood,2.4]);
+    shell.edge("#a3ae9f",hood+.6,-.6,frontEnd-1.5,-.6);
+    shell.edge("#a07958",hood+.4,3.8,frontEnd-.8,3.1);
+  }
+  if(intact("trunk")){
+    shell.shape(base,[rearEnd,-w+1.3],[hatch,-w+1.3],[hatch,w-1.3],[rearEnd,w-1.3]);
+    shell.edge(mid,rearEnd+1.3,-w+1.5,hatch-.3,-w+1.5);
+    shell.edge(dark,rearEnd+1,-w+2.3,rearEnd+1,w-2);
+  } else {
+    shell.shape("#303e40",[rearEnd,-w+1.6],[hatch+.5,-w+1.8],[hatch+.5,w-1.8],[rearEnd,w-1.6]);
+    shell.edge("#848e82",rearEnd+1.2,-w+2,rearEnd+1.2,w-2);
+    shell.edge("#5f716e",hatch-1.4,-2,hatch-1.4,2);
+  }
+  for(const [side,key,mirror] of [[-1,"leftDoor","leftMirror"],[1,"rightDoor","rightMirror"]]){
+    if(intact(key)){
+      shell.shape(side*roll>.13?dark:base,[hatch,side*(w-1.24)],[hood,side*(w-1.24)],
+        [hood-.8,side*w*.52],[hatch+.6,side*w*.54]);
+      shell.edge(bright,hatch+.6,side*(w-1.6),hood-.45,side*(w-1.7));
+      shell.dot("#c4c6a9",hatch+1.1,side*(w-1.8));
+    } else {
+      shell.shape("#374b50",[hatch+.5,side*(w-.75)],[hood-1,side*(w-.75)],[hood-1.8,side*w*.51],[hatch+1.1,side*w*.5]);
+      shell.edge("#9a9e85",hatch+.5,side*(w-.8),hood-1,side*(w-.8));
+      shell.dot("#b58563",hatch+1.4,side*(w-1));
+    }
+    if(intact(mirror)){
+      shell.edge(dark,hood-.8,side*(w-.7),hood-.15,side*(w+1),1);
+      shell.dot(bright,hood-.15,side*(w+1.1),1,1);
+    }
+  }
+  shell.shape(parked?"#415a60":"#44646c",[hatch+.1,-w*.46],[hood+.5,-w*.53],[hood+.5,w*.53],[hatch+.1,w*.46]);
+  shell.shape("#6f9394",[hood-.7,-w*.51],[hood+.4,-w*.53],[hood+.4,w*.53],[hood-.7,w*.48]);
+  shell.edge("#acc1b0",hood-.27,-w*.42,hood-.27,w*.36);
+  shell.edge("#809990",hatch+.1,-w*.36,hatch+.1,w*.34);
+  shell.shape(shade(base,parked?.98:1.10),[hatch+1.1,-w*.42],[hood-2.1,-w*.41],[hood-2.1,w*.41],[hatch+1.1,w*.42]);
+  shell.edge(bright,hatch+1.35,-w*.35,hood-2.5,-w*.35);
+  for(const [side,sign] of [[-1,-1],[1,1]]) {
+    shell.dot(intact("frontBumper")?"#e9d9a8":"#b9a889",frontEnd-.7,sign*(w-2.05));
+    shell.dot(car.brake>.28?"#f3a18a":"#a96862",rearEnd+.3,side*(w-2.25));
+  }
+  if(intact("frontBumper"))shell.edge("#74827e",frontEnd-.05,-w+2.3,frontEnd-.05,w-2.3);
+  if(intact("rearBumper"))shell.edge("#687672",rearEnd,-w+2.3,rearEnd,w-2.3);
+  if(!parked){
+    for(const [name,u,v] of [
+      ["frontBumper",frontEnd-.8,-2],["rearBumper",rearEnd+.7,1.8],
+      ["hood",hood+1.3,-1.2],["trunk",hatch-1.6,1.2],
+      ["leftDoor",-.7,-w+1.4],["rightDoor",.8,w-1.4],
+    ]){
+      if(finite(p[name],1)<.88&&intact(name)){
+        shell.dot(cut,u,v,1,1);
+        if(p[name]<.57){shell.dot("#b58662",u+1,v+.45,1,1);shell.dot(dark,u-1.2,v+1,1,1);}
+      }
+    }
+  }
+  if(!parked&&finite(car.condition,1)<.86){
+    const damage=1-clamp(car.condition,0,1);
+    for(let i=0;i<Math.round(damage*19);i++){
+      const u=(i*17%19-9)*L/25,v=((i*43)%9-4)*W/13;
+      if(Math.abs(u)>l*.44||Math.abs(v)>w*.28)shell.dot(i%3?"#635c51":"#a7886f",u,v);
+    }
+  }
+}
+
+function boundaryItem(g,o,t) {
+  const shape=orient(g,o), l=finite(o.length,8)/2,w=finite(o.width,8)/2;
+  const span=(c,inset=0)=>shape.shape(c,[-l+inset,-w+inset],[l-inset,-w+inset],[l-inset,w-inset],[-l+inset,w-inset]);
+  if(o.kind==="post"){
+    shape.shape("#303e3b",[-l,-w],[l+5,-w],[l+7,w+3],[-l,w+1]);
+    span("#526369");span("#a49574",1);
+    shape.edge("#bfb493",-l,-w+1,l-1,-w+1);
+    return;
+  }
+  if(o.kind==="island"){
+    span("#6f796c");
+    if(l>2.5&&w>2.5)span("#495946",1.3);
+    if(l>5&&w>4)span("#52634e",2.4);
+    for(let i=0;i<58;i++){
+      const u=-l+3+(i*29%101)/101*Math.max(0,l*2-6);
+      const v=-w+3+(i*43%97)/97*Math.max(0,w*2-6);
+      if(Math.abs(u)<l-2&&Math.abs(v)<w-2)
+        shape.dot(i%3?"#627156":"#414e41",u,v,i%6===0?2:1,1);
+    }
+    for(let i=-l+3;i<l-2;i+=8)
+      shape.edge("#879682",i,-w+1,i+5,-w+1);
+  } else {
+    span(o.color??(o.kind==="wall"?"#697268":"#808579"));
+    shape.edge("#a3a18a",-l,-w+.2,l,-w+.2);
+    shape.edge("#4a5b57",-l,w-.6,l,w-.6);
+    for(let i=-l+4;i<l-4;i+=5){
+      const frac=i/(l||1);
+      const hi=o.kind==="wall"?"#858e7a":Math.round(frac*13)%3?"#909082":"#978b74";
+      shape.dot(hi,i,w*.15,3,1);
+    }
+  }
+}
+function drawTree(g,o,t) {
+  const r=finite(o.r,8),x=o.x,y=o.y;
+  g.oval(x+3,y+3,r+1,r*.75,"#283a34b3");
+  const dendrite=[[-1,0,1.02],[4,2,.75],[-4,-3,.74],[2,-4,.71]];
+  for(const [u,v,k] of dendrite)g.oval(x+u*r*.18,y+v*r*.18,r*k,r*.64*k,k===1.02?"#4a624e":"#557157");
+  for(let i=0;i<24;i++){
+    const a=i*2.39996,rr=r*Math.sqrt((i+.4)/26),wind=Math.sin(i+t*.7)*.7;
+    const px=x+Math.cos(a)*rr+wind,py=y+Math.sin(a)*rr*.68;
+    g.rect(px,py,1+Number(i%4===0),1,i%3?"#627959":"#718767");
+  }
+  g.rect(x-1,y+1,2,2,"#566052");
+}
+function drawLamp(g,lamp){
+  const x=lamp.x,y=lamp.y;
+  g.line(x+1,y+2,x+10,y+6,"#34413b",2);
+  g.rect(x-2,y-2,5,5,"#5e675d");
+  g.rect(x-1,y-2,3,3,"#a39c77");
+  g.line(x,y,x+6,y-4,"#283d3e");
+  g.rect(x+4,y-5,5,2,"#b19b6d");
+  g.rect(x+5,y-5,2,1,"#e4c185");
+  g.rect(x+6,y-5,1,1,"#f1dca2");
+}
+function drawPart(g,part,base) {
+  const q=orient(g,part), partInk=part.age>3?"#5c706f":shade(base,.87), hi=shade(base,1.25);
+  const name=part.name;
+  if(name==="frontBumper"||name==="rearBumper"){
+    q.shape("#323c3e",[-1.4,-5.7],[.9,-5.5],[1.5,4.4],[-1.5,5.6]);
+    q.edge("#83918d",0,-4,0,4,.8);
+    q.dot(name==="frontBumper"?"#bcb48b":"#b27b70",0,-4);q.dot(name==="frontBumper"?"#bcb48b":"#b27b70",0,4);
+  }else if(name==="hood"||name==="trunk"){
+    const L=name==="hood"?3:2.5;
+    q.shape("#293639",[-L-1,-4.5],[L+.8,-4.5],[L+1,4.5],[-L-1,4.5]);
+    q.shape(partInk,[-L,-4.1],[L,-3.9],[L,3.8],[-L,4.2]);
+    q.edge(hi,-L+.7,-3.1,L,-3);
+    q.edge("#455756",L-.1,-3,L-.1,3);
+  }else if(name==="leftDoor"||name==="rightDoor"){
+    q.shape("#293639",[-4,-1.7],[3.3,-1.7],[4,1.4],[-3.4,1.8]);
+    q.shape(partInk,[-3.6,-1.05],[3,-1],[3.3,1],[-3.1,1]);
+    q.edge(hi,-2,-1,2,-1);
+  }else{
+    q.edge("#313d3c",-1.7,-1,1.6,1);
+    q.dot(hi,1.3,.75,2,1);
+  }
+}
+function drawTires(g,tracks) {
+  for(const tr of tracks){
+    if(!itemNear(g,tr,8))continue;
+    const life=finite(tr.life,10),fade=finite(tr.age)/Math.max(.01,life);
+    const q=orient(g,tr), Length=finite(tr.length,2.4), width=finite(tr.width,1.15);
+    const tint=fade<.33?"#253537b4":fade<.66?"#24333782":"#2534374c";
+    q.edge(tint,-Length*.5,0,Length*.5,0,width);
+  }
+}
+function drawSparks(g,sparks) {
+  for(const spark of sparks){
+    if(!itemNear(g,spark,15))continue;
+    const age=finite(spark.age),life=Math.max(.02,finite(spark.life,.5));
+    const s=clamp(age/life,0,.99);
+    const x=spark.x,y=spark.y;
+    const length=.022+.03*(1-s);
+    g.line(x-finite(spark.vx)*length,y-finite(spark.vy)*length,x,y,sparkColors[Math.min(3,Math.floor(s*4)+1)]);
+    g.rect(x,y,s<.24?2:1,1,sparkColors[Math.floor(s*4)]);
+    if(s<.23)g.rect(x-1,y-1,1,1,"#e1ac73");
+  }
+}
+/** Renders the field only; all UI/controls are supplied by the section. */
+export function drawParking(ctx,state,layout,camera){
+  const {car}=state;
+  const w=ctx.canvas?.width??320,h=ctx.canvas?.height??180;
+  const g=painter(ctx,finite(camera?.x,car.x)-w/2,finite(camera?.y,car.y)-h/2,w,h);
+  const t=finite(state.time);
+  terrain(g,layout,t);
+  marks(g,layout);
+  drawTires(g,state.tracks??[]);
+  for(const o of layout.obstacles??[]){
+    if(!itemNear(g,o,85))continue;
+    if(o.kind==="car")vehicle(g,o,true);
+    else boundaryItem(g,o,t);
+  }
+  for(const tree of layout.trees??[])if(itemNear(g,tree,35))drawTree(g,tree,t);
+  for(const lamp of layout.lamps??[])if(itemNear(g,lamp,35))drawLamp(g,lamp);
+  for(const part of state.parts??[])if(itemNear(g,part,20))drawPart(g,part,car.color??"#789ea7");
+  vehicle(g,car);
+  drawSparks(g,state.sparks??[]);
+}

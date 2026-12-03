@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#181e20">
+  <title>Circuito · Moonybaboon LAB</title>
+  <link rel="stylesheet" href="./play-controls.css">
+  <link rel="stylesheet" href="./circuito/drive.css">
+</head>
+<body>
+  <main>
+    <section id="circuit-menu" aria-label="Esperimenti di guida">
+      <header class="circuit-heading">
+        <a href="./" id="map-return">← MAPPA</a>
+        <div><p>MOONYBABOON LAB / MOTORI</p><h1>CIRCUITO</h1></div>
+        <span class="bay">BANCO 01</span>
+      </header>
+      <button id="drive-start" type="button" class="cartridge">
+        <canvas id="lot-preview" width="320" height="180" aria-hidden="true"></canvas>
+        <span class="cartridge-copy">
+          <span class="kicker">GUIDA LIBERA · VISTA DALL’ALTO</span>
+          <strong>Parcheggio</strong>
+          <span>Prova cosa succede quando freni in curva, richiami il retrotreno o sfiori il cemento. Nessun giro da battere.</span>
+          <span class="launch">▶ ENTRA NEL PARCHEGGIO</span>
+        </span>
+      </button>
+      <p class="menu-guide"><kbd>✕</kbd> Inizia <span>Invio</span> <kbd>○</kbd> Mappa <span>Esc</span></p>
+    </section>
+    <section id="circuit-play" aria-label="Parcheggio giocabile" hidden>
+      <div class="drive-view">
+        <canvas id="car-canvas" width="320" height="180" tabindex="-1" aria-label="Auto e parcheggio visti dall’alto"></canvas>
+        <div class="touch-drives" aria-label="Comandi touch">
+          <button type="button" id="touch-steer" aria-label="Sterza verso sinistra o destra"><span>◀</span><i></i><span>▶</span></button>
+          <div class="touch-pedals">
+            <button type="button" id="touch-brake" aria-label="Frena o attiva la retromarcia">FRENO</button>
+            <button type="button" id="touch-throttle" aria-label="Accelera">GAS</button>
+            <button type="button" id="touch-handbrake" aria-label="Freno a mano">MANO</button>
+          </div>
+        </div>
+      </div>
+      <footer class="play-controls" aria-label="Comandi del parcheggio">
+        <p class="play-controls-copy"><span><kbd>LS</kbd> Sterza ←/→</span> · <span><kbd>R2</kbd> Gas ↑</span> · <span><kbd>L2</kbd> Frena / retro ↓</span> · <span><kbd>R1</kbd> Freno a mano Spazio</span></p>
+        <div class="play-controls-actions">
+          <button type="button" id="repair">□ / R Ripara</button>
+          <button type="button" id="drive-back">○ / Esc Circuito</button>
+        </div>
+      </footer>
+    </section>
+  </main>
+  <script type="module" src="./circuito/drive.js"></script>
+</body>
+</html>

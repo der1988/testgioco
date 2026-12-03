@@ -1,7 +1,7 @@
 import type { HabitatKey } from "./lab-map";
 
 type LabCatalogTitle = { title:string;habitat:HabitatKey };
-export type LabCatalogSection={key:HabitatKey|"calcio";label:string;indices:number[]};
+export type LabCatalogSection={key:HabitatKey|"calcio"|"motori";label:string;indices:number[]};
 
 const byHabitat:readonly HabitatKey[]=["prato","stagno","acqua","suolo","montagna","grotta","notte","micro"];
 const nameOrder=new Intl.Collator("it", {sensitivity:"base"});
@@ -13,7 +13,8 @@ export function groupLabCatalog(titles:readonly LabCatalogTitle[],labels:Record<
       .sort((a,b)=>nameOrder.compare(titles[a].title,titles[b].title));
     return indices.length?[{key,label:labels[key],indices}]:[];
   });
-  return [...groups,{key:"calcio",label:"Calcio",indices:[titles.length]}];
+  return [...groups,{key:"calcio",label:"Calcio",indices:[titles.length]},
+    {key:"motori",label:"Motori",indices:[titles.length+1]}];
 }
 
 type CatalogDirection = "left"|"right"|"up"|"down";

@@ -627,21 +627,21 @@ body[data-touch]:not([data-catalog]) .touch-actions button:not([data-active]) {
 }
 
 /* The stadium is a map landmark and link, independently of the visible catalog layers. */
-#football-stadium {
+:is(#football-stadium,#driving-circuit) {
   position:absolute; z-index:2; display:block; pointer-events:auto;
   transform:translate(-50%,-50%); touch-action:manipulation; text-decoration:none;
   filter:drop-shadow(1px 3px 1px #19281e8c);
 }
-#football-stadium canvas { width:100%;height:100%;display:block;image-rendering:pixelated; }
-#football-stadium span {
+:is(#football-stadium,#driving-circuit) canvas { width:100%;height:100%;display:block;image-rendering:pixelated; }
+:is(#football-stadium,#driving-circuit) span {
   position:absolute;bottom:2%;left:50%;transform:translateX(-50%);
   background:#422b46e6;border:1px solid #ba927b;color:#f8eab9;
   padding:0 3px;font:700 clamp(6px,.65vw,10px) ui-monospace,monospace;white-space:nowrap;
 }
-#football-stadium:is(:hover,:focus-visible,[data-hot]) { filter:drop-shadow(0 0 4px #f4edabd9); }
-#football-stadium:is(:hover,:focus-visible,[data-hot]) span {background:#eddda2;color:#393041;}
-#football-stadium:focus-visible {outline:1px solid #fbedb0;outline-offset:1px;}
-#catalog-screen[data-map-hidden] #football-stadium {z-index:4;}
+:is(#football-stadium,#driving-circuit):is(:hover,:focus-visible,[data-hot]) { filter:drop-shadow(0 0 4px #f4edabd9); }
+:is(#football-stadium,#driving-circuit):is(:hover,:focus-visible,[data-hot]) span {background:#eddda2;color:#393041;}
+:is(#football-stadium,#driving-circuit):focus-visible {outline:1px solid #fbedb0;outline-offset:1px;}
+#catalog-screen[data-map-hidden] :is(#football-stadium,#driving-circuit) {z-index:4;}
 #football-entry {
   color:#fff0c1;background:#30233eea;border:1px solid #9b7972;border-radius:3px;text-decoration:none;
 }
@@ -657,11 +657,14 @@ body[data-touch]:not([data-catalog]) .touch-actions button:not([data-active]) {
   padding:4px 5px 3px; margin:0 0 3px;
 }
 .catalog-section-grid { display:grid; grid-template-columns:repeat(var(--tile-columns),minmax(0,1fr)); gap:4px; }
-#football-stadium[data-selected] { filter:drop-shadow(0 0 4px #f4edabd9); }
-#football-stadium[data-selected] span { background:#eddda2; color:#393041; }
-.game-card[data-stadium] canvas { width:clamp(23px,3.8vw,48px); aspect-ratio:3/2; }
+:is(#football-stadium,#driving-circuit)[data-selected] { filter:drop-shadow(0 0 4px #f4edabd9); }
+:is(#football-stadium,#driving-circuit)[data-selected] span { background:#eddda2; color:#393041; }
+.game-card:is([data-stadium],[data-circuit]) canvas { width:clamp(23px,3.8vw,48px); aspect-ratio:3/2; }
 @media (orientation:landscape) and (max-height:540px) {
   .catalog-section { margin-bottom:4px; }
   .catalog-section-grid { gap:3px; }
   .catalog-section-title { padding:2px 4px; margin-bottom:2px; }
 }
+
+#driving-circuit span { background:#334d49eb; border-color:#9bb693; color:#f6ebb5; }
+#driving-circuit:is(:hover,:focus-visible,[data-hot],[data-selected]) span { background:#e9df9f;color:#313c35; }

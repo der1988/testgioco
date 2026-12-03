@@ -1,0 +1,80 @@
+:root {
+  color-scheme:dark; --ink:#171f22; --deep:#1b282b;
+  --line:#57716c; --quiet:#b8c5aa; --bright:#f2d89e;
+  font:500 14px/1.49 ui-monospace,SFMono-Regular,Consolas,monospace;
+  color:#ededcf;
+}
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:#151d21; }
+button,a { font:inherit; }
+a { color:inherit; text-decoration:none; }
+button { cursor:pointer; }
+button:focus-visible,a:focus-visible { outline:2px solid #e8dfaa; outline-offset:3px; }
+#circuit-menu {
+  max-width:1100px; margin:auto; padding:clamp(10px,4vw,36px);
+  min-height:100dvh;
+}
+.circuit-heading { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:clamp(7px,2vw,24px); margin-bottom:clamp(14px,4dvh,38px); padding-bottom:12px; border-bottom:2px solid var(--line); }
+#map-return,.bay { padding:5px 8px; border:1px solid var(--line); color:var(--quiet); font-size:clamp(8px,2.4vw,12px); white-space:nowrap; }
+.circuit-heading p { color:var(--quiet); letter-spacing:.13em; margin:0; font-size:clamp(8px,1.5vw,11px); }
+.circuit-heading h1 { margin:0; color:var(--bright); font-size:clamp(21px,5.3vw,60px); line-height:1; letter-spacing:.08em; }
+.cartridge {
+  width:100%; display:grid; grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);
+  gap:clamp(10px,2.8vw,28px); align-items:center; padding:9px; color:inherit;
+  text-align:left; background:#203034; border:2px solid #718a7a;
+  box-shadow:3px 4px #0f171a;
+}
+.cartridge:hover,.cartridge:focus-visible { background:#294041;border-color:#e0d39a; }
+.cartridge canvas { width:100%; height:auto; aspect-ratio:16/9; display:block; image-rendering:pixelated; background:#1b272b; }
+.cartridge-copy { display:grid; padding:7px 8px; gap:8px; }
+.cartridge-copy strong { font-size:clamp(19px,4vw,40px); line-height:1.04; color:var(--bright); }
+.cartridge-copy > span:not(.launch) { color:var(--quiet); }
+.kicker,.menu-guide { font-size:10px; }
+.kicker { letter-spacing:.15em; }
+.launch { color:#dedca4; margin-top:4px; font-size:clamp(10px,2vw,13px); font-weight:bold; }
+.menu-guide { color:var(--quiet); }
+.menu-guide span { margin-right:12px; color:#98a49a; }
+kbd { font:inherit; color:#efdfa4; }
+@media (orientation:portrait) { .cartridge { grid-template-columns:minmax(0,1fr); } .bay { display:none; } .circuit-heading { grid-template-columns:auto 1fr; } }
+@media (orientation:landscape) and (max-height:430px) {
+  #circuit-menu { padding:8px max(12px,env(safe-area-inset-right)) 7px max(12px,env(safe-area-inset-left)); }
+  .circuit-heading { margin-bottom:10px; padding-bottom:6px; }
+  .circuit-heading h1 { font-size:28px; }
+  .cartridge { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .cartridge canvas { max-height:56dvh; width:auto; max-width:100%; }
+}
+
+body[data-driving] { overflow:hidden; }
+#circuit-play {
+  display:grid; grid-template-rows:minmax(0,1fr) auto; height:100dvh;
+  min-width:0; min-height:0; background:#10191c;
+  padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);
+}
+.drive-view { display:grid; place-items:center; container-type:size; min-width:0; min-height:0; position:relative; }
+#car-canvas {
+  width:min(100cqw,177.7777778cqh); height:auto; aspect-ratio:16/9; display:block;
+  image-rendering:pixelated; background:#242c30; outline:0;
+}
+.play-controls { min-height:32px; }
+.play-controls-copy span { white-space:nowrap; }
+.touch-drives { display:none; }
+@media (any-pointer:coarse) {
+  .touch-drives {
+    position:absolute; inset:auto 5px 5px; z-index:1; pointer-events:none;
+    display:flex; align-items:end; justify-content:space-between; gap:7px;
+  }
+  .touch-drives button {
+    pointer-events:auto; touch-action:none; user-select:none;
+    min-height:44px; min-width:46px; color:#fff1c8;
+    border:1px solid #79918a; border-radius:3px; background:#1a3033d9;
+    font:750 11px/1 ui-monospace,monospace; padding:5px;
+  }
+  .touch-drives button[data-pressed] { color:#1e2424; background:#dec68e; }
+  #touch-steer { display:flex; min-width:98px; justify-content:space-between; align-items:center; position:relative; }
+  #touch-steer i { position:absolute; left:50%; top:13px; width:12px;height:13px; margin-left:-6px;background:#b8cbae; transform:translateX(var(--steer-x,0)); pointer-events:none; }
+  .touch-pedals { display:flex; align-items:end; gap:5px; }
+}
+@media (orientation:portrait) and (any-pointer:coarse) {
+  #circuit-play { grid-template-rows:minmax(0,1fr) auto; }
+}

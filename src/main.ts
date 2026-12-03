@@ -1,4 +1,5 @@
 import { renderLabSet } from "./lab-set";
+import { circuitLandmark, circuitMapTarget, drawLabCircuit } from "./lab-circuito";
 import { groupLabCatalog, moveLabSection, type LabCatalogSection } from "./lab-catalog";
 import { drawLabStadium, footballStadium, footballTriggerEdge, stadiumMapTarget } from "./lab-stadium";
 import { renderLabScientist } from "./lab-scientist";
@@ -49,11 +50,15 @@ const alternateGuide = document.querySelector<HTMLDetailsElement>("#alternate-gu
 const selectionAlternate = document.querySelector<HTMLElement>("#selected-alternate")!;
 const mapPins = document.querySelector<HTMLElement>("#map-pins")!;
 const stadiumLink = document.querySelector<HTMLAnchorElement>("#football-stadium")!;
-stadiumLink.style.left = `${footballStadium.x * 100 / 480}%`;
-stadiumLink.style.top = `${footballStadium.y * 100 / 270}%`;
-stadiumLink.style.width = `${footballStadium.width * 100 / 480}%`;
-stadiumLink.style.height = `${footballStadium.height * 100 / 270}%`;
+const circuitLink=document.querySelector<HTMLAnchorElement>("#driving-circuit")!;
+for(const [link,landmark] of [[stadiumLink,footballStadium],[circuitLink,circuitLandmark]] as const) {
+  link.style.left=`${landmark.x*100/480}%`;
+  link.style.top=`${landmark.y*100/270}%`;
+  link.style.width=`${landmark.width*100/480}%`;
+  link.style.height=`${landmark.height*100/270}%`;
+}
 drawLabStadium(stadiumLink.querySelector<HTMLCanvasElement>("canvas")!);
+drawLabCircuit(circuitLink.querySelector<HTMLCanvasElement>("canvas")!);
 const mapPointer = document.querySelector<HTMLElement>("#map-pointer")!;
 const mapPointerName = document.querySelector<HTMLElement>("#map-pointer-name")!;
 const mapModeButton = document.querySelector<HTMLButtonElement>("#map-mode")!;
@@ -144,6 +149,9 @@ let catalogOrder:number[]=[];
 const stadiumSelection=()=>entries.length;
 const stadiumSaveKey="lab:stadium";
 const stadiumName="Stadio";
+const circuitSelection=()=>entries.length+1;
+const circuitSaveKey="lab:circuit";
+const circuitName="Circuito";
 let markerPoints: ReadonlyArray<{x:number;y:number}> = [];
 let pinButtons: HTMLButtonElement[] = [];
 let mapCursor = {x:240,y:135};
@@ -152,7 +160,8 @@ let mapMoving = false;
 let manualMap = false;
 let mapHot = -1;
 let stadiumHot=false;
-let footballOpening=false;
+let circuitHot=false;
+let landmarkOpening=false;
 let lastMapMove = 0;
 let habitatPadGuide = (_id:number, fallback:string) => fallback;
 
@@ -163,9 +172,10 @@ function syncMapChrome() {
   mapModeButton.setAttribute("aria-pressed",String(mapMode && hidden));
   mapModeButtonLabel.textContent = hidden && manualMap ? "Torna al menu" : "Mappa libera";
   const target = entries[mapHot];
-  mapPointerName.hidden = !(target || stadiumHot) || !hidden;
-  mapPointerName.textContent = stadiumHot ? "Stadio · Calcio" : target ? titleOf(target) : "";
+  mapPointerName.hidden = !(target || stadiumHot || circuitHot) || !hidden;
+  mapPointerName.textContent = stadiumHot ? "Stadio · Calcio" : circuitHot ? "Circuito · Motori" : target ? titleOf(target) : "";
   stadiumLink.toggleAttribute("data-hot", stadiumHot);
+  circuitLink.toggleAttribute("data-hot",circuitHot);
 }
 function paintMapPointer() {
   mapPointer.style.left = `${mapCursor.x * 100 / 480}%`;
@@ -178,6 +188,7 @@ function setMapMode(active:boolean) {
     mapMoving = false;
     manualMap = false;
     stadiumHot = false;
+    circuitHot = false;
   }
   catalogScreen.toggleAttribute("data-map-mode",active);
   mapPointer.hidden = !active;
@@ -185,12 +196,13 @@ function setMapMode(active:boolean) {
   if (active) paintMapPointer();
 }
 function pointAt(index:number) {
-  const stadium=index===stadiumSelection();
-  const pos = stadium ? footballStadium : markerPoints[index];
+  const stadium=index===stadiumSelection(), circuit=index===circuitSelection();
+  const pos = stadium ? footballStadium : circuit ? circuitLandmark : markerPoints[index];
   if (!pos) return;
   mapCursor = {x:pos.x,y:pos.y};
-  mapHot = stadium ? -1 : index;
+  mapHot = stadium || circuit ? -1 : index;
   stadiumHot = stadium;
+  circuitHot = circuit;
   paintMapPointer();
   syncMapChrome();
 }
@@ -210,6 +222,7 @@ function moveMapCursor(now:number, rx:number, ry:number) {
   mapCursor = advanceMapCursor(mapCursor,rx,ry,dt);
   mapHot = mapTarget(mapCursor,markerPoints);
   stadiumHot = mapHot < 0 && stadiumMapTarget(mapCursor);
+  circuitHot = mapHot < 0 && !stadiumHot && circuitMapTarget(mapCursor);
   if (!mapMode) setMapMode(true);
   if (mapHot >= 0 && mapHot !== selection) selectCard(mapHot,false,true);
   paintMapPointer();
@@ -419,6 +432,7 @@ const keyMap: Record<string, string> = {
   End: "end",
   KeyL: "lab",
   KeyF: "football",
+  KeyG: "circuit",
   KeyI: "aimUp",
   KeyJ: "aimLeft",
   KeyK: "aimDown",
@@ -626,7 +640,7 @@ async function startCatalog() {
   catalogSections=groupLabCatalog(entries.map((entry,i)=>({title:titleOf(entry),habitat:habitats[i]})),habitatLabels);
   catalogOrder=catalogSections.flatMap(section=>section.indices);
   const savedName=read<string>("moonybaboon.micro.selection.v1","");
-  const savedIndex=savedName===stadiumSaveKey?stadiumSelection():entries.findIndex(entry=>entry.name===savedName);
+  const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection():entries.findIndex(entry=>entry.name===savedName);
   selection=savedIndex>=0?savedIndex:catalogOrder[0]??stadiumSelection();
   pointAt(selection);
   const oldLink = new URL(location.href);
@@ -639,16 +653,19 @@ async function startCatalog() {
   requestAnimationFrame(frame);
 }
 
-function openFootball() {
-  if (scene !== "catalog" || footballOpening) return;
-  footballOpening=true;
-  window.location.assign(footballStadium.url);
+function openLandmark(url:string) {
+  if (scene !== "catalog" || landmarkOpening) return;
+  landmarkOpening=true;
+  window.location.assign(url);
 }
-window.addEventListener("pageshow",()=> {footballOpening=false; stadiumTriggers=undefined;});
+const openFootball=()=>openLandmark(footballStadium.url);
+const openCircuit=()=>openLandmark(circuitLandmark.url);
+window.addEventListener("pageshow",()=> {landmarkOpening=false; stadiumTriggers=undefined;});
 
 function launchSelected() {
   if (scene !== "catalog") return;
   if (selection===stadiumSelection()) {openFootball(); return;}
+  if (selection===circuitSelection()) {openCircuit();return;}
   if (!currentEntry()) return;
   audio.unlock();
   launch(true);
@@ -679,6 +696,10 @@ function menuInput(key: string) {
     }
     if (key === "football" || (accept && mapMode && stadiumHot)) {
       openFootball();
+      return;
+    }
+    if (key === "circuit" || (accept && mapMode && circuitHot)) {
+      openCircuit();
       return;
     }
     if (accept && catalogOrder.length && (!mapMode || mapHot>=0)) launchSelected();
@@ -717,7 +738,7 @@ function menuInput(key: string) {
   else if (scene === "play" && key === "back") view("catalog");
 }
 function keyDown(key: string) {
-  if (key === "football" && scene !== "catalog") return;
+  if ((key === "football" || key === "circuit") && scene !== "catalog") return;
   if (key === "lab" && scene !== "lab") {
     openLab();
     return;
@@ -760,7 +781,7 @@ window.addEventListener("keydown", (event) => {
             scene === "catalog" &&
             (event.code.startsWith("Arrow") ||
               event.code === "Home" ||
-              event.code === "End" || /^Key[FIJKO]$/.test(event.code))
+              event.code === "End" || /^Key[FGIJKO]$/.test(event.code))
           ))))
   )
     return;
@@ -1008,8 +1029,8 @@ function update(dt: number) {
 }
 function selectCard(index: number, focus = false, viaMap = false) {
   const entry = entries[index];
-  const stadium=index===stadiumSelection();
-  if (!entry && !stadium) return;
+  const stadium=index===stadiumSelection(), circuit=index===circuitSelection();
+  if (!entry && !stadium && !circuit) return;
   const changed = selection !== index;
   selection = index;
   for (const [j, card] of cards.entries()) {
@@ -1026,6 +1047,7 @@ function selectCard(index: number, focus = false, viaMap = false) {
   if (!viaMap && (changed || focus)) pointAt(index);
   positionText.textContent = `${catalogOrder.indexOf(index) + 1} / ${catalogOrder.length}`;
   stadiumLink.toggleAttribute("data-selected",stadium);
+  circuitLink.toggleAttribute("data-selected",circuit);
   if (stadium && currentPlate!==stadiumSaveKey) {
     currentPlate=stadiumSaveKey;
     selectionName.textContent=stadiumName;
@@ -1045,6 +1067,26 @@ function selectCard(index: number, focus = false, viaMap = false) {
     previewPixels.rect(0,0,320,180,"#263d35");
     previewPixels.c.imageSmoothingEnabled=false;
     previewPixels.c.drawImage(stadiumLink.querySelector<HTMLCanvasElement>("canvas")!,52,18,216,144);
+    document.querySelector("#catalog-detail")?.scrollTo({top:0});
+  } else if (circuit && currentPlate!==circuitSaveKey) {
+    currentPlate=circuitSaveKey;
+    selectionName.textContent=circuitName;
+    selectionGoal.textContent="Entra negli esperimenti di guida del Lab. In Parcheggio prova le manovre tra spazi stretti.";
+    selectionBio.textContent="Una per volta, le sensazioni della guida e il controllo a bassa velocità.";
+    selectionControls.textContent="✕ per entrare nella sezione Motori.";
+    selectionAlternate.textContent="Invio o G per entrare. Su touch, tocca il Circuito sulla mappa oppure seleziona la tessera e premi Avvia.";
+    alternateGuide.hidden=false;
+    alternateGuide.open=false;
+    mapHabitat.textContent="Motori";
+    mapCanvas.setAttribute("aria-label","Mappa del laboratorio. Circuito degli esperimenti di guida.");
+    mapCanvas.dataset.entry=circuitName;
+    mapCanvas.dataset.habitat="motori";
+    lastMapPaint=-Infinity;
+    previewCanvas.setAttribute("aria-label","Anteprima del circuito");
+    previewCanvas.dataset.entry=circuitName;
+    previewPixels.rect(0,0,320,180,"#3d4641");
+    previewPixels.c.imageSmoothingEnabled=false;
+    previewPixels.c.drawImage(circuitLink.querySelector<HTMLCanvasElement>("canvas")!,52,22,216,136);
     document.querySelector("#catalog-detail")?.scrollTo({top:0});
   } else if (entry && currentPlate !== entry.name) {
     currentPlate = entry.name;
@@ -1069,7 +1111,7 @@ function selectCard(index: number, focus = false, viaMap = false) {
     document.querySelector("#catalog-detail")?.scrollTo({top:0});
   }
   selectionRecord.hidden = true;
-  if (changed) store("moonybaboon.micro.selection.v1",stadium ? stadiumSaveKey : entry.name);
+  if (changed) store("moonybaboon.micro.selection.v1",stadium ? stadiumSaveKey : circuit ? circuitSaveKey : entry.name);
   if (focus) {
     cards[index]?.focus({ preventScroll: true });
   }
@@ -1103,18 +1145,23 @@ function catalog(stamp:number) {
       card.addEventListener("dblclick", launchSelected);
       return card;
     });
-    const stadiumCard=document.createElement("button"), stadiumTitle=document.createElement("strong"), stadiumIcon=document.createElement("canvas");
-    stadiumCard.type="button";
-    stadiumCard.className="game-card";
-    stadiumCard.dataset.stadium="";
-    stadiumTitle.textContent=stadiumName;
-    stadiumIcon.setAttribute("aria-hidden","true");
-    drawLabStadium(stadiumIcon);
-    stadiumCard.append(stadiumIcon,stadiumTitle);
-    stadiumCard.addEventListener("focus",()=>selectCard(stadiumSelection()));
-    stadiumCard.addEventListener("click",()=>{setMapMode(false);selectCard(stadiumSelection(),true);});
-    stadiumCard.addEventListener("dblclick",launchSelected);
-    cards.push(stadiumCard);
+    for(const landmark of [
+      {name:stadiumName,key:"stadium",index:stadiumSelection,draw:drawLabStadium},
+      {name:circuitName,key:"circuit",index:circuitSelection,draw:drawLabCircuit},
+    ]) {
+      const card=document.createElement("button"),title=document.createElement("strong"),icon=document.createElement("canvas");
+      card.type="button";
+      card.className="game-card";
+      card.dataset[landmark.key]="";
+      title.textContent=landmark.name;
+      icon.setAttribute("aria-hidden","true");
+      landmark.draw(icon);
+      card.append(icon,title);
+      card.addEventListener("focus",()=>selectCard(landmark.index()));
+      card.addEventListener("click",()=>{setMapMode(false);selectCard(landmark.index(),true);});
+      card.addEventListener("dblclick",launchSelected);
+      cards.push(card);
+    }
     gameGrid.replaceChildren(...catalogSections.map(({key,label,indices})=>{
       const section=document.createElement("section"),heading=document.createElement("h3"),grid=document.createElement("div");
       section.className="catalog-section";
@@ -1160,7 +1207,7 @@ function catalog(stamp:number) {
     selectCard(selection);
     if (!storedScroll && selection) selectCard(selection,true);
   }
-  const habitat = habitats[selection] ?? (selection===stadiumSelection() ? "prato" : undefined);
+  const habitat = habitats[selection] ?? (selection===stadiumSelection() ? "prato" : selection===circuitSelection() ? "montagna" : undefined);
   if (habitat && stamp - lastMapPaint >= 90) {
     lastMapPaint = stamp;
     const t = reduceMotion.matches ? 0 : stamp / 1000;
