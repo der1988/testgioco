@@ -1,0 +1,18 @@
+.play-controls {
+  box-sizing:border-box; width:100%; display:flex; flex-wrap:wrap; align-items:center;
+  gap:4px 12px; padding:6px 10px max(6px, env(safe-area-inset-bottom)); margin:0;
+  color:#e7ecd0; background:#15231f; border-top:1px solid #536652;
+  font:500 clamp(9px,1.35vw,13px)/1.35 ui-monospace,monospace;
+}
+.play-controls-copy { min-width:0; flex:1 1 270px; margin:0; }
+.play-controls-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; }
+.play-controls-actions button, .play-controls .touch-menu button {
+  min-height:28px; padding:2px 3px; border:0; color:#d5eba0; background:none;
+  font:inherit; white-space:nowrap; cursor:pointer; letter-spacing:0;
+}
+.play-controls-actions button:hover, .play-controls-actions button:focus-visible { color:#f5ffc2; text-decoration:underline; }
+.play-controls [hidden], .play-controls[hidden] { display:none !important; }
+@media (orientation:landscape) and (max-height:520px) {
+  .play-controls { padding:3px 8px; line-height:1.26; gap:2px 8px; }
+  .play-controls-actions button { min-height:25px; }
+}

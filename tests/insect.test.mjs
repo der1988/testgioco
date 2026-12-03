@@ -5,6 +5,7 @@ import {
   stickWorld,
 } from "../public/insect/simulation.js";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { spiderWorld } from "../public/insect/web.js";
 import { capStrands, tickHunt } from "../public/insect/spider-vs-fly/hunt.js";
@@ -171,14 +172,16 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
   );
   const element = () => ({
     children: [],
+    properties: {},
     append(...children) {
       this.children.push(...children);
     },
-    setAttribute() {},
+    setAttribute(name, value) { this.properties[name] = value; },
     getContext() {
       return context;
     },
   });
+  const bodyClasses = new Set();
   const elements = new Map();
   let callback,
     time = 0;
@@ -189,6 +192,10 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
         if (!elements.has(id)) elements.set(id, element());
         return elements.get(id);
       },
+      body: { classList: {
+        add: (value) => bodyClasses.add(value),
+        remove: (value) => bodyClasses.delete(value),
+      }},
       createElement: element,
       querySelectorAll: () => [],
     },
@@ -218,8 +225,6 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
       "Collembolo", "Larva luminosa", "Rotifero", "Ragno saltatore",
       "Zanzara", "Batterio luminoso marino", "Fungo a nido d’uccello",
     ];
-    const side = new Set(["Onisco", "Chiocciola", "Libellula", "Farfalla", "Bruco", "Pipistrello",
-       "Medusa", "Mantide", "Pesce arciere", "Vongola", "Millepiedi", "Reef Ambush", "Ragno palombaro", "Idra", "La stanza al buio", "Collembolo", "Larva luminosa", "Zanzara"]);
     const rightPad = new Set(["Lombrico", "Pipistrello", "Termite", "Stella marina", "Anemone", "Pesce arciere", "Reef Ambush", "Planaria", "La stanza al buio", "Ragno saltatore"]);
     const leftPad = new Set(["Lombrico", "Pipistrello", "Mantide", "Girino", "Millepiedi", "Reef Ambush",
       "Ragno palombaro", "Granchio decoratore", "Planaria", "Idra",
@@ -229,17 +234,15 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
       "La pozza delle maree", "La stanza al buio", "Collembolo", "Larva luminosa", "Rotifero", "Ragno saltatore", "Zanzara", "Batterio luminoso marino"]);
     for (const [index, button] of grid.children.entries()) {
       button.onclick();
-      const name = finalNames[index-6];
-      assert.equal(
-        elements.get("view").textContent,
-        index === 0 || index === 1 || index === 5 || side.has(name) ? "Vista laterale"
-          : ["Rana", "Ragno saltatore"].includes(name) ? "Vista in prospettiva"
-          : name === "Geco" ? "Vista frontale" : name === "Rotifero" ? "Vista al microscopio" : name === "Fungo a nido d’uccello" ? "Vista in sezione" : "Vista dall’alto",
-      );
+      const name = index < 6
+        ? ["Ragno", "Cavalletta", "Scarabeo stercorario", "Insetto stecco", "Mosca", "Rasbora"][index]
+        : finalNames[index - 6];
       assert.equal(elements.get("stage").hidden, false);
+      assert.equal(elements.get("screen").properties["aria-label"], name);
+      assert.ok(elements.get("controls").textContent.length > 10);
+      assert.ok(bodyClasses.has("playing"));
       if (index === 5) assert.equal(elements.get("jump").hidden, true);
       if (index >= 6) {
-        assert.equal(elements.get("name").textContent, name);
         assert.equal(elements.get("touch-direction").hidden, !rightPad.has(name));
         assert.equal(elements.get("touch-left-specimen").hidden, !leftPad.has(name));
         assert.equal(elements.get("touch-up").hidden, xOnly.has(name));
@@ -258,6 +261,8 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
       tick(1);
       elements.get("back").onclick();
       assert.equal(grid.hidden, false);
+      assert.equal(elements.get("stage").hidden, true);
+      assert.ok(!bodyClasses.has("playing"));
     }
   } finally {
     for (const key of Object.keys(stubs)) {
@@ -371,4 +376,26 @@ test("the cocoon holds the next fly until the spider collects it without restart
   assert(hunt.strands.includes(silk));
   assert.equal(hunt.score, 0);
   assert.equal(hunt.time, 20);
+});
+
+test("Natura room chrome is only a shared control strip below canvas and optional touch input", () => {
+  const page = readFileSync(new URL("../public/insect-lab.html", import.meta.url), "utf8");
+  const script = readFileSync(new URL("../public/insect/lab.js", import.meta.url), "utf8");
+  const room = page.match(/<section id="stage" hidden>([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(room);
+  assert.match(page, /href="\.\/play-controls\.css"/);
+  assert.equal((room.match(/class="play-controls"/g) ?? []).length, 1);
+  assert.ok(room.indexOf('id="screen"') < room.indexOf('id="touch"'));
+  assert.ok(room.indexOf('id="touch"') < room.indexOf('class="play-controls"'));
+  assert.match(room, /class="play-controls-copy" id="controls"/);
+  assert.match(room, /id="back"[^>]+>○ \/ Esc Indietro/);
+  assert.match(room, /id="reset"[^>]+>□ \/ R Riavvia/);
+  assert.doesNotMatch(page, /id="(?:sound|spider-hud|bio|mechanic|view)"/);
+  assert.doesNotMatch(script, /\.fillText\(|\.strokeText\(|\$\("sound"\)/);
+  assert.match(script, /g\.fillText = g\.strokeText = \(\) => \{\}/);
+  assert.match(script, /habitatPadGuide\(k, specimens\[index\]\[3\]\)/);
+  assert.match(script, /audio\.setPreferences\(value\)/);
+  assert.match(script, /postMessage\("moonybaboon:arcade", location\.origin\)/);
+  assert.match(script, /classList\.add\("playing"\)/);
+  assert.match(script, /classList\.remove\("playing"\)/);
 });

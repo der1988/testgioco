@@ -4,8 +4,10 @@ import {
   moveSelection,
 } from "./catalog-navigation";
 import { controlGuide } from "./control-guide";
-import { renderLabMap, type HabitatKey } from "./lab-map";
-import { fieldGames, habitatOf, habitatLabels, habitatPadGuide } from "./lab-guide";
+import { labMapPoints, renderLabMap, type HabitatKey } from "./lab-map";
+import { fieldGames, habitatOf, habitatLabels } from "./lab-guide";
+import { drawLabIcon } from "./lab-icons";
+import { advanceMapCursor, drawBaboonCursor, mapTarget } from "./lab-pointer";
 import { Pixels } from "./pixels";
 import { Audio } from "./audio";
 import {
@@ -36,9 +38,12 @@ const previewPixels = new Pixels(previewCanvas.getContext("2d", {alpha:false})!)
 const selectionBio = document.querySelector<HTMLElement>("#selected-inspiration")!;
 const alternateGuide = document.querySelector<HTMLDetailsElement>("#alternate-guide")!;
 const selectionAlternate = document.querySelector<HTMLElement>("#selected-alternate")!;
-const catalogAudio = document.querySelector<HTMLElement>("#catalog-audio")!;
-const playNav = document.querySelector<HTMLElement>("#play-nav")!;
-const soundSettings = document.querySelector<HTMLElement>("#sound-settings")!;
+const mapPins = document.querySelector<HTMLElement>("#map-pins")!;
+const mapPointer = document.querySelector<HTMLElement>("#map-pointer")!;
+const mapPointerName = document.querySelector<HTMLElement>("#map-pointer-name")!;
+const mapModeButton = document.querySelector<HTMLButtonElement>("#map-mode")!;
+const nativeControls = document.querySelector<HTMLElement>("#native-controls-copy")!;
+const nativeResume = document.querySelector<HTMLButtonElement>("#native-resume")!;
 const positionText = document.querySelector<HTMLElement>("#catalog-position")!;
 const selectionName = document.querySelector<HTMLElement>("#selected-name")!;
 const selectionGoal = document.querySelector<HTMLElement>("#selected-goal")!;
@@ -85,37 +90,13 @@ const settings = read("moonybaboon.micro.audio", {
 });
 audio.volume = Number.isFinite(settings.volume) ? clamp(settings.volume, 0, 1) : .65;
 audio.muted = !!settings.muted;
-const volume = document.querySelector<HTMLInputElement>("#volume")!;
-const mute = document.querySelector<HTMLButtonElement>("#mute")!;
-function syncAudio() {
-  audio.apply();
-  volume.value = String(Math.round(audio.volume * 100));
-  mute.textContent = audio.muted ? "SUONO OFF" : "SUONO ON";
-  mute.setAttribute("aria-pressed", String(audio.muted));
-  store("moonybaboon.micro.audio", {
-    volume: audio.volume,
-    muted: audio.muted,
-  });
-}
-syncAudio();
+audio.apply();
 window.addEventListener("storage", event=>{
   if(event.key!=="moonybaboon.micro.audio") return;
   const state=read("moonybaboon.micro.audio",{volume:.65,muted:false});
   audio.volume = Number.isFinite(state.volume) ? clamp(state.volume,0,1) : .65;
   audio.muted=Boolean(state.muted);
-  syncAudio();
-});
-volume.addEventListener("input", () => {
-  audio.volume = Number(volume.value) / 100;
-  audio.unlock();
-  syncAudio();
-});
-mute.addEventListener("click", () => {
-  audio.muted = !audio.muted;
-  audio.unlock();
-  syncAudio();
-  if (scene === "catalog") catalogScreen.focus();
-  else canvas.focus();
+  audio.apply();
 });
 
 let scene: Scene = "catalog";
@@ -134,13 +115,60 @@ type Terrarium = Pick<Entry, "name" | "goal" | "palette" | "preview"> & {
 type CatalogEntry = Entry | Terrarium;
 let entries: CatalogEntry[] = [];
 let habitats: HabitatKey[] = [];
+let markerPoints: ReadonlyArray<{x:number;y:number}> = [];
+let pinButtons: HTMLButtonElement[] = [];
+let mapCursor = {x:240,y:135};
+let mapMode = false;
+let mapHot = -1;
+let lastMapMove = 0;
+let habitatPadGuide = (_id:number, fallback:string) => fallback;
+
+function paintMapPointer() {
+  mapPointer.style.left = `${mapCursor.x * 100 / 480}%`;
+  mapPointer.style.top = `${mapCursor.y * 100 / 270}%`;
+  mapPointer.dataset.edge=mapCursor.x<70?"left":mapCursor.x>410?"right":"center";
+  const target = entries[mapHot];
+  mapPointerName.hidden = !target;
+  mapPointerName.textContent = target ? titleOf(target) : "";
+}
+function setMapMode(active:boolean) {
+  mapMode = active;
+  catalogScreen.toggleAttribute("data-map-mode",active);
+  mapPointer.hidden = !active;
+  mapModeButton.setAttribute("aria-pressed",String(active));
+  if (active) paintMapPointer();
+}
+function pointAt(index:number) {
+  const pos = markerPoints[index];
+  if (!pos) return;
+  mapCursor = {...pos};
+  mapHot = index;
+  paintMapPointer();
+}
+function moveMapCursor(now:number, rx:number, ry:number) {
+  const dt = lastMapMove ? Math.min((now-lastMapMove)/1000,.045) : 1/60;
+  lastMapMove = now;
+  const next = advanceMapCursor(mapCursor,rx,ry,dt);
+  if (next.x === mapCursor.x && next.y === mapCursor.y) return;
+  setMapMode(true);
+  mapCursor = next;
+  mapHot = mapTarget(mapCursor,markerPoints);
+  if (mapHot >= 0 && mapHot !== selection) selectCard(mapHot,false,true);
+  paintMapPointer();
+}
+mapModeButton.addEventListener("click",()=>{
+  setMapMode(!mapMode);
+  if (mapMode) pointAt(selection);
+  catalogScreen.focus({preventScroll:true});
+});
+drawBaboonCursor(document.querySelector<HTMLCanvasElement>("#baboon-cursor")!);
 let currentPlate = "";
 let lastMapPaint = -Infinity;
 const collator = new Intl.Collator("it", {sensitivity:"base"});
 const titleOf = (entry:CatalogEntry) => isTerrarium(entry) ? entry.name : fieldGames[entry.name]?.title ?? entry.name;
 const guideOf = (entry:CatalogEntry) => {
   if (isTerrarium(entry)) return {
-    goal:entry.goal, bio:entry.bio, pad:habitatPadGuide(entry.terrarium, entry.controls),
+    goal:entry.terrarium===0 ? "Arrampicati e tendi un filo. Raggiungi il bozzolo e torna a tessere quando arriva un altro moscerino." : entry.goal, bio:entry.bio, pad:habitatPadGuide(entry.terrarium, entry.controls),
     alternate:entry.controls,
   };
   return fieldGames[entry.name] ?? {goal:entry.goal,bio:"",pad:controlGuide(entry),alternate:""};
@@ -207,7 +235,7 @@ function classicCommand(action: "confirm" | "back") {
 }
 function syncTouchUI() {
   if (!isTouch) return;
-  catalogButton.textContent = "○ CATALOGO";
+  catalogButton.textContent = "○ Catalogo";
   labButton.textContent = scene === "lab" ? "DONE" : "LAB";
   const flying = scene === "classic" && classicTouchScene === "flight";
   const running = scene === "classic" && classicTouchScene === "crowd";
@@ -333,6 +361,7 @@ const keyMap: Record<string, string> = {
   KeyO: "aimRight",
   Enter: "enter",
   Escape: "esc",
+  Backspace: "back",
 };
 
 function effect(x: number, y: number, color: string, kind: Tone, weight = 1) {
@@ -362,7 +391,6 @@ function effect(x: number, y: number, color: string, kind: Tone, weight = 1) {
 
 function view(next: Scene) {
   if (scene === "catalog" && next !== "catalog") storedScroll = gridScroll.scrollTop;
-  (next === "catalog" ? catalogAudio : playNav).append(soundSettings);
   audio.setScene(!document.hidden && (next === "play" || next === "result"));
   const returning = scene !== "catalog" && next === "catalog";
   scene = next;
@@ -372,6 +400,13 @@ function view(next: Scene) {
   reveal = 0.16;
   canvas.hidden = next === "classic";
   canvas.setAttribute("aria-label", currentEntry() ? titleOf(currentEntry()) : "Moonybaboon");
+  nativeControls.textContent = currentEntry() && !isTerrarium(currentEntry())
+    ? guideOf(currentEntry()).pad + (next === "play" ? " Options / Esc: pausa." : "")
+    : "";
+  nativeResume.hidden = !["ready","paused","result"].includes(next);
+  nativeResume.textContent = next === "result" ? "✕ Riprova" : next === "ready" ? "✕ Inizia" : "✕ Riprendi";
+  if (next === "catalog" && returning) {setMapMode(false);pointAt(selection);}
+
   catalogScreen.hidden = next !== "catalog";
   gameStage.hidden = next === "catalog";
   document.body.toggleAttribute("data-catalog", next === "catalog");
@@ -457,7 +492,7 @@ async function startCatalog() {
   playButton.disabled = true;
   let terrariums: Terrarium[] = [];
   try {
-    const [data, art, web, reference, animals, classicArt, packs] = await Promise.all([
+    const [data, art, web, reference, animals, classicArt, packs, sharedGuide] = await Promise.all([
       localModule("insect/specimens.js"),
       localModule("insect/art.js"),
       localModule("insect/web.js"),
@@ -465,7 +500,9 @@ async function startCatalog() {
       localModule("insect/small-animals.js"),
       localModule("insect/classic-habitat-art.js"),
       localModule("insect/collections/index.js"),
+      localModule("insect/playstation-guide.js"),
     ]);
+    habitatPadGuide = sharedGuide.habitatPadGuide;
     const origin = web.spiderWorld(42).run;
     const source = document.createElement("canvas");
     source.width = web.WIDTH;
@@ -521,6 +558,8 @@ async function startCatalog() {
     .sort((a,b)=>collator.compare(titleOf(a),titleOf(b)));
   habitats = entries.map(entry=>isTerrarium(entry)?habitatOf(entry.terrarium):fieldGames[entry.name].habitat);
   selection = Math.max(0, entries.findIndex(entry=>entry.name === read("moonybaboon.micro.selection.v1", "")));
+  markerPoints = labMapPoints(habitats);
+  pointAt(selection);
   const oldLink = new URL(location.href);
   if (oldLink.searchParams.has("sezione")) {
     oldLink.searchParams.delete("sezione");
@@ -537,6 +576,7 @@ function launchSelected() {
   launch(true);
 }
 playButton.addEventListener("click", launchSelected);
+nativeResume.addEventListener("click",()=>menuInput("enter"));
 document
   .querySelector("#back")!
   .addEventListener("click", () => view("catalog"));
@@ -545,15 +585,21 @@ function menuInput(key: string) {
   const accept = key === "enter" || key === "a";
   const back = key === "esc" || key === "s" || key === "back";
   if (scene === "catalog") {
+    if (back && mapMode) {setMapMode(false); selectCard(selection,true); return;}
     if (key === "home" || key === "end") {
+      setMapMode(false);
       selectCard(key === "home" ? 0 : entries.length - 1, true);
       return;
     }
     if (key === "left" || key === "right" || key === "up" || key === "down") {
-      if (entries.length) selectCard(moveSelection(selection, key, entries.length, 1), true);
+      if (entries.length) {
+        setMapMode(false);
+        const cols = Number(getComputedStyle(gameGrid).getPropertyValue("--tile-columns")) || 4;
+        selectCard(moveSelection(selection,key,entries.length,cols),true);
+      }
       return;
     }
-    if (accept && entries.length) launchSelected();
+    if (accept && entries.length && (!mapMode || mapHot>=0)) launchSelected();
   } else if (scene === "ready") {
     if (back) view("catalog");
     else if (accept) view("play");
@@ -594,6 +640,10 @@ function keyDown(key: string) {
     return;
   }
   if (held.has(key)) return;
+  if (scene === "catalog" && key.startsWith("aim")) {
+    held.add(key);
+    return;
+  }
   if (scene === "play" && key === "back") { view("catalog"); return; }
   if (
     scene === "play" &&
@@ -627,7 +677,7 @@ window.addEventListener("keydown", (event) => {
             scene === "catalog" &&
             (event.code.startsWith("Arrow") ||
               event.code === "Home" ||
-              event.code === "End")
+              event.code === "End" || /^Key[IJKO]$/.test(event.code))
           ))))
   )
     return;
@@ -734,7 +784,7 @@ function gamepad(now: number) {
       if (pad.buttons[5]?.pressed) keys.push("s");
     }
     if (pad.buttons[1]?.pressed) keys.push("back");
-    if (pad.buttons[3]?.pressed && scene !== "catalog") keys.push("lab");
+
     if (pad.buttons[2]?.pressed && scene !== "catalog") keys.push("d");
     if (pad.buttons[9]?.pressed) keys.push("esc");
   }
@@ -743,6 +793,11 @@ function gamepad(now: number) {
     now,
   );
   if (move) menuInput(move);
+  if (scene === "catalog") {
+    const rx = padAxes.rx || Number(held.has("aimRight")) - Number(held.has("aimLeft"));
+    const ry = padAxes.ry || Number(held.has("aimDown")) - Number(held.has("aimUp"));
+    moveMapCursor(now,rx,ry);
+  }
   const axis = (value: number) =>
     (Math.sign(value) * Math.max(0, Math.abs(value) - 0.18)) / 0.82;
   padMove = pad
@@ -861,7 +916,7 @@ function update(dt: number) {
     view("result");
   }
 }
-function selectCard(index: number, focus = false) {
+function selectCard(index: number, focus = false, viaMap = false) {
   const entry = entries[index];
   if (!entry) return;
   const changed = selection !== index;
@@ -872,6 +927,12 @@ function selectCard(index: number, focus = false) {
     if (j === index) card.setAttribute("aria-current","true");
     else card.removeAttribute("aria-current");
   }
+  for (const [j, pin] of pinButtons.entries()) {
+    pin.toggleAttribute("data-selected",j === index);
+    if (j === index) pin.setAttribute("aria-current","true");
+    else pin.removeAttribute("aria-current");
+  }
+  if (!viaMap && (changed || focus)) pointAt(index);
   positionText.textContent = `${index + 1} / ${entries.length}`;
   if (currentPlate !== entry.name) {
     currentPlate = entry.name;
@@ -895,12 +956,13 @@ function selectCard(index: number, focus = false) {
     else entry.preview(previewPixels, .7);
     document.querySelector("#catalog-detail")?.scrollTo({top:0});
   }
-  selectionRecord.hidden = !entry.cart;
-  selectionRecord.textContent = entry.cart ? `Record ${scores[entry.cart.name]?.best ?? 0}` : "";
+  selectionRecord.hidden = true;
   if (changed) store("moonybaboon.micro.selection.v1",entry.name);
   if (focus) {
+    cards[index]?.focus({ preventScroll: true });
+  }
+  if (focus || viaMap) {
     const card = cards[index];
-    card?.focus({ preventScroll: true });
     if (card) {
       const rect = card.getBoundingClientRect();
       const bounds = gridScroll.getBoundingClientRect();
@@ -919,13 +981,41 @@ function catalog(stamp:number) {
       card.className = "game-card";
       const heading = document.createElement("strong");
       heading.textContent = titleOf(entry);
-      card.append(heading);
+      if (heading.textContent.split(/\s+/).some(word=>word.length>9)) heading.dataset.tight = "";
+      const icon = document.createElement("canvas");
+      icon.setAttribute("aria-hidden","true");
+      drawLabIcon(icon,isTerrarium(entry)?entry.terrarium:entry.name);
+      card.append(icon,heading);
       card.addEventListener("focus", () => selectCard(index));
-      card.addEventListener("click", () => selectCard(index, true));
+      card.addEventListener("click", () => {setMapMode(false);selectCard(index,true);});
       card.addEventListener("dblclick", launchSelected);
       return card;
     });
     gameGrid.replaceChildren(...cards);
+    if (!pinButtons.length) {
+      pinButtons = entries.map((entry,index)=>{
+        const pos = markerPoints[index], title = titleOf(entry);
+        const pin = document.createElement("button"), icon = document.createElement("canvas");
+        pin.type = "button";
+        pin.className = "map-pin";
+        pin.tabIndex = -1;
+        pin.setAttribute("aria-label",title);
+        pin.dataset.name = title;
+        pin.style.left = `${pos.x * 100 / 480}%`;
+        pin.style.top = `${pos.y * 100 / 270}%`;
+        drawLabIcon(icon,isTerrarium(entry)?entry.terrarium:entry.name);
+        icon.setAttribute("aria-hidden","true");
+        pin.append(icon);
+        pin.addEventListener("click",()=>{
+          pointAt(index);
+          selectCard(index,false,true);
+          catalogScreen.focus({preventScroll:true});
+        });
+        pin.addEventListener("dblclick",launchSelected);
+        return pin;
+      });
+      mapPins.replaceChildren(...pinButtons);
+    }
     if (restoreScroll) {
       restoreScroll = false;
       cards[selection]?.focus({ preventScroll: true });
@@ -937,7 +1027,7 @@ function catalog(stamp:number) {
   const habitat = habitats[selection];
   if (habitat && stamp - lastMapPaint >= 90) {
     lastMapPaint = stamp;
-    renderLabMap(mapCanvas,habitat,stamp / 1000,selection,habitats);
+    renderLabMap(mapCanvas,habitat,stamp / 1000,selection,habitats,{markers:false});
   }
 }
 
@@ -982,95 +1072,15 @@ function drawLab() {
     d.text("TUNED RUNS USE PRACTICE SCORING", 160, 167, "#a9bcb1", 1, "center");
 }
 
-function drawGame(time: number) {
-  const cart = currentCart(),
-    p = cart.palette;
-  d.rect(0, 0, 320, 180, p[0]);
+function drawGame() {
+  const p = currentCart().palette;
+  d.rect(0,0,320,180,p[0]);
   d.c.save();
   if (shake > 0 && scene === "play")
-    d.c.translate(
-      Math.round(rand(-shake, shake)),
-      Math.round(rand(-shake, shake)),
-    );
+    d.c.translate(Math.round(rand(-shake,shake)),Math.round(rand(-shake,shake)));
   game.draw(d);
-  for (const spark of particles)
-    d.rect(spark.x, spark.y, spark.size, spark.size, spark.color);
+  for (const spark of particles) d.rect(spark.x,spark.y,spark.size,spark.size,spark.color);
   d.c.restore();
-  d.rect(0, 0, 320, 24, p[0]);
-  d.rect(0, 23, 320, 1, p[1]);
-  d.text(titleOf(currentEntry()) + (mixedRun ? " / LAB" : ""), 8, 5, p[4]);
-  if (!game.sandbox)
-    d.text(
-      "SCORE " + game.score() + "  BEST " + record.best,
-      312,
-      5,
-      pale,
-      1,
-      "right",
-    );
-  d.text(game.hud(), 8, 14, pale);
-  if (game.level)
-    for (let i = 0; i < 10; i++) {
-      if (i === level - 1 && evolutionFlash > 0)
-        d.rect(243 + i * 7, 14, 7, 5, p[4]);
-      d.rect(244 + i * 7, 15, 5, 3, i < level ? species(level) : p[1]);
-    }
-  if (scene === "play") return;
-  d.rect(23, 48, 274, 86, p[1]);
-  d.rect(25, 50, 270, 82, p[0]);
-  const title =
-    scene === "ready"
-      ? titleOf(currentEntry())
-      : scene === "paused"
-        ? "PAUSED"
-        : win
-          ? "CLEARED"
-          : "RUN ENDED";
-  d.text(title, 160, 60, p[4], 3, "center");
-  if (scene === "ready") {
-    d.text(cart.goal, 160, 85, pale, 1, "center");
-    const instructions = isTouch
-      ? cart.controls.replace(/\bS\b/g, "B").replace(/\bARROWS\b/g, "PAD")
-      : cart.controls;
-    d.text(instructions, 160, 99, p[4], 1, "center");
-    d.text(
-      isTouch ? "TAP TO PLAY" : "X / INVIO  INIZIA",
-      160,
-      116,
-      lime,
-      1,
-      "center",
-    );
-  } else if (scene === "paused") {
-    d.text(
-      isTouch ? "TAP TO RESUME" : "X / ESC  RIPRENDI",
-      160,
-      87,
-      pale,
-      1,
-      "center",
-    );
-    if (!isTouch)
-      d.text("QUADRATO RIAVVIA    CERCHIO CATALOGO", 160, 107, lime, 1, "center");
-  } else {
-    d.text(
-      "SCORE " + game.score() + "     BEST " + record.best,
-      160,
-      89,
-      pale,
-      1,
-      "center",
-    );
-    d.text(
-      isTouch ? "TAP TO RETRY" : "X RIPROVA    CERCHIO CATALOGO",
-      160,
-      108,
-      lime,
-      1,
-      "center",
-    );
-  }
-  if (scene === "ready") d.rect(68 + ((time * 38) % 179), 126, 6, 1, p[3]);
 }
 
 function frame(stamp: number) {
@@ -1084,7 +1094,7 @@ function frame(stamp: number) {
   }
   if (scene === "catalog") catalog(stamp);
   else if (scene === "lab") drawLab();
-  else if (scene !== "classic") drawGame(stamp / 1000);
+  else if (scene !== "classic") drawGame();
   if (reveal > 0 && !["catalog", "classic"].includes(scene)) {
     const amount = reveal * 5;
     for (let y = 0; y < 180; y += 12)

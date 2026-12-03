@@ -3,8 +3,9 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>Insect Lab</title
-  ><style>
+  /><title>Insect Lab</title>
+  <link rel="stylesheet" href="./play-controls.css" />
+  <style>
     * {
       box-sizing: border-box;
     }
@@ -128,55 +129,32 @@
     #grid button.selected {
       outline: 2px solid #e9ce99;
     }
-    #sound {
-      margin-bottom: 12px;
-    }
-    body.embedded > :is(a, h1, p, #sound) {
+    body.playing > :is(a, h1, p) {
       display: none;
     }
-    body.embedded {
-      padding: 8px;
+    body.playing {
+      padding: clamp(6px, 1.3vw, 14px);
     }
-    body.embedded #stage {
-      max-width: min(100%, calc((100dvh - 45px) * 16 / 9));
-    }
-    body.embedded #stage > h2 {
-      display: inline;
-      font-size: 16px;
-      margin-inline: 7px;
-    }
-    #spider-hud {
-      margin-inline: 8px;
-      color: #e8e6cb;
+    body.playing #screen {
+      width: min(100%, calc((100dvh - 60px) * 16 / 9));
+      margin: 0 auto;
     }
     #touch-direction, #touch-left-specimen {
       min-width: 68px;
       min-height: 68px;
     }
     @media (any-pointer: coarse) and (orientation: landscape) {
-      body:has(#stage:not([hidden])) {
-        padding: 8px;
+      body.playing {
+        padding: 5px;
+      }
+      body.playing #screen {
+        width: min(100%, calc((100dvh - 134px) * 16 / 9));
       }
       #touch-direction, #touch-left-specimen {
         min-height: 48px;
       }
-      body:has(#stage:not([hidden])) > :is(a, h1, p, #sound) {
-        display: none;
-      }
-      #stage #screen {
-        width: min(100%, calc((100dvh - 106px) * 16 / 9));
-        margin: auto;
-      }
-      #stage h2 {
-        display: inline;
-        margin-inline: 6px;
-        font-size: 16px;
-      }
-      #stage > button {
-        padding: 5px 8px;
-      }
       #touch {
-        margin-top: 1px;
+        margin-top: 3px;
       }
     }
     #pack-heading { color:#b6c895; font-size:.55em; }
@@ -188,19 +166,13 @@
   ><a href="./">← LAB</a>
   <h1>NATURA <small id="pack-heading">Habitat originali</small></h1>
   <p>
-    Levetta sinistra o frecce per scegliere · A o Invio per entrare · B o Esc
-    per tornare · X sul pad o R su tastiera per riavviare
+    Levetta sinistra o frecce per scegliere · × o Invio per entrare · ○ per tornare
   </p>
-  <button id="sound" type="button">SUONO ON</button>
   <div id="grid"></div>
   <section id="stage" hidden>
-    <button id="back">← TERRARI</button> <button id="reset">RESET</button>
-    <h2 id="name"></h2>
-    <small id="view"></small>
-    <small id="spider-hud" hidden></small>
-    <canvas id="screen" width="320" height="180"></canvas>
+    <canvas id="screen" width="320" height="180" aria-label="Ambiente giocabile"></canvas>
     <div id="touch" aria-label="Comandi touch">
-      <button id="touch-left-specimen" type="button" aria-label="Levetta sinistra del lombrico" hidden>SX</button>
+      <button id="touch-left-specimen" type="button" aria-label="Levetta sinistra" hidden>SX</button>
       <div id="touch-arrows">
         <button data-key="ArrowLeft">←</button
         ><button id="touch-up" data-key="ArrowUp">↑</button
@@ -221,9 +193,13 @@
         ><button id="jump" data-key="KeyZ">SALTO</button>
       </div>
     </div>
-    <p id="controls"></p>
-    <p id="bio"></p>
-    <p id="mechanic"></p>
+    <footer class="play-controls" aria-label="Comandi dell’ambiente">
+      <p class="play-controls-copy" id="controls"></p>
+      <div class="play-controls-actions">
+        <button id="back" type="button" aria-label="Indietro, cerchio o Esc">○ / Esc Indietro</button>
+        <button id="reset" type="button" aria-label="Riavvia, quadrato o R">□ / R Riavvia</button>
+      </div>
+    </footer>
   </section>
   <script type="module" src="./insect/lab.js"></script>
 </html>

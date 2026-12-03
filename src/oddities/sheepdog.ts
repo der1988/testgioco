@@ -20,7 +20,7 @@ const dogColor = "#c27a50", fleece = "#f3edd0";
 type Sheep = Ball & { phase: number; sheltered: boolean; heading: number; stride: number };
 type SheepdogFX = Pick<Services, "effect" | "sound">;
 type View = { x: number; y: number };
-type Art = Pick<Pixels, "rect" | "text">;
+type Art = Pick<Pixels, "rect">;
 const noop: SheepdogFX = { effect() {}, sound() {} };
 const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const mix = (a: number,b: number,q: number) => a+(b-a)*q;
@@ -187,7 +187,7 @@ function stroke(d:Art,x:number,y:number,xx:number,yy:number,c:string){
 function turf(d: Art,t:number,view:View){
   d.rect(view.x, view.y, 320, 180, "#759258");
   // A slow gradient of greenery across the field, grazing traces and soft hoof paths.
-  for(let sy=24;sy<180;sy++){
+  for(let sy=0;sy<180;sy++){
     const y=view.y+sy;
     const edge=110+Math.sin(y*.024)*58+Math.sin(y*.091)*14;
     const far=320+Math.sin(y*.04+1)*54;
@@ -201,7 +201,7 @@ function turf(d: Art,t:number,view:View){
   }
   for(let j=0;j<390;j++){
     const x=12+j*89%533,y=30+j*59%272,tint=grass[j%4];
-    if(x<view.x-12||x>view.x+331||y<view.y+19||y>view.y+181)continue;
+    if(x<view.x-12||x>view.x+331||y<view.y-4||y>view.y+181)continue;
     d.rect(x,y,1+j%4,1,tint);
     if(j%8===0){
       const sway=Math.sin(t*1.1+x*.04)*2;
@@ -243,7 +243,13 @@ function pen(d: Art, openLight: boolean) {
     if(i%3===0)d.rect(bx+24-w/2,by-9+i,w/2,1,"#876a51");
   }
   d.rect(bx+20,by+16,14,16,"#554838");
-  d.rect(bx+21,by+17,12,15,"#5e4d3e");
+  d.rect(bx+21,by+17,12,15,openLight?"#b68c57":"#5e4d3e");
+  if(openLight){
+    d.rect(bx+22,by+21,10,10,"#d1a96b");
+    d.rect(bx+24,by+24,5,7,"#efd293");
+    oval(d,bx+27,by+33,16,3,"#bdaf77");
+    oval(d,bx+27,by+33,9,2,"#d8bd83");
+  }
   d.rect(bx+9,by+15,7,6,"#d1b988");d.rect(bx+12,by+16,1,4,"#9f805d");
   d.rect(bx+37,by+15,5,6,"#ccb489");
   d.rect(bx+3,by+31,46,2,"#826c4d");
@@ -262,7 +268,15 @@ function pen(d: Art, openLight: boolean) {
     d.rect(left-1,y,5,5,"#7d6447");
     d.rect(left-1,y,5,1,"#d8be8b");
   }
-  d.text("PEN",left+21,top-9,"#f1e7c2",1,"center");
+  // A painted sheep on a wooden trail sign reads as part of the pasture.
+  const signX=left+11,signY=top-13;
+  d.rect(signX+6,signY+6,2,9,"#74684a");
+  d.rect(signX,signY,14,9,"#80694a");
+  d.rect(signX,signY,14,1,"#bfa174");
+  d.rect(signX+3,signY+3,6,3,"#e7d4a9");
+  d.rect(signX+5,signY+2,3,1,"#f2dfb6");
+  d.rect(signX+9,signY+3,2,2,"#544e42");
+  for(const x of [signX+4,signX+8]) d.rect(x,signY+6,1,1,"#e7d4a9");
 }
 
 function sheepSprite(d:Art,s:Pick<Sheep,"x"|"y"|"heading"|"stride">, t: number) {
@@ -312,7 +326,7 @@ function mapDot(x:number,y:number):[number,number] {
 function overview(d:Art,s:ReturnType<typeof createSheepdogWorld>["state"]){
   d.rect(256,28,58,33,"#576f48");d.rect(257,29,56,31,"#72875b");
   const [px,py]=mapDot(left,top),[rx,ry]=mapDot(right,bottom);
-  d.rect(px,py,rx-px,ry-py,"#a0a376");
+  d.rect(px,py,rx-px,ry-py,s.celebration>0?"#ded198":"#a0a376");
   d.rect(px,py,rx-px,1,"#d2ba86");d.rect(rx,py,1,ry-py,"#d2ba86");
   d.rect(px,ry,rx-px+1,1,"#d2ba86");
   for(const sh of s.flock) if(!sh.sheltered)d.rect(...mapDot(sh.x,sh.y),1,1,fleece);
@@ -322,9 +336,8 @@ function overview(d:Art,s:ReturnType<typeof createSheepdogWorld>["state"]){
 function landscape(screenArt: Pixels,s:ReturnType<typeof createSheepdogWorld>["state"]){
   const view={x:Math.round(s.view.x),y:Math.round(s.view.y)};
   const d:Art={
-    rect(x,y,w,h,c){if(x+w>=view.x&&x<=view.x+320&&y+h>=view.y+24&&y<=view.y+180)
+    rect(x,y,w,h,c){if(x+w>=view.x&&x<=view.x+320&&y+h>=view.y&&y<=view.y+180)
       screenArt.rect(x-view.x,y-view.y,w,h,c);},
-    text(str,x,y,c,scale,align){screenArt.text(str,x-view.x,y-view.y,c,scale,align);},
   };
   turf(d,s.time,view);
   if(left-25<view.x+320)pen(d,s.celebration>0);
@@ -339,17 +352,12 @@ function landscape(screenArt: Pixels,s:ReturnType<typeof createSheepdogWorld>["s
   dogSprite(d,s,s.time);
   if(entrance.x-view.x>318){
     const y=clamp(entrance.y-view.y,73,164);
-    screenArt.rect(287,y-3,27,11,"#64764d");
-    screenArt.text("PEN >",290,y,"#f4e3b4");
+    const light=s.celebration>0?"#f1d59d":"#d4c393";
+    screenArt.rect(299,y+1,9,1,light);
+    stroke(screenArt,307,y-2,311,y+1,light);
+    stroke(screenArt,311,y+1,307,y+4,light);
   }
   overview(screenArt,s);
-  if(s.celebration>0){
-    screenArt.rect(74,70,172,46,"#48543b");
-    screenArt.rect(76,72,168,42,"#67704c");
-    screenArt.rect(77,73,166,1,"#c3ba86");
-    screenArt.text("FLOCK HOME",160,80,"#f9ebbf",2,"center");
-    screenArt.text("A NEW FLOCK IS COMING",160,102,"#e4d5a5",1,"center");
-  }
 }
 export const sheepdog=odd(
   "SHEEPDOG",

@@ -13,10 +13,8 @@ import { smallAnimals as originalAnimals, smallAnimalPreviewRenderer } from "./s
 import { readPressures, touchPressure } from "./pressure.js";
 import {
   habitat,
-  pigments,
   line,
   rect,
-  isSideView,
   drawBird,
   drawMeadow,
 } from "./art.js";
@@ -31,6 +29,7 @@ import { classicHabitatPreviews } from "./classic-habitat-art.js";
 import { hopWorld, ledges, ledgeHeight } from "./jump.js";
 import { labSound } from "./sound.js";
 import { padMenuIntent } from "./navigation.js";
+import { habitatPadGuide } from "./playstation-guide.js";
 let borrowedAudio;
 try {
   if (window.parent && window.parent !== window)
@@ -43,6 +42,8 @@ const $ = (id) => document.getElementById(id),
   c = $("screen"),
   g = c.getContext("2d"),
   keys = new Set();
+// Renderer-space cues still work, but all written controls live below the canvas.
+g.fillText = g.strokeText = () => {};
 const params = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
 const route = params.get("specimen");
 const requestedSpecimen = route !== null && /^\d+$/.test(route) ? Number(route) : -1;
@@ -185,20 +186,12 @@ function syncSoundPreferences() {
   try {
     const value = JSON.parse(localStorage.getItem(soundKey) || "null") ?? {volume:.65,muted:false};
     audio.setPreferences(value);
-    $("sound").textContent = value.muted ? "SUONO OFF" : "SUONO ON";
     return value;
   } catch { return {volume:.65,muted:false}; }
 }
 syncSoundPreferences();
 window.addEventListener?.("storage",(event)=>{ if(event.key===soundKey) syncSoundPreferences(); });
 window.addEventListener?.("pagehide",()=>audio.dispose());
-$("sound").onclick = () => {
-  const value = syncSoundPreferences();
-  audio.enable();
-  const muted = audio.toggle();
-  $("sound").textContent = muted ? "SUONO OFF" : "SUONO ON";
-  try{localStorage.setItem(soundKey,JSON.stringify({...value,muted}));}catch{}
-};
 select(0);
 const touchPads = [$("pressure-r"), $("pressure-l")];
 const touchTriggers = touchPads.map(() => ({ value: 0, pending: 0, pointer: undefined }));
@@ -319,7 +312,6 @@ function open(index) {
   $("touch-direction").setAttribute("aria-label", critter?.dual ? "Levetta destra" : aimLabel);
   $("jump").hidden = k !== 0 && k !== 10 && !critter?.fix;
   $("jump").textContent = critter?.fix ?? (k === 10 ? "TARGET" : "SALTO");
-  $("spider-hud").hidden = k !== 0;
   $("action").hidden = k === 5 || Boolean((critter?.dual && !critter.action) || critter?.noAction || critter?.pressure);
   touchPads[0].hidden = !critter?.pressure;
   touchPads[1].hidden = !critter?.secondary;
@@ -344,11 +336,9 @@ function open(index) {
   reset();
   grid.hidden = true;
   stage.hidden = false;
-  $("name").textContent = specimens[index][0];
-  $("view").textContent = critter?.view ?? (isSideView(k) ? "Vista laterale" : "Vista dall’alto");
-  $("controls").textContent = specimens[index][3];
-  $("bio").textContent = "BIOLOGIA — " + specimens[index][1];
-  $("mechanic").textContent = "ESPERIMENTO — " + specimens[index][2];
+  document.body.classList.add("playing");
+  c.setAttribute("aria-label", specimens[index][0]);
+  $("controls").textContent = habitatPadGuide(k, specimens[index][3]);
 }
 function back() {
   audio.habitat(-1,0);
@@ -358,6 +348,7 @@ function back() {
     return;
   }
   id = -1;
+  document.body.classList.remove("playing");
   document.body?.toggleAttribute?.("data-curated-room", false);
   grid.hidden = false;
   stage.hidden = true;
@@ -368,6 +359,8 @@ function back() {
 $("back").onclick = back;
 $("reset").onclick = reset;
 window.onkeydown = (e) => {
+  // Leave native button activation alone when the lower actions have focus.
+  if (e.code === "Enter" && (e.target === $("back") || e.target === $("reset"))) return;
   if (
     [
       "ArrowLeft",
@@ -546,11 +539,6 @@ function loop(ms) {
         if (Math.hypot(hop.x - was.x, hop.y - was.y) > 0.2)
           audio.play(k, "step");
       }
-      if (hop.lowJump) {
-        g.fillStyle = "#243c2d";
-        g.font = "8px monospace";
-        g.fillText("SALTO BASSO · 1/2", 14, 18);
-      }
       const captured = swarm.collected;
       swarm.step(dt, hop, t, !hop.support);
       if (swarm.collected > captured) audio.play(k, "delivery");
@@ -591,10 +579,6 @@ function loop(ms) {
 
     const { hunt, spider, aim: castDirection } = web.run;
     renderHunt(g, hunt, spider, castDirection, { time: hunt.clock, beat: 0 });
-    const hud = $("spider-hud");
-    hud.hidden = !spiderPaused;
-    const status = spiderPaused ? "Pausa · Start / P per riprendere" : "";
-    if (hud.textContent !== status) hud.textContent = status;
     return;
   }
   const state = animal.state;
@@ -665,13 +649,7 @@ function loop(ms) {
       const ink = lock.candidate ? "#c43c36" : "#eff3c8";
       line(g, cx - 4, cy, cx + 4, cy, ink);
       line(g, cx, cy - 4, cx, cy + 4, ink);
-      g.fillStyle = "#243c2d"; g.font = "8px monospace";
-      g.fillText("SLOW · MIRA · RILASCIA R1", 75, 171);
     }
-    g.fillStyle = pigments[k][3];
-    g.font = "9px monospace";
-    g.fillText(state.wings ? "ALI ON" : "ALI OFF", 14, 18);
-    g.fillText("QUOTA " + Math.round(state.z), 232, 18);
   }
   if (
     k !== 11 &&
