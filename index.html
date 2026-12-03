@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,6 +10,7 @@
 <body>
 <main id="arcade">
   <section id="catalog-screen" tabindex="-1" aria-label="Micro Arcade catalog">
+    <div class="catalog-masthead">
     <header class="catalog-header">
       <h1>Moonybaboon <span>Micro Arcade</span></h1>
       <div class="categories" role="tablist" aria-label="Categorie">
@@ -17,6 +18,8 @@
         <button id="category-natura" type="button" role="tab" aria-selected="false">Natura · R1</button>
       </div>
     </header>
+    <div id="collection-tabs" class="categories collection-tabs" role="tablist" aria-label="Collezioni di Natura" hidden></div>
+    </div>
     <div class="catalog-body">
       <div id="grid-scroll"><div id="game-grid"></div></div>
       <aside id="catalog-detail" aria-live="polite">
@@ -28,7 +31,7 @@
       </aside>
     </div>
     <footer class="catalog-bar" aria-label="Comandi del catalogo">
-      <span><kbd>✚ / LS</kbd> Seleziona <small>Frecce</small> · <kbd>L1 / R1</kbd> Categorie <small>Q / E</small></span>
+      <span><kbd>✚ / LS</kbd> Seleziona <small>Frecce</small> · <kbd>L1 / R1</kbd> Categorie <small>Q / E</small> <span id="collection-shortcut" hidden>· <kbd>L2 / R2</kbd> Collezioni <small>[ / ]</small></span></span>
       <button id="catalog-play" type="button"><kbd>A / ✕</kbd> Avvia <small>Invio</small></button>
       <span><kbd>B / ○</kbd> Indietro <small>Esc</small></span>
     </footer>

@@ -106,6 +106,7 @@ const currentCart = () => currentEntry().cart!;
 type Terrarium = Pick<Entry, "name" | "goal" | "palette" | "preview"> & {
   terrarium: number;
   controls: string;
+  collection: string;
   cart?: never;
   classic?: never;
 };
@@ -120,7 +121,48 @@ const selectedBasic = new Set([
 ]);
 let category: "basic" | "natura" = "basic";
 let basicEntries: CatalogEntry[] = [];
-let insectEntries: CatalogEntry[] = [];
+let collection = "originali";
+let collectionOptions = [{ key: "originali", label: "Habitat originali", description: "Le stanze già presenti in Natura." }];
+const collectionTabs = document.querySelector<HTMLElement>("#collection-tabs")!;
+const collectionShortcut = document.querySelector<HTMLElement>("#collection-shortcut")!;
+const collectionState = new Map<string, { name: string; scroll: number }>();
+const currentCollection = () => terrariums.filter((entry) => entry.collection === collection);
+function syncCollectionTabs(scroll = false) {
+  collectionTabs.hidden = category !== "natura";
+  collectionShortcut.hidden = category !== "natura";
+  for (const button of Array.from(collectionTabs.querySelectorAll<HTMLButtonElement>("button"))) {
+    const active = button.dataset.key === collection;
+    button.setAttribute("aria-selected", String(active));
+    if (active && scroll && !collectionTabs.hidden) {
+      const rail = collectionTabs.getBoundingClientRect();
+      const bounds = button.getBoundingClientRect();
+      if (bounds.left < rail.left) collectionTabs.scrollLeft += bounds.left - rail.left - 4;
+      if (bounds.right > rail.right) collectionTabs.scrollLeft += bounds.right - rail.right + 4;
+    }
+  }
+}
+function switchCollection(key: string) {
+  if (category !== "natura" || key === collection || !collectionOptions.some((tab) => tab.key === key)) return;
+  collectionState.set(collection, { name: entries[selection]?.name ?? "", scroll: gridScroll.scrollTop });
+  collection = key;
+  entries = currentCollection();
+  const saved = collectionState.get(collection);
+  selection = Math.max(0, entries.findIndex((entry) => entry.name === saved?.name));
+  storedScroll = saved?.scroll ?? 0;
+  restoreScroll = true;
+  catalogChanged = true;
+  syncCollectionTabs(true);
+  syncCatalogURL();
+}
+function syncCatalogURL() {
+  const url = new URL(location.href);
+  if (category === "basic") url.searchParams.delete("sezione");
+  else url.searchParams.set("sezione", collection);
+  if (url.href !== location.href) history.replaceState(null, "", url);
+}
+function catalogEntries() {
+  return category === "basic" ? basicEntries : currentCollection();
+}
 let entries: CatalogEntry[] = [];
 const categoryState = {
   basic: { name: "", scroll: 0 },
@@ -312,6 +354,8 @@ const keyMap: Record<string, string> = {
   KeyD: "d",
   KeyQ: "category",
   KeyE: "category",
+  BracketLeft: "collection-prev",
+  BracketRight: "collection-next",
   Home: "home",
   End: "end",
   KeyL: "lab",
@@ -453,8 +497,7 @@ function refreshReleases() {
   basicEntries = [...fullCatalog, ...releases].filter((entry) =>
     selectedBasic.has(entry.name),
   );
-  insectEntries = terrariums;
-  entries = category === "basic" ? basicEntries : insectEntries;
+  entries = catalogEntries();
   selection = Math.max(
     0,
     entries.findIndex((entry) => entry.name === selected),
@@ -469,7 +512,7 @@ function switchCategory(next: "basic" | "natura") {
     scroll: gridScroll.scrollTop,
   };
   category = next;
-  entries = category === "basic" ? basicEntries : insectEntries;
+  entries = catalogEntries();
   selection = Math.max(
     0,
     entries.findIndex((entry) => entry.name === categoryState[category].name),
@@ -479,6 +522,8 @@ function switchCategory(next: "basic" | "natura") {
   catalogChanged = true;
   basicTab.setAttribute("aria-selected", String(category === "basic"));
   naturaTab.setAttribute("aria-selected", String(category === "natura"));
+  syncCollectionTabs(true);
+  syncCatalogURL();
   catalogScreen.focus({ preventScroll: true });
 }
 basicTab.addEventListener("click", () => switchCategory("basic"));
@@ -489,13 +534,14 @@ async function startCatalog() {
     import(/* @vite-ignore */ new URL(path, document.baseURI).href);
   playButton.disabled = true;
   try {
-    const [data, art, web, reference, animals, classicArt] = await Promise.all([
+    const [data, art, web, reference, animals, classicArt, packs] = await Promise.all([
       localModule("insect/specimens.js"),
       localModule("insect/art.js"),
       localModule("insect/web.js"),
       localModule("insect/spider-vs-fly/hunt-render.js"),
       localModule("insect/small-animals.js"),
       localModule("insect/classic-habitat-art.js"),
+      localModule("insect/collections/index.js"),
     ]);
     const origin = web.spiderWorld(42).run;
     const source = document.createElement("canvas");
@@ -509,21 +555,27 @@ async function startCatalog() {
       { time: 0, beat: 0 },
     );
     const drawSmallPreview = animals.smallAnimalPreviewRenderer(document.createElement("canvas"));
-    terrariums = (data.specimens as string[][]).map(
-      ([name, , goal, controls], index) => {
-        const kind = data.specimenKinds[index];
-        const animal = animals.smallAnimals[kind] ?? classicArt.classicHabitatPreviews[kind];
+    type Definition = { id: number; specimen: string[]; collection: string };
+    const definitions: Definition[] = [
+      ...(data.specimens as string[][]).map((specimen, i) => ({id:data.specimenKinds[i], specimen, collection:"originali"})),
+      ...packs.collectionEntries,
+    ];
+    collectionOptions = [...collectionOptions, ...packs.collections.map(({key,label,description}: {key:string;label:string;description:string}) => ({key,label,description}))];
+    terrariums = definitions.map(
+      ({id:kind, specimen:[name, , goal, controls], collection}) => {
+        const animal = packs.collectionAnimals[kind] ?? animals.smallAnimals[kind] ?? classicArt.classicHabitatPreviews[kind];
         const shade = animal?.shade ?? art.pigments[kind][1];
         return {
           name,
           goal,
           controls,
           terrarium: kind,
+          collection,
           palette: ["#142329", shade, shade, "#eff3c8", "#eff3c8"],
           preview(d, time) {
             if (animal) {
               drawSmallPreview(d.c, 60, 32, animal, time);
-            } else if (index === 0) {
+            } else if (kind === 0) {
               d.c.imageSmoothingEnabled = false;
               d.c.drawImage(source, 0, 0, 60, 32);
             } else {
@@ -547,6 +599,26 @@ async function startCatalog() {
     link.textContent = "Apri Insect Lab";
     catalogScreen.querySelector("header")?.append(link);
   }
+  const requested = new URLSearchParams(location.search).get("sezione");
+  if (requested && collectionOptions.some((option) => option.key === requested)) {
+    category = "natura";
+    collection = requested;
+    basicTab.setAttribute("aria-selected", "false");
+    naturaTab.setAttribute("aria-selected", "true");
+  }
+  for (const {key,label,description} of collectionOptions) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("role", "tab");
+    button.dataset.key = key;
+    button.title = description;
+    const count = document.createElement("span");
+    count.textContent = String(terrariums.filter((entry) => entry.collection === key).length);
+    button.append(label, count);
+    button.addEventListener("click", () => switchCollection(key));
+    collectionTabs.append(button);
+  }
+  syncCollectionTabs(true);
   refreshReleases();
   setInterval(refreshReleases, 1000);
   playButton.disabled = false;
@@ -568,6 +640,12 @@ function menuInput(key: string) {
   const accept = key === "enter" || key === "a";
   const back = key === "esc" || key === "s" || key === "back";
   if (scene === "catalog") {
+    if (key === "collection-prev" || key === "collection-next") {
+      const current = collectionOptions.findIndex((option) => option.key === collection);
+      const offset = key === "collection-prev" ? -1 : 1;
+      switchCollection(collectionOptions[(current + offset + collectionOptions.length) % collectionOptions.length].key);
+      return;
+    }
     if (key === "category") {
       switchCategory(category === "basic" ? "natura" : "basic");
       return;
@@ -656,7 +734,8 @@ window.addEventListener("keydown", (event) => {
             scene === "catalog" &&
             (event.code.startsWith("Arrow") ||
               event.code === "Home" ||
-              event.code === "End")
+              event.code === "End" ||
+              event.code === "BracketLeft" || event.code === "BracketRight")
           ))))
   )
     return;
@@ -766,6 +845,10 @@ function gamepad(now: number) {
     if (scene === "play" && ["CHAIN", "REEF AMBUSH"].includes(currentCart().name)) {
       if (pad.buttons[7]?.pressed) keys.push("a");
       if (pad.buttons[5]?.pressed) keys.push("s");
+    }
+    if (scene === "catalog" && category === "natura") {
+      if ((pad.buttons[6]?.value ?? 0) > .7) keys.push("collection-prev");
+      if ((pad.buttons[7]?.value ?? 0) > .7) keys.push("collection-next");
     }
     if (pad.buttons[1]?.pressed) keys.push("s");
     if (pad.buttons[3]?.pressed && scene !== "catalog") keys.push("lab");

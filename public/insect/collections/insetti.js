@@ -1,0 +1,686 @@
+import { disk, line, rect } from "../art.js";
+
+const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
+const damp = (from, to, k, dt) => from + (to - from) * (1 - Math.exp(-k * dt));
+const delta = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const TAU = Math.PI * 2;
+const side = "Vista laterale";
+
+function oval(ctx, x, y, rx, ry, ink) {
+  for (let d = -ry; d <= ry; d++) {
+    const w = Math.floor(rx * Math.sqrt(1 - (d / ry) ** 2));
+    rect(ctx, x - w, y + d, 2 * w + 1, 1, ink);
+  }
+}
+
+function liner(ctx, points, ink) {
+  for (let i = 1; i < points.length; i++) line(ctx, ...points[i - 1], ...points[i], ink);
+}
+
+function dir(x, y, fallback = 0) {
+  return Math.hypot(x, y) > 0.1 ? Math.atan2(y, x) : fallback;
+}
+
+function acquire(state, dt, x, y, speed, inertia = 8, bounds = [11, 307, 13, 158]) {
+  const scale = Math.max(1, Math.hypot(x, y));
+  state.vx = damp(state.vx || 0, speed * x / scale, inertia, dt);
+  state.vy = damp(state.vy || 0, speed * y / scale, inertia, dt);
+  state.x = clamp(state.x + state.vx * dt, bounds[0], bounds[1]);
+  state.y = clamp(state.y + state.vy * dt, bounds[2], bounds[3]);
+  if (Math.hypot(x, y) > .12) state.angle = dir(x, y);
+}
+
+function rotated(actor, u, v) {
+  const a = actor.angle || 0, cos = Math.cos(a), sin = Math.sin(a);
+  return [actor.x + u * cos - v * sin, actor.y + u * sin + v * cos];
+}
+
+function limb(ctx, actor, a, b, u, v, color) {
+  line(ctx, ...rotated(actor, a, b), ...rotated(actor, u, v), color);
+}
+
+function dot(ctx, actor, x, y, color) {
+  rect(ctx, ...rotated(actor, x, y), 1, 1, color);
+}
+
+function sprite(ctx, actor, t, body, trim = "#a58b60", size = 1) {
+  const drawLimb = (a, b, u, v, color) => limb(ctx, actor, a * size, b * size, u * size, v * size, color);
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const sway = Math.sin(t * (6 + Math.hypot(actor.vx || 0, actor.vy || 0) * 0.25) + i * 2 + sign) * 2;
+      drawLimb(i * 3 - 4, sign, i * 3 - 7 + sway, 4 * sign, body);
+      drawLimb(i * 3 - 7 + sway, 4 * sign, i * 3 - 8 + sway, 6 * sign, body);
+    }
+    drawLimb(3, sign, 7, sign * 2, trim);
+  }
+  for (let i = -2; i < 2; i++)
+    drawLimb(-5 + Math.abs(i), i, 3 - Math.abs(i), i, body);
+  drawLimb(-4, -1, 2, -1, trim);
+  dot(ctx, actor, 3 * size, 0, body);
+}
+
+function spread(ctx, x, y, radius, color, flatten = .68) {
+  const n = Math.ceil(Math.max(radius, 1) * 5);
+  for (let i = 0; i < n; i++) {
+    if (i % 7 === 0) continue;
+    const a = i / n * TAU;
+    rect(ctx, x + Math.cos(a) * radius, y + Math.sin(a) * radius * flatten, 1, 1, color);
+  }
+}
+
+function foliage(ctx, x, y, h, t, ink, light) {
+  const lean = 6 + Math.sin(t * 1.15 + x) * 3;
+  liner(ctx, [[x, y], [x + lean * .3, y - h * .53], [x + lean, y - h]], ink);
+  for (let j = 1; j < 5; j++) {
+    const f = j / 5, tip = x + lean * f, z = y - h * f;
+    const side = j % 2 ? -1 : 1;
+    line(ctx, tip, z, tip + side * (h * .16 + j), z - 6, ink);
+    line(ctx, tip + side * 4, z - 3, tip + side * (h * .16 + j), z - 7, light);
+  }
+}
+
+const biomes = {
+  bank: ["#aebf99", "#a0b58a", "#8ba278", "#7d875e", "#6a7d57", "#bac6a1"],
+  marsh: ["#8cb0a0", "#7ea598", "#6f9c90", "#668778", "#527768", "#acd0b6"],
+  bark: ["#a79776", "#9d8b68", "#8e7d60", "#776754", "#685947", "#b4a07c"],
+  grass: ["#c2c299", "#b5bc90", "#a2b084", "#949a6f", "#718553", "#ccd0a0"],
+  dusk: ["#48565c", "#405354", "#344c4f", "#3b5350", "#304643", "#576f66"],
+  cave: ["#6e746d", "#666e65", "#565d56", "#535b51", "#434d46", "#7e8574"],
+  blossom: ["#c0bd9b", "#adb495", "#9dac88", "#9a906b", "#77895d", "#d0c6a3"],
+};
+
+function backdrop(ctx, t, type, top = 143, plants = true, seed = 0) {
+  const [base, upper, low, earth, stem, flecks] = biomes[type];
+  rect(ctx, 0, 0, 320, 180, base);
+  rect(ctx, 0, 36, 320, 56, upper);
+  rect(ctx, 0, 92, 320, 88, low);
+  for (let i = 0; i < 63; i++) {
+    const x = 6 + (i * 73 + seed * 31) % 304;
+    const y = 10 + (i * 41 + seed * 13) % 151;
+    rect(ctx, x + (i % 5 === 0 ? Math.sin(t * .93 + i) * 3 : 0), y, i % 6 === 1 ? 1 : 3 + i % 6, 1, i % 3 ? flecks : low);
+  }
+  if (plants)
+    for (const [j, x] of [15, 41, 52, 98, 210, 264, 288, 301].entries())
+      foliage(ctx, x, top + 8, 24 + ((j * 17 + seed * 5) % 53), t, stem, earth);
+  for (let x = 4; x < 316; x++) {
+    const y = top + Math.round(2 * Math.sin(x * 0.113 + seed) + 2 * Math.cos(x * .042 + seed));
+    rect(ctx, x, y, 1, 180 - y, earth);
+    if ((x + seed) % 4) rect(ctx, x, y, 1, 1, stem);
+    if (x % 5 === 1) rect(ctx, x, y + 4 + x % 9, 2, 1, flecks);
+  }
+  rect(ctx, 0, 0, 320, 4, stem);
+  rect(ctx, 0, 176, 320, 4, stem);
+  rect(ctx, 0, 0, 4, 180, stem);
+  rect(ctx, 316, 0, 4, 180, stem);
+}
+
+function hint(ctx, value, ink = "#eee1ae") {
+  if (typeof ctx.fillText !== "function") return;
+  rect(ctx, 6, 165, 308, 11, "#4e5547");
+  ctx.font = "8px monospace";
+  ctx.fillStyle = ink;
+  ctx.fillText(value, 12, 173);
+}
+
+function define(config) {
+  const create = () => {
+    const state = { t: 0, held: false, other: false, ...config.init() };
+    return {
+      state,
+      step(dt, input = {}) {
+        dt = clamp(dt, 0, .06);
+        const x = clamp(input.x || 0, -1, 1), y = clamp(input.y || 0, -1, 1);
+        const pressure = clamp(input.pressure ?? Number(Boolean(input.action)), 0, 1);
+        const secondary = clamp(input.secondary ?? Number(Boolean(input.fix)), 0, 1);
+        const down = Boolean(input.action || pressure > .12);
+        const other = Boolean(input.fix || secondary > .12);
+        config.step(state, dt, {
+          x, y, aim: input.aim, pressure, secondary, down, other,
+          press: down && !state.held, release: !down && state.held, alt: other && !state.other,
+        });
+        state.held = down;
+        state.other = other;
+        state.t += dt;
+      },
+      draw(ctx, t) { config.draw(ctx, state, t); },
+    };
+  };
+  return {
+    id: config.id,
+    specimen: [config.name, config.bio, config.experiment, config.controls],
+    animal: {
+      create,
+      preview(ctx, t) {
+        const sim = create();
+        const tick = Math.floor(((t % 4) + 4) % 4 * 18);
+        for (let i = 0; i <= tick; i++) sim.step(1 / 18, config.demo?.(i / 18, sim.state) || {});
+        sim.draw(ctx, t);
+      },
+      shade: config.shade,
+      movePad: config.movePad ?? true,
+      ...config.meta,
+    },
+  };
+}
+
+const cicada = define({
+  id: 110, name: "Cicala", shade: "#8d795f", meta: { pressure: "VIBRA DX", secondary: "VIBRA SX", view: side },
+  bio: "La cicala produce un richiamo ritmico che fa vibrare l’aria intorno al ramo.",
+  experiment: "Trova la cadenza dei piccoli colpi del ramo. Due impulsi al ritmo giusto fanno rispondere le punte lontane.",
+  controls: "Stick sinistro / frecce / touch: cammina sul ramo. L2/C e R2/X: impulsi sinistri e destri; dosa e alterna, lasciando quasi mezzo secondo fra due colpi.",
+  init: () => ({ x: 154, y: 112, angle: -0.07, last: -10, beat: 0, matched: 0, waves: [] }),
+  demo: (t) => ({ pressure: Math.floor(t * 1.8) % 2 ? .72 : 0, secondary: Math.floor(t * 1.8) % 2 ? 0 : .69 }),
+  step(s, dt, u) {
+    s.x = clamp(s.x + u.x * dt * 30, 45, 277);
+    s.y = 121 - s.x * .063;
+    s.matched = Math.max(0, s.matched - dt);
+    for (const [side, pressed, held, pressure] of [
+      [1, u.press, u.down, u.pressure],
+      [-1, u.alt, u.other, u.secondary],
+    ]) {
+      if (pressed) {
+        const cadence = s.t - s.last;
+        if (cadence > .39 && cadence < .76 && s.beat !== side) s.matched = 1.65;
+        s.beat = side;
+        s.last = s.t;
+        s.waves.push({ x: s.x, y: s.y, side, power: Math.max(.18, pressure), age: 0 });
+      } else if (held) {
+        const wave = s.waves.findLast((w) => w.side === side);
+        if (wave && wave.age < .31) wave.power = Math.max(wave.power, pressure);
+      }
+    }
+    for (const pulse of s.waves) pulse.age += dt;
+    s.waves = s.waves.filter((p) => p.age < 1.1);
+  },
+  draw(g, s, t) {
+    backdrop(g, t, "bark", 152, true, 1);
+    line(g, 9, 124, 311, 105, "#645541");
+    line(g, 9, 121, 311, 102, "#8c7755");
+    line(g, 9, 122, 311, 103, "#988359");
+    for (const [x, sign] of [[35, 1], [66, -1], [101, 1], [236, 1], [273, -1], [292, 1]]) {
+      const y = 121 - x * .063;
+      const shake = s.matched ? Math.sin(t * 40 + x) * s.matched * 1.7 : Math.sin(t * 1.3 + x) * .6;
+      line(g, x, y, x + sign * (15 + shake), y - 25, "#746b4c");
+      oval(g, x + sign * (15 + shake), y - 25, 5, 2, s.matched ? "#cbbb7e" : "#899568");
+    }
+    for (const w of s.waves) {
+      const x = w.x + w.side * w.age * 108;
+      if (x > 12 && x < 309) spread(g, x, 121 - x * .063, 2 + w.age * 18 * w.power, w.age < .35 ? "#d6c799" : "#ad9d76");
+    }
+    sprite(g, { ...s, y: s.y - 5 }, t, "#584c3e", "#c5a57a", .9);
+    hint(g, s.matched ? "IL RAMO RISPONDE" : "L2 + R2: ASCOLTA IL RAMO");
+  },
+});
+
+const ladybug = define({
+  id: 111, name: "Coccinella", shade: "#a27665", meta: { pressure: "BATTI", secondary: "ELITRE", view: side },
+  bio: "Le elitre rigide proteggono le ali ripiegate.",
+  experiment: "Apri le elitre prima di battere le ali. Segui una foglia fino al bordo, lasciati cadere e riprendi quota.",
+  controls: "Stick sinistro / frecce / touch: cammina o vola. Tieni L2/C per aprire le elitre, dosa R2/X per battere le ali; il volo si interrompe al rilascio.",
+  init: () => ({ x: 104, y: 92, angle: 0, vx: 0, vy: 0, elytra: 0, beat: 0, perched: true }),
+  demo: (t) => ({ x: 1, secondary: t > .7 && t < 2.8 ? .9 : 0, pressure: t > 1.05 && t < 2.8 ? .85 : 0 }),
+  step(s, dt, u) {
+    s.elytra = damp(s.elytra, u.secondary, 10, dt);
+    s.beat = s.elytra > .25 ? u.pressure * s.elytra : 0;
+    const flown = s.beat > .24;
+    if (flown) s.perched = false;
+    const oldY = s.y;
+    s.vx = damp(s.vx, u.x * (flown ? 62 : 34), 10, dt);
+    s.x = clamp(s.x + s.vx * dt, 14, 304);
+    if (!flown && s.perched && s.y === 92 && (s.x < 52 || s.x > 153)) s.perched = false;
+    if (!s.perched) {
+      const lift = flown ? 290 * s.beat : 0;
+      if (flown && s.vy > 0) s.vy *= Math.exp(-5.4 * s.beat * dt);
+      s.vy = clamp(s.vy + (137 - lift + u.y * (flown ? 70 : 0)) * dt, -95, 102);
+      s.y += s.vy * dt;
+      if (s.y >= 151 || (s.vy > 0 && oldY < 92 && s.y >= 92 && s.x > 52 && s.x < 153)) {
+        s.y = s.y >= 151 ? 151 : 92;
+        s.vy = 0;
+        s.perched = true;
+      }
+    }
+    s.y = Math.max(13, s.y);
+    if (s.y === 13 && s.vy < 0) s.vy = 0;
+  },
+  draw(g, s, t) {
+    backdrop(g, t, "blossom", 156, true, 2);
+    liner(g, [[39, 160], [57, 127], [100, 96]], "#647e56");
+    oval(g, 104, 100, 52, 5, "#6d895d");
+    line(g, 52, 96, 153, 96, "#acb278");
+    for (let x = 56; x < 152; x += 8) line(g, x, 96, x + 7, 101, "#8c9c6a");
+    const { x, y } = s;
+    if (s.beat > .02) {
+      const flutter = Math.round(Math.sin(t * 67) * 4);
+      line(g, x, y - 2, x - 8, y - 7 + flutter, "#dbceaa");
+      line(g, x, y - 2, x + 8, y - 7 + flutter, "#dbceaa");
+    }
+    const split = Math.round(s.elytra * 4);
+    oval(g, x - split, y - 2, 4, 3, "#a7584a");
+    oval(g, x + split, y - 2, 4, 3, "#bb6651");
+    rect(g, x - split - 2, y - 3, 1, 1, "#604744");
+    rect(g, x + split + 2, y - 1, 1, 1, "#604744");
+    rect(g, x, y + 1, 2, 1, "#594845");
+    hint(g, "L2: APRI LE ELITRE   R2: BATTI LE ALI");
+  },
+});
+
+const stemBases = [81, 133, 188, 240];
+function stemEnd(s, index) {
+  return { x: stemBases[index] + s.bend[index], y: 78 - (index % 2) * 13 + Math.abs(s.bend[index]) * .18 };
+}
+const scorpionfly = define({
+  id: 112, name: "Mosca scorpione", shade: "#9b8861", meta: { action: "CAMBIA PRESA", tapAction: true, view: side },
+  bio: "La mosca scorpione vive fra foglie e steli; qui il suo peso flette il sostegno.",
+  experiment: "Carica lo stelo piegandolo verso il prossimo appiglio. Cambia presa solo quando i due steli sono abbastanza vicini.",
+  controls: "Stick sinistro / frecce / touch: sposta il peso a sinistra/destra e risali o scendi. Premi R2/X per agganciarti allo stelo vicino nella direzione del peso.",
+  init: () => ({ x: 81, y: 78, angle: 0, grip: 0, bend: [0, 0, 0, 0], load: 0, height: 0, gripFlash: 0 }),
+  demo: (t) => ({ x: Math.sin(t) > 0 ? 1 : -1, action: t > .9 && t < 1.1 || t > 2.2 && t < 2.4 }),
+  step(s, dt, u) {
+    s.load = damp(s.load, u.x, 6, dt);
+    s.height = clamp(s.height + u.y * 30 * dt, 0, 49);
+    for (let i = 0; i < stemBases.length; i++) {
+      const wind = Math.sin(s.t * 1.4 + i * .8) * 3;
+      s.bend[i] = damp(s.bend[i], wind + (s.grip === i ? s.load * (29 - s.height * .25) : 0), 5, dt);
+    }
+    let p = stemEnd(s, s.grip);
+    const target = s.grip + (s.load < 0 ? -1 : 1);
+    if (u.press && target >= 0 && target < stemBases.length && delta(stemEnd(s, target), p) < 39) {
+      s.grip = target;
+      p = stemEnd(s, target);
+      s.gripFlash = .7;
+    }
+    s.x = p.x + (stemBases[s.grip] - p.x) * (s.height / 79);
+    s.y = p.y + s.height;
+    s.angle = -.17 + s.load * .19;
+    s.gripFlash = Math.max(0, s.gripFlash - dt);
+  },
+  draw(g, s, t) {
+    backdrop(g, t, "bank", 151, true, 4);
+    for (let i = 0; i < stemBases.length; i++) {
+      const p = stemEnd(s, i), x = stemBases[i], middle = x + s.bend[i] * .38;
+      liner(g, [[x, 151], [middle, 111], [p.x, p.y]], "#617a4d");
+      liner(g, [[x + 1, 151], [middle + 1, 111], [p.x + 1, p.y]], "#8da76a");
+      oval(g, p.x - 4, p.y - 2, 7, 2, "#7b9b66");
+      rect(g, p.x, p.y - 6, 2, 4, i === s.grip ? "#d5b77d" : "#b09f73");
+    }
+    sprite(g, { ...s, y: s.y - 4 }, t, "#594636", "#b59462", .8);
+    limb(g, { ...s, y: s.y - 4 }, -4, 0, -8, -4, "#a27251");
+    if (s.gripFlash > 0) spread(g, s.x, s.y - 2, 5 + (1 - s.gripFlash) * 6, "#d4c591");
+    hint(g, "PIEGA LO STELO   R2: ALLUNGA LA PRESA");
+  },
+});
+
+const clayWasp = define({
+  id: 113, name: "Vespa vasaia", shade: "#ac8b67", meta: { pressure: "MODELLA" },
+  bio: "La vespa vasaia costruisce piccoli nidi con fango modellato.",
+  experiment: "Cammina intorno alla coppa e dosa la pressione sul bordo. A pressione media il bordo sale; se schiacci troppo, l’argilla cede.",
+  controls: "Stick sinistro / frecce / touch: ruota intorno alla coppa. R2/X: premi sul tratto davanti a te, dolcemente per costruire, forte per schiacciare.",
+  init: () => ({ x: 205, y: 121, angle: 0, orbit: .38, rim: Array(34).fill(.26), wet: Array(34).fill(0), touched: 0 }),
+  demo: (t) => ({ x: .66, pressure: t < 2 ? .57 : .91 }),
+  step(s, dt, u) {
+    s.orbit = ((s.orbit + u.x * dt * 1.66) % TAU + TAU) % TAU;
+    s.touched = Math.round(s.orbit / TAU * s.rim.length) % s.rim.length;
+    s.x = 160 + Math.cos(s.orbit) * 49;
+    s.y = 111 + Math.sin(s.orbit) * 25;
+    s.angle = s.orbit + Math.PI;
+    if (u.pressure > .12) {
+      const i = s.touched;
+      s.rim[i] = clamp(s.rim[i] + (u.pressure > .77 ? -1.96 * (u.pressure - .48) : 1.5 * (u.pressure - .1)) * dt, .12, 1);
+      s.wet[i] = Math.max(s.wet[i], u.pressure);
+    }
+    for (let i = 0; i < s.wet.length; i++) s.wet[i] = Math.max(0, s.wet[i] - dt * .22);
+  },
+  draw(g, s, t) {
+    backdrop(g, t, "bark", 137, false, 5);
+    for (let i = 0; i < 16; i++) {
+      const x = 18 + i * 57 % 284, y = 128 + i * 17 % 33;
+      oval(g, x, y, 4 + i % 6, 2 + i % 3, i % 2 ? "#997f65" : "#87705b");
+    }
+    oval(g, 160, 115, 44, 26, "#7a6652");
+    oval(g, 160, 112, 39, 23, "#907459");
+    oval(g, 160, 110, 30, 17, "#6d6251");
+    for (let i = 0; i < s.rim.length; i++) {
+      const a = i / s.rim.length * TAU;
+      const x = 160 + Math.cos(a) * 37, y = 110 + Math.sin(a) * 20;
+      const h = Math.round(2 + s.rim[i] * 9);
+      rect(g, x - 2, y - h, 5, h, s.wet[i] > .75 ? "#a27058" : "#ae8966");
+      rect(g, x - 2, y - h, 4, 1, s.wet[i] > .75 ? "#c08d6b" : "#c2a27a");
+    }
+    sprite(g, s, t, "#554a3b", "#d0a570", .87);
+    hint(g, "RUOTA INTORNO AL BORDO   R2: MODELLA");
+  },
+});
+
+const flowers = [
+  { x: 90, y: 98, frequency: .28, color: "#b4867b" },
+  { x: 162, y: 73, frequency: .51, color: "#a28caa" },
+  { x: 232, y: 107, frequency: .77, color: "#c5a568" },
+];
+const bumblebee = define({
+  id: 114, name: "Bombo", shade: "#ac9367", meta: { pressure: "VIBRA", secondary: "AFFERRA", view: side },
+  bio: "Il bombo può far vibrare un fiore sul quale è aggrappato.",
+  experiment: "Agganciati a un fiore e cerca la sua frequenza. Corolle diverse liberano polline a intensità diverse.",
+  controls: "Stick sinistro / frecce / touch: vola. Tieni L2/C vicino a un fiore per aggrapparti; dosa R2/X finché il polline si solleva.",
+  init: () => ({ x: 87, y: 100, angle: .13, grip: -1, buzz: 0, energy: 0, pollen: [], responses: [0, 0, 0] }),
+  demo: (t) => ({ secondary: .9, pressure: Math.min(.95, t * .26) }),
+  step(s, dt, u) {
+    if (u.secondary <= .12) s.grip = -1;
+    else if (s.grip === -1) s.grip = flowers.findIndex((f) => delta(s, f) < 17);
+    if (s.grip === -1) acquire(s, dt, u.x, u.y, 63, 8);
+    else {
+      const flower = flowers[s.grip];
+      s.x = damp(s.x, flower.x, 11, dt);
+      s.y = damp(s.y, flower.y + 9, 11, dt);
+    }
+    s.buzz = damp(s.buzz, u.pressure, 8, dt);
+    for (let i = 0; i < s.responses.length; i++) s.responses[i] = Math.max(0, s.responses[i] - dt * .8);
+    if (s.grip >= 0) {
+      const f = flowers[s.grip];
+      const match = 1 - Math.abs(s.buzz - f.frequency) / .12;
+      if (match > 0) {
+        s.responses[s.grip] = Math.max(s.responses[s.grip], match);
+        s.energy += match * dt * 25;
+        while (s.energy > 1) {
+          s.energy--;
+          const sign = s.pollen.length % 2 ? -1 : 1;
+          s.pollen.push({ x: f.x, y: f.y, vx: sign * (8 + match * 15), vy: -11 - match * 11, age: 0 });
+        }
+      }
+    }
+    for (const p of s.pollen) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 15 * dt; }
+    s.pollen = s.pollen.filter((p) => p.age < 1.6);
+  },
+  draw(g, s, t) {
+    backdrop(g, t, "blossom", 156, true, 8);
+    for (const [i, f] of flowers.entries()) {
+      const swing = Math.sin(t * (2 + 24 * s.responses[i]) + i) * (1 + s.responses[i] * 3);
+      liner(g, [[f.x - 7, 158], [f.x + 4, (158 + f.y) / 2], [f.x + swing, f.y]], "#6e865b");
+      for (let k = 0; k < 5; k++) {
+        const a = k / 5 * TAU;
+        disk(g, f.x + swing + Math.cos(a) * 8, f.y + Math.sin(a) * 6, 3, f.color);
+      }
+      oval(g, f.x + swing, f.y, 4, 3, "#cdb47c");
+    }
+    for (const p of s.pollen) rect(g, p.x, p.y, 1, 1, "#e1c583");
+    const bob = Math.sin(t * (8 + s.buzz * 45)) * Math.min(1.7, s.buzz * 3);
+    const actor = { ...s, x: s.x + bob };
+    sprite(g, actor, t, "#5d5140", "#ceab67", 1.06);
+    for (let i = -3; i <= 1; i += 2) limb(g, actor, i, -2, i, 1, "#c6a165");
+    hint(g, "L2: TIENI IL FIORE   R2: CERCA LA FREQUENZA");
+  },
+});
+
+const divingBeetle = define({
+  id: 115, name: "Ditisco", shade: "#658978", meta: { pressure: "BOLLA", view: side },
+  bio: "Il ditisco porta con sé una riserva d’aria quando si tuffa.",
+  experiment: "Scegli quanta aria portare e guarda che cosa succede senza muoverti. Una bolla grande risale; una piccola ti lascia andare a fondo.",
+  controls: "Stick sinistro / frecce / touch: nuota. Dosa R2/X per scegliere la bolla; tieni una pressione leggera per ridurla, più forte per ingrandirla.",
+  init: () => ({ x: 100, y: 87, angle: .27, vx: 0, vy: 0, air: .31, bubbles: [] }),
+  demo: (t) => ({ x: .45, pressure: t < 2.2 ? .82 : .2 }),
+  step(s, dt, u) {
+    if (u.pressure > .07) {
+      const was = s.air;
+      s.air = damp(s.air, clamp((u.pressure - .07) / .86, .06, 1), 6, dt);
+      if (s.air < was - .015 && Math.floor(s.t * 25) !== Math.floor((s.t + dt) * 25))
+        s.bubbles.push({ x: s.x, y: s.y, age: 0 });
+    }
+    const scale = Math.max(1, Math.hypot(u.x, u.y));
+    const tx = u.x / scale * (60 - 12 * s.air);
+    const ty = u.y / scale * 61 + 19 - s.air * 48;
+    s.vx = damp(s.vx, tx, 5, dt);
+    s.vy = damp(s.vy, ty, 5, dt);
+    s.x = clamp(s.x + s.vx * dt, 17, 303);
+    s.y = clamp(s.y + s.vy * dt, 45, 154);
+    if (Math.hypot(s.vx, s.vy) > 4)
+      s.angle = dir(s.vx, s.vy, s.angle);
+    for (const b of s.bubbles) { b.age += dt; b.y -= (13 + b.age * 20) * dt; }
+    s.bubbles = s.bubbles.filter((b) => b.age < 1.5 && b.y > 36);
+  },
+  draw(g, s, t) {
+    backdrop(g, t, "marsh", 156, false, 6);
+    rect(g, 4, 4, 312, 30, "#a9b79b");
+    rect(g, 4, 37, 312, 57, "#7ca798");
+    for (let x = 5; x < 315; x++) {
+      const y = 35 + Math.sin(t * 1.9 + x * .088) * 1.4;
+      rect(g, x, y, 1, 1, x % 9 < 5 ? "#c2cfac" : "#acd0b6");
+    }
+    for (const [i, x] of [19, 51, 102, 171, 264, 293].entries())
+      foliage(g, x, 157, 21 + i * 19 % 51, t, "#547c69", "#839e72");
+    for (const b of s.bubbles) spread(g, b.x + Math.sin(b.age * 13) * 2, b.y, 1 + b.age, "#b1ccae", 1);
+    const [bx, by] = rotated(s, -(4 + s.air * 4), 0);
+    spread(g, bx, by, 2 + s.air * 6, "#bed7ad", .87);
+    sprite(g, s, t, "#414d40", "#b2a57a", 1);
+    hint(g, "R2: DOSA L’ARIA   LASCIA CHE TI PORTI");
+  },
+});
+
+function eggPoint(egg, t) {
+  const sway = Math.sin(t * 2.1 + egg.x * .045) * egg.length ** 1.45 * .020;
+  return { x: egg.x + Math.cos(egg.angle) * egg.length + sway,
+    y: egg.y + Math.sin(egg.angle) * egg.length };
+}
+
+const lacewing = define({
+  id: 116, name: "Crisopa", shade: "#87996f", meta: { aim: "STELO", pressure: "LUNGHEZZA", view: side },
+  bio: "La crisopa lascia le uova sulla punta di sottili filamenti.",
+  experiment: "Inclina il filamento, scegli quanto farlo lungo e posalo. Gli steli più alti oscillano di più al vento.",
+  controls: "Stick sinistro / frecce / touch: cammina sul ramo. Stick destro/WASD: orienta. Tieni e dosa R2/X, rilascia per deporre.",
+  init: () => ({ x: 92, y: 123, angle: 0, heading: -Math.PI / 2, length: 0, eggs: [] }),
+  demo: (t) => ({ x: .38, aim: { x: Math.sin(t * 2), y: -1 }, pressure: t % .71 < .46 ? .2 + (t % 2) * .34 : 0 }),
+  step(s, dt, u) {
+    s.x = clamp(s.x + 37 * u.x * dt, 21, 293);
+    s.y = 126 - s.x * .03;
+    if (Math.abs(u.x) > .12) s.angle = u.x < 0 ? Math.PI : 0;
+    if (u.aim && Math.hypot(u.aim.x, u.aim.y) > .19)
+      s.heading = dir(u.aim.x, Math.min(-.17, u.aim.y), s.heading);
+    if (u.down) s.length = Math.max(s.length, 6 + 31 * (u.pressure || .24));
+    if (u.release) {
+      s.eggs.push({ x: s.x, y: s.y, angle: s.heading, length: Math.max(8, s.length) });
+      if (s.eggs.length > 21) s.eggs.shift();
+      s.length = 0;
+    }
+  },
+  draw(g, s, t) {
+    backdrop(g, t, "bank", 155, true, 7);
+    line(g, 10, 128, 307, 119, "#556f4c");
+    line(g, 10, 129, 307, 120, "#798956");
+    for (const egg of s.eggs) {
+      const tip = eggPoint(egg, t);
+      line(g, egg.x, egg.y, (egg.x + tip.x) / 2, (egg.y + tip.y) / 2, "#819467");
+      line(g, (egg.x + tip.x) / 2, (egg.y + tip.y) / 2, tip.x, tip.y, "#a4b181");
+      oval(g, tip.x, tip.y, 2, 1, "#e1d9a8");
+    }
+    if (s.length) {
+      const tip = eggPoint({ x: s.x, y: s.y, length: s.length, angle: s.heading }, t);
+      line(g, s.x, s.y, tip.x, tip.y, "#b5c194");
+      rect(g, tip.x, tip.y, 1, 1, "#e7dcaa");
+    }
+    const actor = { ...s, y: s.y - 5 };
+    sprite(g, actor, t, "#5c794b", "#bac47f", .84);
+    limb(g, actor, 0, -1, -8, -4 + Math.sin(t * 6), "#e0d9b2");
+    limb(g, actor, 0, 0, -7, 2 - Math.sin(t * 6), "#d0ce9f");
+    hint(g, "DESTRO: ORIENTA   R2: DOSA E RILASCIA");
+  },
+});
+
+const gravel = [[91, 94, 3], [125, 68, 2], [162, 85, 4], [150, 128, 3], [199, 100, 4], [236, 116, 2], [236, 60, 3], [280, 141, 2]];
+const caddis = define({
+  id: 117, name: "Larva di tricottero", shade: "#7c8e78", meta: { aim: "LATO", action: "FISSA", tapAction: true },
+  bio: "La larva fissa materiali del fondale per costruire un astuccio.",
+  experiment: "Raccogli i sassolini sul fondo e fissali su uno dei due lati. La corrente gira l’astuccio dalla parte più pesante.",
+  controls: "Stick sinistro / frecce / touch: avvicinati ai sassi per raccoglierli. Stick destro/WASD sceglie il lato, R2/X fissa il sasso.",
+  init: () => ({ x: 87, y: 95, angle: .12, helm: 0, carry: null, flank: [[], []], stones: gravel.map(([x, y, mass]) => ({ x, y, mass, taken: 0 })), yaw: 0, aim: { x: 0, y: -1 } }),
+  demo: (t) => ({ x: .7, y: Math.sin(t) * .48, aim: { x: 0, y: -1 }, action: Math.floor(t * 5) % 2 === 0 }),
+  step(s, dt, u) {
+    const current = .24 + Math.sin(s.t * 1.13) * .13;
+    if (u.aim && Math.hypot(u.aim.x, u.aim.y) > .18) s.aim = u.aim;
+    if (Math.hypot(u.x, u.y) > .13) s.helm = dir(u.x, u.y, s.helm);
+    const weight = s.flank.map((a) => a.reduce((n, m) => n + m, 0));
+    s.yaw = damp(s.yaw, clamp((weight[1] - weight[0]) * current * .38, -1.05, 1.05), 3, dt);
+    acquire(s, dt, clamp(u.x + current * .33, -1, 1), clamp(u.y + s.yaw * .08, -1, 1), 44, 5);
+    s.angle = s.helm + s.yaw;
+    for (const rock of s.stones) {
+      rock.taken = Math.max(0, rock.taken - dt);
+      if (!s.carry && rock.taken === 0 && delta(s, rock) < 10) {
+        s.carry = rock.mass;
+        rock.taken = 18;
+      }
+    }
+    if (u.press && s.carry) {
+      const intended = -Math.sin(s.angle) * s.aim.x + Math.cos(s.angle) * s.aim.y;
+      const side = Math.abs(intended) < .16 ? (s.aim.x < 0 ? 0 : 1) : Number(intended > 0);
+      s.flank[side].push(s.carry);
+      if (s.flank[side].length > 5) s.flank[side].shift();
+      s.carry = null;
+    }
+  },
+  draw(g, s, t) {
+    backdrop(g, t, "marsh", 147, false, 9);
+    for (let i = 0; i < 33; i++) {
+      const x = 8 + (i * 73 + t * (8 + i % 5)) % 297, y = 20 + i * 37 % 132;
+      rect(g, x, y, 3 + i % 12, 1, i % 3 ? "#96b7a3" : "#a8c4a8");
+    }
+    for (const rock of s.stones) if (!rock.taken) {
+      oval(g, rock.x, rock.y, rock.mass + 1, rock.mass, "#677867");
+      rect(g, rock.x - 1, rock.y - rock.mass / 2, rock.mass, 1, "#b1b296");
+    }
+    for (let k = -2; k <= 2; k++) limb(g, s, -8, k, 3, k, k === -2 ? "#9a9075" : "#777861");
+    const [headX, headY] = rotated(s, 6, 0);
+    sprite(g, { ...s, x: headX, y: headY }, t, "#575a46", "#b9a887", .58);
+    for (const [side, weights] of s.flank.entries()) {
+      for (const [i, mass] of weights.entries()) {
+        const [x, y] = rotated(s, 1 - i * 2, (side ? 1 : -1) * (2.1 + mass * .57));
+        disk(g, x, y, Math.ceil(mass / 2), side ? "#9f9780" : "#aeab90");
+        rect(g, x, y - 1, 1, 1, "#ccc39d");
+      }
+    }
+    if (s.carry) {
+      const [x, y] = rotated(s, 11, 0);
+      disk(g, x, y, 2, "#c8bc92");
+    }
+    hint(g, "RACCOGLI   DESTRO: LATO   R2: FISSA");
+  },
+});
+
+const mosquito = define({
+  id: 118, name: "Zanzara", shade: "#839480", meta: { pressure: "PIEGA LE ZAMPE", view: side },
+  bio: "Zampe sottili e leggere permettono alla zanzara di posarsi su supporti delicati.",
+  experiment: "Avvicinati alla fogliolina, orienta le zampe e rilasciale per addolcire l’atterraggio. Se arrivi troppo forte, la foglia oscilla.",
+  controls: "Stick sinistro / frecce / touch: vola e scendi. R2/X: ritrai e inclina le zampe; riduci la pressione prima del contatto per riaprirle.",
+  init: () => ({ x: 138, y: 69, angle: 0, vx: 0, vy: 0, tuck: 0, leaf: 0, wobble: 0, landing: 0, perched: false }),
+  demo: (t) => ({ x: t < .55 ? .55 : 0, y: t < 1.9 ? .63 : -.37, pressure: t > .4 && t < 1.8 ? .88 : 0 }),
+  step(s, dt, u) {
+    s.tuck = damp(s.tuck, u.pressure, 11, dt);
+    s.wobble += (-22 * s.leaf - 3.8 * s.wobble) * dt;
+    s.leaf += s.wobble * dt;
+    const platform = 117 + s.leaf * 8 + Math.sin(s.t * 1.2) * 1.4;
+    s.angle = u.x * .3 + s.tuck * .45;
+    if (s.perched && u.y < -.18) {
+      s.perched = false;
+      s.y = platform - 6;
+      s.vy = -25;
+    }
+    const speed = 64 + s.tuck * 26;
+    s.vx = damp(s.vx, u.x * speed * (s.perched ? .38 : 1), 7, dt);
+    s.x = clamp(s.x + s.vx * dt, 16, 303);
+    const above = Math.abs(s.x - 161) < 24;
+    if (s.perched) {
+      if (above) s.y = platform - 3;
+      else s.perched = false;
+      return;
+    }
+    s.vy = damp(s.vy, u.y * (.76 + s.tuck * .51) * speed, 8, dt);
+    const y = s.y + s.vy * dt;
+    if (above && s.vy > 0 && s.y <= platform - 2 && y >= platform - 4.5) {
+      const impact = Math.abs(s.vy) * (.66 + s.tuck * .85);
+      s.wobble += impact * .036;
+      s.landing = impact;
+      s.y = platform - 3;
+      s.vy = 0;
+      s.perched = true;
+    } else s.y = clamp(y, 15, 147);
+  },
+  draw(g, s, t) {
+    backdrop(g, t, "marsh", 149, true, 13);
+    for (let i = 0; i < 22; i++) {
+      const x = 10 + (i * 43 + t * 11) % 297, y = 118 + i * 13 % 40;
+      rect(g, x, y, 3 + i % 12, 1, "#8fb5a0");
+    }
+    const platform = 117 + s.leaf * 8 + Math.sin(s.t * 1.2) * 1.4;
+    spread(g, 160, 122, 19 + Math.abs(s.leaf) * 17, "#a8c6a9", .21);
+    oval(g, 161, platform + 1, 25, 4, "#668d64");
+    line(g, 138, platform, 181, platform - s.leaf * 3, "#a5b986");
+    line(g, 171, platform, 181, platform + 3, "#789c78");
+    const a = { ...s, x: s.x, y: s.y - 2 };
+    limb(g, a, -4, 0, 4, 0, "#504b43");
+    limb(g, a, 3, 0, 6, 1, "#61564b");
+    const swing = 2 * Math.sin(t * 37), r = 5 - s.tuck * 3;
+    limb(g, a, 0, 0, -6, -2 + swing, "#d5d9b8");
+    limb(g, a, 0, 0, -4, -4 - swing, "#c2cfb1");
+    for (const dx of [-3, 0, 2]) {
+      limb(g, a, dx, 0, dx - 2 * s.tuck, r, "#665d48");
+      limb(g, a, dx - 2 * s.tuck, r, dx + 2 - 2 * s.tuck, r, "#665d48");
+    }
+    hint(g, "R2: RITRAI LE ZAMPE   RILASCIA PER POSARTI");
+  },
+});
+
+const targets = [[.2, .79], [.86, .33], [.59, .54], [.35, .91]];
+const plume = define({
+  id: 119, name: "Falena piumata", shade: "#7d896f", meta: { dual: true, action: "ALTRA FOGLIA", tapAction: true, view: "Vista frontale" },
+  bio: "Le ali strette e frangiate possono confondersi fra foglie e rametti quando la falena è ferma.",
+  experiment: "Sistema le due ali separatamente finché le punte coincidono con la sagoma. Non cambia colore: cambia solo il profilo.",
+  controls: "Stick sinistro / frecce piega l’ala sinistra; stick destro/WASD piega l’ala destra. Premi R2/X per provare un’altra foglia.",
+  init: () => ({ x: 160, y: 103, shape: 0, left: .5, right: .5, match: 0 }),
+  demo: (t) => ({ y: Math.sin(t * 1.2), aim: { x: 0, y: Math.cos(t * 1.4) }, action: t > 2.5 && t < 2.6 }),
+  step(s, dt, u) {
+    const inertia = 6.5;
+    s.left = damp(s.left, clamp(s.left + (u.y || u.x * .56) * dt * 13, .08, .96), inertia, dt);
+    const right = u.aim?.y || (u.aim?.x || 0) * .56;
+    s.right = damp(s.right, clamp(s.right + right * dt * 13, .08, .96), inertia, dt);
+    if (u.press) s.shape = (s.shape + 1) % targets.length;
+    const [a, b] = targets[s.shape];
+    const error = Math.abs(s.left - a) + Math.abs(s.right - b);
+    s.match = damp(s.match, clamp(1 - error * 3.8, 0, 1), 6, dt);
+  },
+  draw(g, s, t) {
+    backdrop(g, t, "dusk", 153, true, 12);
+    const base = { x: 160, y: 105 };
+    liner(g, [[40, 142], [82, 127], [113, 120], [146, 107], [185, 98], [229, 85], [279, 84]], "#69765e");
+    const [tl, tr] = targets[s.shape];
+    const wing = (fold, direction) => [base.x + direction * (40 - fold * 25), base.y - 7 - fold * 49];
+    for (const [i, goal] of [tl, tr].entries()) {
+      const d = i ? 1 : -1;
+      const [x, y] = wing(goal, d);
+      line(g, base.x, base.y, x, y, "#52685a");
+      for (let j = 0; j < 11; j++) {
+        const f = j / 12;
+        const root = base.x + (x - base.x) * f;
+        const end = base.y + (y - base.y) * f;
+        const w = 5 * Math.sin(f * Math.PI) + 2;
+        line(g, root - w, end, root + w, end - 3, "#5e735e");
+      }
+      rect(g, x - 1, y - 1, 2, 2, "#97a47a");
+    }
+    for (const [i, value] of [s.left, s.right].entries()) {
+      const d = i ? 1 : -1;
+      const [x, y] = wing(value, d);
+      line(g, base.x, base.y, x, y, "#929779");
+      for (let j = 0; j < 14; j++) {
+        const f = j / 14;
+        const root = base.x + (x - base.x) * f;
+        const end = base.y + (y - base.y) * f;
+        const width = Math.sin(f * Math.PI) * (3 + j % 3);
+        line(g, root - width, end + 1, root + width, end - 2, j % 2 ? "#858d71" : "#7e876c");
+      }
+    }
+    oval(g, 160, 104, 3, 6, "#74745e");
+    line(g, 159, 100, 155, 94, "#a39c7c");
+    line(g, 161, 100, 165, 94, "#a39c7c");
+    hint(g, s.match > .84 ? "IL PROFILO COMBACIA" : "DUE LEVETTE, DUE ALI   R2: ALTRA FOGLIA");
+  },
+});
+
+export const entries = [
+  cicada, ladybug, scorpionfly, clayWasp, bumblebee, divingBeetle, lacewing, caddis, mosquito, plume,
+];

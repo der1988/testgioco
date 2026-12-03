@@ -7,8 +7,9 @@ import {
   flyWorld,
   stickWorld,
 } from "./simulation.js";
-import { specimens, specimenKinds } from "./specimens.js";
-import { smallAnimals, smallAnimalPreviewRenderer } from "./small-animals.js";
+import { specimens as originalSpecimens, specimenKinds as originalKinds } from "./specimens.js";
+import { collectionAnimals, collectionEntries, collections } from "./collections/index.js";
+import { smallAnimals as originalAnimals, smallAnimalPreviewRenderer } from "./small-animals.js";
 import { readPressures, touchPressure } from "./pressure.js";
 import {
   habitat,
@@ -37,13 +38,30 @@ const $ = (id) => document.getElementById(id),
   c = $("screen"),
   g = c.getContext("2d"),
   keys = new Set();
-const route =
-  typeof location === "undefined"
-    ? null
-    : new URLSearchParams(location.search).get("specimen");
+const params = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
+const route = params.get("specimen");
 const requestedSpecimen = route !== null && /^\d+$/.test(route) ? Number(route) : -1;
 // The former mantis shrimp link now opens the unified crustacean habitat.
 const specimen = requestedSpecimen === 41 ? 38 : requestedSpecimen;
+const packKey = specimen >= 0
+  ? collectionEntries.find((entry) => entry.id === specimen)?.collection
+  : params.get("sezione");
+const collection = collections.find((pack) => pack.key === packKey);
+const specimens = collection ? collection.entries.map((entry) => entry.specimen) : originalSpecimens;
+const specimenKinds = collection ? collection.entries.map((entry) => entry.id) : originalKinds;
+const smallAnimals = {...originalAnimals, ...collectionAnimals};
+const packNav = $("pack-nav");
+if (packNav) {
+  $("pack-heading").textContent = collection?.label ?? "Habitat originali";
+  for (const pack of collections) {
+    const link = document.createElement("a");
+    link.href = "?sezione=" + encodeURIComponent(pack.key);
+    link.textContent = pack.label;
+    if (pack.key === collection?.key) link.setAttribute("aria-current", "page");
+    packNav.append(link);
+  }
+  if (!collection) $("pack-originals").setAttribute("aria-current", "page");
+}
 const embedded =
   specimenKinds.includes(specimen) && window.parent && window.parent !== window;
 if (embedded) document.body.classList.add("embedded");

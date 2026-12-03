@@ -128,7 +128,7 @@
     #sound {
       margin-bottom: 12px;
     }
-    body.embedded > :is(a, h1, p, #sound) {
+    body.embedded > :is(a, h1, p, #sound, #pack-nav) {
       display: none;
     }
     body.embedded {
@@ -157,7 +157,7 @@
       #touch-direction, #touch-left-specimen {
         min-height: 48px;
       }
-      body:has(#stage:not([hidden])) > :is(a, h1, p, #sound) {
+      body:has(#stage:not([hidden])) > :is(a, h1, p, #sound, #pack-nav) {
         display: none;
       }
       #stage #screen {
@@ -176,18 +176,24 @@
         margin-top: 1px;
       }
     }
+    #pack-heading { color:#b6c895; font-size:.55em; }
+    #pack-nav { display:flex; flex-wrap:wrap; gap:.4rem; margin:.6rem 0 1rem; }
+    #pack-nav a { padding:.35rem .55rem; border:1px solid #53675b; border-radius:.25rem; }
+    #pack-nav a[aria-current] { color:#14251e; background:#d9ec9e; }
+    body:has(#stage:not([hidden])) > #pack-nav { display:none; }
     @media (any-pointer: coarse) {
       #touch {
         display: flex;
       }
     }</style
   ><a href="./">← LAB</a>
-  <h1>INSECT LAB</h1>
+  <h1>NATURA <small id="pack-heading"></small></h1>
   <p>
     Levetta sinistra o frecce per scegliere · A o Invio per entrare · B o Esc
     per tornare · X sul pad o R su tastiera per riavviare
   </p>
   <button id="sound" type="button">SUONO ON</button>
+  <nav id="pack-nav" aria-label="Collezioni di Natura"><a id="pack-originals" href="./insect-lab.html">Habitat originali</a></nav>
   <div id="grid"></div>
   <section id="stage" hidden>
     <button id="back">← TERRARI</button> <button id="reset">RESET</button>

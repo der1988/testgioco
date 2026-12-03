@@ -143,7 +143,21 @@ Dopo la revisione, il menu mostra 34 terrari in Natura e cinque giochi in Basic.
 ### Cinque nuovi esperimenti di Natura
 
 - **Collembolo (47):** carica e rilascia per scattare lungo la normale del suolo o della pietra.
-- **Formica tessitrice (48):** due prese indipendenti e tre punti di cucitura persistenti.
+- **Formica tessitrice (48):** ritirata dal catalogo; il sorgente resta conservato.
 - **Larva luminosa (49):** più fili regolabili cambiano le traiettorie dei moscerini; puoi catturarli e liberarli.
 - **Rotifero (50):** due pressioni analogiche governano il nuoto o i vortici delle particelle, secondo l'ancoraggio.
 - **Ragno saltatore (51):** balzo caricato e mira indipendente; ombre e prospettiva sostituiscono il mirino di atterraggio.
+
+## Collezioni giocabili
+
+Sotto Natura, **Habitat originali** mantiene il catalogo esistente. Cinque collezioni
+aggiungono dieci prototipi ciascuna: Piccoli mammiferi (100–109), Insetti (110–119),
+Rettili (120–129), Micromondi (130–139) e Funghi (140–149). Le schede mostrano
+l'interazione distintiva e i comandi prima dell'avvio. Ogni prototipo è una stanza
+indipendente, non una fusione o una variante grafica di un originale.
+
+Nel catalogo Natura seleziona una collezione con mouse/touch, L2/R2 o `[`/`]`.
+Il catalogo apre direttamente una collezione con `?sezione=mammiferi` (o
+`insetti`, `rettili`, `micro`, `funghi`). Le singole stanze conservano
+il percorso `insect-lab.html?specimen=ID`. I Micromondi includono modelli
+geometrici inventati oltre ai diorami ispirati a microbi.
