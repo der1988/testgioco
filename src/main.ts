@@ -1029,7 +1029,7 @@ function selectCard(index: number, focus = false, viaMap = false) {
   if (stadium && currentPlate!==stadiumSaveKey) {
     currentPlate=stadiumSaveKey;
     selectionName.textContent=stadiumName;
-    selectionGoal.textContent="Allenamento libero, Freeposition e gli esercizi del laboratorio di calcio: scegli una prova e ripeti il gesto in campo.";
+    selectionGoal.textContent="Allenamento libero, Set Pieces, Attack e altre situazioni: scegli la prova e torna in campo.";
     selectionBio.textContent="Un campo in miniatura per isolare un gesto alla volta.";
     selectionControls.textContent="✕ per entrare. Dal catalogo puoi usare anche L2 o R2.";
     selectionAlternate.textContent="Invio o F per entrare. Su touch, tocca lo stadio sulla mappa o il tasto Calcio.";

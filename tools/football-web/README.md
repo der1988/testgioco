@@ -14,11 +14,19 @@ bash tools/football-web/build.sh /path/to/footballgame /path/to/raylib
 npm run build
 ```
 
-Le situazioni riusano il sandbox del gioco originale. **Tiro al bersaglio**,
-**Uno-due** e **Recupero** partono da azioni già impostate. **Allenamento libero**
-accetta squadre asimmetriche e modifica la difficoltà della sola squadra blu.
-In **Freeposition** si piazzano da uno a cinque giocatori per lato; i portieri
-vengono aggiunti dal motore. I setup si trovano in `football_lab_scenarios.c`.
+Lo Stadio riusa il sandbox del gioco originale:
+
+- **Allenamento libero** accetta squadre asimmetriche e modifica la difficoltà
+  della sola squadra blu.
+- **Set Pieces** contiene cinque controlli di punizione. Il wrapper gestisce
+  gesto, mira e rilascio del tiro; palla, portiere, deviazioni e gol continuano
+  a usare il campo e i sistemi del motore originale.
+- **Attack** ha sette tappe (5 contro 1, 4 contro 1, 4 contro 2, 3 contro 1,
+  3 contro 2, 2 contro 2, 1 contro 2), con portieri. Un gol passa alla tappa
+  seguente; palla persa o trenta secondi scaduti fanno ripartire la stessa
+  tappa. Le formazioni sono in `football_lab_attack.c`.
+- **Altre situazioni** contiene cinque prove con posizioni e condizioni
+  distinte, definite in `football_lab_challenges.c`.
 
 In allenamento, `football_lab_history.c` salva a 30 Hz lo stato e la memoria
 della partita. Inclinando la levetta destra a sinistra si riavvolge sugli
@@ -33,6 +41,13 @@ cc -std=gnu99 -Itools/football-web -I/path/to/footballgame/src \
   -I/path/to/raylib/src tools/football-web/tests/rewind.c \
   tools/football-web/football_lab_history.c -o /tmp/lab-rewind-test
 /tmp/lab-rewind-test
+```
+
+La state machine della progressione Attack si può verificare a parte:
+
+```sh
+cc -std=c99 -Itools/football-web tools/football-web/tests/attack_progress.c -o /tmp/lab-attack-test
+/tmp/lab-attack-test
 ```
 
 L’adattamento web esclude il debugger, il server di sviluppo, l’esportazione
