@@ -29,6 +29,12 @@ import { createPlanaria, drawPlanariaPreview } from "./planaria.js";
 import { createIdra, drawIdraPreview } from "./idra.js";
 import { createGranchioDecoratore, drawGranchioDecoratorePreview } from "./granchio-decoratore.js";
 
+import { createPonteVivo, drawPonteVivoPreview } from "./ponte-vivo.js";
+import { createDueStrade, drawDueStradePreview } from "./due-strade.js";
+import { createPozzaMaree, drawPozzaMareePreview } from "./pozza-maree.js";
+import { createSetaAria, drawSetaAriaPreview } from "./seta-aria.js";
+import { createStanzaBuio, drawStanzaBuioPreview } from "./stanza-buio.js";
+
 export const smallAnimals = {
   12: { create: createGerride, preview: drawGerridePreview, shade: "#437f7e", action: "REMATA" },
   13: { create: createPaguro, preview: drawPaguroPreview, shade: "#a77a57", action: "CAMBIA GUSCIO" },
@@ -56,6 +62,11 @@ export const smallAnimals = {
   38: { create: createGranchioDecoratore, preview: drawGranchioDecoratorePreview, shade: "#719778", pressure: "COLPETTO", secondary: "SPOSTA", fix: "DORSO", movePad: true, shellAudio: true },
   39: { create: createPlanaria, preview: drawPlanariaPreview, shade: "#839c7b", dual: true, action: "DIVIDI / RIUNISCI", tapAction: true },
   40: { create: createIdra, preview: drawIdraPreview, shade: "#71a685", action: "SCAMBIA PRESA", tapAction: true, movePad: true, view: "Vista laterale" },
+  42: { create: createPonteVivo, preview: drawPonteVivoPreview, shade: "#869a58", pressure: "SOLLEVA", secondary: "MORDI", movePad: true, view: "Vista laterale" },
+  43: { create: createDueStrade, preview: drawDueStradePreview, shade: "#829489", dual: true, action: "SEPARA / UNISCI", tapAction: true },
+  44: { create: createPozzaMaree, preview: drawPozzaMareePreview, shade: "#80a391", pressure: "COLPETTO", secondary: "PRENDI", fix: "FISSA", movePad: true, shellAudio: true },
+  45: { create: createSetaAria, preview: drawSetaAriaPreview, shade: "#478e89", pressure: "ARIA", fix: "FILO", movePad: true, aim: "MIRA", view: "Vista laterale" },
+  46: { create: createStanzaBuio, preview: drawStanzaBuioPreview, shade: "#7b7193", pressure: "ECO", fix: "ALI", movePad: true, aim: "MIRA", view: "Vista laterale" },
 };
 
 // Render at the habitat's native resolution before shrinking the catalog tile.

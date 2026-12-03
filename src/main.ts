@@ -118,6 +118,7 @@ const selectedBasic = new Set([
   "CROSSLINE",
   "SHEEPDOG",
   "MOTH POST",
+  "ORBITA DI LUCE",
 ]);
 let category: "basic" | "natura" = "basic";
 let basicEntries: CatalogEntry[] = [];
@@ -215,7 +216,9 @@ function syncTouchUI() {
               : currentCart().name === "REEF AMBUSH"
                 ? { axis: "horizontal", aim: "ARM", a: "STRIKE", b: "FIX" }
                 : { axis: "both", aim: "ARM", a: "ATTRACT", b: "REPEL" }
-            : currentCart().name === "PARITY OAR"
+            : currentCart().name === "ORBITA DI LUCE"
+              ? { axis: "both", a: "ATTIRA", b: "RESPINGI", pressure: true }
+              : currentCart().name === "PARITY OAR"
               ? { axis: "vertical", aim: "RIGHT OAR" }
               : touchLayout(currentCart().controls)
           : undefined,
@@ -823,13 +826,14 @@ function update(dt: number) {
     const override = direct(positive) || direct(negative);
     return (axis && !override ? axis : digital) * values.steering;
   };
+  const lightOrbit = currentCart().name === "ORBITA DI LUCE";
   const input: Controls = {
     held: isHeld,
     pressed: (key) => pending.has(key) || touch.pressed.has(key),
-    x: direction("right", "left", padMove?.x),
+    x: lightOrbit && touch.state.move.x ? touch.state.move.x * values.steering : direction("right", "left", padMove?.x),
     y: currentCart().name === "PARITY OAR"
       ? (touch.state.move.y || padMove?.y || Number(held.has("down")) - Number(held.has("up")))
-      : direction("down", "up", padMove?.y),
+      : lightOrbit && touch.state.move.y ? touch.state.move.y * values.steering : direction("down", "up", padMove?.y),
     power: values.power,
     rx:
       touch.state.aim.x ||
@@ -839,9 +843,12 @@ function update(dt: number) {
       touch.state.aim.y ||
       padAxes.ry ||
       Number(held.has("aimDown")) - Number(held.has("aimUp")),
-    leftTrigger: Math.max(padAxes.left, Number(isHeld(currentCart().name === "GRAVITY" ? "s" : "a"))),
+    leftTrigger: lightOrbit
+      ? Math.max(padAxes.left, touch.pressure.b, Number(held.has("s")))
+      : Math.max(padAxes.left, Number(isHeld(currentCart().name === "GRAVITY" ? "s" : "a"))),
     rightTrigger:
-      currentCart().name === "GRAVITY"
+      lightOrbit ? Math.max(padAxes.right, touch.pressure.a, Number(held.has("a")))
+      : currentCart().name === "GRAVITY"
         ? Math.max(padAxes.right, Number(isHeld("a")))
         : Math.max(padAxes.right, Number(isHeld("s"))),
   };

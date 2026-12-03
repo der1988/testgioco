@@ -271,3 +271,10 @@ body[data-terrarium][data-touch] #playfield { width:100%; }
   .game-card canvas { height:48px; }
   .game-card { min-height:84px; }
 }
+
+/* Grilletti continui di Orbita di luce: l'altezza del tocco dosa la forza. */
+.touch-actions[data-pressure] button {
+  min-height: 56px;
+  min-width: 62px;
+  background: linear-gradient(to top, #698778 var(--pressure, 0%), #20323b var(--pressure, 0%));
+}

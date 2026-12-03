@@ -1,5 +1,6 @@
 import { carts as original } from "./games";
 import { sheepdog } from "./oddities/sheepdog";
+import { orbitaLuce } from "./oddities/orbita-luce";
 import { slackline, courier, split, bloom } from "./oddities/retained";
 import { terrainGames } from "./oddities/terrain";
 import { influenceGames } from "./oddities/influence";
@@ -142,11 +143,13 @@ export const catalog: Entry[] = [
     },
   },
   entry(sheepdog, "FLOCK HERDING"),
+  entry(orbitaLuce, "INDIRECT LIGHT STEERING"),
 ];
 
 export const powerLabel: Record<string, string> = {
   "AMBER PRESS": "PRESS RATE",
   "MOTH POST": "POST SPEED",
+  "ORBITA DI LUCE": "FORZA DEL CAMPO",
   "SEAM RIDER": "STITCH TOLERANCE",
   SHEEPDOG: "HERDING RANGE",
   "WRECKING BALL": "RELEASE FORCE",

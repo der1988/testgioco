@@ -1,5 +1,5 @@
 type Axis = "both" | "horizontal" | "vertical" | "down" | "none";
-type Layout = { axis: Axis; a?: string; b?: string; aim?: string };
+type Layout = { axis: Axis; a?: string; b?: string; aim?: string; pressure?: boolean };
 type Stick = { x: number; y: number };
 const neutral: Stick = { x: 0, y: 0 };
 
@@ -88,6 +88,7 @@ export function mountTouchControls(onChange: () => void) {
   const a = document.querySelector<HTMLButtonElement>("#touch-a")!;
   const b = document.querySelector<HTMLButtonElement>("#touch-b")!;
   const state = { move: neutral, aim: neutral, a: false, b: false };
+  const pressure = { a: 0, b: 0 };
   const held = new Set<string>();
   const pressed = new Set<string>();
   let layout: Layout | undefined;
@@ -134,6 +135,11 @@ export function mountTouchControls(onChange: () => void) {
     ] as const
   ).map(([key, element]) =>
     capture(element, (event) => {
+      if (layout?.pressure) {
+        const rect = element.getBoundingClientRect();
+        pressure[key] = event ? Math.max(.08, Math.min(1, 1 - (event.clientY - rect.top) / Math.max(1, rect.height))) : 0;
+        element.style.setProperty("--pressure", `${pressure[key] * 100}%`);
+      }
       if (state[key] === Boolean(event)) return;
       state[key] = Boolean(event);
       change();
@@ -150,6 +156,7 @@ export function mountTouchControls(onChange: () => void) {
     held,
     pressed,
     state,
+    pressure,
     clear,
     show(next?: Layout) {
       clear();
@@ -168,10 +175,15 @@ export function mountTouchControls(onChange: () => void) {
       aim.setAttribute("aria-label", next?.aim ?? "");
       aimLabel.textContent = next?.aim ?? "";
       actions.hidden = !next?.a && !next?.b;
+      actions.toggleAttribute("data-pressure", Boolean(next?.pressure));
       a.hidden = !next?.a;
       b.hidden = !next?.b;
       a.textContent = next?.a ?? "";
       b.textContent = next?.b ?? "";
+      for (const [label, element] of [[next?.a, a], [next?.b, b]] as const) {
+        if (next?.pressure && label) element.setAttribute("aria-label", `${label}: tocca più in alto per aumentare l’intensità`);
+        else element.removeAttribute("aria-label");
+      }
     },
   };
 }

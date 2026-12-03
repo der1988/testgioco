@@ -11,6 +11,8 @@ const special: Record<string, string> = {
     "Left stick rows left, right stick rows right. Pull down to move forwards, push up to reverse. Further travel gives stronger strokes; return to centre to recover. Unequal or opposite strokes turn the boat. Keyboard Up/Down = left oar, I/K = right oar. Touch: two oar sticks.",
   "AMBER PRESS":
     "Hold A to build pressure, release A to press. Move left/right.",
+  "ORBITA DI LUCE":
+    "Levetta sinistra / frecce: muovi il nucleo. Premi R2 / A per attirare la lampada, L2 / S per respingerla. La falena segue la luce. Su touch, più in alto premi il comando, più è forte il campo.",
   GRAVITY:
     "Left stick moves. Right stick aims. Squeeze R2 to attract, L2 to repel: trigger pressure controls force. Equal pressure cancels the forces. Release R2 to launch unless L2 is active. Keyboard arrows, I/J/K/O aim, hold A to attract / S to repel. Touch Move, Aim, Attract and Repel.",
   SPRING:
@@ -31,6 +33,7 @@ export function controlGuide(entry: Entry) {
     return "Left stick moves · right stick aims arms · hold R2 to grab, release to let go. Keyboard arrows, IJKL, Space. Touch Move, Arms, Grab.";
   const controls = entry.cart!.controls;
   const written = special[entry.name];
+  if (entry.name === "ORBITA DI LUCE") return written;
   if (written) {
     const keys = [
       controls.includes("A ") ? "A = key A" : "",

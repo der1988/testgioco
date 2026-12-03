@@ -127,3 +127,15 @@ mentre l’orientamento della testa e lo spostamento rimangono indipendenti.
 - **Millepiedi:** tieni R2 per sollevare soltanto la parte anteriore e guidala con la levetta sinistra. La metà posteriore resta sulla corteccia; rilascia R2 per riappoggiare la testa.
 - **Pipistrello:** vola in un sottotetto più grande dell’inquadratura. Il sonar rivela insetti minuscoli per poco: raggiungi una zanzara mentre è visibile per catturarla.
 - **Catalogo:** rimosso lo scorpione. L’unione dei due crostacei lascia un totale di 32 terrari.
+
+## Sei fusioni indipendenti
+
+Le fusioni sono nuove schede; non sostituiscono né cambiano i prototipi di partenza.
+Il catalogo presenta 37 terrari in Natura e sette giochi in Basic.
+
+- **Il ponte vivo** (Bruco + Millepiedi): la metà posteriore resta aggrappata mentre si guida quella libera, poi il morso modifica il peso o la tenuta della foglia.
+- **Un corpo, due strade** (Lombrico + Planaria): le estremità separate si infilano in passaggi stretti; il corpo intero si ancora per fare leva e aprire il passaggio.
+- **La pozza delle maree** (Paguro + Granchio decoratore): il guscio stretto passa nel varco e la zavorra tiene in corrente. Per tornare attraverso il varco va lasciata giù.
+- **Seta e aria** (Ragno + Ragno palombaro): la seta permette di scendere con la bolla piena e alimentare la campana sommersa.
+- **La stanza al buio** (Pipistrello + Mosca): nella stessa soffitta la cattura cambia il personaggio controllato. In volo la mosca è esposta; chiudendo le ali può cadere fuori dal cono del sonar.
+- **Orbita di luce** (Gravity + Moth Lens, sezione Basic): i grilletti agiscono sulla lampada, non sulla falena; la luce in movimento guida il volo tra gli ostacoli.
