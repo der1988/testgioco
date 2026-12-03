@@ -50,6 +50,11 @@ test("luminous particles track the moved vortex rather than just changing color"
   assert(a.state.particles.some((p,i)=>Math.hypot(p.x-b.state.particles[i].x,p.y-b.state.particles[i].y)>7));
   ticks(a,55,{x:1,pressure:.8});
   assert(a.state.x>174);
+  assert(a.state.trails.length>1,"dragging leaves a short-lived second vortex");
+  ticks(a,15);
+  assert(a.state.trails.length&&a.state.particles.some(p=>p.glow>.12));
+  ticks(a,210);
+  assert.equal(a.state.trails.length,0);
 });
 test("diatom grips a corner, banks at fixed radius, then coasts while released",()=>{
   const g=make(135);
@@ -71,6 +76,8 @@ test("paramecium chooses a side for turning and remains bounded at the droplet r
   Object.assign(g.state,{x:220,y:97,a:.6,vx:0,vy:0});
   ticks(g,90,{aim:{x:1,y:.3},pressure:1});
   assert(g.state.rim);
+  assert(g.state.slip>.4);
+  assert(g.state.wakes.length>0);
   assert(g.state.y>103);
   assert(Math.hypot(g.state.x-160,g.state.y-90)<=62+1e-7);
 });
@@ -82,6 +89,7 @@ test("amoeba transfers a conserved volume and only a narrow body can cross the g
   assert(strong.state.x>180);
   assert(strong.state.radius<7);
   assert(near(strong.state.bodyVolume+strong.state.extensionVolume,1));
+  assert(near(strong.state.radius**2/121,strong.state.bodyVolume));
 });
 test("imaginary shell needs both halves to mate, then explicitly reopens",()=>{
   const g=make(138);
@@ -100,6 +108,9 @@ test("the invented tail changes how the bead drifts",()=>{
   ticks(flexible,130,{pressure:1});
   ticks(stiff,130,{pressure:1,secondary:1});
   assert(flexible.state.bend>.6 && stiff.state.bend<.05);
+  assert(flexible.state.thrust>42 && stiff.state.thrust<2);
+  assert(flexible.state.beat>stiff.state.beat*2);
+  assert(flexible.state.wakes.length>0);
   assert(Math.hypot(flexible.state.x-stiff.state.x,flexible.state.y-stiff.state.y)>9);
 });
 test("all ten distinct game entries and previews paint the native pixel grid",()=>{

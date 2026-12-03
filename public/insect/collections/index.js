@@ -1,16 +1,21 @@
-import { entries as mammiferi } from "./mammiferi.js";
 import { entries as insetti } from "./insetti.js";
-import { entries as rettili } from "./rettili.js";
 import { entries as micro } from "./micro.js";
 import { entries as funghi } from "./funghi.js";
 
+// Keep the source experiments for later iterations, but expose only the
+// curated rooms here. Both the arcade and the standalone lab use this list.
+const keep = (entries, ids) => ids.map((id) => {
+  const entry = entries.find((candidate) => candidate.id === id);
+  if (!entry) throw new Error(`Missing curated Nature room ${id}`);
+  return entry;
+});
+
 export const collections = [
-  { key: "mammiferi", label: "Piccoli mammiferi", description: "Peso, presa e slancio tra tane e rami.", entries: mammiferi },
-  { key: "insetti", label: "Insetti", description: "Ali, vibrazioni e piccoli lavori di precisione.", entries: insetti },
-  { key: "rettili", label: "Rettili", description: "Appoggi, planate e corpi che fanno leva.", entries: rettili },
-  { key: "micro", label: "Micromondi", description: "Correnti, membrane e forme immaginarie al microscopio.", entries: micro },
-  { key: "funghi", label: "Funghi", description: "Crescita, gocce e forme che cambiano col tempo.", entries: funghi },
+  { key: "insetti", label: "Insetti", description: "Atterraggi in equilibrio fra foglie e acqua.", entries: keep(insetti, [118]) },
+  { key: "micro", label: "Micromondi", description: "Vortici, ciglia, membrane e una coda che nuota.", entries: keep(micro, [134, 136, 137, 139]) },
+  { key: "funghi", label: "Funghi", description: "Gocce di pioggia e traiettorie minuscole.", entries: keep(funghi, [144]) },
 ];
+export const retiredCollections = ["mammiferi", "rettili"];
 
 export const collectionEntries = collections.flatMap(({key, entries}) =>
   entries.map((entry) => ({...entry, collection: key})),

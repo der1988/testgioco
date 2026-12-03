@@ -197,26 +197,67 @@ const filament=game(()=>({sun:{x:183,y:39},points:[{x:155,y:151},{x:155,y:142}],
   disk(g,s.sun.x,s.sun.y,5,"#ccbf92");disk(g,s.sun.x,s.sun.y,3,"#e8dcb1");
 });
 
-// 134: the current is the player. Light is a readout of increasing circulation.
-const glow=game(()=>({x:151,y:92,vx:0,vy:0,spin:0,particles:motes(59,[90,40,130,105])}),
+// 134: bright particles expose a vortex; the whirl left behind fades only slowly.
+const glow=game(()=>({x:151,y:92,vx:0,vy:0,spin:0,active:false,trails:[],particles:motes(84,[55,23,214,138])}),
 (s,h,i)=>{
-  roam(s,h,i,82);s.spin=blend(s.spin,power(i),1-Math.exp(-h*8));
+  roam(s,h,i,88);
+  const target=power(i);
+  s.spin=blend(s.spin,target,1-Math.exp(-h*(target>s.spin?12:5.7)));
+  const last=s.trails.at(-1),moving=Math.hypot(s.vx,s.vy)>24;
+  if(s.active&&last&&(target<.045||moving&&Math.hypot(s.x-last.sx,s.y-last.sy)>30)){
+    if(last.life>.58){
+      last.life=.58;last.k*=.76;
+    }
+  }
+  if(target>.075){
+    let whirl=s.trails.at(-1);
+    if(!whirl||whirl.life<.8||moving&&Math.hypot(s.x-whirl.sx,s.y-whirl.sy)>30){
+      s.trails.push(whirl={x:s.x,y:s.y,sx:s.x,sy:s.y,k:s.spin*.65,life:1.55});
+      if(s.trails.length>6)s.trails.shift();
+    }else{
+      whirl.x=blend(whirl.x,s.x,h*9);whirl.y=blend(whirl.y,s.y,h*9);
+      whirl.k=blend(whirl.k,s.spin,h*12);whirl.life=1.55;
+    }
+  }
+  s.active=target>.075;
+  for(const a of s.trails){if(!s.active||a!==s.trails.at(-1))a.life-=h;}
+  s.trails=s.trails.filter(a=>a.life>0);
   for(const p of s.particles){
-    const dx=p.x-s.x,dy=p.y-s.y,r=Math.hypot(dx,dy),w=Math.max(0,1-r/58)*s.spin;
-    p.vx=blend(p.vx,3+Math.cos(p.j+s.time*.7)*3-dy/Math.max(7,r)*100*w+dx*w*.25,h*7);
-    p.vy=blend(p.vy,Math.sin(p.j+s.time*.5)*2+dx/Math.max(7,r)*100*w+dy*w*.25,h*7);
-    p.glow=Math.max(p.glow,w);drift(p,h,1.9);
+    let vx=3+Math.cos(p.j+s.time*.7)*3,vy=Math.sin(p.j+s.time*.5)*2;
+    let lit=0;
+    for(const a of s.trails){
+      const dx=p.x-a.x,dy=p.y-a.y,r=Math.hypot(dx,dy);
+      const w=Math.max(0,1-r/58)*a.k*Math.min(1,a.life*1.6);
+      if(!w)continue;
+      const arm=Math.max(6,r);
+      vx-=dy/arm*134*w+dx*w*.44;
+      vy+=dx/arm*134*w-dy*w*.44;
+      lit=Math.max(lit,w);
+    }
+    p.vx=blend(p.vx,vx,h*9);p.vy=blend(p.vy,vy,h*9);
+    p.glow=Math.max(p.glow,lit);drift(p,h,0.88);
   }
 },(g,t,s)=>{
   room(g,t,4);
-  for(const p of s.particles){
-    const c=p.glow>.38?"#d0edbd":p.glow>.13?"#8fc5a6":"#648c8b";
-    rect(g,p.x,p.y,p.glow>.38?2:1,1,c);
-    if(p.glow>.24)rect(g,p.x-p.vx*.12,p.y-p.vy*.12,1,1,"#779e95");
+  rect(g,7,9,306,39,"#2f5059");
+  rect(g,8,121,304,51,"#254654");
+  for(let i=0;i<34;i++){
+    const x=12+i*83%285,y=14+i*67%150;
+    rect(g,x+Math.sin(t*.72+i)*3,y,4+i%7,1,i%3?"#395f68":"#456e72");
   }
-  if(s.spin>.1)for(let j=0;j<4;j++)
-    arc(g,s.x,s.y,12+j*5,"#62958f",12,t*1.8+j,t*1.8+j+3);
-  arc(g,s.x,s.y,5,"#abbca4",12);
+  for(const a of s.trails){
+    for(let j=0;j<3;j++)
+      arc(g,a.x,a.y,9+j*8,"#547e7c",17,t*(1.9+a.k)+j,t*(1.9+a.k)+j+2.7);
+  }
+  for(const p of s.particles){
+    const c=p.glow>.35?"#d2f3bb":p.glow>.13?"#8edaad":"#638f91";
+    if(p.glow>.16)
+      line(g,p.x,p.y,p.x-p.vx*.12,p.y-p.vy*.12,p.glow>.32?"#679f8e":"#4f817d");
+    if(p.glow>.48)rect(g,p.x-1,p.y,3,1,"#e1ebbe");
+    else rect(g,p.x,p.y,p.glow>.25?2:1,1,c);
+  }
+  arc(g,s.x,s.y,5,s.spin>.13?"#b8d5a5":"#a1baa7",15);
+  rect(g,s.x,s.y,1,1,s.spin>.38?"#e5eec7":"#759689");
 });
 
 // 135: attach at real pegs and bank around them under the stick's tangential input.
@@ -269,15 +310,16 @@ const diatom=game(()=>({x:126,y:74,vx:0,vy:0,a:-1.2,anchor:-1,near:0,orbit:0,rad
   rect(g,...at(s,0,0),2,1,"#d9d59c");
 });
 
-// 136: choose the cilia sector; side force turns, the droplet constrains slide.
+// 136: choose the cilia sector; along the rim pressure becomes a tangent glide.
 const drop={x:160,y:90,r:71};
-const paramecium=game(()=>({x:120,y:51,vx:0,vy:0,a:.1,sector:0,drive:0,rim:false}),
+const paramecium=game(()=>({x:120,y:51,vx:0,vy:0,a:.1,sector:0,drive:0,rim:false,slip:0,wakes:[],phase:0}),
 (s,h,i)=>{
   if(valid(i.aim))s.sector=Math.atan2(i.aim.y,i.aim.x);
-  const local=angleDiff(s.a,s.sector);
-  s.drive=power(i);
-  s.a+=Math.sin(local)*s.drive*3.4*h;
-  const speed=s.drive*(29+21*Math.max(0,Math.cos(local)));
+  const asked=power(i);
+  s.drive=blend(s.drive,asked,1-Math.exp(-h*(asked>s.drive?15:7)));
+  const local=angleDiff(s.a,s.sector),side=Math.sin(local);
+  s.a+=side*s.drive*(3.25+1.3*(1-Math.abs(Math.cos(local))))*h;
+  const speed=s.drive*(17+38*Math.max(0,Math.cos(local)));
   s.vx=blend(s.vx,Math.cos(s.a)*speed,h*6);
   s.vy=blend(s.vy,Math.sin(s.a)*speed,h*6);
   s.x+=s.vx*h;s.y+=s.vy*h;
@@ -287,69 +329,132 @@ const paramecium=game(()=>({x:120,y:51,vx:0,vy:0,a:.1,sector:0,drive:0,rim:false
     s.x=drop.x+dx*(drop.r-9);s.y=drop.y+dy*(drop.r-9);
     const out=s.vx*dx+s.vy*dy;
     if(out>0){
-      s.vx-=out*dx;s.vy-=out*dy;
+      const tangent=s.vx*(-dy)+s.vy*dx;
+      const rate=Math.sign(tangent||side||1)*Math.min(out*.75,8)*s.drive;
+      s.vx-=out*dx+dy*rate*h*9;
+      s.vy-=out*dy-dx*rate*h*9;
     }
   }
+  s.slip=blend(s.slip,s.rim?s.drive:0,h*9);
+  s.phase+=h*(5+14*s.drive);
+  if(s.drive>.13&&(!s.wakes.length||s.wakes.at(-1).age>.055)){
+    const p=at(s,-11,(s.wakes.length%3-1)*2.5);
+    s.wakes.push({x:p[0],y:p[1],age:0,dx:-s.vx*.16,dy:-s.vy*.16});
+    if(s.wakes.length>20)s.wakes.shift();
+  }
+  for(const p of s.wakes){p.age+=h;p.x+=p.dx*h;p.y+=p.dy*h;}
+  s.wakes=s.wakes.filter(p=>p.age<.49);
 },(g,t,s)=>{
   room(g,t,6);
+  disk(g,drop.x+1,drop.y+3,drop.r+1,"#365c67");
   disk(g,drop.x,drop.y,drop.r,"#5b8390");
   disk(g,drop.x,drop.y,drop.r-3,"#698d91");
-  arc(g,drop.x,drop.y,drop.r,"#b2c7af",105);
-  arc(g,drop.x,drop.y,drop.r-4,"#92a9a0",64,-3,-.4);
-  for(let j=0;j<14;j++){
-    const a=j*2.4,r=7+j*3.7;
-    rect(g,drop.x+Math.cos(a)*r,drop.y+Math.sin(a)*r,2,1,"#85a1a0");
-  }
+  disk(g,drop.x-6,drop.y-5,drop.r-12,"#6b9194");
+  arc(g,drop.x,drop.y,drop.r,"#bad0b8",128);
+  arc(g,drop.x-2,drop.y-3,drop.r-5,"#9ab6a9",70,-3.04,-.35);
+  arc(g,drop.x,drop.y,drop.r-4,"#526f79",48,.12,2.4);
   for(let j=0;j<22;j++){
-    const a=j/22*Math.PI*2;
-    const p=at(s,Math.cos(a)*13,Math.sin(a)*5);
+    const a=j*2.4,r=7+j*2.34;
+    rect(g,drop.x+Math.cos(a)*r+Math.sin(t*.7+j)*1.5,drop.y+Math.sin(a)*r,2,1,j%2?"#82a3a2":"#8aaba5");
+  }
+  for(const p of s.wakes)
+    rect(g,p.x,p.y,p.age<.18?2:1,1,p.age<.2?"#c3d2ac":"#98b7ac");
+  if(s.slip>.18){
+    const a=Math.atan2(s.y-drop.y,s.x-drop.x);
+    arc(g,drop.x,drop.y,drop.r+1,"#dddeaf",18,a-s.slip*.33,a+s.slip*.33);
+  }
+  for(let j=0;j<33;j++){
+    const a=j/33*Math.PI*2;
+    const p=at(s,Math.cos(a)*14,Math.sin(a)*6);
     const v=s.a+a,w=angleDiff(v,s.sector);
     const lit=Math.abs(w)<.93;
-    const boost=lit?Math.sin(t*(8+s.drive*22)+j)*s.drive:0;
-    line(g,...p,p[0]+Math.cos(v)*(2+boost),p[1]+Math.sin(v)*(2+boost),lit?"#e4d7a4":"#97ae9e");
+    const boost=lit?Math.sin(s.phase-j*.24)*s.drive*1.45:0;
+    line(g,...p,p[0]+Math.cos(v)*(2.4+boost),p[1]+Math.sin(v)*(2.4+boost),lit?"#eee3b4":"#97ae9e");
   }
-  capsule(g,s,13,5,"#8eaa99","#587e7f","#c1cba5");
-  disk(g,...at(s,-2,0),2,"#688b85");
-  arc(g,s.x+Math.cos(s.sector)*19,s.y+Math.sin(s.sector)*19,2,"#f2e3b2",9);
+  capsule(g,s,14,6,"#9bb39c","#557d7d","#c8d3ad");
+  for(const f of [-5,3,8]) {
+    const p=at(s,f,Math.sin(t*1.15+f));
+    disk(g,...p,f===-5?2:1,"#71958c");
+    rect(g,p[0]-1,p[1]-1,1,1,"#c0c8a7");
+  }
+  const p=at(s,3,-2);line(g,...p,...at(s,10,-1),"#d4d7b1");
+  arc(g,s.x+Math.cos(s.sector)*21,s.y+Math.sin(s.sector)*21,2.5,"#f2e3b2",12);
 });
 
-// 137: keep mass normalized while the main body deforms to fit a true gate.
+// 137: keep mass normalized while an illuminated leading protrusion deforms.
 const gate={left:151,right:174,upper:83,lower:98};
 function amoebaFits(x,y,r){
   return x>=12+r&&x<=308-r&&y>=10+r&&y<=170-r&&
     (!(x+r>gate.left&&x-r<gate.right) || (y-r>=gate.upper&&y+r<=gate.lower));
 }
-const amoeba=game(()=>({x:117,y:90.5,vx:0,vy:0,a:0,protrusion:0,bodyVolume:1,extensionVolume:0,radius:11}),
+const amoeba=game(()=>({x:117,y:90.5,vx:0,vy:0,a:0,protrusion:0,bodyVolume:1,extensionVolume:0,
+  radius:11,touching:false,phase:0,wakes:[]}),
 (s,h,i)=>{
   if(valid(i.aim))s.a+=angleDiff(s.a,Math.atan2(i.aim.y,i.aim.x))*Math.min(1,h*10);
   const input=power(i);
   const narrow=s.protrusion>.63&&s.x+s.radius>gate.left&&s.x-s.radius<gate.right;
   const target=Math.max(narrow?.82:0,input);
-  s.protrusion=blend(s.protrusion,target,1-Math.exp(-h*5.2));
-  s.extensionVolume=s.protrusion*.58;s.bodyVolume=1-s.extensionVolume;
-  s.radius=11-s.protrusion*5.7;
-  const speed=input*(18+s.protrusion*24), v=fwd(s.a);
+  const transfer=blend(s.protrusion,target,1-Math.exp(-h*(target>s.protrusion?5.8:4.7)));
+  const radius=11*Math.sqrt(1-transfer*.71);
+  // Do not inflate through a wall when the trigger is released in the throat.
+  if(radius<s.radius||amoebaFits(s.x,s.y,radius)){
+    s.protrusion=transfer;s.radius=radius;
+  }
+  s.extensionVolume=s.protrusion*.71;s.bodyVolume=1-s.extensionVolume;
+  s.phase+=h*(2+3.4*input);
+  const speed=input*(13+s.protrusion*31)*(0.91+.09*Math.sin(s.phase)),v=fwd(s.a);
   s.vx=blend(s.vx,v.x*speed,h*6);s.vy=blend(s.vy,v.y*speed,h*6);
-  if(amoebaFits(s.x+s.vx*h,s.y,s.radius))s.x+=s.vx*h;else s.vx*=.4;
-  if(amoebaFits(s.x,s.y+s.vy*h,s.radius))s.y+=s.vy*h;else s.vy*=.4;
+  s.touching=false;
+  if(amoebaFits(s.x+s.vx*h,s.y,s.radius))s.x+=s.vx*h;
+  else {s.vx*=.4;s.touching=true;}
+  if(amoebaFits(s.x,s.y+s.vy*h,s.radius))s.y+=s.vy*h;
+  else {s.vy*=.4;s.touching=true;}
+  if(input>.22&&(!s.wakes.length||s.wakes.at(-1).age>.075)){
+    const [x,y]=at(s,-s.radius*.45);
+    s.wakes.push({x,y,age:0,r:s.radius*.55});
+    if(s.wakes.length>15)s.wakes.shift();
+  }
+  for(const p of s.wakes)p.age+=h;
+  s.wakes=s.wakes.filter(p=>p.age<.61);
 },(g,t,s)=>{
   room(g,t,7);
+  rect(g,7,9,306,39,"#846e80");
+  rect(g,8,121,304,51,"#6e596a");
+  for(let i=0;i<30;i++){
+    const x=12+i*83%285,y=14+i*67%150;
+    oval(g,x+Math.sin(t*.61+i)*1.8,y,2+i%4,2,i%3?"#8b7480":"#a68b91");
+  }
   for(const [y,h] of [[6,gate.upper-6],[gate.lower,174-gate.lower]]){
-    rect(g,gate.left,y,gate.right-gate.left,h,"#554d5a");
-    rect(g,gate.left+3,y+1,gate.right-gate.left-6,h-2,"#6b5b69");
-    for(let j=4;j<h-3;j+=6)rect(g,gate.left+4,y+j,8+j%5,1,"#8e7580");
+    rect(g,gate.left+3,y+1,gate.right-gate.left,h-1,"#544c5f");
+    rect(g,gate.left,y,gate.right-gate.left,h,"#645668");
+    rect(g,gate.left+1,y+1,gate.right-gate.left-4,h-2,"#806b7a");
+    for(let j=4;j<h-3;j+=6){
+      rect(g,gate.left+3,y+j,8+j%5,1,"#9c7e87");
+      rect(g,gate.right-7,y+j+2,3,1,"#6e5f71");
+    }
   }
-  for(const y of [gate.upper-1,gate.lower])rect(g,gate.left,y,gate.right-gate.left,1,"#b49391");
-  const main=Math.max(5,Math.round(s.radius)), tail=2+Math.floor(s.protrusion*17);
+  for(const y of [gate.upper-1,gate.lower])rect(g,gate.left,y,gate.right-gate.left,1,"#bd9c98");
+  for(const p of s.wakes)arc(g,p.x,p.y,p.r+p.age*8,p.age<.26?"#aa8993":"#8a7181",12);
+  const main=Math.max(5,Math.round(s.radius)), tail=2+Math.floor(s.protrusion*20);
+  let length=0;
   for(let j=0;j<=tail;j++){
-    const [x,y]=at(s,j,Math.sin(t*2.7+j*.44)*j*.07);
-    const r=Math.max(3,Math.round(main*(1-j/(tail+1))*(1-s.protrusion*.13)));
-    disk(g,x,y,r,"#796a77");
-    disk(g,x-1,y-1,Math.max(2,r-2),"#ae8890");
+    const [x,y]=at(s,j,Math.sin(s.phase+j*.56)*j*.035);
+    const r=Math.max(2,Math.round(main*(1-j/(tail+1))*(1-s.protrusion*.05)));
+    if(j&&!amoebaFits(x,y,r-0.18))break;
+    length=j;
+    disk(g,x,y,r,"#b38494");
+    disk(g,x-1,y-1,Math.max(1,r-2),"#bd99a2");
   }
-  disk(g,s.x,s.y,Math.max(2,Math.floor(main*.39)),"#d4ac9a");
-  rect(g,s.x-1,s.y-1,2,1,"#e7c7ac");
-  if(s.protrusion>.3){const q=at(s,tail-1);rect(g,q[0],q[1]-1,2,1,"#d3a99a");}
+  arc(g,s.x-1,s.y+1,main-1,"#d1a5a8",19,Math.PI,4.7);
+  disk(g,s.x,s.y,Math.max(2,Math.floor(main*.39)),"#d8ad9f");
+  rect(g,s.x-1,s.y-1,2,1,"#efccae");
+  for(let j=0;j<4;j++){
+    const a=s.phase*.62+j*1.9;
+    rect(g,s.x+Math.cos(a)*main*.58,s.y+Math.sin(a)*main*.51,1,1,"#e1b5b4");
+  }
+  if(s.protrusion>.22){
+    const q=at(s,length-1);rect(g,q[0],q[1]-1,2,1,s.touching?"#f0cfb2":"#d4adab");
+  }
 });
 
 // 138: invented folding toy. The models are only colored polygons and seams.
@@ -392,7 +497,7 @@ const capside=game(()=>({angles:[-1.28,-1.92],latched:false,dwell:0,lastFix:fals
   }
 });
 
-// 139: invented bead-and-tail shape. Springs alter its coupling to rotating fluid.
+// 139: sperm-like fictional swimmer; pressure sends a wave down its flagellum.
 const eddies=[{x:104,y:92,w:1},{x:225,y:91,w:-1}];
 function waterFlow(x,y,t){
   let vx=4+3*Math.sin(t*.63),vy=Math.sin(y*.08+t)*3;
@@ -402,39 +507,69 @@ function waterFlow(x,y,t){
   }
   return {x:vx,y:vy};
 }
-const tail=game(()=>({x:99,y:62,vx:0,vy:0,a:1,flex:0,stiff:0,bend:0,particles:motes(37)}),
+const tail=game(()=>({x:99,y:62,vx:0,vy:0,a:1,flex:0,stiff:0,bend:0,beat:0,thrust:0,
+  particles:motes(44),wakes:[]}),
 (s,h,i)=>{
-  s.flex=blend(s.flex,power(i),h*6);
-  s.stiff=blend(s.stiff,unit(i.secondary),h*7);
+  s.flex=blend(s.flex,power(i),1-Math.exp(-h*7));
+  s.stiff=blend(s.stiff,unit(i.secondary),1-Math.exp(-h*9));
   s.bend=s.flex*(1-s.stiff)*.88;
+  s.beat+=h*(4+s.flex*19)*(1-.75*s.stiff);
   const current=waterFlow(s.x,s.y,s.time);
-  const slip=.64+s.flex*.79-s.stiff*.27;
-  s.vx=blend(s.vx,current.x*slip-current.y*s.bend*.31,h*3.7);
-  s.vy=blend(s.vy,current.y*slip+current.x*s.bend*.31,h*3.7);
+  const slip=.64+s.flex*.52-s.stiff*.27;
+  // A traveling wave contributes a small forward impulse; holding L2 nearly
+  // removes that impulse while the eddy can still carry the whole shape.
+  const beatPulse=.83+Math.sin(s.beat)*.17;
+  s.thrust=s.bend*69*beatPulse;
+  const fx=Math.cos(s.a),fy=Math.sin(s.a);
+  s.vx=blend(s.vx,current.x*slip-current.y*s.bend*.31+fx*s.thrust,h*3.7);
+  s.vy=blend(s.vy,current.y*slip+current.x*s.bend*.31+fy*s.thrust,h*3.7);
   adv(s,h,19);
-  if(Math.hypot(s.vx,s.vy)>1)s.a+=angleDiff(s.a,Math.atan2(s.vy,s.vx))*h*(2+s.flex*3);
+  if(Math.hypot(s.vx,s.vy)>1)s.a+=angleDiff(s.a,Math.atan2(s.vy,s.vx))*h*(2.45+s.flex*1.4);
+  if(s.bend>.15&&(!s.wakes.length||s.wakes.at(-1).age>.07)){
+    const [x,y]=at(s,-22,Math.sin(s.beat-3.1)*s.bend*3);
+    s.wakes.push({x,y,age:0});
+    if(s.wakes.length>14)s.wakes.shift();
+  }
+  for(const p of s.wakes){
+    p.age+=h;
+    const d=waterFlow(p.x,p.y,s.time);
+    p.x+=d.x*h*.35;p.y+=d.y*h*.35;
+  }
+  s.wakes=s.wakes.filter(p=>p.age<.55);
   for(const p of s.particles){
     const d=waterFlow(p.x,p.y,s.time);
     p.vx=d.x;p.vy=d.y;drift(p,h);
   }
 },(g,t,s)=>{
   room(g,t,9);
+  rect(g,7,8,306,48,"#677e88");
+  rect(g,8,125,304,48,"#496471");
   for(const p of s.particles){
-    rect(g,p.x,p.y,2,1,"#99a9a8");
-    rect(g,p.x-p.vx*.13,p.y-p.vy*.13,1,1,"#8c9da1");
+    line(g,p.x,p.y,p.x-p.vx*.12,p.y-p.vy*.12,"#8c9da1");
+    rect(g,p.x,p.y,2,1,"#a6b0ac");
   }
-  for(const p of eddies)for(let i=0;i<3;i++)
-    arc(g,p.x,p.y,21+i*11,"#82949d",16,p.w*t*.6+i,p.w*t*.6+i+4.4);
-  let p=at(s,-4,0);
-  for(let i=1;i<=9;i++){
-    const wave=Math.sin(t*(3+s.flex*4)-i*.61)*i*(1-s.stiff)*(.27+s.bend*.72);
-    const q=at(s,-5-i*2.6,wave+i*i*s.bend*.16);
-    line(g,...p,...q,i%2?"#c7babd":"#a5a8b1");
-    if(i%3===0)rect(g,q[0]-1,q[1],3,1,"#d3c7c4");
+  for(const p of eddies)for(let i=0;i<4;i++)
+    arc(g,p.x,p.y,16+i*13,"#82949d",16,p.w*t*.6+i,p.w*t*.6+i+4.4);
+  for(const p of s.wakes)rect(g,p.x,p.y,p.age<.21?2:1,1,p.age<.22?"#bfc9bf":"#91a7a5");
+  let p=at(s,-6,0);
+  for(let i=1;i<=16;i++){
+    const u=i/16;
+    const amplitude=(.42+s.bend*8.9)*Math.pow(u,.74)*(1-s.stiff*.82);
+    const wave=Math.sin(s.beat-i*.58)*amplitude;
+    const q=at(s,-6-i*(2.18+s.stiff*.14),wave);
+    if(i<=5)line(g,p[0],p[1]+1,q[0],q[1]+1,"#8192a3");
+    line(g,...p,...q,i<8?"#dfcaba":i<13?"#d0bbb4":"#b9b2b5");
     p=q;
   }
-  disk(g,s.x,s.y,6,"#557180");disk(g,s.x-1,s.y-1,5,"#b0adb5");
-  rect(g,s.x-2,s.y-2,3,1,"#e0cacc");
+  for(let u=-8;u<=8;u++){
+    const radius=u<0?Math.round((u+9)*.59):Math.round(5*Math.sqrt(1-(u/9)**2));
+    for(let v=-radius;v<=radius;v++){
+      const c=Math.abs(v)===radius?"#8f8b9b":u>4?"#ead8be":v<-1?"#dcc7bc":"#c7afb3";
+      rect(g,...at(s,u,v),1,1,c);
+    }
+  }
+  line(g,...at(s,0,-2),...at(s,5,-2),"#ecd2b8");
+  rect(g,...at(s,3,0),2,1,"#d3b9b6");
 });
 
 const variants=[
@@ -442,12 +577,12 @@ const variants=[
   ["Batterio del suolo","Una semplificazione del movimento a tratti e cambi di direzione.","Alterna tratti veloci e rotazioni nella trama del sedimento.","R2 / X / Corsa: avanza sulla direzione attuale. L2 / C / Ruota: dosa la rotazione e rilascia per ripartire.",soil,{pressure:"CORSA",secondary:"RUOTA",stationary:true},{pressure:.65,secondary:.3}],
   ["Batteri dello yogurt","Lo yogurt ispira un plastico astratto: non è una simulazione di fermentazione.","Scolpisci dossi e bolle; il solco rimane finché non lo lisci.","Levetta sinistra / frecce / touch: muovi il pennello. R2 / X / Bolle: alza la trama. L2 / C / Liscia: livellala.",yogurt,{pressure:"BOLLE",secondary:"LISCIA",movePad:true},{pressure:1}],
   ["Cianobatterio","Una risposta alla luce, tradotta in un piccolo filamento illustrato.","Sposta la luce. La punta si avvicina e il filamento si piega lentamente.","Levetta destra / WASD / touch: sposta il punto di luce.",filament,{aim:"LUCE",stationary:true,noAction:true},{aim:{x:.65,y:-.7}}],
-  ["Batterio luminoso marino","La bioluminescenza marina ispira particelle che rendono visibile la corrente.","Crea un vortice e trascinalo nell’acqua. Segui il ricciolo quando si spegne.","Levetta sinistra / frecce / touch: muovi il centro. R2 / X / Vortice: aumenta la rotazione.",glow,{pressure:"VORTICE",movePad:true},{pressure:.85}],
+  ["Batterio luminoso marino","La bioluminescenza marina ispira particelle che rendono visibile la corrente.","Trascina un vortice: una scia luminosa resta nell’acqua e si spegne da sola.","Levetta sinistra / frecce / touch: muovi il centro. R2 / X / Vortice: aumenta la rotazione.",glow,{pressure:"VORTICE",movePad:true},{pressure:.85}],
   ["Diatomea","Il guscio delle diatomee ispira una piccola slitta traslucida.","Scivola sul fondo, agganciati a uno spigolo e usalo per cambiare direzione.","Levetta sinistra / frecce / touch: inclina e scivola. R2 / X / Presa: tieni vicino a un perno per girargli attorno; rilascia per scivolare.",diatom,{pressure:"PRESA",movePad:true},{x:.48,y:-.62,pressure:.8}],
   ["Paramecio","Le ciglia orientate spingono il corpo nel liquido.","Muovi una corona di ciglia: fai perno o scivola sul bordo della goccia.","Levetta destra / WASD / touch: scegli il settore di ciglia. R2 / X / Ciglia: dosa la spinta.",paramecium,{aim:"SETTORE",pressure:"CIGLIA",stationary:true},{aim:{x:.5,y:.83},pressure:.7}],
   ["Ameba","La forma cambia ma il volume del giocattolo resta sempre lo stesso.","Sposta parte del corpo nella protuberanza e passa tra i due bordi.","Levetta destra / WASD / touch: orienta la protuberanza. R2 / X / Volume: allungala, restringendo il resto.",amoeba,{aim:"ESTENDI",pressure:"VOLUME",stationary:true},{pressure:.8}],
   ["Capside immaginario","Un origami astratto, senza corrispondenza con strutture o comportamenti reali.","Piega le due ali finché le tre tacche della cucitura coincidono.","Levetta sinistra e destra / frecce e WASD / due pad touch: articola i due lati. R1 / Z / Riapri: sciogli la giuntura.",capside,{dual:true,aim:"ALA DX",fix:"RIAPRI",noAction:true},{x:.9,y:-.38,aim:{x:-.9,y:-.38}}],
-  ["Particella a coda immaginaria","Una forma astratta composta da un bulbo e una coda fittizia.","Cambia come la forma segue o sfugge ai piccoli vortici.","R2 / X / Piega: incurva la coda. L2 / C / Irrigidisci: tendila e riduci la deriva.",tail,{pressure:"PIEGA",secondary:"IRRIGIDISCI",stationary:true},{pressure:.78}],
+  ["Particella a coda immaginaria","Una cellula immaginaria ispirata alla sagoma di uno spermatozoo, in un gioco di fluidi.","Manda un’onda lungo la coda per nuotare e attraversare i piccoli vortici.","R2 / X / Onda: dosa l’onda propulsiva. L2 / C / Irrigidisci: tendi la coda e lasciati portare dalla corrente.",tail,{pressure:"ONDA",secondary:"IRRIGIDISCI",stationary:true},{pressure:.78}],
 ];
 export const entries=variants.map(([name,bio,what,controls,create,modes,sample],j)=>{
   const pose=create();for(let i=0;i<(j===3?55:33);i++)pose.step(1/45,sample);

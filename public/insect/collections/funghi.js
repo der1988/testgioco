@@ -249,55 +249,173 @@ const vescia = room(
   (t) => ({tilt:.5*Math.sin(t),drops:[wetDrop(158, 33+25*Math.sin(t), true)],puffs:[{x:233,y:129,age:.5+Math.sin(t)*.24,large:true}]})
 );
 
+const cupX = 160, cupY = 111, cupRadius = 24;
+const nestMoss = [[32, 90, 146], [213, 280, 145]];
+const nestRain = [160, 143, 171, 151, 177, 154, 165, 162];
+function cupCoordinates(tilt, x, y) {
+  return [cupX + x * Math.cos(tilt) - y * Math.sin(tilt),
+    cupY + x * Math.sin(tilt) + y * Math.cos(tilt)];
+}
+function nestDrop(x, large) { return { ...wetDrop(x, 16, large), hit: false }; }
+function nestGround(x) {
+  return nestMoss.find(([a, b]) => x >= a && x <= b)?.[2] ?? 167;
+}
+
 const nido = room(
-  () => ({ tilt: 0, drops: [wetDrop(160, 14)], eggs: [], rain: 1.03, resting: 4, returning: 0 }),
-  (s, d, i) => {
-    s.tilt = follow(s.tilt, (i.x ?? 0) * 1.08, 7, d);
-    s.rain -= d;
+  () => ({ tilt: 0, drops: [nestDrop(160, true)], eggs: [], rain: 1.14, sequence: 0,
+    resting: 4, returning: 0, splash: [], knock: 0 }),
+  (s, dt, io) => {
+    s.tilt = follow(s.tilt, clamp(io.x ?? 0, -1, 1) * 1.04, 8, dt);
+    s.rain -= dt;
     if (s.rain <= 0) {
-      s.rain += 1.03;
-      s.drops.push(wetDrop(160 + Math.sin(s.time * 2.1) * 11, 10, Math.sin(s.time * 1.22) > 0));
+      s.rain += 1.14;
+      s.sequence = (s.sequence + 1) % nestRain.length;
+      s.drops.push(nestDrop(nestRain[s.sequence], s.sequence % 3 !== 2));
     }
+    const cs = Math.cos(s.tilt), sn = Math.sin(s.tilt);
+    const [rimX, rimY] = cupCoordinates(s.tilt, 0, -8);
     for (const p of s.drops) {
-      p.vy += 225 * d; p.y += p.vy * d;
-      if (p.y >= 103 && !p.hit) {
+      const by = p.y;
+      p.vy += 234 * dt; p.y += p.vy * dt;
+      const mouthY = rimY + (p.x - rimX) * sn / cs;
+      const localX = (p.x - rimX) / cs;
+      if (!p.hit && Math.abs(localX) <= cupRadius && by <= mouthY && p.y >= mouthY) {
         p.hit = true;
-        if (s.resting && Math.abs(p.x - 160) <= 23 * Math.cos(s.tilt)) {
-          s.resting--; s.returning = 1.08;
-          const angle = s.tilt + (p.x - 160) / 27;
-          const v = p.large ? 143 : 107;
-          s.eggs.push({x:p.x, y:103, vx:Math.sin(angle)*v, vy:-Math.cos(angle)*v});
+        s.knock = 1;
+        s.splash.push({x:p.x, y:mouthY, age:0, cup:true, large:p.large});
+        if (s.resting > 0) {
+          s.resting--; s.returning = 1.4;
+          const angle = clamp(s.tilt * 1.0 + localX / 72, -1.32, 1.32);
+          const speed = p.large ? 144 : 106;
+          s.eggs.push({
+            x:p.x, y:mouthY - 2, vx:Math.sin(angle)*speed, vy:-Math.cos(angle)*speed,
+            trail:[], phase:"flight", bounce:0, age:0, record:0,
+          });
         }
+      } else if (!p.hit && p.y >= nestGround(p.x)) {
+        p.hit = true;
+        s.splash.push({x:p.x,y:nestGround(p.x),age:0,cup:false,large:p.large});
       }
     }
-    s.drops = s.drops.filter((p) => p.y < 150);
-    for (const p of s.eggs) { p.vy += 194*d; p.x += p.vx*d; p.y += p.vy*d; }
-    s.eggs = s.eggs.filter((p) => p.y < 166 && p.x > 8 && p.x < 312);
-    s.returning -= d;
-    if (s.returning < 0 && s.resting < 4) {s.resting++;s.returning = .74;}
+    s.drops = s.drops.filter((p) => !p.hit);
+    for (const e of s.eggs) {
+      const oldX = e.x, oldGround = nestGround(oldX) - 2;
+      e.age += dt;
+      if (e.phase === "rest") continue;
+      e.vy += 188 * dt;
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      if (e.x < 9 || e.x > 311) {
+        e.x = clamp(e.x,9,311); e.vx *= -.36;
+      }
+      const nextGround = nestGround(e.x) - 2;
+      if (nextGround < oldGround && e.y > nextGround) {
+        // A pellet below the lip hits the moss bank's side, not its top.
+        e.x = oldX; e.vx *= -.34;
+      }
+      const ground = nestGround(e.x) - 2;
+      if (e.vy > 0 && e.y >= ground) {
+        e.y = ground;
+        if (e.bounce === 0 && e.vy > 28) {
+          s.splash.push({x:e.x,y:ground,age:0,cup:false,large:false});
+          e.bounce++;
+          e.phase = "bounce";
+          e.vy *= -.17;
+          e.vx *= .46;
+        } else {
+          e.phase = "rest"; e.vx = 0; e.vy = 0; e.trail = []; e.age = 0;
+        }
+      }
+      if (e.phase !== "rest" && (e.record += dt) >= .055) {
+        e.trail.push({x:e.x,y:e.y});
+        if (e.trail.length > 7) e.trail.shift();
+        e.record = 0;
+      }
+    }
+    s.eggs = s.eggs.filter((e) => e.phase !== "rest" || e.age < 10).slice(-12);
+    s.knock = Math.max(0, s.knock - dt * 5);
+    s.splash = s.splash.filter((p) => (p.age += dt) < .44);
+    s.returning -= dt;
+    if (s.returning < 0 && s.resting < 4) { s.resting++; s.returning = .8; }
   },
   (g, s, t) => {
-    vignette(g, t, "#625a45", "#847554", "#6f6744", "#a69569");
-    for (const x of [31,76,237,284]) {
-      line(g, x+12,149,x-11,85,"#514c33");
-      oval(g,x,122,19,6,"#827a47");
+    rect(g,0,0,320,180,"#3d564d");
+    rect(g,5,17,310,149,"#526659");
+    for (const [x,y,a,b] of [[37,82,44,55],[92,71,22,48],[266,75,31,57],[311,74,25,48]]) {
+      oval(g,x,y,a,b,"#455c50"); oval(g,x+3,y+1,a-7,b-9,"#496253");
     }
-    oval(g,160,146,26,8,"#514937");
-    rect(g,156,111,8,31,"#987e56");
-    const cs = Math.cos(s.tilt), sn = Math.sin(s.tilt);
-    const at = (u,v) => [160+u*cs-v*sn,110+u*sn+v*cs];
-    for (let u=-24;u<=24;u++) {
-      const b = 11 * Math.sqrt(1-(u/24)**2);
-      line(g,...at(u,-6),...at(u,b),"#8c7049");
-      px(g,...at(u,-6),"#dac292");
-      if(u%4===0) px(g,...at(u,b-2),"#6d573c");
+    texture(g,[5,60,307,98],["#5d7260","#546857","#627764"],110,4);
+    for (const [x, sign] of [[32,1],[289,-1],[83,-1],[246,1]]) {
+      line(g,x,139,x+sign*16,58,"#627850");
+      for (let j=0;j<4;j++) {
+        const y=70+j*14, d=Math.sin(t*.7+j+x)*2.1;
+        line(g,x+sign*(14-j*2),y+5,x+sign*(22-j*2)+d,y,"#6e8959");
+        rect(g,x+sign*(21-j*2)+d,y-1,4,2,"#829366");
+      }
     }
-    for(let i=0;i<s.resting;i++) oval(g,...at(i*8-12,-6+(i%2)*3),3,2,"#d1b987");
-    for(const p of s.drops) if(!p.hit) rect(g,p.x,p.y-2,1,p.large?5:3,"#a6c3b0");
-    for(const p of s.eggs) oval(g,p.x,p.y,3,2,"#d3b88a");
-    border(g,"#4a4536");
+    rect(g,5,166,310,10,"#766653");
+    for (const [a,b,y] of nestMoss) {
+      oval(g,(a+b)/2,y+8,Math.round((b-a)/2),10,"#635b4b");
+      oval(g,(a+b)/2,y+4,Math.round((b-a)/2)-2,5,"#7f8261");
+      texture(g,[a+4,y,b-a-8,6],["#a0a478","#6b7955","#8b9368"],23,a);
+    }
+    texture(g,[12,166,286,9],["#978466","#685a48"],76,4);
+    for (let i=0;i<38;i++) {
+      const x=8+(i*53)%304,y=10+(i*29+t*(19+i%3*9))%149;
+      rect(g,x,y,1,1+i%3,"#6c8a7f");
+    }
+    // A wet leaf suggests where the next playable drop comes from.
+    for(let x=112;x<=183;x++) {
+      const f=(x-112)/71, y=12+6*Math.sin(f*Math.PI);
+      rect(g,x,y,1,1+Math.round(7*Math.sin(f*Math.PI)),"#537654");
+      px(g,x,y,"#7b9b66");
+    }
+    px(g,166,22,"#bdd8bc");
+    oval(g,160,169,35,6,"#5e5546");
+    for(let j=0;j<5;j++) line(g,152+j*4,165,155+j*2,cupY+7,"#937a55");
+    rect(g,157,cupY+6,3,47,"#baa077");
+    const quake = s.knock ? Math.sin(t*35)*s.knock*.036 : 0;
+    const at = (u,v)=>cupCoordinates(s.tilt+quake,u,v);
+    for(let u=-24;u<=24;u++) {
+      const b=13*Math.sqrt(1-(u/24)**2);
+      line(g,...at(u,-8),...at(u,b),"#73583e");
+      line(g,...at(u,-6),...at(u,b-2),u%5<2?"#a28255":"#94744f");
+      px(g,...at(u,-8),"#e0c895");
+      if(u%4===0) px(g,...at(u,b-2),"#c1a477");
+    }
+    for(let j=0;j<s.resting;j++){
+      const ink=j%2?"#c5aa78":"#d6bd89";
+      oval(g,...at(j*8-12,-6+(j%2)*2),3,2,ink);
+      px(g,...at(j*8-13,-8+(j%2)*2),"#eee0ab");
+    }
+    for(const p of s.drops) {
+      const length = clamp(p.vy * (p.large ? .061 : .043),2,8);
+      rect(g,p.x,p.y-length,1,length,p.large?"#b0d1bf":"#90b7a9");
+      px(g,p.x,p.y,"#dbe6ca");
+      if(p.large) px(g,p.x+1,p.y-1,"#add3ba");
+    }
+    for(const e of s.eggs){
+      (e.trail??[]).forEach((p,i)=>{if(i%2===0)px(g,p.x,p.y,i<3?"#8b8b68":"#aba37c");});
+      if(e.phase==="rest") oval(g,e.x+1,e.y+2,4,1,"#655c4a");
+      oval(g,e.x,e.y,3,2,"#b79a6a");px(g,e.x-1,e.y-1,"#ead1a0");
+    }
+    for(const p of s.splash){
+      for(let j=0;j<(p.large?9:5);j++){
+        const a=j*2.39,r=p.age*(p.cup?43:24);
+        px(g,p.x+Math.cos(a)*r,p.y-3-Math.abs(Math.sin(a))*r+p.age*p.age*29,
+           p.age<.20?"#dce4bc":"#91a88e");
+      }
+    }
+    border(g,"#35483d");
   },
-  (t) => ({tilt:Math.sin(t)*.68,drops:[wetDrop(161,23+30*Math.abs(Math.sin(t)),true)],eggs:[{x:185+Math.sin(t)*23,y:78+Math.cos(t)*14}],resting:3})
+  (t) => {
+    const tilt=.66*Math.sin(t*.87), a=((t+.32)%1.3+1.3)%1.3, sign=tilt<0?-1:1;
+    return {tilt,drops:[{...nestDrop(162,true),y:24+60*((t*.9)%1),vy:95}],
+      eggs:[{x:160+sign*100*a,y:106-116*a+88*a*a,phase:"flight",trail:Array.from({length:6},(_,j)=>{
+        const u=Math.max(0,a-(6-j)*.056);return{x:160+sign*100*u,y:106-116*u+88*u*u};
+      })},{x:229,y:143,phase:"rest"},{x:77,y:144,phase:"rest"}],resting:3,
+      splash:a<.35?[{x:160,y:104,age:a,cup:true,large:true}]:[]};
+  }
 );
 
 const breadGrid = [18, 10, 55, 35, 12];
@@ -545,7 +663,7 @@ export const entries = [
   entry(141,"Shiitake","Un fungo che forma cappelli su legno.","Dividi l’acqua simulata tra due cappelli. Uno reagisce rapidamente, l’altro con gradualità; l’acqua in eccesso scivola via.",`${left}: irriga a sinistra. ${right}: irriga a destra. Se premi entrambi dividi la stessa corrente.`,shiitake,{shade:"#a08265",pressure:"IRRIGA DX",secondary:"IRRIGA SX",stationary:true}),
   entry(142,"Prataiolo","Il cappello e il gambo si sviluppano sopra il terreno.","Apri il cappello e sposta il peso sotto il cuneo di terra. Sollevare e spostare il bordo insieme fa la differenza.",`${right}: apri il cappello. ${move}: sposta il peso a destra verso il cuneo, oppure indietro per osservare la differenza.`,prataiolo,{shade:"#b8977c",horizontal:true,pressure:"APRI",movePad:"PESO"}),
   entry(143,"Vescia","Le gocce di pioggia possono favorire il rilascio delle spore.","Inclina la foglia e guida le gocce a sinistra o a destra. Gocce grandi e piccole fanno sbuffi diversi, senza raccolta né punti.",`${move}: inclina la foglia a sinistra o a destra. Aspetta che una goccia rotoli oltre il bordo.`,vescia,{shade:"#8d9d77",horizontal:true,movePad:"INCLINA",noAction:true}),
-  entry(144,"Fungo a nido d’uccello","Nelle specie a coppa, una goccia può far schizzare via i peridioli.","Orienta la coppa sotto la pioggia: la direzione e il punto di contatto cambiano la parabola dei piccoli peridioli.",`${move}: inclina la coppa. Una goccia che entra lancia uno dei granuli; inclinandola troppo puoi far mancare il colpo.`,nido,{shade:"#a48a62",horizontal:true,movePad:"COPPA",noAction:true}),
+  entry(144,"Fungo a nido d’uccello","Nelle specie a coppa, una goccia può far schizzare via i peridioli.","Orienta la coppa sotto la pioggia e osserva lo schizzo, la parabola e il rimbalzo dei peridioli sul muschio.",`${move}: inclina la coppa. Una goccia che entra lancia uno dei granuli; inclinandola troppo puoi far mancare il colpo.`,nido,{shade:"#a48a62",horizontal:true,movePad:"COPPA",noAction:true}),
   entry(145,"Muffa del pane","Le muffe formano colonie sulla superficie.","Guida due bordi stilizzati in due direzioni indipendenti. Quando entrano in contatto la rete ridistribuisce risorse immaginarie.",`${move}: bordo verde; ${second}: bordo grigio. Fai incontrare le colonie per vedere il flusso.`,muffa,{shade:"#9da586",dual:true,aim:"BORDO DX",movePad:"BORDO SX",noAction:true}),
   entry(146,"Lievito del pane","Il gas prodotto durante la lievitazione può gonfiare l’impasto.","Gonfia e sostieni una vescica di impasto. Se la tensione supera quello che il bordo sostiene, scoppia e la membrana riparte.",`${right}: gonfia. ${left}: sostieni la membrana. Modula entrambi per allungarla senza farla scoppiare.`,lievito,{shade:"#cb9c77",stationary:true,pressure:"GONFIA",secondary:"SOSTIENI"}),
   entry(147,"Fungo micorrizico","Nella simbiosi micorrizica radici e funghi scambiano risorse.","Invia due flussi opposti sulla stessa rete. I percorsi tenuti attivi più a lungo si allargano e trasportano più rapidamente.",`${move}: su/centro/giù sceglie la via del primo flusso, ${second} quella del secondo. ${right} e ${left}: avvia i flussi opposti.`,micorriza,{shade:"#b0a078",dual:true,aim:"VIA DX",movePad:"VIA SX",pressure:"FLUSSO SX",secondary:"FLUSSO DX"}),

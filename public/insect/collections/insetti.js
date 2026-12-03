@@ -562,66 +562,191 @@ const caddis = define({
   },
 });
 
+const leafWidth = 28;
+const leafSurface = (s, x) => s.leafY + (x - s.leafX) * s.tilt;
+const onLeaf = (s, x) => Math.abs(x - s.leafX) <= leafWidth - 3;
+const footLength = (tuck) => 7.7 - 5.2 * tuck;
+
+function mosquitoArt(ctx, s, t) {
+  const facing = s.facing, pitch = s.angle;
+  const cos = Math.cos(pitch), sin = Math.sin(pitch);
+  const at = (u, v) => [s.x + facing * (cos * u - sin * v), s.y + sin * u + cos * v];
+  const edge = (u, v, a, b, ink) => line(ctx, ...at(u, v), ...at(a, b), ink);
+  const pixel = (u, v, ink) => rect(ctx, ...at(u, v), 1, 1, ink);
+  const dark = "#493e3a", body = "#685745", far = "#71684e";
+  const wingPhase = Math.floor(t * 43) % 4;
+  const dryWing = !s.perched ? [-6, -2, 1, -3][wingPhase] : -1;
+  for (const [j, color] of [[1, "#c2cfab"], [0, "#e0d9b8"]]) {
+    const y = dryWing - j * 2;
+    edge(-1, -1, -8 + j, y, color);
+    edge(-8 + j, y, -10 + j, y + 1, "#9fae96");
+    edge(-10 + j, y + 1, -3 + j, y + 2, color);
+    if (!s.perched) edge(-6 + j, y, -3, -1, "#a9b79a");
+  }
+
+  for (const [side, color] of [[-1, far], [1, dark]]) {
+    for (let i = 0; i < 3; i++) {
+      const sway = Math.sin(t * (s.perched ? 4 : 12) + i * 1.7 + side) *
+        (s.perched ? Math.min(1, Math.abs(s.vx) / 14) : 1);
+      const hip = (i - 1) * 2.2;
+      const knee = hip + (i - 1) * (1.8 + s.tuck) + side;
+      const kneeY = 2.1 + (1 - s.tuck) * 1.8 + side * .25;
+      const tip = knee + (i - 1) * (2.6 - s.tuck * .48) - s.tuck * 3.2 + sway;
+      const tipX = s.x + tip * facing;
+      const tipY = s.perched && onLeaf(s, tipX)
+        ? leafSurface(s, tipX)
+        : s.y + s.feet + side * .7 + sway * .45;
+      edge(hip, .5, knee, kneeY, color);
+      line(ctx, ...at(knee, kneeY), tipX, tipY, color);
+    }
+  }
+
+  edge(-9, 1, 3, 0, dark);
+  edge(-7, 0, 0, -1, body);
+  for (const i of [-6, -4, -2]) pixel(i, 0, "#a98b69");
+  edge(-1, 1, 2, 1, body);
+  edge(2, 0, 4, -1, dark);
+  pixel(4, -1, "#b47f61");
+  edge(4, 0, 9, 2, dark);
+  edge(4, -1, 7, -3, far);
+}
+
 const mosquito = define({
   id: 118, name: "Zanzara", shade: "#839480", meta: { pressure: "PIEGA LE ZAMPE", view: side },
-  bio: "Zampe sottili e leggere permettono alla zanzara di posarsi su supporti delicati.",
-  experiment: "Avvicinati alla fogliolina, orienta le zampe e rilasciale per addolcire l’atterraggio. Se arrivi troppo forte, la foglia oscilla.",
-  controls: "Stick sinistro / frecce / touch: vola e scendi. R2/X: ritrai e inclina le zampe; riduci la pressione prima del contatto per riaprirle.",
-  init: () => ({ x: 138, y: 69, angle: 0, vx: 0, vy: 0, tuck: 0, leaf: 0, wobble: 0, landing: 0, perched: false }),
-  demo: (t) => ({ x: t < .55 ? .55 : 0, y: t < 1.9 ? .63 : -.37, pressure: t > .4 && t < 1.8 ? .88 : 0 }),
+  bio: "Sei piccola abbastanza da sentire galleggiare una foglia sotto le zampe.",
+  experiment: "Scendi spedita con le zampe raccolte; distendile appena prima della foglia per frenare. Un tocco leggero quasi non la muove, un urto fa partire increspature e gocce.",
+  controls: "Stick sinistro / frecce / touch: vola. Dosa R2/X per raccogliere le zampe; alleggerisci o rilascia prima del contatto per riaprirle e frenare. Da posata, premi in su per ripartire.",
+  init: () => ({
+    x: 138, y: 62, angle: 0, facing: 1, vx: 0, vy: 0, tuck: 0, feet: footLength(0),
+    leafX: 161, leafY: 117, heave: 0, wobble: 0, tilt: 0, tiltSpeed: 0,
+    landing: 0, perched: false, touchFlash: 0, wakes: [],
+  }),
+  demo: (t) => ({
+    x: t < .65 ? .55 : 0,
+    y: t < 2.4 ? .61 : -.55,
+    pressure: t > .03 && t < .69 ? .83 : 0,
+  }),
   step(s, dt, u) {
-    s.tuck = damp(s.tuck, u.pressure, 11, dt);
-    s.wobble += (-22 * s.leaf - 3.8 * s.wobble) * dt;
-    s.leaf += s.wobble * dt;
-    const platform = 117 + s.leaf * 8 + Math.sin(s.t * 1.2) * 1.4;
-    s.angle = u.x * .3 + s.tuck * .45;
-    if (s.perched && u.y < -.18) {
+    const previousX = s.x, previousFoot = s.y + s.feet;
+    const previousLeafX = s.leafX, oldSurface = leafSurface(s, previousX);
+    s.tuck = damp(s.tuck, u.pressure, 16, dt);
+    s.feet = footLength(s.tuck);
+    s.wobble += (-22 * s.heave - 3.7 * s.wobble) * dt;
+    s.heave = clamp(s.heave + s.wobble * dt, -5, 6);
+    s.tiltSpeed += (-23 * s.tilt - 4.3 * s.tiltSpeed) * dt;
+    s.tilt = clamp(s.tilt + s.tiltSpeed * dt, -.19, .19);
+    s.leafX = 161 + Math.sin(s.t * .88) * 3.6;
+    s.leafY = 117 + s.heave + Math.sin(s.t * 1.22) * 1.38;
+    s.touchFlash = Math.max(0, s.touchFlash - dt);
+    for (const wake of s.wakes) wake.age += dt;
+    s.wakes = s.wakes.filter((wake) => wake.age < (wake.hard ? 1.15 : .69));
+
+    const liftOff = s.perched && u.y < -.17;
+    if (liftOff) {
       s.perched = false;
-      s.y = platform - 6;
-      s.vy = -25;
+      s.y = leafSurface(s, s.x) - s.feet - 1;
+      s.vy = -22;
     }
-    const speed = 64 + s.tuck * 26;
-    s.vx = damp(s.vx, u.x * speed * (s.perched ? .38 : 1), 7, dt);
-    s.x = clamp(s.x + s.vx * dt, 16, 303);
-    const above = Math.abs(s.x - 161) < 24;
+    const speed = 61 + s.tuck * 26;
+    s.vx = damp(s.vx, u.x * (s.perched ? 21 : speed), 11, dt);
+    if (Math.abs(s.vx) > 3) s.facing = Math.sign(s.vx);
+    s.x = clamp(s.x + s.vx * dt + (s.perched ? s.leafX - previousLeafX : 0), 16, 303);
+    s.angle = damp(s.angle, s.perched ? s.tilt * s.facing : u.x * .21 + u.y * .16 + s.tuck * .24, 10, dt);
+    const surface = leafSurface(s, s.x);
     if (s.perched) {
-      if (above) s.y = platform - 3;
-      else s.perched = false;
-      return;
+      if (onLeaf(s, s.x)) { s.y = surface - s.feet; return; }
+      s.perched = false;
     }
-    s.vy = damp(s.vy, u.y * (.76 + s.tuck * .51) * speed, 8, dt);
+
+    const close = onLeaf(s, s.x) && s.y + s.feet < surface + 1 && s.y + s.feet > surface - 30;
+    const descent = u.y > 0 && close ? .58 + s.tuck * .42 : 1;
+    const desired = u.y * (54 + s.tuck * 56) * descent;
+    s.vy = damp(s.vy, desired, s.tuck < .42 && close ? 14 : 9, dt);
     const y = s.y + s.vy * dt;
-    if (above && s.vy > 0 && s.y <= platform - 2 && y >= platform - 4.5) {
-      const impact = Math.abs(s.vy) * (.66 + s.tuck * .85);
-      s.wobble += impact * .036;
+    const nextFoot = y + s.feet;
+    const wasAbove = previousFoot <= oldSurface + .15;
+    if (onLeaf(s, s.x) && wasAbove && !liftOff && s.vy > -5 && nextFoot >= surface) {
+      const impact = Math.max(0, s.vy) * (.44 + s.tuck * .93) + Math.abs(s.vx) * .10;
+      const arm = (s.x - s.leafX) / leafWidth;
+      s.wobble += impact * .33;
+      s.tiltSpeed += arm * impact * .046;
       s.landing = impact;
-      s.y = platform - 3;
+      s.touchFlash = .72;
+      s.wakes.push({ x: s.x, y: s.leafY + 2, age: 0, hard: impact > 47, strength: clamp(impact / 100, .12, 1) });
+      s.y = surface - s.feet;
       s.vy = 0;
       s.perched = true;
-    } else s.y = clamp(y, 15, 147);
+    } else {
+      s.y = clamp(y, 15, 151 - s.feet);
+      if (s.y !== y && Math.sign(s.y - y) !== Math.sign(s.vy)) s.vy = 0;
+    }
   },
   draw(g, s, t) {
-    backdrop(g, t, "marsh", 149, true, 13);
-    for (let i = 0; i < 22; i++) {
-      const x = 10 + (i * 43 + t * 11) % 297, y = 118 + i * 13 % 40;
-      rect(g, x, y, 3 + i % 12, 1, "#8fb5a0");
+    rect(g, 0, 0, 320, 180, "#a5b79b");
+    rect(g, 0, 24, 320, 38, "#a0b499");
+    rect(g, 0, 62, 320, 35, "#90aa94");
+    rect(g, 0, 97, 320, 83, "#749d8e");
+    rect(g, 0, 132, 320, 48, "#6b9187");
+
+    for (let i = 0; i < 48; i++) {
+      const x = 10 + i * 67 % 303;
+      const y = 12 + i * 37 % 80;
+      rect(g, x, y, 4 + i % 9, 1, i % 5 === 1 ? "#b3c2a2" : "#a3b69a");
     }
-    const platform = 117 + s.leaf * 8 + Math.sin(s.t * 1.2) * 1.4;
-    spread(g, 160, 122, 19 + Math.abs(s.leaf) * 17, "#a8c6a9", .21);
-    oval(g, 161, platform + 1, 25, 4, "#668d64");
-    line(g, 138, platform, 181, platform - s.leaf * 3, "#a5b986");
-    line(g, 171, platform, 181, platform + 3, "#789c78");
-    const a = { ...s, x: s.x, y: s.y - 2 };
-    limb(g, a, -4, 0, 4, 0, "#504b43");
-    limb(g, a, 3, 0, 6, 1, "#61564b");
-    const swing = 2 * Math.sin(t * 37), r = 5 - s.tuck * 3;
-    limb(g, a, 0, 0, -6, -2 + swing, "#d5d9b8");
-    limb(g, a, 0, 0, -4, -4 - swing, "#c2cfb1");
-    for (const dx of [-3, 0, 2]) {
-      limb(g, a, dx, 0, dx - 2 * s.tuck, r, "#665d48");
-      limb(g, a, dx - 2 * s.tuck, r, dx + 2 - 2 * s.tuck, r, "#665d48");
+    for (const [i, x] of [15, 39, 67, 93, 204, 230, 257, 280, 300].entries()) {
+      const high = 25 + i * 23 % 58;
+      foliage(g, x, 98 + i % 9, high, t, i % 4 ? "#819e83" : "#758f74", "#96ac8c");
+      for (let k = 0; k < 4; k++)
+        rect(g, x + Math.sin(t * .84 + k + i) * 3, 101 + k * 5 + i % 5, 2, 1, "#83a994");
     }
-    hint(g, "R2: RITRAI LE ZAMPE   RILASCIA PER POSARTI");
+    for (let i = 0; i < 49; i++) {
+      const x = 6 + (i * 43 + t * (7 + i % 4)) % 306, y = 99 + i * 17 % 65;
+      rect(g, x, y, 3 + i % 13, 1, i % 5 === 1 ? "#a3bea2" : "#83aa98");
+      if (i % 7 === 0) rect(g, x - 4, y + 2, 4, 1, "#7ca596");
+    }
+
+    const reflection = s.leafY + 4;
+    oval(g, s.leafX, reflection + 2, 33, 5, "#648c78");
+    oval(g, s.leafX + Math.sin(t) * 2, reflection + 5, 28, 2, "#7da18a");
+    for (const wake of s.wakes) {
+      const r = 3 + wake.age * (15 + 24 * wake.strength);
+      const ink = wake.age > .42 ? "#8eb3a1" : wake.hard ? "#d9dcb6" : "#a8c3a9";
+      spread(g, wake.x, wake.y, r, ink, .24);
+      if (wake.hard && wake.age > .09) spread(g, wake.x, wake.y + 2, Math.max(2, r - 6), "#a7c3a8", .19);
+      if (wake.hard && wake.age < .36) {
+        for (let i = 0; i < 4; i++) {
+          const moment = 1 - wake.age / .36;
+          rect(g, wake.x + (i - 1.5) * (7 + wake.age * 24),
+            wake.y - Math.sin(Math.PI * moment) * (3 + i % 2 * 4), 1, 1, "#dce3bc");
+        }
+      }
+    }
+
+    for (let x = -leafWidth; x <= leafWidth; x++) {
+      const arch = Math.sqrt(Math.max(0, 1 - (x / leafWidth) ** 2));
+      const split = x > 17 ? Math.floor((x - 17) * .24) : 0;
+      const head = leafSurface(s, s.leafX + x);
+      const depth = 1 + Math.round(6 * arch);
+      rect(g, s.leafX + x, head - Math.round(arch * 2) + split, 1, Math.max(1, depth - split), "#617c56");
+      if (arch > .2) rect(g, s.leafX + x, head - 1 + split, 1, Math.max(1, depth - 3 - split), "#7e9b65");
+      if (x % 5 !== 2 && arch > .52)
+        rect(g, s.leafX + x, head - 1, 1, 1, x % 4 ? "#a2b17b" : "#9aae73");
+    }
+    line(g, s.leafX - 20, leafSurface(s, s.leafX - 20) + 2,
+      s.leafX + 18, leafSurface(s, s.leafX + 18) + 1, "#96a976");
+    for (const x of [-14, -5, 4, 12]) {
+      const px = s.leafX + x, y = leafSurface(s, px);
+      line(g, px, y + 2, px - 3, y + 4, "#6b895b");
+    }
+
+    mosquitoArt(g, s, t);
+    rect(g, 0, 0, 320, 4, "#7c967d");
+    rect(g, 0, 176, 320, 4, "#577c72");
+    rect(g, 0, 0, 4, 180, "#6f8e79");
+    rect(g, 316, 0, 4, 180, "#6f8e79");
+    hint(g, s.touchFlash > 0
+      ? (s.landing > 47 ? "LA FOGLIA OSCILLA" : "APPOGGIO LEGGERO")
+      : s.perched ? "IN SU: DECOLLA" : "R2: RACCOGLI   RILASCIA: DISTENDI E FRENA");
   },
 });
 

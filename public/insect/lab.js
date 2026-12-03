@@ -289,6 +289,7 @@ function reset() {
 function open(index) {
   const k = specimenKinds[index];
   id = k;
+  document.body?.toggleAttribute?.("data-curated-room", Boolean(collectionAnimals[k]));
   c.width = 1920;
   c.height = 1080;
   g.setTransform(
@@ -353,6 +354,7 @@ function back() {
     return;
   }
   id = -1;
+  document.body?.toggleAttribute?.("data-curated-room", false);
   grid.hidden = false;
   stage.hidden = true;
   keys.clear();

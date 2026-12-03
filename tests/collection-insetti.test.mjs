@@ -100,15 +100,44 @@ test("Tricottero attaches a collected stone to the aimed side, creating measurab
   assert.ok(game.state.yaw < -.08);
 });
 
-test("Zanzara landing tucked produces more leaf wobble than an extended-foot landing", () => {
-  const fast = room(8), slow = room(8);
-  fast.state.x = slow.state.x = 161;
-  run(fast, 160, { pressure: .96, y: .9 });
-  run(slow, 160, { y: .9 });
-  assert.ok(fast.state.perched && slow.state.perched);
-  assert.ok(fast.state.landing > slow.state.landing * 1.75);
-  run(slow, 25, { y: -.85 });
-  assert.ok(!slow.state.perched);
+test("Zanzara lands at the exact moving leaf surface with distinct gentle and hard wakes", () => {
+  const hard = room(8), soft = room(8);
+  hard.state.x = soft.state.x = 161;
+  for (const [game, pressure] of [[hard, .95], [soft, 0]]) {
+    for (let i = 0; i < 360 && !game.state.perched; i++) game.step(frame, { pressure, y: .9 });
+    assert.ok(game.state.perched);
+    const plane = game.state.leafY + (game.state.x - game.state.leafX) * game.state.tilt;
+    assert.ok(Math.abs(game.state.y + game.state.feet - plane) < .001);
+    assert.equal(game.state.wakes.length, 1);
+  }
+  assert.ok(hard.state.landing > soft.state.landing * 3);
+  assert.ok(hard.state.wakes[0].hard);
+  assert.ok(!soft.state.wakes[0].hard);
+  const launch = hard.state.y;
+  run(hard, 26, { y: -.85 });
+  assert.equal(hard.state.perched, false);
+  assert.ok(hard.state.y < launch - 4);
+  run(soft, 160);
+  assert.equal(soft.state.wakes.length, 0);
+});
+
+test("Zanzara analog foot length is progressive and releasing before landing brakes the fall", () => {
+  const tucked = room(8), gradual = room(8), open = room(8);
+  for (const game of [tucked, gradual, open]) {
+    game.state.x = 161;
+    game.state.y = 56;
+  }
+  run(tucked, 30, { pressure: .93, y: .72 });
+  run(gradual, 30, { pressure: .45, y: .72 });
+  run(open, 30, { y: .72 });
+  assert.ok(tucked.state.feet < gradual.state.feet && gradual.state.feet < open.state.feet);
+  const old = tucked.state.vy;
+  run(tucked, 24, { y: .54 });
+  assert.ok(tucked.state.feet > gradual.state.feet);
+  assert.ok(tucked.state.vy < old * .76);
+  run(tucked, 300, { y: .4 });
+  assert.ok(tucked.state.perched);
+  assert.ok(tucked.state.landing < 47);
 });
 
 test("Falena piumata folds each wing independently and can match more than one profile", () => {

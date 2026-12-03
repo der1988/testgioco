@@ -1,21 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { collectionEntries, collections } from "../public/insect/collections/index.js";
+import { collectionEntries, collectionAnimals, collections, retiredCollections } from "../public/insect/collections/index.js";
 import { specimens, specimenKinds } from "../public/insect/specimens.js";
 
-const expectedCollections = ["mammiferi", "insetti", "rettili", "micro", "funghi"];
+const expectedCollections = {insetti:[118], micro:[134, 136, 137, 139], funghi:[144]};
 const canonical = value => String(value).normalize("NFKC").trim().toLocaleLowerCase("it-IT");
 
-test("the five Natura collections include fifty distinct specimens without replacing old rooms", () => {
-  assert.deepEqual(collections.map(c => c.key), expectedCollections);
+test("Natura exposes exactly the six curated experiments and keeps the original catalog separate", () => {
+  assert.deepEqual(collections.map(c => c.key), Object.keys(expectedCollections));
+  assert.deepEqual(retiredCollections, ["mammiferi", "rettili"]);
   for (const {key, label, description, entries} of collections) {
-    assert.equal(entries.length, 10, key);
+    assert.deepEqual(entries.map(({id}) => id), expectedCollections[key], key);
     assert(typeof label === "string" && label.trim(), "each collection has a visible label");
     assert(typeof description === "string" && description.trim(), "each collection has a description");
   }
   assert.deepEqual(collectionEntries.map(e => [e.id, e.collection]), collections.flatMap(c =>
     c.entries.map(e => [e.id, c.key])));
-  assert.deepEqual(collectionEntries.map(e => e.id).sort((a,b) => a-b), Array.from({length:50},(_,i) => 100+i));
+  assert.deepEqual(Object.keys(collectionAnimals).map(Number), Object.values(expectedCollections).flat());
+  assert.equal(specimenKinds.length, 38);
   const names = new Set(specimens.map(s => canonical(s[0])));
   for (const entry of collectionEntries) {
     const {id, specimen, animal} = entry;

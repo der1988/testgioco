@@ -561,6 +561,13 @@ async function startCatalog() {
       ...packs.collectionEntries,
     ];
     collectionOptions = [...collectionOptions, ...packs.collections.map(({key,label,description}: {key:string;label:string;description:string}) => ({key,label,description}))];
+    const requested = new URLSearchParams(location.search).get("sezione");
+    if (requested && packs.retiredCollections.includes(requested)) {
+      category = "natura";
+      basicTab.setAttribute("aria-selected", "false");
+      naturaTab.setAttribute("aria-selected", "true");
+      syncCatalogURL();
+    }
     terrariums = definitions.map(
       ({id:kind, specimen:[name, , goal, controls], collection}) => {
         const animal = packs.collectionAnimals[kind] ?? animals.smallAnimals[kind] ?? classicArt.classicHabitatPreviews[kind];
