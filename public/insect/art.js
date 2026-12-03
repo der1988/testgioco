@@ -1,4 +1,4 @@
-import { grassPatches } from "./jump.js";
+import { grassPatches, hopperFootGap } from "./jump.js";
 import { approvedSprites } from "./approved-sprites.js";
 export const pigments = [
   ["#c2cf92", "#638155", "#82945f", "#243c2d"],
@@ -238,16 +238,21 @@ function drawApproved(g, name, pose, x, y, angle = 0, facing = 1) {
 }
 export function drawGrasshopper(g, hop, stride) {
   g.save();
-  g.translate(Math.round(hop.x), Math.round(hop.y));
-  g.scale(0.55, 0.55);
+  g.translate(hop.x, hop.y);
+  g.rotate(hop.angle);
+  const scale = 0.55;
+  g.scale(scale, scale);
   const pose =
     hop.charge > 0.03 ? 1 : !hop.support ? 2 : Math.floor(stride * 13) % 2;
   const sprite = approvedSprites.Cavalletta[pose];
   const foot = sprite.reduce((last, row, j) => row.some(Boolean) ? j : last, 0);
-  // Match the visible foot to the collision offset, including on ledges and walls.
-  const offset = hop.support ? 4 / .55 - (foot - 13) : 0;
-  drawApproved(g, "Cavalletta", pose, -Math.sin(hop.angle) * offset,
-    Math.cos(hop.angle) * offset, hop.angle, hop.facing);
+  // Align the bottom edge of the foot pixel before rotating the whole sprite.
+  const offset = hop.support ? hopperFootGap / scale - (foot + 1 - 13) : 0;
+  sprite.forEach((row, y) => row.forEach((color, x) => {
+    if (!color) return;
+    g.fillStyle = color;
+    g.fillRect((x - 16) * hop.facing, y - 13 + offset, 1, 1);
+  }));
   g.restore();
 }
 

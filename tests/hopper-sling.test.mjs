@@ -78,3 +78,59 @@ test('all support surfaces allow the full outward 160-degree jump arc', () => {
     }
   }
 });
+
+test('gallery corners transfer the contact from floor to wall to ceiling', () => {
+  const world = hopWorld({ sling: true });
+  const start = () => ({ x: 14.2, y: 161, support: 'floor', ledge: undefined });
+  Object.assign(world.state, start());
+  world.step(frame, { x: -1, y: 0 });
+  assert.equal(world.state.support, 'left');
+  assert.equal(world.state.angle, Math.PI/2);
+  assert.equal(world.state.x, 14);
+  for (let i=0; i<330; i++) world.step(frame, { x: 0, y: -1 });
+  assert.equal(world.state.support, 'ceiling');
+  assert.equal(world.state.angle, Math.PI);
+  assert.equal(world.state.y, 13);
+});
+
+test('ledge tops, undersides and lateral faces attach at the rendered contact plane', async () => {
+  const { advanceFlight, ledgeHeight, ledges, hopperFootGap: gap } = await import('../public/insect/jump.js');
+  const [x,y,w] = ledges[0];
+  const cases = [
+    [{x:x+20,y:y-gap-1,vx:0,vy:200}, 'floor', {x:x+20,y:y-gap},0],
+    [{x:x+20,y:y+ledgeHeight+gap+1,vx:0,vy:-200},'ceiling',{x:x+20,y:y+ledgeHeight+gap},Math.PI],
+    [{x:x-gap-1,y:y+2,vx:200,vy:0},'right',{x:x-gap},-Math.PI/2],
+    [{x:x+w+gap+1,y:y+2,vx:-200,vy:0},'left',{x:x+w+gap},Math.PI/2],
+  ];
+  for (const [from, support, point, angle] of cases) {
+    const world=hopWorld({sling:true});
+    const result=advanceFlight(from, frame);
+    assert.equal(result.ledge,0);
+    assert.equal(result.support,support);
+    assert.equal(result.angle,angle);
+    for(const axis of Object.keys(point)) assert.equal(result[axis], point[axis]);
+    Object.assign(world.state,{...from,support:undefined});
+    world.step(frame,{x:0,y:0});
+    const landed={...world.state};
+    for(let i=0;i<5;i++)world.step(frame,{x:0,y:0});
+    assert.deepEqual(world.state,landed);
+  }
+});
+
+test('the restored grasshopper sprite aligns its lowest painted point to the surface', async () => {
+  const { drawGrasshopper } = await import('../public/insect/art.js');
+  let angle, scale, faceEnd;
+  const g = {
+    save(){}, restore(){}, translate(){},
+    rotate(v){angle=v;}, scale(_, v){scale=v;},
+    fillRect(_,y,__,h){faceEnd=Math.max(faceEnd,(y+h)*scale);},
+  };
+  for (const [support,rotation] of [['floor',0],['left',Math.PI/2],['ceiling',Math.PI],['right',-Math.PI/2]]) {
+    for(const charge of [0,.5]){
+      faceEnd=-Infinity;
+      drawGrasshopper(g,{x:14,y:90,support,charge,facing:1,angle:rotation},0);
+      assert.equal(angle,rotation);
+      assert(Math.abs(faceEnd-4)<1e-8);
+    }
+  }
+});

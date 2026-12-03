@@ -9,12 +9,23 @@ import {
   stickWorld,
 } from "./simulation.js";
 import { specimens, specimenKinds } from "./specimens.js";
-import { habitat, bug, pigments, line, rect, isSideView } from "./art.js";
-import { dioramaBackdrop, meadowGrass, shelf, branch, material, rollingBall, aquariumPlants, ellipse } from "./habitat-dioramas.js";
-import { beetle, stickInsect, grasshopper, birdDiorama, flyDiorama, rasbora } from "./diorama-animals.js";
+import {
+  habitat,
+  bug,
+  pigments,
+  line,
+  disk,
+  rect,
+  isSideView,
+  drawFly,
+  drawBird,
+  drawFish,
+  drawGrasshopper,
+  drawMeadow,
+} from "./art.js";
 import { spiderWorld, WIDTH, HEIGHT } from "./web.js";
-import { renderSpiderDiorama } from "./spider-diorama.js";
-import { hopWorld, ledges } from "./jump.js";
+import { renderHunt, drawPlatform } from "./spider-vs-fly/hunt-render.js";
+import { hopWorld, hopperBounds, ledges, ledgeHeight } from "./jump.js";
 import { labSound } from "./sound.js";
 import { padMenuIntent } from "./navigation.js";
 const audio = labSound();
@@ -320,28 +331,21 @@ function loop(ms) {
     if (Math.floor(ms / 90) !== Math.floor((ms - dt * 1000) / 90))
       previews.forEach((ctx, index) => {
         const k = specimenKinds[index];
-        if (k === 0) {
-          habitat(ctx, 120, 66, k, ms / 1000);
-          line(ctx, 29, 11, 70, 53, pigments[k][2]);
-          bug(ctx, 60, 34, k, ms / 1000);
-          return;
-        }
-        ctx.save();
-        ctx.scale(120 / 320, 66 / 180);
-        const t = ms / 1000;
-        dioramaBackdrop(ctx, k);
-        if(k===1){meadowGrass(ctx,t);grasshopper(ctx,{x:160,y:162,angle:0,facing:1,support:"floor"},0);}
-        if(k===4){material(ctx,{x:186,y:76,r:20,type:"pit"});rollingBall(ctx,{x:167,y:112,radius:12,roll:0});beetle(ctx,143,112,0,0);}
-        if(k===5){branch(ctx,...branches[0],t);branch(ctx,...branches[2],t);stickInsect(ctx,167,71,0,.15);}
-        if(k===10)flyDiorama(ctx,{x:163,y:106,z:20,wings:true,angle:0},t);
-        if(k===11){aquariumPlants(ctx,t);rasbora(ctx,{x:166,y:85,angle:0,stride:t});}
-        ctx.restore();
+        habitat(ctx, 120, 66, k, ms / 1000);
+        if (k === 0) line(ctx, 29, 11, 70, 53, pigments[k][2]);
+        if (k === 10)
+          drawFly(
+            ctx,
+            { x: 60, y: 40, z: 8, wings: true, angle: 0 },
+            ms / 1000,
+          );
+        else bug(ctx, 60, 34, k, k === 5 ? 0 : ms / 1000);
       });
     return;
   }
   let t = ms / 1000,
     k = id;
-  if (k !== 0) dioramaBackdrop(g, k);
+  if (k !== 0) habitat(g, 320, 180, k, t);
   audio.play(k, "ambient");
   const padAim = { x: pad?.axes[2] || 0, y: pad?.axes[3] || 0 };
   const keyAim = {
@@ -356,14 +360,23 @@ function loop(ms) {
         : touchDirection;
   if (k <= 1) {
     if (k === 1) {
-      meadowGrass(g, t);
+      const { left, right, ceiling, floor } = hopperBounds;
+      const [, frame, edge] = pigments[1];
+      rect(g, left - 3, ceiling - 3, right-left+6, 3, frame);
+      rect(g, left - 3, ceiling, 3, floor-ceiling, frame);
+      rect(g, right, ceiling, 3, floor-ceiling, frame);
+      line(g, left, ceiling - 1, right, ceiling - 1, edge);
+      line(g, left - 1, ceiling, left - 1, floor, edge);
+      line(g, right, ceiling, right, floor, edge);
+      drawMeadow(g, t);
       const was = { x: hopper.state.x, y: hopper.state.y };
       hopper.step(dt, { x, y, aim, lowJump: fire }, (event) =>
         audio.play(k, event),
       );
-      const hop = hopper.state;
+      const hop = hopper.state,
+        p = pigments[k];
       for (const [a, b, w] of ledges) {
-        shelf(g, a, b, w, 5);
+        drawPlatform(g, { x: a, y: b, w, h: ledgeHeight }, 0);
       }
       if (hop.support) {
         if (Math.hypot(hop.x - was.x, hop.y - was.y) > 0.2)
@@ -379,8 +392,8 @@ function loop(ms) {
       if (swarm.collected > captured) audio.play(k, "delivery");
       for (const mote of swarm.motes)
         if (!mote.cool) {
-          ellipse(g, mote.x, mote.y, 1.15, .55, "#38453b");
-          ellipse(g, mote.x - .7, mote.y - .7, .69, .35, "#f5e8bd");
+          rect(g, mote.x, mote.y, 2, 1, "#243c2d");
+          rect(g, mote.x - 1, mote.y - 1, 1, 1, "#eff3c8");
         }
       const moved = Math.hypot(hop.x - was.x, hop.y - was.y);
       hopStride += moved * 0.017;
@@ -391,9 +404,9 @@ function loop(ms) {
         line(g, predator.x, predator.y, hop.x, hop.y, "#a07e49");
         rect(g, predator.x - 1, predator.y - 11, 2, 4, "#664029");
       }
-      birdDiorama(g, predator, t);
-      grasshopper(g, hop, hopStride);
-      meadowGrass(g, t, true);
+      drawBird(g, predator, t);
+      drawGrasshopper(g, hop, hopStride);
+      drawMeadow(g, t, true);
       return;
     }
     const originPad = pad ? samplePlayStation(pad, spiderShoulders) : undefined;
@@ -412,7 +425,7 @@ function loop(ms) {
       });
 
     const { hunt, spider, aim: castDirection } = web.run;
-    renderSpiderDiorama(g, hunt, spider, castDirection);
+    renderHunt(g, hunt, spider, castDirection, { time: hunt.clock, beat: 0 });
     const hud = $("spider-hud");
     hud.hidden = !spiderPaused;
     const status = spiderPaused ? "Pausa · Start / P per riprendere" : "";
@@ -441,31 +454,110 @@ function loop(ms) {
   timeAlive += dt;
   if (k === 4) {
     const { ball, crumbs } = animal;
-    for (const terrain of animal.terrain) material(g, terrain);
+    for (const terrain of animal.terrain) {
+      disk(
+        g,
+        terrain.x,
+        terrain.y,
+        terrain.r,
+        terrain.type === "pit" ? "#8b7453" : "#ccb990",
+      );
+      disk(
+        g,
+        terrain.x,
+        terrain.y,
+        terrain.r - 4,
+        terrain.type === "pit" ? "#66563e" : "#ddcaa0",
+      );
+    }
     const rival = animal.enemy;
-    rollingBall(g, rival.ball);
-    beetle(g, rival.state.x, rival.state.y, rival.state.stride,
-      rival.state.angle + (rival.state.pushing ? Math.PI : 0), true);
+    disk(
+      g,
+      rival.ball.x,
+      rival.ball.y - rival.ball.z,
+      rival.ball.radius,
+      "#6b4e38",
+    );
+    bug(
+      g,
+      rival.state.x,
+      rival.state.y,
+      k,
+      rival.state.stride,
+      rival.state.angle + (rival.state.pushing ? Math.PI : 0),
+    );
+
     for (const crumb of crumbs)
-      if (!crumb.collected) ellipse(g, crumb.x, crumb.y, 1, .61, "#77553c");
-    rollingBall(g, ball);
-    beetle(g, state.x, state.y, state.stride, state.angle + (state.pushing ? Math.PI : 0));
+      if (!crumb.collected) rect(g, crumb.x, crumb.y, 2, 2, p[2]);
+    disk(g, ball.x + 2, ball.y + 3, ball.radius, p[1]);
+    disk(g, ball.x, ball.y - ball.z + ball.stuck * 3, ball.radius, p[3]);
+    disk(
+      g,
+      ball.x - 1,
+      ball.y - ball.z - 1 + ball.stuck * 3,
+      ball.radius - 2,
+      p[2],
+    );
+    for (let i = 0; i < 3; i++) {
+      const angle = ball.roll + i * 2.15;
+      rect(
+        g,
+        ball.x + Math.cos(angle) * ball.radius * 0.58,
+        ball.y + Math.sin(angle) * ball.radius * 0.58,
+        2,
+        2,
+        p[0],
+      );
+    }
+    bug(
+      g,
+      state.x,
+      state.y,
+      k,
+      state.stride,
+      state.angle + (state.pushing ? Math.PI : 0),
+    );
   } else if (k === 5) {
-    for (const b of branches) branch(g, ...b, t);
+    for (const [a, b, c, d] of branches) {
+      line(g, a, b + 1, c, d + 1, p[3]);
+      line(g, a, b, c, d, p[2]);
+      for (let i = 1; i < 8; i++) {
+        const x = a + ((c - a) * i) / 8,
+          y = b + ((d - b) * i) / 8;
+        line(g, x, y, x + 8, y - 7, p[2]);
+        rect(g, x + 5, y - 8, 6, 2, p[1]);
+      }
+    }
     if (hunter.step(dt, state, (event) => audio.play(k, event))) {
       state.x = 68;
       state.y = 50;
       state.camouflaged = false;
     }
-    birdDiorama(g, hunter.state, t);
+    drawBird(g, hunter.state, t);
     if (state.camouflaged) g.globalAlpha = 0.6;
-    stickInsect(g, state.x, state.y, state.stride, state.angle);
+    bug(g, state.x, state.y, k, state.stride, state.angle);
     g.globalAlpha = 1;
   } else if (k === 11) {
-    aquariumPlants(g, t);
+    for (let i = 0; i < 8; i++) {
+      const x = 22 + i * 39,
+        y = 164,
+        sway = Math.sin(t * 0.8 + i) * 3;
+      line(g, x, y, x + sway, y - 35 - (i % 3) * 13, "#5a855d");
+      for (let j = 1; j < 5; j++) {
+        const h = y - j * 10;
+        line(g, x, h, x + 9 + sway, h - 5, "#78a16e");
+        line(g, x, h, x - 8 + sway, h - 4, "#78a16e");
+      }
+    }
+    for (let i = 0; i < 12; i++) {
+      const x = 18 + ((i * 47) % 280) + Math.sin(t + i) * 2,
+        y = 163 - ((t * (8 + (i % 4)) + i * 17) % 147);
+      rect(g, x, y, 2, 1, "#dbe6ca");
+      rect(g, x - 1, y + 1, 1, 2, "#88b4a1");
+    }
     for (const flake of animal.food)
-      if (!flake.cool) ellipse(g, flake.x, flake.y, .95, .53, "#cc996a");
-    rasbora(g, state);
+      if (!flake.cool) rect(g, flake.x, flake.y, 2, 1, "#bb8458");
+    drawFish(g, state);
   } else {
     const captured = swarm.collected;
     swarm.step(dt, state, timeAlive, true, targeting.state.target);
@@ -474,20 +566,20 @@ function loop(ms) {
     for (const mote of swarm.motes)
       if (!mote.cool) {
         const yy = mote.y - mote.z;
-        ellipse(g, mote.x, mote.y, 1.6, .48, "#20303344");
-        ellipse(g, mote.x, yy, 1.18, .64, "#304743");
-        ellipse(g, mote.x -.4, yy -.65, .71, .35, "#eae8cf");
+        rect(g, mote.x - 1, mote.y, 3, 1, mote.z > 30 ? "#a8b68d" : "#819361");
+        rect(g, mote.x - 1, yy, 3, 2, "#4c6245");
+        rect(g, mote.x, yy - 1, 1, 1, "#eff3c8");
       }
     for (const crumb of flyFood) {
       crumb.cool = Math.max(0, crumb.cool - dt);
       if (crumb.cool) continue;
-      ellipse(g, crumb.x, crumb.y, .87, .65, "#b38957");
+      rect(g, crumb.x, crumb.y, 2, 2, "#a78253");
       if (state.z < 3 && Math.hypot(state.x - crumb.x, state.y - crumb.y) < 7) {
         crumb.cool = 6;
         audio.play(k, "delivery");
       }
     }
-    flyDiorama(g, state, timeAlive);
+    drawFly(g, state, timeAlive);
     const lock = targeting.state;
     if (lock.target && !lock.target.cool) {
       const tx = lock.target.x, ty = lock.target.y - lock.target.z - 5;

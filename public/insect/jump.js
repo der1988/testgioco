@@ -5,6 +5,26 @@ export const ledges = [
   [125, 75, 65],
   [225, 115, 55],
 ];
+// These are the visible contact planes, not the sprite center.
+export const hopperBounds = { left: 10, right: 310, ceiling: 9, floor: 165 };
+export const hopperFootGap = 4;
+export const ledgeHeight = 5;
+const hopperAngle = { floor: 0, ceiling: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 };
+const { left, right, ceiling, floor } = hopperBounds;
+const gap = hopperFootGap;
+const cage = { left: left + gap, right: right - gap, ceiling: ceiling + gap, floor: floor - gap };
+const planes = [
+  ["x", cage.left, "left", -1, cage.ceiling, cage.floor],
+  ["x", cage.right, "right", 1, cage.ceiling, cage.floor],
+  ["y", cage.ceiling, "ceiling", -1, cage.left, cage.right],
+  ["y", cage.floor, "floor", 1, cage.left, cage.right],
+  ...ledges.flatMap(([x,y,w], ledge) => [
+    ["y", y-gap, "floor", 1, x, x+w, ledge],
+    ["y", y+ledgeHeight+gap, "ceiling", -1, x, x+w, ledge],
+    ["x", x-gap, "right", 1, y, y+ledgeHeight, ledge],
+    ["x", x+w+gap, "left", -1, y, y+ledgeHeight, ledge],
+  ]),
+];
 const limit = (v, min, max) => Math.max(min, Math.min(max, v));
 const tick = 1 / 120;
 
@@ -32,36 +52,21 @@ export function advanceFlight(point, dt) {
   const x = point.x + point.vx * dt;
   const y = point.y + point.vy * dt + 92 * dt * dt;
   const hits = [];
-  function cross(axis, value, support, accept = () => true) {
-    const from = point[axis],
-      to = axis === "x" ? x : y;
-    const t = (value - from) / (to - from);
-    const hx = point.x + (x - point.x) * t,
-      hy = point.y + (y - point.y) * t;
-    if (t >= 0 && t <= 1 && accept(hx) && Number.isFinite(t))
-      hits.push({
-        x: axis === "x" ? value : hx,
-        y: axis === "y" ? value : hy,
-        t,
-        support,
-      });
-  }
-  if (x < 14) cross("x", 14, "left");
-  if (x > 306) cross("x", 306, "right");
-  if (y < 13) cross("y", 13, "ceiling");
-  if (y > 161) cross("y", 161, "floor");
-  for (const [left, height, width] of ledges) {
-    const face = y > point.y ? height - 4 : height + 8;
-    cross(
-      "y",
-      face,
-      y > point.y ? "floor" : "ceiling",
-      (px) => px >= left && px <= left + width,
-    );
+  for (const [axis, value, support, sign, min, max, ledge] of planes) {
+    const from = point[axis], to = axis === "x" ? x : y;
+    const movement = to - from;
+    if (movement * sign <= 0) continue;
+    const t = (value - from) / movement;
+    if (t < 0 || t > 1) continue;
+    const hx = point.x + (x - point.x) * t;
+    const hy = point.y + (y - point.y) * t;
+    const tangent = axis === "x" ? hy : hx;
+    if (tangent < min - 1e-8 || tangent > max + 1e-8) continue;
+    hits.push({ x: axis === "x" ? value : hx, y: axis === "y" ? value : hy, t, support, ledge });
   }
   const hit = hits.sort((a, b) => a.t - b.t)[0];
   return hit
-    ? { x: hit.x, y: hit.y, support: hit.support, vx: 0, vy: 0 }
+    ? { x: hit.x, y: hit.y, support: hit.support, ledge: hit.ledge, angle: hopperAngle[hit.support], vx: 0, vy: 0 }
     : { x, y, vx: point.vx, vy: point.vy + 184 * dt };
 }
 
@@ -79,10 +84,11 @@ export function jumpPreview(state, direction, charge) {
 export function hopWorld({ sling = false } = {}) {
   const state = {
     x: 40,
-    y: 161,
+    y: cage.floor,
     vx: 0,
     vy: 0,
     support: "floor",
+    ledge: undefined,
     charge: 0,
     lowJump: false,
     facing: 1,
@@ -91,12 +97,27 @@ export function hopWorld({ sling = false } = {}) {
   };
   let elapsed = 0,
     held = false;
-  const angle = {
-    floor: 0,
-    ceiling: Math.PI,
-    left: Math.PI / 2,
-    right: -Math.PI / 2,
-  };
+  function crawl(x, y, dt) {
+    const plane = planes.find((p) => p[2] === state.support && p[6] === state.ledge);
+    if (!plane) return;
+    const [normal, , face, , min, max, ledge] = plane;
+    const tangent = normal === "x" ? "y" : "x";
+    const move = tangent === "x" ? x : y;
+    if (!move) return;
+    const destination = state[tangent] + move * dt * 55;
+    state[tangent] = limit(destination, min, max);
+    state.facing = Math.sign(move * (face === "ceiling" || face === "right" ? -1 : 1));
+    if (destination >= min && destination <= max) return;
+    if (ledge === undefined) {
+      // Transfer around the enclosure corner without releasing the surface.
+      state.support = tangent === "x" ? (move < 0 ? "left" : "right") : (move < 0 ? "ceiling" : "floor");
+      state.angle = hopperAngle[state.support];
+    } else {
+      state.support = state.ledge = undefined;
+      state.vx = tangent === "x" ? move * 55 : 0;
+      state.vy = tangent === "y" ? move * 55 : 2;
+    }
+  }
 
   function step(dt, { x, y, aim, charging, lowJump = false }, sound) {
     state.lowJump = lowJump;
@@ -114,6 +135,7 @@ export function hopWorld({ sling = false } = {}) {
     if (held && !charging && state.support) {
       Object.assign(state, jumpVelocity(state.aim, state.charge, state.lowJump ? 1 / 2 : 1), {
         support: undefined,
+        ledge: undefined,
         charge: 0,
       });
       sound?.("launch");
@@ -122,31 +144,10 @@ export function hopWorld({ sling = false } = {}) {
     while (elapsed + 1e-9 >= tick) {
       elapsed -= tick;
       if (state.support) {
-        state.angle = angle[state.support];
+        state.angle = hopperAngle[state.support];
         if (charging) {
           if (!sling) state.charge = Math.min(1, state.charge + tick * 1.35);
-        }
-        else if (state.support === "floor" || state.support === "ceiling") {
-          state.x = limit(state.x + x * tick * 55, 14, 306);
-          if (x) state.facing = Math.sign(x * Math.cos(state.angle));
-          if (
-            state.y !== 161 &&
-            state.y !== 13 &&
-            !ledges.some(
-              ([a, h, w]) =>
-                state.x >= a &&
-                state.x <= a + w &&
-                (state.y === h - 4 || state.y === h + 8),
-            )
-          ) {
-            state.support = undefined;
-            state.vx = x * 55;
-            state.vy = 2;
-          }
-        } else {
-          state.y = limit(state.y + y * tick * 55, 13, 161);
-          if (y) state.facing = Math.sign(y * Math.sin(state.angle));
-        }
+        } else crawl(x, y, tick);
       } else {
         const next = advanceFlight(state, tick);
         Object.assign(state, next);

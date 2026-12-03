@@ -88,7 +88,7 @@ export function renderHunt(ctx, hunt, spider, direction, music) {
         drawPlatform(ctx, r, beat);
     hunt.strands.forEach((strand, index) => {
         const shake = Math.max(0, strand.shakeUntil - hunt.clock);
-        const fading = (strand.expiresAt ?? Infinity) - hunt.clock < 1;
+        const fading = strand !== hunt.cocoon?.strand && (strand.expiresAt ?? Infinity) - hunt.clock < 1;
         const dotted = index === 0 && hunt.strands.length === LIMIT || fading;
         const shade = fading ? (Math.floor(hunt.clock * 9) % 2 ? '#a8be83' : '#486747') :
             beat > .4 ? '#5a7951' : '#486747';
@@ -118,7 +118,13 @@ export function renderHunt(ctx, hunt, spider, direction, music) {
         block(ctx, tip.x - 1, tip.y - 1, 3, 3, cream);
         block(ctx, tip.x, tip.y, 1, 1, ink);
     }
-    if (hunt.phase !== 'over') {
+    if (hunt.cocoon && hunt.clock >= hunt.cocoon.readyAt) {
+        const {x,y} = hunt.cocoon.p;
+        block(ctx, x, y, 1, 3, cream);
+        block(ctx, x-2, y+2, 5, 5, ink);
+        block(ctx, x-1, y+2, 3, 5, cream);
+        block(ctx, x-1, y+4, 3, 1, '#8cb072');
+    } else if (hunt.phase !== 'over' && hunt.phase !== 'resting') {
         const { p, v, turn } = hunt.fly;
         const twitch = Math.floor((hunt.phase === 'caught' ? hunt.clock : time) * (hunt.phase === 'caught' ? 34 : 27)) % 2;
         if (turn > 0 && hunt.phase === 'hunting') {

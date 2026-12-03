@@ -1003,29 +1003,17 @@ function drawGame(time: number) {
   d.c.restore();
   d.rect(0, 0, 320, 24, p[0]);
   d.rect(0, 23, 320, 1, p[1]);
-  const name = cart.name + (mixedRun ? " / LAB" : "");
-  if (cart === reef) {
-    d.c.save();
-    d.c.fillStyle = p[4];
-    d.c.font = "600 7px system-ui, sans-serif";
-    d.c.fillText(name, 8, 10);
-    d.c.fillStyle = pale;
-    d.c.font = "6px system-ui, sans-serif";
-    d.c.fillText(game.hud(), 8, 19);
-    d.c.restore();
-  } else {
-    d.text(name, 8, 5, p[4]);
-    if (!game.sandbox)
-      d.text(
-        "SCORE " + game.score() + "  BEST " + record.best,
-        312,
-        5,
-        pale,
-        1,
-        "right",
-      );
-    d.text(game.hud(), 8, 14, pale);
-  }
+  d.text(cart.name + (mixedRun ? " / LAB" : ""), 8, 5, p[4]);
+  if (!game.sandbox)
+    d.text(
+      "SCORE " + game.score() + "  BEST " + record.best,
+      312,
+      5,
+      pale,
+      1,
+      "right",
+    );
+  d.text(game.hud(), 8, 14, pale);
   if (game.level)
     for (let i = 0; i < 10; i++) {
       if (i === level - 1 && evolutionFlash > 0)

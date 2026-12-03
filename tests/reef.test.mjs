@@ -4,31 +4,6 @@ import { createServer } from 'vite';
 import { hiddenInGrass } from '../public/insect/jump.js';
 import { birdWorld } from '../public/insect/simulation.js';
 
-function drawProbe(onBody = () => {}) {
-  const values = { canvas: { width: 1920, height: 1080 } };
-  let path = [];
-  const finite = (...args) => {
-    for (const v of args) if (typeof v === "number") assert(Number.isFinite(v));
-  };
-  const ctx = new Proxy(values, {
-    get(state, key) {
-      if (key in state) return state[key];
-      if (key === "beginPath") return () => { path = []; };
-      if (key === "moveTo" || key === "lineTo" || key === "quadraticCurveTo") return (...args) => {
-        finite(...args); path.push(args);
-      };
-      if (key === "stroke") return () => {
-        if (state.strokeStyle === "#29473c" && state.lineWidth === 3.5) onBody(path);
-      };
-      if (key === "createLinearGradient" || key === "createRadialGradient") return (...args) => {
-        finite(...args); return { addColorStop: finite };
-      };
-      return finite;
-    },
-  });
-  return { c: ctx, line: finite };
-}
-
 test('meadow cover interrupts predator pursuit only at ground level', () => {
   const prey = { x: 50, y: 161, support: 'floor' };
   assert(hiddenInGrass(prey));
@@ -58,7 +33,10 @@ test('reef strike automatically retreats, rests and re-arms without repeated hel
     for (let j = 0; j < 200; j++) game.step(1 / 120, input);
     assert.match(game.hud(), /^STALK/);
     assert.equal(game.outcome(), undefined);
-    game.draw(drawProbe());
+    const draw = new Proxy({}, { get: () => (...args) => {
+      for (const value of args) if (typeof value === 'number') assert(Number.isFinite(value));
+    } });
+    game.draw(draw);
   } finally { await vite.close(); }
 });
 
@@ -70,10 +48,12 @@ test('reef arm extends only under right-stick input and holds its pose at rest',
     const game = reef.create({ effect() {}, sound() {} });
     const neutral = { x: 0, y: 0, rx: 0, ry: 0, held: () => false, pressed: () => false };
     function pose() {
-      let path;
-      game.draw(drawProbe((value) => { path = value; }));
-      assert(path && path.length > 1, "the current arm pose must be drawn");
-      return path;
+      const segments = [];
+      const d = new Proxy({}, { get: (_, key) => (...args) => {
+        if (key === 'line' && args[5] === 1.2) segments.push(args);
+      } });
+      game.draw(d);
+      return segments;
     }
     const start = pose();
     for (let j = 0; j < 180; j++) game.step(1 / 120, neutral);
@@ -82,7 +62,7 @@ test('reef arm extends only under right-stick input and holds its pose at rest',
       const before = pose().at(-1);
       game.step(1 / 120, { ...neutral, rx: .7, ry: -.4 });
       const after = pose().at(-1);
-      assert(Math.hypot(after[0] - before[0], after[1] - before[1]) < 2,
+      assert(Math.hypot(after[2] - before[2], after[3] - before[3]) < 2,
         'new joints must not produce a five-pixel tip jump');
     }
     const extended = pose();

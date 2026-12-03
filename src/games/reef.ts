@@ -1,5 +1,4 @@
 import { type Cartridge, clamp } from "../kit";
-import { reefScene, reefBody, reefClaw } from "./reef-art";
 const p = ["#102c34", "#234650", "#4e7771", "#c2af7b", "#dce4bf"] as const;
 export const reef: Cartridge = {
   name: "REEF AMBUSH",
@@ -7,14 +6,13 @@ export const reef: Cartridge = {
   goal: "EMERGE QUIETLY, APPROACH FROM BEHIND AND BRING PREY HOME",
   palette: p,
   preview(d, t) {
-    d.c.save();
-    d.c.scale(60 / 320, 32 / 180);
-    const home = { x: 65, y: 145 };
-    const joints = [home, {x: 89,y: 125}, {x: 119,y: 99}, {x: 164,y: 79}];
-    reefScene(d.c, home, [{x: 231,y: 97,angle:.2,crab:false,fear:0,cool:0}], t);
-    reefBody(d.c, joints, t);
-    reefClaw(d.c, joints[3], -.3, .72, false);
-    d.c.restore();
+    d.disk(17, 26, 12, p[1]);
+    d.disk(18, 24, 6, p[0]);
+    d.line(18, 25, 38, 16, p[2], 1);
+    d.line(38, 16, 42, 12, p[3]);
+    d.line(42, 12, 44, 15, p[4]);
+    d.line(38, 16, 43, 19, p[3]);
+    d.line(43, 19, 45, 16, p[4]);
   },
   create(fx) {
     const home = { x: 35, y: 145 }, head = { ...home };
@@ -125,11 +123,40 @@ export const reef: Cartridge = {
         }
       },
       draw(d) {
-        reefScene(d.c, home, prey, time);
-        reefBody(d.c, body, time);
-        // Keep the fixed-joint feedback aligned with the actual simulation joints.
-        for (let j = 1; j <= fixed; j++) d.line(body[j-1].x, body[j-1].y, body[j].x, body[j].y, "#c8bb83", .53);
-        reefClaw(d.c, head, clawAngle, jaw, carry);
+        d.rect(0, 0, 320, 180, p[0]);
+        for (let j = 0; j < 20; j++) {
+          const x = (j * 47 + 28) % 320;
+          d.line(x, 20, x + 24, 155, p[1]);
+          d.ring((j * 67) % 310, 150 - (time * 7 + j * 13) % 120, .6, p[2]);
+        }
+        d.rect(0, 155, 320, 25, p[1]);
+        for (let j = 0; j < 30; j++) d.disk(j * 12, 161 + j % 4, 3 + j % 3, p[2]);
+        for (const v of prey) if (v.cool <= 0) {
+          if (v.crab) {
+            d.disk(v.x, v.y, 3, p[3]);
+            for (const sign of [-1, 1]) for (let j = 0; j < 3; j++) d.line(v.x + sign * 2, v.y, v.x + sign * 5, v.y - 2 + j * 2, p[3]);
+          } else {
+            d.line(v.x - Math.cos(v.angle) * 4, v.y - Math.sin(v.angle) * 4, v.x + Math.cos(v.angle) * 4, v.y + Math.sin(v.angle) * 4, p[3], 3);
+            d.disk(v.x + Math.cos(v.angle) * 3, v.y + Math.sin(v.angle) * 3, .6, p[0]);
+          }
+          if (v.fear > 0) d.ring(v.x, v.y, 6, p[2]);
+        }
+        for (let j = 1; j < body.length; j++) d.line(body[j-1].x, body[j-1].y, body[j].x, body[j].y, j <= fixed ? p[3] : p[2], 1.2);
+        d.disk(head.x, head.y, 1.3, p[4]);
+        // Two articulated fingers follow the terminal segment and close on capture.
+        for (const sign of [-1, 1]) {
+          const angle = clawAngle + sign * jaw;
+          const hingeX = head.x + Math.cos(angle) * 3.5;
+          const hingeY = head.y + Math.sin(angle) * 3.5;
+          const tipAngle = angle - sign * (jaw + .65);
+          d.line(head.x, head.y, hingeX, hingeY, p[3], 1);
+          d.line(hingeX, hingeY, hingeX + Math.cos(tipAngle) * 2.7,
+            hingeY + Math.sin(tipAngle) * 2.7, p[4], .8);
+        }
+        if (carry) d.disk(head.x + Math.cos(clawAngle) * 3,
+          head.y + Math.sin(clawAngle) * 3, 1.6, p[3]);
+        d.disk(home.x - 11, 145, 22, p[1]); d.disk(home.x - 1, 145, 10, p[0]);
+        d.line(home.x - 15, 128, home.x + 5, 129, p[2], 3);
 
       },
       hud: () => `${phase.toUpperCase()}  ·  PREY ${caught}  ·  R2 STRIKE`,
