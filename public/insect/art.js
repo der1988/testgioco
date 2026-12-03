@@ -43,7 +43,7 @@ function oval(g, x, y, rx, ry, c) {
 }
 
 export const isSideView = (kind) =>
-  kind === 0 || kind === 1 || kind === 2 || kind === 11;
+  kind === 0 || kind === 1 || kind === 2 || kind === 11 || kind === 14;
 
 export function habitat(g, w, h, kind, t = 0) {
   const [ink, shade, foliage, light] = pigments[kind];

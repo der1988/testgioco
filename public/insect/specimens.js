@@ -35,6 +35,24 @@ export const specimens = [
     "Esplora l’acquario e raccogli il cibo che affonda tra le piante.",
     "Levetta sinistra / frecce: nuota. Levetta destra / WASD / Orienta touch: ruota il pesce. Tieni R2 / X / Spinta per accelerare, rilascia per rallentare gradualmente. Premi R1 / Z per ribaltare orizzontalmente il pesce.",
   ],
+  [
+    "Gerride",
+    "Si sostiene sulla superficie dell’acqua e si dà la spinta con le zampe.",
+    "Pattina tra sassi e giunchi. Alterna remate e scivolate e lascia che i cerchi si allarghino nella pozza.",
+    "Levetta sinistra / frecce / touch: orientati e pattina. Premi R2 / X / Remata per una spinta, poi lascia scorrere.",
+  ],
+  [
+    "Paguro",
+    "Usa conchiglie vuote per proteggere il suo addome.",
+    "Esplora una pozza di marea. Col guscio leggero passi tra le rocce, con quello pesante resisti meglio alla corrente.",
+    "Levetta sinistra / frecce / touch: cammina. Avvicinati a un guscio e premi R2 / X / Cambia guscio per scambiarlo con il tuo.",
+  ],
+  [
+    "Onisco",
+    "Un piccolo crostaceo terrestre. In questa vasca è del tipo che si chiude a palla.",
+    "Cammina sotto un vaso rovesciato. Chiuditi sul pendio di corteccia e prova a sfruttare lo slancio.",
+    "Levetta sinistra in orizzontale / frecce orizzontali / touch: muoviti. Tieni R2 / X / Appallottolati per chiuderti e rotolare, rilascia per camminare.",
+  ],
 ];
 
-export const specimenKinds = [0, 1, 4, 5, 10, 11];
+export const specimenKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14];

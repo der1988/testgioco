@@ -489,11 +489,12 @@ async function startCatalog() {
     import(/* @vite-ignore */ new URL(path, document.baseURI).href);
   playButton.disabled = true;
   try {
-    const [data, art, web, reference] = await Promise.all([
+    const [data, art, web, reference, animals] = await Promise.all([
       localModule("insect/specimens.js"),
       localModule("insect/art.js"),
       localModule("insect/web.js"),
       localModule("insect/spider-vs-fly/hunt-render.js"),
+      localModule("insect/small-animals.js"),
     ]);
     const origin = web.spiderWorld(42).run;
     const source = document.createElement("canvas");
@@ -506,10 +507,12 @@ async function startCatalog() {
       origin.aim,
       { time: 0, beat: 0 },
     );
+    const drawSmallPreview = animals.smallAnimalPreviewRenderer(document.createElement("canvas"));
     terrariums = (data.specimens as string[][]).map(
       ([name, , goal, controls], index) => {
         const kind = data.specimenKinds[index];
-        const [, shade] = art.pigments[kind];
+        const animal = animals.smallAnimals[kind];
+        const shade = animal?.shade ?? art.pigments[kind][1];
         return {
           name,
           goal,
@@ -517,7 +520,9 @@ async function startCatalog() {
           terrarium: kind,
           palette: ["#142329", shade, shade, "#eff3c8", "#eff3c8"],
           preview(d, time) {
-            if (index === 0) {
+            if (animal) {
+              drawSmallPreview(d.c, 60, 32, animal, time);
+            } else if (index === 0) {
               d.c.imageSmoothingEnabled = false;
               d.c.drawImage(source, 0, 0, 60, 32);
             } else {

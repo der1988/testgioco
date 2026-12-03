@@ -31,3 +31,15 @@ La direzione attiva torna alla pixel art precedente dopo la prova dei diorami
 vettoriali. Gli esperimenti estetici non cambiano la fisica del ragno, il ciclo
 del bozzolo o i controlli di Reef Ambush. Le prossime iterazioni partono dalla
 grafica originale e correggono problemi osservati durante il gioco.
+
+## Tre nuovi piccoli animali
+
+- **Gerride:** pattina sulla pozza e alterna remate a scivolate; le
+  increspature rendono visibile la spinta anche dopo il gesto.
+- **Paguro:** prova due gusci nella stessa pozza di marea. Quello leggero
+  passa tra le rocce, quello pesante subisce meno la corrente.
+- **Onisco:** sotto un vaso rovesciato cammina o si chiude a palla; la
+  corteccia in pendenza cambia lo slancio.
+
+Tre stanze separate in Natura, nella stessa pixel art del Lab. Tastiera,
+gamepad e touch; nessun punto, conto alla rovescia o passaggio obbligatorio.

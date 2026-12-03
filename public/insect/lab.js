@@ -9,6 +9,7 @@ import {
   stickWorld,
 } from "./simulation.js";
 import { specimens, specimenKinds } from "./specimens.js";
+import { smallAnimals, smallAnimalPreviewRenderer } from "./small-animals.js";
 import {
   habitat,
   bug,
@@ -48,6 +49,7 @@ let last = 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let selected = 0;
 const buttons = [];
+const drawSmallPreview = smallAnimalPreviewRenderer(document.createElement("canvas"));
 const previews = specimens.map((v, k) => {
   const button = document.createElement("button"),
     preview = document.createElement("canvas");
@@ -173,7 +175,7 @@ function reset() {
   swarm = gnats();
   hunter = stickHunter();
   timeAlive = 0;
-  animal =
+  animal = smallAnimals[id]?.create() ?? (
     id === 4
       ? beetleArena()
       : id === 5
@@ -182,7 +184,7 @@ function reset() {
           ? flyWorld()
           : id === 11
             ? aquarium()
-            : undefined;
+            : undefined);
   touchDirection = undefined;
   aimPointer = undefined;
   hopStride = 0;
@@ -204,14 +206,16 @@ function open(index) {
   audio.enable();
   const aimLabel =
     k === 1 ? "TIRA / RILASCIA" : k === 5 || k === 11 ? "ORIENTA" : k === 10 ? "QUOTA" : "MIRA";
-  $("touch-direction").hidden = k === 4;
+  $("touch-direction").hidden = k === 4 || Boolean(smallAnimals[k]);
+  $("touch-up").hidden = k === 14;
+  $("touch-down").hidden = k === 14;
   $("touch-direction").textContent = aimLabel;
   $("touch-direction").setAttribute("aria-label", aimLabel);
   $("jump").hidden = k !== 0 && k !== 11 && k !== 10;
   $("jump").textContent = k === 10 ? "TARGET" : k === 11 ? "FLIP" : "SALTO";
   $("spider-hud").hidden = k !== 0;
   $("action").hidden = k === 5;
-  $("action").textContent =
+  $("action").textContent = smallAnimals[k]?.action ?? (
     k === 0
       ? "FILO"
       : k === 1
@@ -220,7 +224,7 @@ function open(index) {
           ? "FRENA"
           : k === 11
             ? "SPINTA"
-            : "ALI";
+            : "ALI");
   reset();
   grid.hidden = true;
   stage.hidden = false;
@@ -331,6 +335,10 @@ function loop(ms) {
     if (Math.floor(ms / 90) !== Math.floor((ms - dt * 1000) / 90))
       previews.forEach((ctx, index) => {
         const k = specimenKinds[index];
+        if (smallAnimals[k]) {
+          drawSmallPreview(ctx, 120, 66, smallAnimals[k], ms / 1000);
+          return;
+        }
         habitat(ctx, 120, 66, k, ms / 1000);
         if (k === 0) line(ctx, 29, 11, 70, 53, pigments[k][2]);
         if (k === 10)
@@ -345,6 +353,11 @@ function loop(ms) {
   }
   let t = ms / 1000,
     k = id;
+  if (smallAnimals[k]) {
+    if (!document.hidden) animal.step(dt, { x, y, action: fire });
+    animal.draw(g, t);
+    return;
+  }
   if (k !== 0) habitat(g, 320, 180, k, t);
   audio.play(k, "ambient");
   const padAim = { x: pad?.axes[2] || 0, y: pad?.axes[3] || 0 };
