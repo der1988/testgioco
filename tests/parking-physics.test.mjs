@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CAR_SIZE, createParking } from "../public/circuito/physics.js";
+import { CAR_SIZE, VEHICLE_PROFILES, createParking } from "../public/circuito/physics.js";
 
 const layout = (spawn = { x: 50, y: 130, angle: 0 }, obstacles = []) =>
   ({ width: 576, height: 360, spawn, obstacles });
@@ -139,4 +139,101 @@ test("every body panel can break in its own zone while the bare chassis remains 
   Object.assign(c, { x: 70, y: 95, vx: 0, vy: 0, angle: 0, yaw: 0 });
   drive(w, 1, { throttle: .7 });
   assert.ok(c.x > 87 && c.speed > 32);
+});
+
+const parked = (id, x, y, type, color = "#c48b68") => ({ id, kind: "car", x, y, angle: 0, type, color });
+
+function stopAndExit(w) {
+  for (let i = 0; i < 180; i++) {
+    if (w.exitVehicle()) return;
+    w.step(1 / 120, { brake: 1 });
+  }
+  assert.fail("stopped vehicle should allow exit");
+}
+
+test("fleet switching only happens while stopped/on foot, and damage/debris persist between cars", () => {
+  const p = parked("sport", 160, 130, "sport", "#bc625b");
+  const w = createParking(layout({ x: 120, y: 130, angle: 0, color: "#77a7af" }, [p]));
+  const { state } = w, spawn = state.car, sport = state.vehicles[1];
+  assert.deepEqual(state.vehicles.map(c => [c.id, c.type]), [["spawn", "compact"], ["sport", "sport"]]);
+  assert.equal(w.enterVehicle("sport"), false, "cannot switch directly while in another car");
+  assert.deepEqual([sport.width, sport.length], [VEHICLE_PROFILES.sport.width, VEHICLE_PROFILES.sport.length]);
+  spawn.vx = 153;
+  assert.equal(w.exitVehicle(), false, "actual velocity is checked before any update");
+  const events = drive(w, .34);
+  assert.ok(events.some(e => e.kind === "impact"));
+  assert.equal(spawn.panels.frontBumper, 0);
+  assert.ok(sport.panels.rearBumper < .75, "impact also damages the parked car where it was struck");
+  assert.equal(sport.panels.frontBumper, 1);
+  const piece = state.parts.find(part => part.vehicleId === spawn.id);
+  assert.ok(piece && piece.color === spawn.color);
+  const previousAge = piece.age;
+  stopAndExit(w);
+  const oldX = spawn.x, oldY = spawn.y;
+  assert.equal(state.inCar, false);
+  assert.strictEqual(state.car, spawn);
+  assert.equal(w.enterVehicle("unavailable"), false);
+  drive(w, .2, { steer: 1, throttle: 1, brake: 1 });
+  assert.equal(spawn.speed, 0);
+  assert.deepEqual([spawn.x, spawn.y], [oldX, oldY]);
+  assert.ok(piece.age > previousAge, "the world and debris still tick on foot");
+  assert.ok(w.solids.includes(spawn) && w.solids.includes(sport));
+  assert.equal(w.enterVehicle("sport"), true);
+  assert.equal(state.inCar, true);
+  assert.strictEqual(state.car, sport);
+  drive(w, .72, { throttle: 1 });
+  assert.ok(sport.x > 184);
+  stopAndExit(w);
+  const parkHere = sport.x;
+  assert.equal(w.enterVehicle("spawn"), true);
+  assert.equal(spawn.panels.frontBumper, 0);
+  assert.ok(state.parts.includes(piece));
+  assert.ok(sport.panels.rearBumper < .75);
+  assert.equal(sport.x, parkHere);
+  w.reset();
+  assert.equal(w.state.inCar, true);
+  assert.equal(w.state.car.id, "spawn");
+  assert.equal(w.state.vehicles[1].x, 160);
+  assert.ok(w.state.vehicles.every(v => Object.values(v.panels).every(h => h === 1)));
+  assert.equal(w.state.parts.length, 0);
+});
+
+test("a relocated vehicle has a live OBB and its former parking space is no ghost collider", () => {
+  const w = createParking(layout({ x: 75, y: 105, angle: 0 }, [parked("relocate", 142, 105, "sedan")]));
+  const old = w.state.car;
+  assert.ok(w.exitVehicle() && w.enterVehicle("relocate"));
+  drive(w, 1.06, { throttle: 1 });
+  stopAndExit(w);
+  const moved = w.state.vehicles[1];
+  assert.ok(moved.x > 209);
+  assert.strictEqual(w.solids.find(item => item.id === "relocate"), moved);
+  assert.ok(w.enterVehicle("spawn"));
+  const events = drive(w, 2.45, { throttle: 1 });
+  const firstHit = events.find(e => e.kind === "impact");
+  assert.ok(firstHit, "the new parking location still collides");
+  assert.ok(old.x > 160, "the original location was physically empty");
+  assert.ok(Math.abs(firstHit.x - (moved.x - moved.length * .5)) < 1);
+});
+
+test("type tuning changes acceleration, cornering and body toughness without changing controls", () => {
+  const games = Object.fromEntries(Object.keys(VEHICLE_PROFILES).map(type =>
+    [type, createParking(layout({ x: 50, y: 130, angle: 0, type }))]));
+  for (const w of Object.values(games)) drive(w, .8, { throttle: 1 });
+  const car = Object.fromEntries(Object.entries(games).map(([type, w]) => [type, w.state.car]));
+  assert.ok(car.sport.speed > car.compact.speed && car.compact.speed > car.sedan.speed);
+  assert.ok(car.sedan.speed > car.suv.speed && car.suv.speed > car.van.speed);
+  assert.ok(car.sport.speed > car.van.speed + 33);
+  for (const w of Object.values(games)) drive(w, .34, { throttle: .6, steer: .74 });
+  assert.ok(car.sport.yaw > car.van.yaw + .6 && car.compact.yaw > car.suv.yaw);
+  const barrier = { x: 155, y: 130, length: 12, width: 80 };
+  const crash = type => {
+    const w = createParking(layout({ x: 121, y: 130, angle: 0, type }, [barrier]));
+    w.state.car.vx = 140;
+    drive(w, .35);
+    return w.state.car;
+  };
+  const fast = crash("sport"), tank = crash("suv");
+  assert.equal(fast.panels.frontBumper, 0);
+  assert.ok(tank.panels.frontBumper > .14, "heavy body keeps its bumper in the same crash");
+  assert.ok(tank.panels.hood > fast.panels.hood + .43 && tank.condition > fast.condition);
 });

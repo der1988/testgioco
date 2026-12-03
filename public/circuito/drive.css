@@ -78,3 +78,25 @@ body[data-driving] { overflow:hidden; }
 @media (orientation:portrait) and (any-pointer:coarse) {
   #circuit-play { grid-template-rows:minmax(0,1fr) auto; }
 }
+
+#parking-status { color:#efdfa4; min-width:7ch; font-size:clamp(8px,1.4vw,12px); }
+#parking-status:empty { display:none; }
+.touch-north,.touch-south { display:none; }
+@media (any-pointer:coarse) {
+  #touch-toggle { background:#33484bdf; border-color:#a1b29a; }
+  body[data-on-foot] #touch-steer {
+    position:relative; border-radius:50%; width:72px; min-width:72px;
+    min-height:72px; display:block;
+  }
+  body[data-on-foot] #touch-steer i {
+    top:50%; margin-top:-6px;
+    transform:translate(var(--steer-x,0),var(--steer-y,0));
+  }
+  body[data-on-foot] .touch-west,body[data-on-foot] .touch-east,
+  body[data-on-foot] .touch-north,body[data-on-foot] .touch-south { position:absolute; display:block; pointer-events:none; }
+  body[data-on-foot] .touch-west { left:5px; top:calc(50% - 5px); }
+  body[data-on-foot] .touch-east { right:5px; top:calc(50% - 5px); }
+  body[data-on-foot] .touch-north { top:4px; left:calc(50% - 4px); }
+  body[data-on-foot] .touch-south { bottom:4px; left:calc(50% - 4px); }
+  body[data-on-foot] :is(#touch-brake,#touch-throttle,#touch-handbrake) { display:none; }
+}

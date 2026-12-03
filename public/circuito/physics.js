@@ -1,4 +1,18 @@
 export const CAR_SIZE = Object.freeze({ width: 12, length: 22 });
+export const VEHICLE_PROFILES = Object.freeze({
+  compact: Object.freeze({ width: 12, length: 22, label: "Utilitaria", mass: 1, acceleration: 136,
+    topSpeed: 181, reverse: 47, inertia: 1, grip: 1, steering: 1, toughness: 1 }),
+  sedan: Object.freeze({ width: 13, length: 24, label: "Berlina", mass: 1.22, acceleration: 124,
+    topSpeed: 169, reverse: 45, inertia: 1.22, grip: 1.07, steering: .96, toughness: 1.13 }),
+  sport: Object.freeze({ width: 12, length: 23, label: "Sportiva", mass: .94, acceleration: 178,
+    topSpeed: 221, reverse: 49, inertia: .89, grip: 1.22, steering: 1.08, toughness: .65 }),
+  suv: Object.freeze({ width: 15, length: 27, label: "SUV", mass: 1.56, acceleration: 106,
+    topSpeed: 151, reverse: 41, inertia: 1.63, grip: .92, steering: .87, toughness: 1.49 }),
+  van: Object.freeze({ width: 15, length: 29, label: "Furgone", mass: 1.83, acceleration: 89,
+    topSpeed: 132, reverse: 37, inertia: 1.98, grip: .84, steering: .78, toughness: 1.67 }),
+});
+const profileFor = (type) => Object.hasOwn(VEHICLE_PROFILES, type) ? VEHICLE_PROFILES[type] : VEHICLE_PROFILES.compact;
+
 const PANELS = Object.freeze([
   "frontBumper", "rearBumper", "hood", "trunk",
   "leftDoor", "rightDoor", "leftMirror", "rightMirror",
@@ -63,24 +77,29 @@ function contact(a, b) {
 function walls(layout) {
   const { width: w, height: h } = layout;
   return [
-    { x: -18, y: h / 2, length: 36, width: h + 72 },
-    { x: w + 18, y: h / 2, length: 36, width: h + 72 },
-    { x: w / 2, y: -18, length: w + 72, width: 36 },
-    { x: w / 2, y: h + 18, length: w + 72, width: 36 },
+    { x: -18, y: h / 2, length: 36, width: h + 72, kind: "wall" },
+    { x: w + 18, y: h / 2, length: 36, width: h + 72, kind: "wall" },
+    { x: w / 2, y: -18, length: w + 72, width: 36, kind: "wall" },
+    { x: w / 2, y: h + 18, length: w + 72, width: 36, kind: "wall" },
   ];
 }
 
 const gearShift = [0, 33, 62, 92, 123, 164];
-function chooseGear(current, speed, throttle) {
+function chooseGear(current, speed, throttle, ratio) {
   let selected = Math.max(1, current);
-  if (selected < 5 && speed > gearShift[selected] * (.89 + throttle * .18)) selected++;
-  else if (selected > 1 && speed < gearShift[selected - 1] * .76) selected--;
+  if (selected < 5 && speed > gearShift[selected] * ratio * (.89 + throttle * .18)) selected++;
+  else if (selected > 1 && speed < gearShift[selected - 1] * ratio * .76) selected--;
   return selected;
 }
 
-function initialCar(spawn) {
+function initialCar(spawn, id) {
+  const type = Object.hasOwn(VEHICLE_PROFILES, spawn.type) ? spawn.type : "compact";
+  const profile = profileFor(type);
   return {
-    ...CAR_SIZE, x: spawn.x, y: spawn.y, angle: spawn.angle,
+    id, type, kind: "car", label: spawn.label ?? profile.label, color: spawn.color ?? "#789ea7",
+    width: spawn.width > 0 ? spawn.width : profile.width,
+    length: spawn.length > 0 ? spawn.length : profile.length,
+    x: spawn.x, y: spawn.y, angle: spawn.angle ?? 0,
     vx: 0, vy: 0, yaw: 0, steer: 0, roll: 0, pitch: 0,
     speed: 0, rpm: 900, gear: 1, skid: 0, scrape: 0, condition: 1,
     throttle: 0, brake: 0, handbrake: 0,
@@ -89,59 +108,101 @@ function initialCar(spawn) {
 }
 
 export function createParking(layout) {
-  const solids = [...walls(layout), ...(layout.obstacles ?? []).filter(o =>
-    o.solid !== false && o.width > 0 && o.length > 0)].map(box);
-  const state = {
-    time: 0, car: initialCar(layout.spawn), parts: [], sparks: [], tracks: [], events: [],
+  const map = layout.obstacles ?? [];
+  const staticSolids = [...walls(layout), ...map.filter(o =>
+    o.kind !== "car" && o.solid !== false && o.width > 0 && o.length > 0)];
+  const staticBoxes = staticSolids.map(box);
+  const spawn = () => {
+    const first = initialCar(layout.spawn, layout.spawn.id ?? "spawn");
+    const seen = new Set([first.id]);
+    return [first, ...map.flatMap((o, index) => {
+      if (o.kind !== "car") return [];
+      let id = o.id ?? `parked-${index}`;
+      while (seen.has(id)) id = `${id}-${index}`;
+      seen.add(id);
+      return [initialCar(o, id)];
+    })];
   };
+  const vehicles = spawn();
+  const state = {
+    time: 0, car: vehicles[0], inCar: true, vehicles, parts: [], sparks: [], tracks: [], events: [],
+  };
+  let collisionBoxes = staticBoxes;
   let reverseDelay = 0, impactAt = 0, scrapeAt = 0, markAt = 0, seed = 0xa127acdd;
   function reset() {
     state.time = 0;
-    state.car = initialCar(layout.spawn);
+    vehicles.splice(0, vehicles.length, ...spawn());
+    state.car = vehicles[0];
+    state.inCar = true;
     state.parts.length = state.sparks.length = state.tracks.length = state.events.length = 0;
     reverseDelay = impactAt = scrapeAt = markAt = 0;
     seed = 0xa127acdd;
   }
+
+  function exitVehicle() {
+    const c = state.car;
+    if (!state.inCar || Math.hypot(c.vx, c.vy) > 8 || c.speed > 8) return false;
+    c.vx = c.vy = c.yaw = c.speed = 0;
+    c.steer = c.roll = c.pitch = c.throttle = c.brake = c.handbrake = c.skid = c.scrape = 0;
+    c.gear = 1; c.rpm = 900;
+    state.inCar = false;
+    state.events.length = 0;
+    return true;
+  }
+
+  function enterVehicle(id) {
+    if (state.inCar) return false;
+    const target = vehicles.find(c => c.id === id);
+    if (!target) return false;
+    state.car = target;
+    state.inCar = true;
+    reverseDelay = 0;
+    impactAt = scrapeAt = markAt = state.time;
+    return true;
+  }
+
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   }
 
-  function damage(name, strike, hit, b) {
-    const c = state.car, last = c.panels[name];
+  function damage(c, name, strike, hit, b) {
+    const last = c.panels[name];
     if (last <= 0) return;
     const next = Math.max(0, last - strike);
     c.panels[name] = next < .045 ? 0 : next;
     if (c.panels[name] > 0) return;
     const power = clamp(.24 + strike * .75, .24, 1);
-    state.events.push({ kind: "detach", power, x: hit.x, y: hit.y });
+    state.events.push({ kind: "detach", power, x: hit.x, y: hit.y, vehicleId: c.id });
     const plus = name.startsWith("right") ? 1 : -1,
       longitudinal = name === "frontBumper" || name === "hood" ? 1 :
         name === "rearBumper" || name === "trunk" ? -1 : 0;
     const sx = longitudinal ? b.fx * longitudinal : b.sx * plus;
     const sy = longitudinal ? b.fy * longitudinal : b.sy * plus;
     const x = hit.x + sx * .6, y = hit.y + sy * .6;
-    state.parts.push({ x, y, angle: c.angle, name, age: 0, life: 99,
+    state.parts.push({ x, y, angle: c.angle, name, vehicleId: c.id, color: c.color, age: 0, life: 99,
       vx: c.vx * .44 + sx * (12 + power * 24) + (random() - .5) * 28,
       vy: c.vy * .44 + sy * (12 + power * 24) + (random() - .5) * 28,
       spin: (random() - .5) * (5 + power * 11) });
   }
 
-  function spreadDamage(hit, b, power, scrape, dt) {
+  function spreadDamage(c, hit, b, power, scrape, dt) {
     const nose = -dot(hit.nx, hit.ny, b.fx, b.fy), side = -dot(hit.nx, hit.ny, b.sx, b.sy);
     const along = dot(hit.x - b.x, hit.y - b.y, b.fx, b.fy) / b.halfLength;
     const lateral = dot(hit.x - b.x, hit.y - b.y, b.sx, b.sy) / b.halfWidth;
-    const c = state.car;
+    const durability = profileFor(c.type).toughness;
+    power /= durability;
+    scrape /= durability;
     const hitSide = side > .15 || (Math.abs(side) <= .15 && lateral > 0) ? "right" : "left";
     if (Math.abs(nose) > .42 && power > 0) {
       const front = nose > 0;
-      damage(front ? "frontBumper" : "rearBumper", 1.28 * power, hit, b);
-      damage(front ? "hood" : "trunk", .76 * power, hit, b);
+      damage(c, front ? "frontBumper" : "rearBumper", 1.28 * power, hit, b);
+      damage(c, front ? "hood" : "trunk", .76 * power, hit, b);
     }
     const flank = power * (Math.abs(side) * .88 + (Math.abs(lateral) > .67 ? .16 : 0));
     if (flank > .035 || (scrape > 0 && Math.abs(side) > .4)) {
-      damage(hitSide + "Door", flank * .82 + scrape * dt * .64, hit, b);
-      damage(hitSide + "Mirror", flank * (along > -.6 ? 1.68 : 1.07) + scrape * dt * 1.38, hit, b);
+      damage(c, hitSide + "Door", flank * .82 + scrape * dt * .64, hit, b);
+      damage(c, hitSide + "Mirror", flank * (along > -.6 ? 1.68 : 1.07) + scrape * dt * 1.38, hit, b);
     }
     c.condition = clamp(c.condition - power * .078 - scrape * dt * .024, .17, 1);
   }
@@ -161,10 +222,10 @@ export function createParking(layout) {
   }
 
   function resolve(dt) {
-    const c = state.car;
+    const c = state.car, profile = profileFor(c.type);
     for (let pass = 0; pass < 3; pass++) {
       let found = false, body = box(c);
-      for (const solid of solids) {
+      for (const solid of collisionBoxes) {
         const b = body, hit = contact(b, solid);
         if (!hit) continue;
         found = true;
@@ -178,8 +239,10 @@ export function createParking(layout) {
         body = box(c);
 
         const arm = spin(rx, ry, nx, ny);
-        const inertia = 44;
-        const normal = speedIn * (1.055 + .08 * amount(speedIn / 130)) /
+        const inertia = 44 * profile.inertia;
+        const rebound = solid.vehicle ? (.032 + .065 * amount(speedIn / 130)) *
+          Math.sqrt(profileFor(solid.vehicle.type).mass / profile.mass) : (.055 + .08 * amount(speedIn / 130));
+        const normal = speedIn * (1 + rebound) /
           (1 + arm * arm / inertia);
         c.vx += nx * normal; c.vy += ny * normal;
         c.yaw = clamp(c.yaw + arm * normal / inertia, -6.4, 6.4);
@@ -207,19 +270,29 @@ export function createParking(layout) {
         if (speedIn > 17 && state.time >= impactAt) {
           impactAt = state.time + .092;
           power = amount((speedIn - 11) / 117);
-          state.events.push({ kind: "impact", power, x: hit.x, y: hit.y });
+          state.events.push({ kind: "impact", power, x: hit.x, y: hit.y, vehicleId: c.id });
           if (power > .43) emitSparks(hit, power, vx, vy);
           c.pitch = clamp(c.pitch - dot(nx, ny, b.fx, b.fy) * power * .61, -1, 1);
           c.roll = clamp(c.roll - dot(nx, ny, b.sx, b.sy) * power * .73, -1, 1);
         }
-        if (power > 0 || scrape > 0) spreadDamage(hit, b, power, scrape, dt);
+        if (power > 0 || scrape > 0) {
+          const other = solid.vehicle;
+          const receivingMass = other ? profileFor(other.type).mass : profile.mass;
+          spreadDamage(c, hit, b, power * (other ? Math.sqrt(receivingMass / profile.mass) : 1), scrape, dt);
+          if (other) {
+            // Parked cars keep their handbrake on but take the same local damage
+            // on the corresponding surface. Parts remember which car shed them.
+            spreadDamage(other, { ...hit, nx: -nx, ny: -ny }, solid,
+              power * .78 * Math.sqrt(profile.mass / receivingMass), scrape * .68, dt);
+          }
+        }
       }
       if (!found) break;
     }
   }
 
   function vehicle(dt, command) {
-    const c = state.car;
+    const c = state.car, profile = profileFor(c.type), ratio = profile.topSpeed / 181;
     c.steer = blend(c.steer, command.steer, 15, dt);
     c.throttle = blend(c.throttle, command.throttle, 12, dt);
     c.brake = blend(c.brake, command.brake, 20, dt);
@@ -233,14 +306,14 @@ export function createParking(layout) {
       if (reverseDelay >= .24) { c.gear = -1; reverseDelay = 0; }
     } else if (!wantsReverse || over > 7.5) reverseDelay = 0;
     if (c.gear < 0 && !wantsReverse && (command.throttle > .06 || over < 1.4) && u > -4.4) c.gear = 1;
-    if (c.gear > 0) c.gear = chooseGear(c.gear, Math.max(0, u), c.throttle);
+    if (c.gear > 0) c.gear = chooseGear(c.gear, Math.max(0, u), c.throttle, ratio);
     const reverse = c.gear < 0;
     const torque = (.72 + c.condition * .28) * (1 - .08 * (Math.max(1, c.gear) - 1));
     let gas = 0;
     if (reverse && wantsReverse) {
-      gas = -c.brake * 58 * Math.max(0, 1 - (Math.abs(Math.min(0, u)) / 47) ** 2) * torque;
+      gas = -c.brake * (58 * Math.sqrt(profile.acceleration / 136)) * Math.max(0, 1 - (Math.abs(Math.min(0, u)) / profile.reverse) ** 2) * torque;
     } else if (!reverse && u > -4.4) {
-      gas = c.throttle * 136 * Math.max(.025, 1 - (Math.max(0, u) / 181) ** 3) * torque;
+      gas = c.throttle * profile.acceleration * Math.max(.025, 1 - (Math.max(0, u) / profile.topSpeed) ** 3) * torque;
     }
 
     const effectiveBrake = reverse ? command.throttle : c.brake;
@@ -249,21 +322,21 @@ export function createParking(layout) {
     const drag = .29 + Math.abs(u) * .0014;
     const rolling = Math.abs(u) > .3 ? 5 : 0;
     const opposed = Math.sign(u) * Math.min(Math.abs(u) / dt,
-      Math.abs(u) * drag + rolling + effectiveBrake * 228 + c.handbrake * 46);
+      Math.abs(u) * drag + rolling + (effectiveBrake * 228 + c.handbrake * 46) / Math.sqrt(profile.mass));
     const longitudinal = gas - opposed;
-    const steerAngle = c.steer * (.66 - .29 * amount(Math.abs(u) / 115));
-    const axle = 6.4;
+    const steerAngle = c.steer * profile.steering * (.66 - .29 * amount(Math.abs(u) / (115 * ratio)));
+    const axle = c.length * (6.4 / CAR_SIZE.length);
     // A bicycle model: the front axle points into the turn, the back axle
     // normally resists sideways motion. The handbrake loosens just the rear.
     const frontSlip = u * Math.tan(steerAngle) - (v + c.yaw * axle);
     const rearSlip = -(v - c.yaw * axle);
-    const grip = Math.min(1, .16 + over * .115);
+    const grip = Math.min(1, .16 + over * .115) * profile.grip / Math.pow(profile.mass, .21);
     const frontLimit = 119 * grip * (1 - effectiveBrake * .26);
     const rearLimit = 114 * grip * (1 - c.handbrake * .83) * (1 - effectiveBrake * .37);
     const front = clamp(frontSlip * 12.5, -frontLimit, frontLimit);
     const rear = clamp(rearSlip * (10.4 - c.handbrake * 7.8), -rearLimit, rearLimit);
     const lat = front + rear;
-    c.yaw += ((front - rear) * axle / 48 - c.yaw * (1.45 + (1 - grip) * 4)) * dt;
+    c.yaw += ((front - rear) * axle / (48 * profile.inertia) - c.yaw * (1.45 + Math.max(0, 1 - grip) * 4)) * dt;
     c.yaw = clamp(c.yaw, -6.4, 6.4);
     if (over < 1.4 && Math.abs(gas) < 3) {
       c.vx *= Math.exp(-dt * 11); c.vy *= Math.exp(-dt * 11);
@@ -284,14 +357,14 @@ export function createParking(layout) {
 
     c.speed = Math.hypot(c.vx, c.vy);
     const engineSpeed = Math.abs(dot(c.vx, c.vy, Math.cos(c.angle), Math.sin(c.angle)));
-    const engagement = reverse ? 48 : gearShift[c.gear] * 1.19;
+    const engagement = reverse ? profile.reverse + 1 : gearShift[c.gear] * 1.19 * ratio;
     const power = reverse && wantsReverse ? c.brake : c.throttle;
     const wanted = clamp(900 + engineSpeed / engagement * 4560 + power * 720 + c.skid * power * 320, 900, 6500);
     c.rpm = blend(c.rpm, wanted, 9.5, dt);
     if (c.skid > .28 && c.speed > 13 && state.time >= markAt) {
       markAt = state.time + .04;
       for (const side of [-1, 1]) {
-        const f = -7.3, cross = side * 4.65;
+        const f = -c.length * (7.3 / CAR_SIZE.length), cross = side * c.width * (4.65 / CAR_SIZE.width);
         state.tracks.push({ x: c.x + fx * f + sx * cross, y: c.y + fy * f + sy * cross,
           angle: Math.atan2(c.vy, c.vx), age: 0, life: 15, power: c.skid });
       }
@@ -307,7 +380,7 @@ export function createParking(layout) {
       p.vx *= Math.exp(-dt * 1.8); p.vy *= Math.exp(-dt * 1.8);
       p.spin *= Math.exp(-dt * 2.2);
       if (Math.abs(p.vx) + Math.abs(p.vy) > .08) {
-        for (const solid of solids) {
+        for (const solid of collisionBoxes) {
           if (Math.abs(p.x - solid.x) > solid.reach + 3 || Math.abs(p.y - solid.y) > solid.reach + 3) continue;
           const hit = contact(box({ ...p, length: 3.2, width: 2.7 }), solid);
           if (!hit) continue;
@@ -332,6 +405,8 @@ export function createParking(layout) {
     if (!Number.isFinite(dt) || dt <= 0) return;
     dt = Math.min(.25, dt);
     const n = Math.ceil(dt / MAX_STEP), h = dt / n;
+    collisionBoxes = [...staticBoxes, ...vehicles.filter(c => !state.inCar || c !== state.car)
+      .map(vehicle => ({ ...box(vehicle), vehicle }))];
     const command = {
       steer: clamp(Number.isFinite(input.steer) ? input.steer : 0, -1, 1),
       throttle: amount(input.throttle), brake: amount(input.brake),
@@ -339,7 +414,7 @@ export function createParking(layout) {
     };
     for (let i = 0; i < n; i++) {
       state.time += h;
-      vehicle(h, command);
+      if (state.inCar) vehicle(h, command);
       debris(h);
     }
     state.parts = state.parts.filter(p => p.age < p.life);
@@ -347,5 +422,5 @@ export function createParking(layout) {
     state.tracks = state.tracks.filter(t => t.age < t.life);
   }
 
-  return { state, step, reset };
+  return { state, step, reset, exitVehicle, enterVehicle, get solids() { return [...staticSolids, ...vehicles]; } };
 }

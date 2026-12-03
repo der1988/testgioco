@@ -123,9 +123,17 @@ function marks(g,lot) {
   }
 }
 
+const roofProfiles={
+  compact:{rear:-.49,front:.46,glass:.49,roof:.39,corners:1.55,base:"#789ea7"},
+  sedan:{rear:-.40,front:.45,glass:.48,roof:.37,corners:1.08,base:"#83988f"},
+  sport:{rear:-.53,front:.39,glass:.43,roof:.31,corners:2.55,base:"#b37e6b"},
+  suv:{rear:-.59,front:.53,glass:.63,roof:.55,corners:.85,base:"#879c79"},
+  van:{rear:-.73,front:.59,glass:.72,roof:.62,corners:.62,base:"#c1b599"},
+};
 function vehicle(g,car,parked=false) {
   const L=finite(car.length,22),W=finite(car.width,12), l=L/2, w=W/2;
-  const angle=finite(car.angle), base=car.color??"#789ea7";
+  const shape=roofProfiles[car.type]??roofProfiles.compact;
+  const angle=finite(car.angle), base=car.color??shape.base;
   const p=car.panels??absent, intact=k=>p[k]===undefined||p[k]>.05;
   const roll=parked?0:clamp(finite(car.roll),-1,1), pitch=parked?0:clamp(finite(car.pitch),-1,1);
   const face=orient(g,{...car,angle});
@@ -144,14 +152,15 @@ function vehicle(g,car,parked=false) {
   }
   const frontEnd=intact("frontBumper")?l-.35:l-1.6,rearEnd=intact("rearBumper")?-l+.35:-l+1.6;
   face.shape("#323a3c",[rearEnd,-w+1],[frontEnd,-w+1],[frontEnd,w-1],[rearEnd,w-1]);
-  shell.shape(ink,[rearEnd,-w+2],[rearEnd+1.6,-w+.2],[frontEnd-1.9,-w+.2],[frontEnd,-w+2.1],
-    [frontEnd,w-2.1],[frontEnd-1.9,w-.2],[rearEnd+1.6,w-.2],[rearEnd,w-2]);
+  const corner=shape.corners;
+  shell.shape(ink,[rearEnd,-w+corner],[rearEnd+corner,-w+.2],[frontEnd-corner,-w+.2],[frontEnd,-w+corner],
+    [frontEnd,w-corner],[frontEnd-corner,w-.2],[rearEnd+corner,w-.2],[rearEnd,w-corner]);
   // Low fenders and frame are always present, even after the four outer panels go.
   for(const side of [-1,1]){
     shell.edge(roll*side>.34?cut:mid,rearEnd+2,side*(w-1.1),frontEnd-2,side*(w-1.1));
     shell.edge("#35454a",rearEnd+1,side*(w-2.0),frontEnd-1,side*(w-2.0));
   }
-  const hatch=-l*.49,hood=l*.46;
+  const hatch=l*shape.rear,hood=l*shape.front;
   if(intact("hood")){
     shell.shape(mid,[hood,-w+1.4],[frontEnd-1,-w+1.2],[frontEnd-.3,w-1.2],[hood,w-1.4]);
     shell.edge(bright,hood+.45,-w+2.25,frontEnd-1.4,-w+2.25);
@@ -189,12 +198,26 @@ function vehicle(g,car,parked=false) {
       shell.dot(bright,hood-.15,side*(w+1.1),1,1);
     }
   }
-  shell.shape(parked?"#415a60":"#44646c",[hatch+.1,-w*.46],[hood+.5,-w*.53],[hood+.5,w*.53],[hatch+.1,w*.46]);
-  shell.shape("#6f9394",[hood-.7,-w*.51],[hood+.4,-w*.53],[hood+.4,w*.53],[hood-.7,w*.48]);
-  shell.edge("#acc1b0",hood-.27,-w*.42,hood-.27,w*.36);
-  shell.edge("#809990",hatch+.1,-w*.36,hatch+.1,w*.34);
-  shell.shape(shade(base,parked?.98:1.10),[hatch+1.1,-w*.42],[hood-2.1,-w*.41],[hood-2.1,w*.41],[hatch+1.1,w*.42]);
-  shell.edge(bright,hatch+1.35,-w*.35,hood-2.5,-w*.35);
+  const glass=w*shape.glass, roof=w*shape.roof;
+  shell.shape(parked?"#415a60":"#44646c",[hatch+.1,-glass*.9],[hood+.5,-glass],[hood+.5,glass],[hatch+.1,glass*.9]);
+  shell.shape("#6f9394",[hood-.7,-glass*.97],[hood+.4,-glass],[hood+.4,glass],[hood-.7,glass*.91]);
+  shell.edge("#acc1b0",hood-.27,-glass*.79,hood-.27,glass*.7);
+  shell.edge("#809990",hatch+.1,-glass*.73,hatch+.1,glass*.7);
+  shell.shape(shade(base,parked?.98:1.10),[hatch+1.1,-roof],[hood-2.1,-roof],[hood-2.1,roof],[hatch+1.1,roof]);
+  shell.edge(bright,hatch+1.35,-roof*.87,hood-2.5,-roof*.87);
+  if(car.type==="van"){
+    shell.edge(shade(base,.7),hatch+2,0,hood-2.2,0);
+    shell.edge(bright,hatch+2,roof*.85,hood-2.7,roof*.85);
+    shell.edge(shade(base,.77),hatch-.2,-roof*.74,hatch-.2,roof*.74);
+  }
+  if(car.type==="suv"){
+    for(const side of [-1,1])shell.edge(bright,hatch+.8,side*(roof+.45),hood-1.8,side*(roof+.45));
+  }
+  if(car.type==="sport"&&intact("trunk")){
+    shell.edge(bright,rearEnd+.55,-w+1.5,rearEnd+.55,w-1.5);
+    shell.edge(dark,hood+1.1,-1.0,frontEnd-1.9,-1.0);
+    shell.edge(dark,hood+1.1,1.0,frontEnd-1.9,1.0);
+  }
   for(const [side,sign] of [[-1,-1],[1,1]]) {
     shell.dot(intact("frontBumper")?"#e9d9a8":"#b9a889",frontEnd-.7,sign*(w-2.05));
     shell.dot(car.brake>.28?"#f3a18a":"#a96862",rearEnd+.3,side*(w-2.25));
@@ -319,23 +342,104 @@ function drawSparks(g,sparks) {
     if(s<.23)g.rect(x-1,y-1,1,1,"#e1ac73");
   }
 }
+function drawBag(g,o){
+  const q=orient(g,o);
+  q.shape("#655847",[-1.8,-1.55],[1.55,-1.6],[2,1.6],[-1.6,1.6]);
+  q.shape("#ba9d70",[-1.3,-1.1],[1.3,-1.1],[1.5,1.15],[-1.1,1.15]);
+  q.edge("#d7bd88",-1.1,-.8,1.2,-.8);
+  q.dot("#9b815b",1,1);
+}
+function drawCart(g,o){
+  const q=orient(g,o);
+  const x=o.x,y=o.y;
+  g.oval(x+1.4,y+1.5,4.5,2,"#222f33a0");
+  for(const side of [-1,1])for(const forward of [-1,1])
+    q.dot("#243035",forward*2.7,side*2.25,1,1);
+  q.shape("#44585a",[-3.1,-2.1],[3.3,-2.1],[3.2,2.1],[-3.0,2.1]);
+  q.shape("#617777",[-2.65,-1.55],[2.65,-1.55],[2.65,1.55],[-2.65,1.55]);
+  q.edge("#c2b9a2",-3.03,-1.9,3.15,-1.9);
+  q.edge("#889b92",3.1,-1.8,3.1,1.8);
+  q.edge("#889b92",-3.05,1.8,2.9,1.8);
+  q.edge("#9caa9d",-3.05,-1.8,-3.05,1.8);
+  q.edge("#bb9780",-4.1,-2,-4.1,2);
+  q.edge("#879790",-1.3,-1.25,-1.3,1.35);
+  q.edge("#879790",1.3,-1.25,1.3,1.35);
+}
+function drawPerson(g,o){
+  const coat=o.coat??"#b69c79";
+  const fall=clamp(finite(o.fall),0,1), walking=Number(!fall), phase=finite(o.phase);
+  const actor={...o,angle:finite(o.angle)+fall*.58};
+  const q=orient(g,actor);
+  const color=shade(coat,.92), light=shade(coat,1.24);
+  g.oval(o.x+1.3,o.y+1.5,2.5+fall*2.7,2.1,"#243332aa");
+  // Four alternating pixels are enough for a readable gait at native scale.
+  for(const sign of [-1,1]){
+    const pace=Math.sin(phase+(sign>0?Math.PI:0))*1.65*walking;
+    q.edge("#303838",-1.15,sign*.84,-2.8+pace-fall*2,sign*(1.15+fall*.8));
+    q.dot("#554e48",-2.75+pace-fall*2,sign*(1.2+fall*.8));
+  }
+  const ux=-fall*.7;
+  q.shape(color,[ux-1.8,-1.6],[ux+1.4,-1.6],[ux+2+fall,-1],[ux+2+fall,1],
+    [ux+1.3,1.6],[ux-1.8,1.6]);
+  q.edge(light,ux-1,-1.35,ux+1.45,-1.1);
+  for(const sign of [-1,1]){
+    const wave=Math.sin(phase+(sign>0?0:Math.PI))*1.1*walking;
+    q.edge(shade(coat,.75),ux+.9,sign*1.1,ux+wave+fall*.4,sign*(2+fall*1.7));
+    q.dot("#b78e73",ux+wave+fall*.4,sign*(2.25+fall*1.7));
+  }
+  q.dot("#4a413d",2.05+fall,0,2,2);
+  q.dot("#c7a185",2.8+fall,.34);
+  if(o.carry==="cart"){
+    const fallback=at(o,6,0);
+    const cart=o.cart??{x:fallback[0],y:fallback[1],angle:o.angle};
+    q.edge(shade(coat,.85),1.1,-1.25,2.7,-1.7);
+    q.edge(shade(coat,.85),1.1,1.25,2.7,1.7);
+    drawCart(g,cart);
+  }else if(o.carry==="bag"){
+    const [x,y]=at(o,.35,3.25);
+    drawBag(g,{x,y,angle:finite(o.angle)+Math.sin(phase)*.24});
+  }
+}
+function accentVehicle(g,car){
+  const q=orient(g,car), l=finite(car.length,22)/2+1.7,w=finite(car.width,12)/2+2;
+  for(const h of [-1,1])for(const s of [-1,1]){
+    q.edge("#bfcda9",h*(l-2.2),s*w,h*l,s*w);
+    q.edge("#829f91",h*l,s*w,h*l,s*(w-1.8));
+  }
+}
 /** Renders the field only; all UI/controls are supplied by the section. */
 export function drawParking(ctx,state,layout,camera){
-  const {car}=state;
+  const {car}=state, origin=car??state.player??layout.spawn??{x:0,y:0};
   const w=ctx.canvas?.width??320,h=ctx.canvas?.height??180;
-  const g=painter(ctx,finite(camera?.x,car.x)-w/2,finite(camera?.y,car.y)-h/2,w,h);
-  const t=finite(state.time);
+  const g=painter(ctx,finite(camera?.x,origin.x)-w/2,finite(camera?.y,origin.y)-h/2,w,h);
+  const t=finite(state.time), fleet=Array.isArray(state.vehicles)?state.vehicles:null;
   terrain(g,layout,t);
   marks(g,layout);
   drawTires(g,state.tracks??[]);
+  const layers=[];
+  const place=(o,paint,pad=40)=>{if(itemNear(g,o,pad))layers.push([o.y,paint]);};
   for(const o of layout.obstacles??[]){
-    if(!itemNear(g,o,85))continue;
-    if(o.kind==="car")vehicle(g,o,true);
-    else boundaryItem(g,o,t);
+    if(o.kind==="car"){
+      if(!fleet)place(o,()=>vehicle(g,o,true));
+    }else if(itemNear(g,o,85))boundaryItem(g,o,t);
   }
-  for(const tree of layout.trees??[])if(itemNear(g,tree,35))drawTree(g,tree,t);
-  for(const lamp of layout.lamps??[])if(itemNear(g,lamp,35))drawLamp(g,lamp);
-  for(const part of state.parts??[])if(itemNear(g,part,20))drawPart(g,part,car.color??"#789ea7");
-  vehicle(g,car);
+  for(const tree of layout.trees??[])place(tree,()=>drawTree(g,tree,t),35);
+  for(const lamp of layout.lamps??[])place(lamp,()=>drawLamp(g,lamp),35);
+  for(const part of state.parts??[])
+    place(part,()=>drawPart(g,part,part.color??car?.color??"#789ea7"),20);
+  for(const prop of state.props??[])place(prop,()=>prop.kind==="cart"?drawCart(g,prop):drawBag(g,prop),20);
+  for(const person of state.people??[])place(person,()=>drawPerson(g,person),22);
+  if(fleet){
+    for(const o of fleet){
+      const active=car&&(o===car||car.id!==undefined&&o.id===car.id);
+      const visible=active&&o!==car?{...o,...car}:o;
+      place(visible,()=>{
+        vehicle(g,visible,!active);
+        if(state.player&&state.nearVehicle!==undefined&&o.id===state.nearVehicle)accentVehicle(g,visible);
+      });
+    }
+  }else if(car)place(car,()=>vehicle(g,car));
+  if(state.player)place(state.player,()=>drawPerson(g,state.player),20);
+  layers.sort((a,b)=>a[0]-b[0]).forEach(([,draw])=>draw());
   drawSparks(g,state.sparks??[]);
 }
