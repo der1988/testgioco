@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
 
-test("right-stick map movement, marker targeting and the pixel baboon", async () => {
+test("right-stick map movement, marker targeting and the pixel arrow and automatic menus", async () => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false } });
   try {
-    const { advanceMapCursor, mapTarget, drawBaboonCursor } = await vite.ssrLoadModule("/src/lab-pointer.ts");
+    const { advanceMapCursor, mapTarget, drawMapCursor, mapChromeHidden, mapStickActive } = await vite.ssrLoadModule("/src/lab-pointer.ts");
     const start = { x: 240, y: 135 }, dt = .05;
     assert.deepEqual(advanceMapCursor(start, .08, .08, dt), start);
     const shallow = advanceMapCursor(start, .42, 0, dt);
@@ -16,6 +16,14 @@ test("right-stick map movement, marker targeting and the pixel baboon", async ()
     assert.deepEqual(advanceMapCursor({ x: 476, y: 266 }, 1, 1, dt), { x: 480, y: 270 });
     assert.deepEqual(advanceMapCursor({ x: 3, y: 2 }, -1, -1, dt), { x: 0, y: 0 });
 
+    assert.equal(mapStickActive(.10,.10),false);
+    assert.equal(mapStickActive(.14,.14),true);
+    assert.equal(mapStickActive(1,0),true); // active even when the pointer hits a screen edge
+    assert.equal(mapChromeHidden(false,true,1,false),false);
+    assert.equal(mapChromeHidden(true,true,1,false),true);
+    assert.equal(mapChromeHidden(true,false,-1,false),true);
+    assert.equal(mapChromeHidden(true,false,0,false),false);
+    assert.equal(mapChromeHidden(true,false,0,true),true);
     const markers = [{ x: 43, y: 20 }, { x: 39, y: 20 }, { x: 115, y: 75 }];
     assert.equal(mapTarget({ x: 33, y: 20 }, markers), 1);
     assert.equal(mapTarget({ x: 26, y: 20 }, markers), 1);
@@ -29,14 +37,15 @@ test("right-stick map movement, marker targeting and the pixel baboon", async ()
       fillRect(x, y, w, h) { cells.push({ x, y, w, h, color: this.fillStyle }); },
     };
     const canvas = { width: 0, height: 0, getContext: () => ctx };
-    drawBaboonCursor(canvas);
-    assert.equal(canvas.width, 17);
-    assert.equal(canvas.height, 15);
+    drawMapCursor(canvas);
+    assert.equal(canvas.width, 16);
+    assert.equal(canvas.height, 17);
     assert.equal(ctx.imageSmoothingEnabled, false);
-    assert.ok(cells.length > 130);
+    assert.ok(cells.length > 60);
+    assert.deepEqual(cells[0],{x:0,y:0,w:1,h:1,color:"#f6e2a8"});
     assert.ok(cells.every(({ x, y, w, h }) => [x, y].every(Number.isInteger) &&
-      x >= 0 && x < 17 && y >= 0 && y < 15 && w === 1 && h === 1));
-    for (const ink of ["#f6e2a8", "#c78042", "#79b7c1", "#a95854"])
+      x >= 0 && x < 16 && y >= 0 && y < 17 && w === 1 && h === 1));
+    for (const ink of ["#f6e2a8", "#172d24"])
       assert.ok(cells.some(({ color }) => color === ink));
   } finally { await vite.close(); }
 });

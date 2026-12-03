@@ -34,43 +34,48 @@ export function mapTarget(point: MapPoint, points: readonly MapPoint[], maxDista
   return index;
 }
 
-// A small mandrill-style portrait, rather than a crosshair: swept tawny cheeks,
-// indigo cheek ridges, central rust nose, and a pale one-pixel silhouette.
-const face = [
-  ".......LLL.......",
-  ".....LLDDDLL.....",
-  "....LDOOFOODL....",
-  "..LLDOOFFFOODLL..",
-  ".LDDOOFFFFFOODDL.",
-  ".LDKOFWOFOWFOKDL.",
-  ".LDDOFEDFDEFODDL.",
-  "..LDOFKCDCCKODL..",
-  "..LDOFKCRCKODL...",
-  "...LDFKCRCKFDL...",
-  "...LDFKCRCKFDL...",
-  "....LDFMKMFDL....",
-  "....LDOQQQODL....",
-  ".....LDDPDDL.....",
-  "......LLLLL......",
+export function mapStickActive(x: number, y: number): boolean {
+  return Math.hypot(Number.isFinite(x) ? x : 0, Number.isFinite(y) ? y : 0) > deadZone;
+}
+
+export function mapChromeHidden(mode: boolean, moving: boolean, target: number, manual: boolean): boolean {
+  return mode && (moving || target < 0 || manual);
+}
+
+// A conventional northwest arrow with a pale rim so the tip also reads on water.
+const arrow = [
+  "l...............",
+  "ll..............",
+  "lbl.............",
+  "lbbl............",
+  "lbbbl...........",
+  "lbbbbl..........",
+  "lbbbbbl.........",
+  "lbbbbbbl........",
+  "lbbbbbbbl.......",
+  "lbbbbbbbbl......",
+  "lbbbbllllll.....",
+  "lbbllbbl........",
+  "lbll.bbl........",
+  "ll....bbl.......",
+  "l.....bbl.......",
+  ".......bbl......",
+  ".......ll.......",
 ];
 
-const faceInk: Readonly<Record<string, string>> = {
-  L: "#f6e2a8", D: "#302922", O: "#975231", F: "#c78042",
-  K: "#39576b", C: "#79b7c1", E: "#211c1b", W: "#eac987",
-  R: "#a95854", M: "#e9ab83", Q: "#d0a669", P: "#9b6b4c",
-};
+const ink: Readonly<Record<string, string>> = { l: "#f6e2a8", b: "#172d24" };
 
-export function drawBaboonCursor(canvas: HTMLCanvasElement): void {
-  canvas.width = 17;
-  canvas.height = 15;
+export function drawMapCursor(canvas: HTMLCanvasElement): void {
+  canvas.width = 16;
+  canvas.height = arrow.length;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
-  for (const [y, pattern] of face.entries()) {
+  for (const [y, pattern] of arrow.entries()) {
     for (const [x, code] of [...pattern].entries()) {
-      if (!faceInk[code]) continue;
-      ctx.fillStyle = faceInk[code];
+      if (!ink[code]) continue;
+      ctx.fillStyle = ink[code];
       ctx.fillRect(x, y, 1, 1);
     }
   }

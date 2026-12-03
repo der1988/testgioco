@@ -15,7 +15,7 @@
       <canvas id="lab-map" width="480" height="270" role="img"></canvas>
       <div id="map-pins" aria-label="Giochi sulla mappa"></div>
       <div id="map-pointer" aria-hidden="true" hidden>
-        <canvas id="baboon-cursor" width="24" height="24"></canvas>
+        <canvas id="arrow-cursor" width="16" height="17"></canvas>
         <span id="map-pointer-name" hidden></span>
       </div>
     </div>
@@ -41,7 +41,7 @@
     <footer class="catalog-bar" aria-label="Comandi del catalogo">
       <span><kbd>✚ / levetta SX</kbd> Griglia</span>
       <button id="catalog-play" type="button"><kbd>✕</kbd> Avvia <small>Invio</small></button>
-      <button id="map-mode" type="button" aria-pressed="false"><kbd>Levetta DX</kbd> Mappa libera <small>I/J/K/O</small></button>
+      <button id="map-mode" type="button" aria-pressed="false"><kbd>Levetta DX</kbd> <span id="map-mode-label">Mappa libera</span> <small>I/J/K/O</small></button>
     </footer>
   </section>
   <div id="stage" hidden>

@@ -7,7 +7,7 @@ import { controlGuide } from "./control-guide";
 import { labMapPoints, renderLabMap, type HabitatKey } from "./lab-map";
 import { fieldGames, habitatOf, habitatLabels } from "./lab-guide";
 import { drawLabIcon } from "./lab-icons";
-import { advanceMapCursor, drawBaboonCursor, mapTarget } from "./lab-pointer";
+import { advanceMapCursor, drawMapCursor, mapChromeHidden, mapStickActive, mapTarget } from "./lab-pointer";
 import { Pixels } from "./pixels";
 import { Audio } from "./audio";
 import {
@@ -42,6 +42,7 @@ const mapPins = document.querySelector<HTMLElement>("#map-pins")!;
 const mapPointer = document.querySelector<HTMLElement>("#map-pointer")!;
 const mapPointerName = document.querySelector<HTMLElement>("#map-pointer-name")!;
 const mapModeButton = document.querySelector<HTMLButtonElement>("#map-mode")!;
+const mapModeButtonLabel = document.querySelector<HTMLElement>("#map-mode-label")!;
 const nativeControls = document.querySelector<HTMLElement>("#native-controls-copy")!;
 const nativeResume = document.querySelector<HTMLButtonElement>("#native-resume")!;
 const positionText = document.querySelector<HTMLElement>("#catalog-position")!;
@@ -119,23 +120,36 @@ let markerPoints: ReadonlyArray<{x:number;y:number}> = [];
 let pinButtons: HTMLButtonElement[] = [];
 let mapCursor = {x:240,y:135};
 let mapMode = false;
+let mapMoving = false;
+let manualMap = false;
 let mapHot = -1;
 let lastMapMove = 0;
 let habitatPadGuide = (_id:number, fallback:string) => fallback;
 
+function syncMapChrome() {
+  const hidden = mapChromeHidden(mapMode,mapMoving,mapHot,manualMap);
+  catalogScreen.toggleAttribute("data-map-hidden",hidden);
+  catalogScreen.toggleAttribute("data-map-manual",mapMode && manualMap);
+  mapModeButton.setAttribute("aria-pressed",String(mapMode && hidden));
+  mapModeButtonLabel.textContent = hidden && manualMap ? "Torna al menu" : "Mappa libera";
+  const target = entries[mapHot];
+  mapPointerName.hidden = !target || !hidden;
+  mapPointerName.textContent = target ? titleOf(target) : "";
+}
 function paintMapPointer() {
   mapPointer.style.left = `${mapCursor.x * 100 / 480}%`;
   mapPointer.style.top = `${mapCursor.y * 100 / 270}%`;
   mapPointer.dataset.edge=mapCursor.x<70?"left":mapCursor.x>410?"right":"center";
-  const target = entries[mapHot];
-  mapPointerName.hidden = !target;
-  mapPointerName.textContent = target ? titleOf(target) : "";
 }
 function setMapMode(active:boolean) {
   mapMode = active;
+  if (!active) {
+    mapMoving = false;
+    manualMap = false;
+  }
   catalogScreen.toggleAttribute("data-map-mode",active);
   mapPointer.hidden = !active;
-  mapModeButton.setAttribute("aria-pressed",String(active));
+  syncMapChrome();
   if (active) paintMapPointer();
 }
 function pointAt(index:number) {
@@ -144,24 +158,38 @@ function pointAt(index:number) {
   mapCursor = {...pos};
   mapHot = index;
   paintMapPointer();
+  syncMapChrome();
 }
 function moveMapCursor(now:number, rx:number, ry:number) {
   const dt = lastMapMove ? Math.min((now-lastMapMove)/1000,.045) : 1/60;
   lastMapMove = now;
-  const next = advanceMapCursor(mapCursor,rx,ry,dt);
-  if (next.x === mapCursor.x && next.y === mapCursor.y) return;
-  setMapMode(true);
-  mapCursor = next;
+  const active = mapStickActive(rx,ry);
+  if (!active) {
+    if (mapMoving) {
+      mapMoving = false;
+      syncMapChrome();
+    }
+    return;
+  }
+  manualMap = false;
+  mapMoving = true;
+  mapCursor = advanceMapCursor(mapCursor,rx,ry,dt);
   mapHot = mapTarget(mapCursor,markerPoints);
+  if (!mapMode) setMapMode(true);
   if (mapHot >= 0 && mapHot !== selection) selectCard(mapHot,false,true);
   paintMapPointer();
+  syncMapChrome();
 }
 mapModeButton.addEventListener("click",()=>{
-  setMapMode(!mapMode);
-  if (mapMode) pointAt(selection);
+  if (mapMode && catalogScreen.hasAttribute("data-map-hidden")) setMapMode(false);
+  else {
+    manualMap = true;
+    setMapMode(true);
+    pointAt(selection);
+  }
   catalogScreen.focus({preventScroll:true});
 });
-drawBaboonCursor(document.querySelector<HTMLCanvasElement>("#baboon-cursor")!);
+drawMapCursor(document.querySelector<HTMLCanvasElement>("#arrow-cursor")!);
 let currentPlate = "";
 let lastMapPaint = -Infinity;
 const collator = new Intl.Collator("it", {sensitivity:"base"});
@@ -1007,6 +1035,7 @@ function catalog(stamp:number) {
         icon.setAttribute("aria-hidden","true");
         pin.append(icon);
         pin.addEventListener("click",()=>{
+          manualMap = false;
           pointAt(index);
           selectCard(index,false,true);
           catalogScreen.focus({preventScroll:true});

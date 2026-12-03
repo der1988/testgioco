@@ -435,10 +435,7 @@ body[data-catalog] #arcade {
 }
 #map-pointer canvas { width:100%; height:auto; image-rendering:pixelated; }
 #map-pointer-name { position:absolute; top:90%; left:50%; transform:translateX(-50%); padding:3px 6px; border:1px solid #9aab79; background:#14261ff5; color:#f6edbe; white-space:nowrap; font:11px ui-monospace,monospace; }
-#catalog-screen[data-map-mode] #map-world { z-index:3; }
-#catalog-screen[data-map-mode] .catalog-panels { z-index:2; }
-#catalog-screen[data-map-mode] :is(.catalog-list,#catalog-detail) { pointer-events:none; opacity:.17; }
-#catalog-screen[data-map-mode] .map-pin { width:clamp(18px,2vw,29px); }
+#catalog-screen[data-map-hidden] .map-pin { width:clamp(18px,2vw,29px); }
 #catalog-screen[data-map-mode] .map-pin[data-selected] { z-index:4; }
 .catalog-bar {
   z-index:5; margin:0 12px max(7px,env(safe-area-inset-bottom)); padding:3px 0; border:0;
@@ -492,10 +489,7 @@ body[data-terrarium][data-touch] #playfield { width:100%; }
 /* Keep map art under the translucent panels even while pins are raised. */
 #map-world, #catalog-screen[data-map-mode] #map-world { z-index:auto; }
 #lab-map { z-index:0; }
-#catalog-screen[data-map-mode] #map-pins { z-index:4; }
 .game-card strong[data-tight] { font-size:clamp(7.5px,.76vw,10.5px); }
-#catalog-screen[data-map-mode] #catalog-detail { opacity:.84; }
-#map-pointer { transform:translate(-50%,-83%); }
 #map-pointer-name { top:103%; }
 @media (orientation:landscape) and (max-height:540px) {
   .game-card strong[data-tight] { font-size:clamp(7px,1vw,9px); }
@@ -507,3 +501,13 @@ body[data-terrarium][data-touch] #playfield { width:100%; }
 }
 #map-pointer[data-edge=left] #map-pointer-name { left:0; transform:none; }
 #map-pointer[data-edge=right] #map-pointer-name { left:auto; right:0; transform:none; }
+
+#map-pointer {
+  place-items:start; transform:none; width:clamp(23px,2.4vw,32px);
+  filter:drop-shadow(1px 2px 2px #14281ec0);
+}
+#catalog-screen[data-map-hidden] :is(.catalog-header,.catalog-panels,.catalog-bar) {
+  visibility:hidden;
+}
+#catalog-screen[data-map-hidden] #map-pins { z-index:4; }
+#catalog-screen[data-map-manual] #map-mode { visibility:visible; }

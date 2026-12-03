@@ -183,9 +183,9 @@ muto sono condivisi fra le stanze. Tastiera e touch restano disponibili.
 Il catalogo usa una griglia alfabetica di quattro colonne con icone individuali
 da 24×24. Il paesaggio riempie la finestra, anche dietro ai pannelli traslucidi;
 i 45 indicatori condividono le icone e sono selezionabili con click o touch.
-La levetta sinistra (o le frecce) sposta nella griglia. La destra (o I/J/K/O)
-muove il babbuino sulla mappa. Avvicinandosi a un indicatore si seleziona la
-stanza, poi ✕ la apre. La levetta sinistra riporta l'attenzione sulla griglia.
+La levetta sinistra (o le frecce) sposta nella griglia. La destra (o I/J/K/O) sposta una freccia in pixel art e nasconde i pannelli.
+Quando si ferma su un indicatore, griglia e scheda del gioco ricompaiono;
+✕ apre la stanza. La levetta sinistra riporta l'attenzione sulla griglia.
 Il tasto Mappa libera espone anche i punti dietro i pannelli.
 
 Le stanze e i quattro giochi nativi usano la stessa fascia bassa per i comandi.
