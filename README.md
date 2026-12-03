@@ -76,3 +76,15 @@ Reef extension now grows each terminal link continuously from zero length, with 
 Fly targeting: hold R1 (keyboard Z / touch Target) for 22% simulation speed and move the reticle with the right stick (WASD / touch altitude pad). Release near a gnat to lock; a neutral press/release clears it. A small red triangle marks the target. Locked gnats evade faster and vary altitude; modest planar/altitude assistance preserves manual steering and wings still require R2. Capturing the target clears the lock. A quiet 150 BPM minor pursuit ostinato plays only while locked, respecting the existing audio output/mute. Automated tests cover hold/release, cancellation, capture reset, manual override and faster target evasion; physical controller and listening checks remain manual.
 
 Grasshopper jump now uses a right-stick slingshot in the playable terrarium: pull opposite the intended launch direction and return to neutral to jump. Peak stick displacement sets power immediately, rather than hold duration. Leg compression shows charge; trajectory and reticle are removed. WASD hold/release and the touch pull pad follow the same gesture. Tests cover inverse direction, proportional force, hold-duration independence, neutral deadzone and prevention of airborne re-launches.
+
+## Circuito
+
+Da **Motori → Circuito** si entra in **Parcheggio** (guida libera, cambio auto a
+piedi con △) o in **Rally sterrato** (tre giri contro tre auto). Il rally
+riutilizza lo stesso modello di assetto, aderenza, collisioni e danni del
+parcheggio; aggiunge sterrato, guadi e dossi fisici. Il giro conta solo dopo i
+checkpoint in ordine. Il footer mostra il giro e la posizione.
+
+Su controller: levetta sinistra, R2 per il gas, L2 per frenare o fare retro,
+R1 per il freno a mano. Su tastiera: frecce e Spazio. □/R riavvia l'esperimento,
+○/Esc torna al menu.

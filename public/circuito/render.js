@@ -1,8 +1,10 @@
+import {drawRallyHabitat,drawRallySurface,drawRallyObstacle,drawRallyGate,paintRallyMotion} from "./rally-art.js";
 /** Native top-down pixels: world units are pixels, and the camera denotes the viewport center. */
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 const ink="#202b30";
 const absent={};
 const colorCache=new Map();
+const rallyBackdrops=new WeakMap();
 const sparkColors=["#fff0c7","#f2ca87","#db9967","#a5684d"];
 function shade(color,f){
   const key=color+"@"+f;
@@ -53,7 +55,8 @@ function painter(ctx,left,top,w,h){
       rect(x-u,v,u*2+1,1,c);
     }
   };
-  return {rect,line,poly,oval,left,top,w,h};
+  const image=(source,x,y)=>ctx.drawImage(source,Math.round(x-left),Math.round(y-top));
+  return {rect,line,poly,oval,image,left,top,w,h};
 }
 function at(origin,u,v){
   const c=Math.cos(origin.angle??0),s=Math.sin(origin.angle??0);
@@ -130,15 +133,15 @@ const roofProfiles={
   suv:{rear:-.59,front:.53,glass:.63,roof:.55,corners:.85,base:"#879c79"},
   van:{rear:-.73,front:.59,glass:.72,roof:.62,corners:.62,base:"#c1b599"},
 };
-function vehicle(g,car,parked=false) {
+function vehicle(g,car,parked=false,ground=null) {
   const L=finite(car.length,22),W=finite(car.width,12), l=L/2, w=W/2;
   const shape=roofProfiles[car.type]??roofProfiles.compact;
   const angle=finite(car.angle), base=car.color??shape.base;
   const p=car.panels??absent, intact=k=>p[k]===undefined||p[k]>.05;
   const roll=parked?0:clamp(finite(car.roll),-1,1), pitch=parked?0:clamp(finite(car.pitch),-1,1);
   const face=orient(g,{...car,angle});
-  const shadow=orient(g,{...car,angle,x:car.x+2.35,y:car.y+2.55});
-  shadow.shape("#202b308c",[-l-1,-w-.4],[l,-w-.4],[l+1,w+.6],[-l-1,w+1]);
+  const shadow=orient(g,{...car,angle,x:(ground?.x??car.x)+2.35,y:(ground?.y??car.y)+2.55});
+  shadow.shape(ground?"#26382b93":"#202b308c",[-l-1,-w-.4],[l,-w-.4],[l+1,w+.6],[-l-1,w+1]);
   const bright=shade(base,1.30),mid=shade(base,1.07),dark=shade(base,.70),cut=shade(base,.51);
   const shell=orient(g,{...car,angle,
     x:car.x+Math.cos(angle)*pitch*.82-Math.sin(angle)*roll*1.14,
@@ -321,12 +324,13 @@ function drawPart(g,part,base) {
     q.dot(hi,1.3,.75,2,1);
   }
 }
-function drawTires(g,tracks) {
+function drawTires(g,tracks,rally=false) {
   for(const tr of tracks){
     if(!itemNear(g,tr,8))continue;
     const life=finite(tr.life,10),fade=finite(tr.age)/Math.max(.01,life);
     const q=orient(g,tr), Length=finite(tr.length,2.4), width=finite(tr.width,1.15);
-    const tint=fade<.33?"#253537b4":fade<.66?"#24333782":"#2534374c";
+    const tint=rally?(fade<.33?"#554430ae":fade<.66?"#6550378e":"#705b3d58"):
+      fade<.33?"#253537b4":fade<.66?"#24333782":"#2534374c";
     q.edge(tint,-Length*.5,0,Length*.5,0,width);
   }
 }
@@ -407,21 +411,57 @@ function accentVehicle(g,car){
     q.edge("#829f91",h*l,s*w,h*l,s*(w-1.8));
   }
 }
+function cachedRally(g,ctx,layout,t){
+  if(typeof ctx.drawImage!=="function"){
+    drawRallyHabitat(g,layout,t);return;
+  }
+  let layer=rallyBackdrops.get(layout);
+  if(layer===undefined){
+    const W=Math.ceil(layout.width),H=Math.ceil(layout.height);
+    if(W<=0||H<=0||W>1600||H>1300)layer=null;
+    else {
+      layer=typeof OffscreenCanvas!=="undefined"?new OffscreenCanvas(W,H):
+        (typeof document!=="undefined"?document.createElement("canvas"):null);
+      if(layer){
+        layer.width=W;layer.height=H;
+        const backdrop=layer.getContext("2d",{alpha:false});
+        if(backdrop)drawRallyHabitat(painter(backdrop,0,0,W,H),layout,0);
+        else layer=null;
+      }
+    }
+    rallyBackdrops.set(layout,layer);
+  }
+  if(layer){
+    g.rect(g.left,g.top,g.w,g.h,"#45604a");
+    g.image(layer,0,0);
+    drawRallySurface(g,layout,t);
+  }else drawRallyHabitat(g,layout,t);
+}
+function vehicleAtHeight(g,car,parked,rally){
+  const air=rally?Math.max(0,finite(car.z)):0;
+  if(air>0.2)vehicle(g,{...car,y:car.y-air},parked,car);
+  else vehicle(g,car,parked);
+}
+
 /** Renders the field only; all UI/controls are supplied by the section. */
 export function drawParking(ctx,state,layout,camera){
   const {car}=state, origin=car??state.player??layout.spawn??{x:0,y:0};
   const w=ctx.canvas?.width??320,h=ctx.canvas?.height??180;
   const g=painter(ctx,finite(camera?.x,origin.x)-w/2,finite(camera?.y,origin.y)-h/2,w,h);
   const t=finite(state.time), fleet=Array.isArray(state.vehicles)?state.vehicles:null;
-  terrain(g,layout,t);
-  marks(g,layout);
-  drawTires(g,state.tracks??[]);
+  const rally=Array.isArray(layout.track)||layout.kind==="rally";
+  if(rally){cachedRally(g,ctx,layout,t);drawRallyGate(g,layout,state);}
+  else {terrain(g,layout,t);marks(g,layout);}
+  drawTires(g,state.tracks??[],rally);
   const layers=[];
   const place=(o,paint,pad=40)=>{if(itemNear(g,o,pad))layers.push([o.y,paint]);};
   for(const o of layout.obstacles??[]){
     if(o.kind==="car"){
       if(!fleet)place(o,()=>vehicle(g,o,true));
-    }else if(itemNear(g,o,85))boundaryItem(g,o,t);
+    }else if(itemNear(g,o,85)){
+      if(rally&&["tree","pine"].includes(o.kind))place(o,()=>drawTree(g,o,t),35);
+      else if(!rally||!drawRallyObstacle(g,o))boundaryItem(g,o,t);
+    }
   }
   for(const tree of layout.trees??[])place(tree,()=>drawTree(g,tree,t),35);
   for(const lamp of layout.lamps??[])place(lamp,()=>drawLamp(g,lamp),35);
@@ -434,12 +474,13 @@ export function drawParking(ctx,state,layout,camera){
       const active=car&&(o===car||car.id!==undefined&&o.id===car.id);
       const visible=active&&o!==car?{...o,...car}:o;
       place(visible,()=>{
-        vehicle(g,visible,!active);
+        vehicleAtHeight(g,visible,!active&&!rally,rally);
         if(state.player&&state.nearVehicle!==undefined&&o.id===state.nearVehicle)accentVehicle(g,visible);
       });
     }
-  }else if(car)place(car,()=>vehicle(g,car));
+  }else if(car)place(car,()=>vehicleAtHeight(g,car,false,rally),rally?85:40);
   if(state.player)place(state.player,()=>drawPerson(g,state.player),20);
   layers.sort((a,b)=>a[0]-b[0]).forEach(([,draw])=>draw());
+  if(rally)paintRallyMotion(g,state);
   drawSparks(g,state.sparks??[]);
 }

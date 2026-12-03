@@ -134,3 +134,20 @@ test("the pedal that drives reverse also loads the motor instead of sounding lik
   audio.update({car:{...reverse,brake:1}},1/60);
   assert.ok(amplitude(engine)>coast*2);
 });
+
+test("dirt and shallow water color the roll and tires fall silent off the ground", () => {
+  const {a,audio}=fixture(), [,roll,rubber]=a.noises;
+  const moving={...idle,speed:90,rpm:2600,skid:.7,grounded:true,surface:"asphalt"};
+  audio.update({car:moving},1/60);
+  const roadFrequency=roll.connected[0].frequency.value, roadSlip=amplitude(rubber);
+  audio.update({car:{...moving,surface:"dirt"}},1/60);
+  assert.notEqual(roll.connected[0].frequency.value,roadFrequency);
+  assert.ok(amplitude(rubber)<roadSlip*.55);
+  audio.update({car:{...moving,surface:"air",grounded:false,z:6,vz:-11}},1/60);
+  assert.equal(amplitude(roll),0);
+  assert.equal(amplitude(rubber),0);
+  const n=a.noises.length;
+  audio.update({car:{...moving,surface:"water"}},1/60);
+  assert.equal(a.noises.length,n+1);
+  assert.ok(roll.connected[0].frequency.value>roadFrequency+150);
+});

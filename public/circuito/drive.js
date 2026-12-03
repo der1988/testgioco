@@ -4,12 +4,19 @@ import { drawParking } from "./render.js";
 import { createParkingAudio } from "./audio.js";
 import { createOccupancy } from "./occupancy.js";
 import { createShoppers } from "./shoppers.js";
+import { rallyLayout, createRally } from "./rally.js";
+import { createSectionMenuMusic } from "../section-menu-music.js";
 
 const $ = selector => document.querySelector(selector);
 const menu = $("#circuit-menu"), play = $("#circuit-play");
 const canvas = $("#car-canvas"), ctx = canvas.getContext("2d");
 const previewCanvas = $("#lot-preview"), preview = previewCanvas.getContext("2d");
+const rallyPreview = $("#rally-preview").getContext("2d");
+const entries = [$("#drive-start"),$("#rally-start")];
 const audio = createParkingAudio();
+const menuMusic = createSectionMenuMusic();
+menuMusic.sync(true);
+const rally = createRally(), rallyCover = createRally();
 const parking = createParking(layout), cover = createParking(layout);
 const occupancy = createOccupancy(parking,layout);
 const shoppers = createShoppers(layout), coverShoppers = createShoppers(layout);
@@ -18,7 +25,13 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const held = new Set(), padBefore = new Set();
 const touch = {steer:0,walkY:0,throttle:0,brake:0,handbrake:0};
 const controlCodes = new Set(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","KeyA","KeyD","KeyW","KeyS","Space"]);
-let driving = false, previous = 0, lastPreview = -Infinity;
+let driving = false, racing = false, selection = 0, navBefore = 0;
+let previous = 0, lastPreview = -Infinity;
+function selectEntry(index,focus=false) {
+  selection=(index+entries.length)%entries.length;
+  entries.forEach((entry,i)=>entry.toggleAttribute("data-selected",i===selection));
+  if(focus)entries[selection].focus();
+}
 let footStatus = "", message = "", messageUntil = 0;
 const carLabels={compact:"Utilitaria",sedan:"Berlina",sport:"Sportiva",suv:"SUV",van:"Furgone"};
 
@@ -26,25 +39,34 @@ function viewState(game,walk,crowd) {
   return {...game.state,...walk?.state,people:crowd.state.people,props:crowd.state.props};
 }
 function refreshMode() {
-  const walking=Boolean(occupancy.state.player);
-  if(walking!==footStatus) {
+  const walking=!racing && Boolean(occupancy.state.player);
+  if(walking!==footStatus || $("#car-controls").hidden!==(racing||walking)) {
     footStatus=walking;
     document.body.toggleAttribute("data-on-foot",walking);
-    $("#car-controls").hidden=walking;
+    $("#car-controls").hidden=racing||walking;
     $("#foot-controls").hidden=!walking;
     $("#touch-steer").setAttribute("aria-label",walking?"Trascina per camminare":"Sterza verso sinistra o destra");
     $("#touch-toggle").setAttribute("aria-label",walking?"Sali sull’auto vicina":"Scendi dall’auto");
+  }
+  $("#rally-controls").hidden=!racing;
+  const target=$("#parking-status");
+  if(racing){
+    const progress=rally.state;
+    const line=progress.countdown>0?`Partenza tra ${Math.ceil(progress.countdown)}`:
+      progress.finished?`Arrivo · ${progress.rank}° / 4`:
+      `Giro ${progress.lap}/3 · ${progress.rank}° / 4`;
+    if(target.textContent!==line)target.textContent=line;
+    return;
   }
   const car=parking.state.car;
   const near=walking?parking.state.vehicles?.find(v=>v.id===occupancy.state.nearVehicle):null;
   const label=v=>v?.label??carLabels[v?.type]??"Auto";
   const line=performance.now()<messageUntil?message:
     walking?(near?"△ Sali: "+label(near):"A piedi") : label(car);
-  const target=$("#parking-status");
   if(target.textContent!==line)target.textContent=line;
 }
 function toggleVehicle() {
-  if(!driving)return;
+  if(!driving||racing)return;
   const transition=occupancy.interact();
   if(transition==="exit"||transition==="enter") {
     messageUntil=0;
@@ -61,10 +83,11 @@ function toggleVehicle() {
 
 const clamp = (x,lo,hi) => Math.min(hi,Math.max(lo,x));
 function setCamera(dt, snap = false) {
-  const {x,y,vx,vy} = occupancy.state.player??parking.state.car;
+  const track=racing?rallyLayout:layout;
+  const {x,y,vx,vy} = racing?rally.state.car:(occupancy.state.player??parking.state.car);
   const halfW = canvas.width / 2, halfH = canvas.height / 2;
-  const tx = clamp(x + clamp(vx*.26,-29,29),halfW,layout.width-halfW);
-  const ty = clamp(y + clamp(vy*.26,-23,23),halfH,layout.height-halfH);
+  const tx = clamp(x + clamp(vx*.26,-29,29),halfW,track.width-halfW);
+  const ty = clamp(y + clamp(vy*.26,-23,23),halfH,track.height-halfH);
   const blend = snap ? 1 : 1 - Math.exp(-dt*5.7);
   camera.x += (tx-camera.x)*blend;
   camera.y += (ty-camera.y)*blend;
@@ -77,18 +100,32 @@ function clearControls() {
   document.querySelectorAll(".touch-drives [data-pressed]").forEach(b=>b.removeAttribute("data-pressed"));
 }
 function newCar() {
-  parking.reset();
-  occupancy.reset();
-  shoppers.reset();
+  if(racing)rally.reset();
+  else {
+    parking.reset();
+    occupancy.reset();
+    shoppers.reset();
+  }
   clearControls();
   messageUntil=0;
   refreshMode();
   setCamera(0,true);
-  drawParking(ctx,viewState(parking,occupancy,shoppers),layout,camera);
+  drawScene();
 }
-function start() {
+function drawScene(){
+  if(racing)drawParking(ctx,rally.state,rallyLayout,camera);
+  else drawParking(ctx,viewState(parking,occupancy,shoppers),layout,camera);
+}
+function start(mode=selection) {
   if(driving) return;
+  menuMusic.sync(false);
   driving = true;
+  racing = mode===1;
+  selectEntry(mode);
+  document.body.toggleAttribute("data-rally",racing);
+  $("#touch-toggle").hidden=racing;
+  canvas.setAttribute("aria-label",racing?"Gara sterrata vista dall’alto":"Auto e parcheggio visti dall’alto");
+  play.setAttribute("aria-label",racing?"Rally sterrato giocabile":"Parcheggio giocabile");
   menu.hidden = true;
   play.hidden = false;
   document.body.dataset.driving = "";
@@ -102,9 +139,12 @@ function finish() {
   play.hidden = true;
   delete document.body.dataset.driving;
   delete document.body.dataset.onFoot;
+  delete document.body.dataset.rally;
   clearControls();
   audio.silence();
-  $("#drive-start").focus({preventScroll:true});
+  menuMusic.sync(true);
+  selectEntry(selection);
+  entries[selection].focus({preventScroll:true});
 }
 function backToMap() { location.assign(new URL("./",document.baseURI)); }
 
@@ -151,22 +191,35 @@ function frame(now) {
       else if(pressed(2))newCar();
       else if(pressed(3))toggleVehicle();
       if(driving){
-        const walking=Boolean(occupancy.state.player);
-        parking.step(dt,walking?{}:input(p));
-        if(walking){
-          const {x,y}=walkingInput(p);
-          occupancy.step(dt,x,y);
-        }
-        shoppers.step(dt,walking?null:parking.state.car,parking.solids);
-        refreshMode();
-        setCamera(dt);
-        drawParking(ctx,viewState(parking,occupancy,shoppers),layout,camera);
-        if(!walking&&document.hasFocus()){
-          const noise=shoppers.state.events;
-          audio.update(noise.length?{...parking.state,events:[...parking.state.events,...noise]}:parking.state,dt);
+        if(racing){
+          rally.step(dt,input(p));
+          refreshMode();
+          setCamera(dt);
+          drawScene();
+          if(document.hasFocus())audio.update(rally.state,dt);
+        } else {
+          const walking=Boolean(occupancy.state.player);
+          parking.step(dt,walking?{}:input(p));
+          if(walking){
+            const {x,y}=walkingInput(p);
+            occupancy.step(dt,x,y);
+          }
+          shoppers.step(dt,walking?null:parking.state.car,parking.solids);
+          refreshMode();
+          setCamera(dt);
+          drawParking(ctx,viewState(parking,occupancy,shoppers),layout,camera);
+          if(!walking&&document.hasFocus()){
+            const noise=shoppers.state.events;
+            audio.update(noise.length?{...parking.state,events:[...parking.state.events,...noise]}:parking.state,dt);
+          }
         }
       }
     } else {
+      const axes=[p?.axes?.[0]??0,p?.axes?.[1]??0,padLevel(p,15)-padLevel(p,14),padLevel(p,13)-padLevel(p,12)];
+      const axis=axes.reduce((a,b)=>Math.abs(a)>=Math.abs(b)?a:b,0);
+      const nav=Math.abs(axis)>.55?Math.sign(axis):0;
+      if(nav&&nav!==navBefore)selectEntry(selection+nav,true);
+      navBefore=nav;
       if(pressed(1))backToMap();
       else if(pressed(0))start();
       if(!driving && now-lastPreview>100){
@@ -181,7 +234,11 @@ function frame(now) {
   for(const n of keys)padBefore.add(n);
 }
 
-$("#drive-start").addEventListener("click",start);
+entries.forEach((entry,index)=>{
+  entry.addEventListener("focus",()=>selectEntry(index));
+  entry.addEventListener("click",()=>start(index));
+});
+selectEntry(0);
 $("#drive-back").addEventListener("click",finish);
 $("#repair").addEventListener("click",newCar);
 $("#touch-toggle").addEventListener("click",toggleVehicle);
@@ -194,6 +251,10 @@ window.addEventListener("keydown",event=>{
   const onButton=event.target instanceof HTMLElement&&Boolean(event.target.closest("button,a"));
   if(!driving){
     if(code==="Escape"){event.preventDefault();backToMap();}
+    else if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(code)){
+      event.preventDefault();
+      if(!event.repeat)selectEntry(selection+(code==="ArrowRight"||code==="ArrowDown"?1:-1),true);
+    }
     else if(!onButton && (code==="Enter"||code==="Space")&&!event.repeat){event.preventDefault();start();}
     return;
   }
@@ -221,7 +282,7 @@ function touchControl(id,key,point) {
     touch[key]=point(r,e);
     el.setAttribute("data-pressed","");
     if(key==="steer"){
-      const walking=Boolean(occupancy.state.player);
+      const walking=!racing && Boolean(occupancy.state.player);
       touch.walkY=walking?clamp((e.clientY-r.top-r.height/2)/Math.max(1,r.height*.37),-1,1):0;
       el.style.setProperty("--steer-x",Math.round(touch.steer*(walking?19:29))+"px");
       el.style.setProperty("--steer-y",Math.round(touch.walkY*19)+"px");
@@ -258,4 +319,9 @@ cover.state.car.x=288;
 cover.state.car.y=237;
 cover.state.car.angle=-1.24;
 drawParking(preview,viewState(cover,null,coverShoppers),layout,coverCamera);
+const startCar = rallyCover.state.car;
+drawParking(rallyPreview,rallyCover.state,rallyLayout,{
+  x:clamp(startCar.x,192,rallyLayout.width-192),
+  y:clamp(startCar.y,108,rallyLayout.height-108),
+});
 requestAnimationFrame(frame);

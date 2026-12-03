@@ -1,3 +1,7 @@
+import { createSectionMenuMusic } from "../section-menu-music.js";
+
+const menuMusic = createSectionMenuMusic();
+menuMusic.sync(true);
 const $ = selector => document.querySelector(selector);
 const cards = [...document.querySelectorAll(".drill-card")];
 const names = new Map(cards.map(card=>[Number(card.dataset.mode),card.querySelector("strong").textContent]));
@@ -57,6 +61,7 @@ function menuSelect(n,focus=false) {
 }
 function mapExit() {
   if(window.parent!==window){
+    menuMusic.sync(false);
     window.parent.postMessage("moonybaboon:arcade",location.origin);
     return;
   }
@@ -87,6 +92,7 @@ function menu() {
   mode=null; playingConfig=null; delete document.body.dataset.playing;
   closePause();
   list.hidden=false; play.hidden=true;
+  menuMusic.sync(true);
   previousOutcome=0;
   // Triggers held in active play never become a navigation shortcut until released.
   triggerReady=false;
@@ -157,6 +163,7 @@ function loadEngine() {
 }
 async function launch(n,config=null) {
   if(mode!==null||!names.has(n))return;
+  menuMusic.sync(false);
   menuSelect(cards.findIndex(card=>Number(card.dataset.mode)===n));
   mode=n; playingConfig=config; const thisVersion=++version;
   seed=(Date.now()^Math.imul(n+1,2654435761))>>>0;

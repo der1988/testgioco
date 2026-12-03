@@ -14,18 +14,29 @@
       <header class="circuit-heading">
         <a href="./" id="map-return">← MAPPA</a>
         <div><p>MOONYBABOON LAB / MOTORI</p><h1>CIRCUITO</h1></div>
-        <span class="bay">BANCO 01</span>
+        <span class="bay">BANCHI 01 / 02</span>
       </header>
-      <button id="drive-start" type="button" class="cartridge">
-        <canvas id="lot-preview" width="384" height="216" aria-hidden="true"></canvas>
-        <span class="cartridge-copy">
-          <span class="kicker">GUIDA LIBERA · VISTA DALL’ALTO</span>
-          <strong>Parcheggio</strong>
-          <span>Guida tra auto e gente di passaggio. Scendi, attraversa il parcheggio e prova un altro veicolo. Nessun giro da battere.</span>
-          <span class="launch">▶ ENTRA NEL PARCHEGGIO</span>
-        </span>
-      </button>
-      <p class="menu-guide"><kbd>✕</kbd> Inizia <span>Invio</span> <kbd>○</kbd> Mappa <span>Esc</span></p>
+      <div class="cartridges">
+        <button id="drive-start" type="button" class="cartridge">
+          <canvas id="lot-preview" width="384" height="216" aria-hidden="true"></canvas>
+          <span class="cartridge-copy">
+            <span class="kicker">GUIDA LIBERA · VISTA DALL’ALTO</span>
+            <strong>Parcheggio</strong>
+            <span>Guida tra auto e gente di passaggio. Scendi, attraversa il parcheggio e prova un altro veicolo. Nessun giro da battere.</span>
+            <span class="launch">▶ ENTRA NEL PARCHEGGIO</span>
+          </span>
+        </button>
+        <button id="rally-start" type="button" class="cartridge">
+          <canvas id="rally-preview" width="384" height="216" aria-hidden="true"></canvas>
+          <span class="cartridge-copy">
+            <span class="kicker">GARA · TRE GIRI</span>
+            <strong>Rally sterrato</strong>
+            <span>Tre avversari tra curve in terra, dossi e guadi. Dosare gas e freno conta più che tenerli premuti.</span>
+            <span class="launch">▶ IN GRIGLIA</span>
+          </span>
+        </button>
+      </div>
+      <p class="menu-guide"><kbd>LS / ← →</kbd> Scegli <span>·</span><kbd>✕</kbd> Inizia <span>Invio</span> <kbd>○</kbd> Mappa <span>Esc</span></p>
     </section>
     <section id="circuit-play" aria-label="Parcheggio giocabile" hidden>
       <div class="drive-view">
@@ -40,8 +51,9 @@
           </div>
         </div>
       </div>
-      <footer class="play-controls" aria-label="Comandi del parcheggio">
+      <footer class="play-controls" aria-label="Comandi di guida">
         <p class="play-controls-copy" id="car-controls"><span><kbd>LS</kbd> Sterza ←/→</span> · <span><kbd>R2</kbd> Gas ↑</span> · <span><kbd>L2</kbd> Frena / retro ↓</span> · <span><kbd>R1</kbd> Mano Spazio</span> · <span><kbd>△</kbd> Scendi E</span></p>
+        <p class="play-controls-copy" id="rally-controls" hidden><span><kbd>LS</kbd> Sterza ←/→</span> · <span><kbd>R2</kbd> Gas ↑</span> · <span><kbd>L2</kbd> Freno / retro ↓</span> · <span><kbd>R1</kbd> Mano Spazio</span></p>
         <p class="play-controls-copy" id="foot-controls" hidden><span><kbd>LS</kbd> Cammina Frecce</span> · <span><kbd>△</kbd> Sali E</span></p>
         <output id="parking-status" aria-live="polite"></output>
         <div class="play-controls-actions">

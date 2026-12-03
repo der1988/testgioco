@@ -100,3 +100,15 @@ body[data-driving] { overflow:hidden; }
   body[data-on-foot] .touch-south { bottom:4px; left:calc(50% - 4px); }
   body[data-on-foot] :is(#touch-brake,#touch-throttle,#touch-handbrake) { display:none; }
 }
+
+.cartridges { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(10px,2.4vw,25px); }
+.cartridges .cartridge { grid-template-columns:minmax(0,1fr); align-content:start; }
+.cartridges .cartridge canvas { width:100%; max-height:none; }
+.cartridges .cartridge[data-selected] { border-color:#eed69c; background:#293b3b; box-shadow:3px 4px #0f171a,inset 0 0 0 1px #b19d68; }
+body[data-rally] #parking-status { font-weight:750; white-space:nowrap; }
+@media (orientation:portrait) { .cartridges { grid-template-columns:minmax(0,1fr); } }
+@media (orientation:landscape) and (max-height:430px) {
+  .cartridges .cartridge { grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); align-items:center; gap:4px; }
+  .cartridges .cartridge-copy { font-size:clamp(10px,2.65dvh,12px); gap:5px; }
+  .cartridges .cartridge-copy strong { font-size:clamp(18px,5.5dvh,23px); }
+}

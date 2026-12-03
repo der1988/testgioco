@@ -36,8 +36,8 @@ export function createParkingAudio(makeContext = () => {
 }) {
   let a, master, limiter, exhaust, low, air, roll, squeal, rubber, scrape, buffer;
   let admitted = false, disposed = false, quiet = true, lastGear, shift = 0, phase = 0;
-  let activeImpacts = 0;
-  const transientAt = { impact: -1, detach: -1, scrape: -1 };
+  let activeImpacts = 0, priorPlanted, priorWet, priorVz = 0;
+  const transientAt = { impact: -1, detach: -1, scrape: -1, landing: -1, splash: -1 };
   const lastParam = new WeakMap();
   let seen = new WeakSet();
   const continuous = [];
@@ -112,26 +112,27 @@ export function createParkingAudio(makeContext = () => {
   function transient(kind, power, pan = 0) {
     if (!a || !master || activeImpacts >= 4 || power <= .015) return;
     const now = a.currentTime;
-    const noisy = kind === "scrape";
+    const noisy = kind === "scrape", wet = kind === "splash", land = kind === "landing";
     if (now < transientAt[kind]) return;
-    transientAt[kind] = now + (noisy ? .16 : kind === "detach" ? .105 : .075);
+    transientAt[kind] = now + (wet ? .34 : land ? .17 : noisy ? .16 : kind === "detach" ? .105 : .075);
 
     const detach = kind === "detach";
     const source = a.createBufferSource();
     source.buffer = buffer;
-    const grit = filter("bandpass", (noisy ? 1740 : detach ? 1220 : 210) + power * (noisy ? 760 : 135), noisy ? 2.4 : 1.02);
-    const length = (noisy ? .12 : detach ? .27 : .19) + power * .078;
+    const grit = filter("bandpass", (wet ? 1200 : land ? 147 : noisy ? 1740 : detach ? 1220 : 210)
+      + power * (wet ? 570 : noisy ? 760 : 135), wet ? .57 : noisy ? 2.4 : 1.02);
+    const length = (wet ? .19 : land ? .12 : noisy ? .12 : detach ? .27 : .19) + power * .078;
     grit.frequency.exponentialRampToValueAtTime(grit.frequency.value * (noisy ? .66 : .43), now + length);
     const airNode = gain(undefined);
     const stereo = a.createStereoPanner?.();
     if (stereo) { stereo.pan.value = clamp(pan, -.55, .55); airNode.connect(stereo); stereo.connect(master); }
     else airNode.connect(master);
     airNode.gain.setValueAtTime(.0001, now);
-    airNode.gain.exponentialRampToValueAtTime(.021 + power * (noisy ? .072 : .19), now + .009);
+    airNode.gain.exponentialRampToValueAtTime(.018 + power * (wet ? .097 : land ? .081 : noisy ? .072 : .19), now + .009);
     airNode.gain.exponentialRampToValueAtTime(.0001, now + length);
     source.connect(grit); grit.connect(airNode);
 
-    const modes = noisy ? [] : detach ? [[557, .11, .13], [1266, .055, .074], [1830, .036, .081]] : [[96 + 64 * power, .13, .33]];
+    const modes = noisy || wet ? [] : land ? [[82 + 28 * power, .088, .25]] : detach ? [[557, .11, .13], [1266, .055, .074], [1830, .036, .081]] : [[96 + 64 * power, .13, .33]];
     for (const [freq, ringLength, level] of modes) {
       const tone = a.createOscillator(), envelope = gain(airNode);
       tone.type = "sine"; tone.frequency.setValueAtTime(freq, now);
@@ -167,8 +168,12 @@ export function createParkingAudio(makeContext = () => {
     const speed = Math.abs(finite(car.speed, 0));
     // The parking simulation reports signed road speed in world pixels/second.
     const moving = clamp(speed / 135);
-    const slip = clamp(finite(car.skid, 0)) * clamp(speed / 32);
-    const edgeForce = clamp(finite(car.scrape, 0));
+    const planted = car.grounded !== false && car.surface !== "air";
+    const wet = car.surface === "water" || car.surface === "puddle";
+    const loose = car.surface === "dirt" || car.surface === "gravel" || car.surface === "sand" || car.surface === "mud";
+    const grass = car.surface === "grass";
+    const slip = planted ? clamp(finite(car.skid, 0)) * clamp(speed / 32) : 0;
+    const edgeForce = planted ? clamp(finite(car.scrape, 0)) : 0;
     const brake = clamp(Number(gear < 0 ? car.throttle : car.brake) || 0);
     const handbrake = clamp(Number(car.handbrake) || 0);
 
@@ -182,16 +187,20 @@ export function createParkingAudio(makeContext = () => {
     const rot = clamp((rpm - 800) / 6350);
 
     ramp(exhaust.source.frequency, rpm * growl / 120, .043);
-    ramp(exhaust.amp.gain, (.064 + drive * .132 + rot * .036) * (1 - gap * .54), .056);
-    ramp(exhaust.tone.frequency, 535 + rot * 1250 + drive * 1270);
+    ramp(exhaust.amp.gain, (.044 + drive * .093 + rot * .026) * (1 - gap * .54), .056);
+    ramp(exhaust.tone.frequency, 505 + rot * 980 + drive * 675);
     ramp(low.source.frequency, rpm / 60, .050);
-    ramp(low.amp.gain, .025 + drive * .034 + wear * .013, .063);
-    ramp(air.tone.frequency, 428 + 1680 * rot + 520 * load);
-    ramp(air.amp.gain, .016 + drive * .17 + gap * .10 + wear * rot * .04, .055);
+    ramp(low.amp.gain, .016 + drive * .023 + wear * .010, .063);
+    ramp(air.tone.frequency, 405 + 1350 * rot + 420 * load);
+    ramp(air.amp.gain, .012 + drive * .107 + gap * .064 + wear * rot * .026, .055);
 
-    ramp(roll.tone.frequency, 184 + 925 * moving + brake * 90);
-    ramp(roll.amp.gain, Math.pow(moving, .76) * (.14 + brake * .035) * (1 - slip * .35));
-    const squealing = Math.pow(slip, 1.18) * clamp(moving * 2.8);
+    const rollBase = wet ? 445 : loose ? 264 : grass ? 152 : 184;
+    const rollSweep = wet ? 1070 : grass ? 600 : 925;
+    ramp(roll.tone.frequency, rollBase + rollSweep * moving + brake * 90);
+    ramp(roll.tone.Q, wet ? .56 : loose ? 1.22 : .7);
+    const grit = loose ? 1.06 + Math.sin(phase * 9.2) * .17 : wet ? .88 : grass ? .65 : 1;
+    ramp(roll.amp.gain, planted ? Math.pow(moving, .76) * (.14 + brake * .035) * (1 - slip * .35) * grit : 0, .039);
+    const squealing = Math.pow(slip, 1.18) * clamp(moving * 2.8) * (wet ? .62 : loose || grass ? .44 : 1);
     ramp(rubber.amp.gain, squealing * (.14 + handbrake * .073), .034);
     ramp(rubber.tone.frequency, 750 + moving * 1240 + handbrake * 210);
     ramp(squeal.source.frequency, 575 + moving * 830 + Math.sin(phase * 4.2) * (36 + 68 * slip));
@@ -200,19 +209,28 @@ export function createParkingAudio(makeContext = () => {
     ramp(scrape.tone.frequency, 735 + edgeForce * 1380 + moving * 320 + Math.sin(phase * 10) * 148);
     ramp(scrape.amp.gain, edgeForce ** .77 * clamp(moving * 5 + .11) * .14, .035);
 
+    if (planted && priorPlanted === false && speed > 8)
+      transient(wet ? "splash" : "landing", clamp((-priorVz + speed * .23) / 93, .12, .48));
+    else if (planted && wet && priorWet === false && speed > 10)
+      transient("splash", clamp(speed / 166, .10, .45));
+    priorPlanted = planted;
+    priorWet = wet;
+    priorVz = finite(car.vz);
+
     for (const e of state.events ?? []) {
       if (!e || typeof e !== "object" || seen.has(e)) continue;
       seen.add(e);
-      if (e.kind !== "impact" && e.kind !== "detach" && e.kind !== "scrape") continue;
+      const kind = e.kind === "land" ? "landing" : e.kind;
+      if (!Object.hasOwn(transientAt, kind)) continue;
       const panning = Number.isFinite(car.x) ? (finite(e.x, car.x) - car.x) / 95 : 0;
-      transient(e.kind, clamp(e.power), panning);
+      transient(kind, clamp(e.power), panning);
     }
   }
   function silence() {
     if (quiet || !a || !master) return;
     quiet = true;
-    lastGear = undefined;
-    shift = 0;
+    lastGear = priorPlanted = priorWet = undefined;
+    shift = priorVz = 0;
     ramp(master.gain, 0, .023);
   }
   function dispose() {

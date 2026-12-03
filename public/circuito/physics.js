@@ -19,6 +19,7 @@ const PANELS = Object.freeze([
 ]);
 const MAX_STEP = 1 / 144;
 const TAU = Math.PI * 2;
+const asphalt = { kind: "asphalt", height: 0, grip: 1, power: 1, drag: 1 };
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 const amount = (n) => clamp(Number.isFinite(n) ? n : 0, 0, 1);
 const blend = (from, to, k, dt) => to + (from - to) * Math.exp(-k * dt);
@@ -101,6 +102,7 @@ function initialCar(spawn, id) {
     length: spawn.length > 0 ? spawn.length : profile.length,
     x: spawn.x, y: spawn.y, angle: spawn.angle ?? 0,
     vx: 0, vy: 0, yaw: 0, steer: 0, roll: 0, pitch: 0,
+    z: 0, vz: 0, grounded: true, surface: "asphalt",
     speed: 0, rpm: 900, gear: 1, skid: 0, scrape: 0, condition: 1,
     throttle: 0, brake: 0, handbrake: 0,
     panels: Object.fromEntries(PANELS.map((name) => [name, 1])),
@@ -111,7 +113,7 @@ export function createParking(layout) {
   const map = layout.obstacles ?? [];
   const staticSolids = [...walls(layout), ...map.filter(o =>
     o.kind !== "car" && o.solid !== false && o.width > 0 && o.length > 0)];
-  const staticBoxes = staticSolids.map(box);
+  const staticBoxes = staticSolids.map(o => ({ ...box(o), height: o.height }));
   const spawn = () => {
     const first = initialCar(layout.spawn, layout.spawn.id ?? "spawn");
     const seen = new Set([first.id]);
@@ -128,14 +130,19 @@ export function createParking(layout) {
     time: 0, car: vehicles[0], inCar: true, vehicles, parts: [], sparks: [], tracks: [], events: [],
   };
   let collisionBoxes = staticBoxes;
-  let reverseDelay = 0, impactAt = 0, scrapeAt = 0, markAt = 0, seed = 0xa127acdd;
+  let timers = new WeakMap(), seed = 0xa127acdd;
+  const surfaceAt = typeof layout.surfaceAt === "function" ? layout.surfaceAt : null;
+  function clock(c) {
+    if (!timers.has(c)) timers.set(c, { reverseDelay: 0, impactAt: 0, scrapeAt: 0, markAt: 0 });
+    return timers.get(c);
+  }
   function reset() {
     state.time = 0;
     vehicles.splice(0, vehicles.length, ...spawn());
     state.car = vehicles[0];
     state.inCar = true;
     state.parts.length = state.sparks.length = state.tracks.length = state.events.length = 0;
-    reverseDelay = impactAt = scrapeAt = markAt = 0;
+    timers = new WeakMap();
     seed = 0xa127acdd;
   }
 
@@ -156,8 +163,7 @@ export function createParking(layout) {
     if (!target) return false;
     state.car = target;
     state.inCar = true;
-    reverseDelay = 0;
-    impactAt = scrapeAt = markAt = state.time;
+    timers.set(target, { reverseDelay: 0, impactAt: state.time, scrapeAt: state.time, markAt: state.time });
     return true;
   }
 
@@ -221,37 +227,50 @@ export function createParking(layout) {
     }
   }
 
-  function resolve(dt) {
-    const c = state.car, profile = profileFor(c.type);
+  function resolve(c, dt, memory, dynamic) {
+    const profile = profileFor(c.type);
     for (let pass = 0; pass < 3; pass++) {
       let found = false, body = box(c);
       for (const solid of collisionBoxes) {
+        const other = solid.vehicle;
+        if (surfaceAt && c.z > (other ? other.z + 7 : solid.height ?? 7)) continue;
+        if (surfaceAt && other && other.z > c.z + 7) continue;
         const b = body, hit = contact(b, solid);
         if (!hit) continue;
         found = true;
         const { nx, ny, tx, ty } = hit;
         const rx = hit.x - c.x, ry = hit.y - c.y;
-        const vx = c.vx - c.yaw * ry, vy = c.vy + c.yaw * rx;
+        const mobile = dynamic && other;
+        const ratio = mobile ? profile.mass / profileFor(other.type).mass : 0;
+        const vx = c.vx - c.yaw * ry - (mobile ? other.vx : 0);
+        const vy = c.vy + c.yaw * rx - (mobile ? other.vy : 0);
         const speedIn = Math.max(0, -dot(vx, vy, nx, ny));
         const tangent = dot(vx, vy, tx, ty);
-        c.x += nx * (hit.depth + .018);
-        c.y += ny * (hit.depth + .018);
+        const separation = (hit.depth + .018) / (1 + ratio);
+        c.x += nx * separation;
+        c.y += ny * separation;
+        if (mobile) {
+          other.x -= nx * separation * ratio;
+          other.y -= ny * separation * ratio;
+          Object.assign(solid, box(other));
+        }
         body = box(c);
 
         const arm = spin(rx, ry, nx, ny);
         const inertia = 44 * profile.inertia;
-        const rebound = solid.vehicle ? (.032 + .065 * amount(speedIn / 130)) *
-          Math.sqrt(profileFor(solid.vehicle.type).mass / profile.mass) : (.055 + .08 * amount(speedIn / 130));
+        const rebound = other ? (.032 + .065 * amount(speedIn / 130)) *
+          Math.sqrt(profileFor(other.type).mass / profile.mass) : (.055 + .08 * amount(speedIn / 130));
         const normal = speedIn * (1 + rebound) /
-          (1 + arm * arm / inertia);
+          (1 + arm * arm / inertia + ratio);
         c.vx += nx * normal; c.vy += ny * normal;
+        if (mobile) { other.vx -= nx * normal * ratio; other.vy -= ny * normal * ratio; }
         c.yaw = clamp(c.yaw + arm * normal / inertia, -6.4, 6.4);
         const armT = spin(rx, ry, tx, ty);
         const frictionLimit = normal * .36 + dt * 24;
-        const friction = clamp(tangent / (1 + armT * armT / inertia), -frictionLimit, frictionLimit);
+        const friction = clamp(tangent / (1 + armT * armT / inertia + ratio), -frictionLimit, frictionLimit);
         c.vx -= tx * friction; c.vy -= ty * friction;
+        if (mobile) { other.vx += tx * friction * ratio; other.vy += ty * friction * ratio; }
         c.yaw = clamp(c.yaw - armT * friction / inertia, -6.4, 6.4);
-
         if (pass) continue;
         // A fast tangent with modest compression is a graze, even when the
         // main hit is too soft to dent a bumper. Show sparks before a crash.
@@ -260,15 +279,15 @@ export function createParking(layout) {
         const scrape = sliding ? amount((Math.abs(tangent) - 13) / 86) : 0;
         if (scrape > 0) {
           c.scrape = Math.max(c.scrape, scrape);
-          if (state.time >= scrapeAt) {
-            scrapeAt = state.time + .054 + random() * .044;
+          if (state.time >= memory.scrapeAt) {
+            memory.scrapeAt = state.time + .054 + random() * .044;
             emitSparks(hit, scrape, vx, vy);
             state.events.push({ kind: "scrape", power: scrape, x: hit.x, y: hit.y });
           }
         }
         let power = 0;
-        if (speedIn > 17 && state.time >= impactAt) {
-          impactAt = state.time + .092;
+        if (speedIn > 17 && state.time >= memory.impactAt) {
+          memory.impactAt = state.time + .092;
           power = amount((speedIn - 11) / 117);
           state.events.push({ kind: "impact", power, x: hit.x, y: hit.y, vehicleId: c.id });
           if (power > .43) emitSparks(hit, power, vx, vy);
@@ -276,7 +295,6 @@ export function createParking(layout) {
           c.roll = clamp(c.roll - dot(nx, ny, b.sx, b.sy) * power * .73, -1, 1);
         }
         if (power > 0 || scrape > 0) {
-          const other = solid.vehicle;
           const receivingMass = other ? profileFor(other.type).mass : profile.mass;
           spreadDamage(c, hit, b, power * (other ? Math.sqrt(receivingMass / profile.mass) : 1), scrape, dt);
           if (other) {
@@ -291,8 +309,13 @@ export function createParking(layout) {
     }
   }
 
-  function vehicle(dt, command) {
-    const c = state.car, profile = profileFor(c.type), ratio = profile.topSpeed / 181;
+  function vehicle(c, dt, command, dynamic) {
+    const profile = profileFor(c.type), ratio = profile.topSpeed / 181, memory = clock(c);
+    const surface = surfaceAt ? surfaceAt(c.x, c.y) ?? asphalt : asphalt;
+    const planted = c.grounded;
+    const traction = planted ? (surface.grip ?? 1) : .014;
+    const drivePower = planted ? (surface.power ?? 1) : 0;
+    const resistance = planted ? (surface.drag ?? 1) : .13;
     c.steer = blend(c.steer, command.steer, 15, dt);
     c.throttle = blend(c.throttle, command.throttle, 12, dt);
     c.brake = blend(c.brake, command.brake, 20, dt);
@@ -302,9 +325,9 @@ export function createParking(layout) {
     const over = Math.hypot(u, v);
     const wantsReverse = command.brake > .13 && command.throttle < .05;
     if (wantsReverse && over < 5.2 && c.gear > 0) {
-      reverseDelay += dt;
-      if (reverseDelay >= .24) { c.gear = -1; reverseDelay = 0; }
-    } else if (!wantsReverse || over > 7.5) reverseDelay = 0;
+      memory.reverseDelay += dt;
+      if (memory.reverseDelay >= .24) { c.gear = -1; memory.reverseDelay = 0; }
+    } else if (!wantsReverse || over > 7.5) memory.reverseDelay = 0;
     if (c.gear < 0 && !wantsReverse && (command.throttle > .06 || over < 1.4) && u > -4.4) c.gear = 1;
     if (c.gear > 0) c.gear = chooseGear(c.gear, Math.max(0, u), c.throttle, ratio);
     const reverse = c.gear < 0;
@@ -316,13 +339,14 @@ export function createParking(layout) {
       gas = c.throttle * profile.acceleration * Math.max(.025, 1 - (Math.max(0, u) / profile.topSpeed) ** 3) * torque;
     }
 
+    gas *= drivePower;
     const effectiveBrake = reverse ? command.throttle : c.brake;
     // At low speed the brakes may bring the longitudinal component exactly to
     // zero; the brake alone cannot reverse it until the gear has engaged.
     const drag = .29 + Math.abs(u) * .0014;
-    const rolling = Math.abs(u) > .3 ? 5 : 0;
+    const rolling = Math.abs(u) > .3 ? 5 * resistance : 0;
     const opposed = Math.sign(u) * Math.min(Math.abs(u) / dt,
-      Math.abs(u) * drag + rolling + (effectiveBrake * 228 + c.handbrake * 46) / Math.sqrt(profile.mass));
+      Math.abs(u) * drag * resistance + rolling + (effectiveBrake * 228 + c.handbrake * 46) * traction / Math.sqrt(profile.mass));
     const longitudinal = gas - opposed;
     const steerAngle = c.steer * profile.steering * (.66 - .29 * amount(Math.abs(u) / (115 * ratio)));
     const axle = c.length * (6.4 / CAR_SIZE.length);
@@ -330,13 +354,13 @@ export function createParking(layout) {
     // normally resists sideways motion. The handbrake loosens just the rear.
     const frontSlip = u * Math.tan(steerAngle) - (v + c.yaw * axle);
     const rearSlip = -(v - c.yaw * axle);
-    const grip = Math.min(1, .16 + over * .115) * profile.grip / Math.pow(profile.mass, .21);
+    const grip = Math.min(1, .16 + over * .115) * profile.grip / Math.pow(profile.mass, .21) * traction;
     const frontLimit = 119 * grip * (1 - effectiveBrake * .26);
     const rearLimit = 114 * grip * (1 - c.handbrake * .83) * (1 - effectiveBrake * .37);
     const front = clamp(frontSlip * 12.5, -frontLimit, frontLimit);
     const rear = clamp(rearSlip * (10.4 - c.handbrake * 7.8), -rearLimit, rearLimit);
     const lat = front + rear;
-    c.yaw += ((front - rear) * axle / (48 * profile.inertia) - c.yaw * (1.45 + Math.max(0, 1 - grip) * 4)) * dt;
+    c.yaw += ((front - rear) * axle / (48 * profile.inertia) - c.yaw * (planted ? 1.45 + Math.max(0, 1 - grip) * 4 : .39)) * dt;
     c.yaw = clamp(c.yaw, -6.4, 6.4);
     if (over < 1.4 && Math.abs(gas) < 3) {
       c.vx *= Math.exp(-dt * 11); c.vy *= Math.exp(-dt * 11);
@@ -353,7 +377,25 @@ export function createParking(layout) {
     const lock = c.handbrake * amount((over - 15) / 62);
     c.skid = blend(c.skid, amount(tyre * .84 + lock * .64), 10, dt);
     c.scrape *= Math.exp(-dt * 7);
-    resolve(dt);
+    resolve(c, dt, memory, dynamic);
+    if (surfaceAt) {
+      const after = surfaceAt(c.x, c.y) ?? asphalt;
+      const floor = after.height ?? 0;
+      if (planted && c.z - floor <= .25) {
+        c.vz = clamp((floor - c.z) / dt, -36, 68);
+        c.z = floor;
+        c.grounded = true;
+      } else {
+        c.vz -= 154 * dt;
+        c.z += c.vz * dt;
+        if (c.z <= floor) {
+          c.z = floor;
+          c.vz = 0;
+          c.grounded = true;
+        } else c.grounded = false;
+      }
+      c.surface = c.grounded ? after.kind : "air";
+    }
 
     c.speed = Math.hypot(c.vx, c.vy);
     const engineSpeed = Math.abs(dot(c.vx, c.vy, Math.cos(c.angle), Math.sin(c.angle)));
@@ -361,8 +403,8 @@ export function createParking(layout) {
     const power = reverse && wantsReverse ? c.brake : c.throttle;
     const wanted = clamp(900 + engineSpeed / engagement * 4560 + power * 720 + c.skid * power * 320, 900, 6500);
     c.rpm = blend(c.rpm, wanted, 9.5, dt);
-    if (c.skid > .28 && c.speed > 13 && state.time >= markAt) {
-      markAt = state.time + .04;
+    if (c.grounded && c.skid > .28 && c.speed > 13 && state.time >= memory.markAt) {
+      memory.markAt = state.time + .04;
       for (const side of [-1, 1]) {
         const f = -c.length * (7.3 / CAR_SIZE.length), cross = side * c.width * (4.65 / CAR_SIZE.width);
         state.tracks.push({ x: c.x + fx * f + sx * cross, y: c.y + fy * f + sy * cross,
@@ -400,27 +442,41 @@ export function createParking(layout) {
     for (const t of state.tracks) t.age += dt;
   }
 
-  function step(dt, input = {}) {
-    state.events.length = 0;
-    if (!Number.isFinite(dt) || dt <= 0) return;
-    dt = Math.min(.25, dt);
-    const n = Math.ceil(dt / MAX_STEP), h = dt / n;
-    collisionBoxes = [...staticBoxes, ...vehicles.filter(c => !state.inCar || c !== state.car)
-      .map(vehicle => ({ ...box(vehicle), vehicle }))];
-    const command = {
+  function normalize(input) {
+    return {
       steer: clamp(Number.isFinite(input.steer) ? input.steer : 0, -1, 1),
       throttle: amount(input.throttle), brake: amount(input.brake),
       handbrake: amount(Number(input.handbrake)),
     };
+  }
+  function colliders(exclude) {
+    return [...staticBoxes, ...vehicles.filter(c => c !== exclude)
+      .map(vehicle => ({ ...box(vehicle), vehicle }))];
+  }
+  function integrate(dt, driven, dynamic) {
+    state.events.length = 0;
+    if (!Number.isFinite(dt) || dt <= 0) return;
+    dt = Math.min(.25, dt);
+    const n = Math.ceil(dt / MAX_STEP), h = dt / n;
+    if (!dynamic) collisionBoxes = colliders(state.inCar ? state.car : null);
     for (let i = 0; i < n; i++) {
       state.time += h;
-      if (state.inCar) vehicle(h, command);
+      for (const [c, command] of driven) {
+        if (dynamic) collisionBoxes = colliders(c);
+        vehicle(c, h, command, dynamic);
+      }
       debris(h);
     }
     state.parts = state.parts.filter(p => p.age < p.life);
     state.sparks = state.sparks.filter(s => s.age < s.life);
     state.tracks = state.tracks.filter(t => t.age < t.life);
   }
-
-  return { state, step, reset, exitVehicle, enterVehicle, get solids() { return [...staticSolids, ...vehicles]; } };
+  function step(dt, input = {}) {
+    integrate(dt, state.inCar ? [[state.car, normalize(input)]] : [], false);
+  }
+  function stepFleet(dt, commands) {
+    const inputFor = (id) => commands instanceof Map ? commands.get(id) : commands?.[id];
+    integrate(dt, vehicles.map(c => [c, normalize(inputFor(c.id) ?? {})]), true);
+  }
+  return { state, step, stepFleet, reset, exitVehicle, enterVehicle, get solids() { return [...staticSolids, ...vehicles]; } };
 }
