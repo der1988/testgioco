@@ -1,3 +1,5 @@
+import { collectionEntries } from "./collections/index.js";
+
 export const specimens = [
   [
     "Ragno",
@@ -128,6 +130,9 @@ export const specimens = [
   ["Larva luminosa", "Una volta di roccia con fili luminosi sospesi nel buio.", "Abbassa un filo per deviare e catturare un moscerino. Puoi tirarlo verso l’alto o liberarlo.", "Stick sinistro orizzontale / frecce / touch: scegli il filo. R2 / X / Cala, L2 / C / Ritira. R1 / Z / Libera."],
   ["Rotifero", "In una goccia, due corone di ciglia muovono l’acqua.", "In acqua libera, usa le due spinte per avanzare o ruotare. Da ancorato, dosale per far vorticare le particelle attorno allo stelo.", "L2 / C / Ciglia SX e R2 / X / Ciglia DX: dosa le due spinte. R1 / Z / Ancora: agganciati alla punta di uno stelo o staccati."],
   ["Ragno saltatore", "Un piccolo ragno fra ripiani a diverse altezze e profondità.", "Leggi ombre e prospettiva per valutare la distanza. Rallenta, raccogli le zampe e lanciati: non c’è un indicatore di atterraggio.", "Stick sinistro / frecce / touch: cammina. Stick destro / WASD / Mira: orienta. Carica R2 / X / Balzo e rilascia per saltare."],
+  ...collectionEntries.map(({specimen}) => specimen),
 ];
 
-export const specimenKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 31, 32, 33, 34, 36, 37, 38, 39, 40, 44, 46, 47, 49, 50, 51];
+export const specimenKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 31, 32, 33, 34, 36, 37, 38, 39, 40, 44, 46, 47, 49, 50, 51,
+  ...collectionEntries.map(({id}) => id),
+];

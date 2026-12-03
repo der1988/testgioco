@@ -1,27 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { collectionEntries, collectionAnimals, collections, retiredCollections } from "../public/insect/collections/index.js";
+import { collectionEntries, collectionAnimals, retiredCollections } from "../public/insect/collections/index.js";
 import { specimens, specimenKinds } from "../public/insect/specimens.js";
 
-const expectedCollections = {insetti:[118], micro:[134, 136, 137, 139], funghi:[144]};
+const expectedIDs = [118, 134, 144];
 const canonical = value => String(value).normalize("NFKC").trim().toLocaleLowerCase("it-IT");
 
-test("Natura exposes exactly the six curated experiments and keeps the original catalog separate", () => {
-  assert.deepEqual(collections.map(c => c.key), Object.keys(expectedCollections));
-  assert.deepEqual(retiredCollections, ["mammiferi", "rettili"]);
-  for (const {key, label, description, entries} of collections) {
-    assert.deepEqual(entries.map(({id}) => id), expectedCollections[key], key);
-    assert(typeof label === "string" && label.trim(), "each collection has a visible label");
-    assert(typeof description === "string" && description.trim(), "each collection has a description");
-  }
-  assert.deepEqual(collectionEntries.map(e => [e.id, e.collection]), collections.flatMap(c =>
-    c.entries.map(e => [e.id, c.key])));
-  assert.deepEqual(Object.keys(collectionAnimals).map(Number), Object.values(expectedCollections).flat());
-  assert.equal(specimenKinds.length, 38);
-  const names = new Set(specimens.map(s => canonical(s[0])));
+test("Natura merges the three retained experiments into its single habitat catalog", () => {
+  assert.deepEqual(retiredCollections, ["mammiferi", "insetti", "rettili", "micro", "funghi"]);
+  assert.deepEqual(collectionEntries.map(({id}) => id), expectedIDs);
+  assert.deepEqual(Object.keys(collectionAnimals).map(Number), expectedIDs);
+  assert.equal(specimenKinds.length, 41);
+  assert.equal(specimens.length, 41);
+  assert.deepEqual(specimenKinds.slice(-3), expectedIDs);
+  assert.deepEqual(specimens.slice(-3).map(([name]) => name), ["Zanzara", "Batterio luminoso marino", "Fungo a nido d’uccello"]);
+  for (const id of [136, 137, 139]) assert(!specimenKinds.includes(id));
+  const names = new Set(specimens.slice(0, -3).map(s => canonical(s[0])));
   for (const entry of collectionEntries) {
     const {id, specimen, animal} = entry;
-    assert(!specimenKinds.includes(id), `room id ${id} conflicts with an existing room`);
+    assert.equal(specimenKinds.filter(kind => kind === id).length, 1, `room id ${id} appears exactly once`);
     assert.equal(specimen.length, 4, `room id ${id} needs name, biology, experiment and controls`);
     assert(specimen.every(value => typeof value === "string" && value.trim()));
     const title = canonical(specimen[0]);
@@ -84,9 +81,8 @@ function canvasRig(name) {
   };
 }
 
-for (const {key, entries} of collections) {
-  test(`${key}: each preview and running specimen safely draws and accepts shared controls`, () => {
-    for (const {specimen:[name], animal} of entries) {
+test("the three retained previews and running specimens safely draw and accept shared controls", () => {
+    for (const {specimen:[name], animal} of collectionEntries) {
       const room = animal.create();
       const neighbor = animal.create();
       assert.equal(typeof room.step, "function", name);
@@ -112,5 +108,4 @@ for (const {key, entries} of collections) {
         canvas.verify(`live controls ${i+1}`);
       }
     }
-  });
-}
+});

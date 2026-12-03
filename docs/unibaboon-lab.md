@@ -148,20 +148,12 @@ Dopo la revisione, il menu mostra 34 terrari in Natura e cinque giochi in Basic.
 - **Rotifero (50):** due pressioni analogiche governano il nuoto o i vortici delle particelle, secondo l'ancoraggio.
 - **Ragno saltatore (51):** balzo caricato e mira indipendente; ombre e prospettiva sostituiscono il mirino di atterraggio.
 
-## Collezioni giocabili
+## Natura · Habitat originali
 
-Sotto Natura, **Habitat originali** mantiene il catalogo precedente. Dalla serie di
-50 esperimenti sono selezionate sei stanze:
+Natura ha un solo catalogo. Con gli habitat precedenti comprende Zanzara (118),
+Batterio luminoso marino (134) e Fungo a nido d’uccello (144), senza cambiamenti
+alle stanze o ai comandi. Paramecio, Ameba e Particella a coda immaginaria sono
+ritirati dal catalogo; i sorgenti restano conservati.
 
-- **Insetti:** Zanzara (118).
-- **Micromondi:** Batterio luminoso marino (134), Paramecio (136), Ameba (137) e
-  Particella a coda immaginaria (139), il giocattolo di fluidi ispirato a uno spermatozoo.
-- **Funghi:** Fungo a nido d’uccello (144).
-
-La selezione è condivisa dal catalogo principale e da quello autonomo. I 44
-esperimenti ritirati restano nei sorgenti e non hanno più una scheda o una stanza
-pubblica. I vecchi collegamenti alle sezioni Mammiferi e Rettili si aprono sugli
-habitat originali. Nel catalogo Natura seleziona una collezione con mouse/touch,
-L2/R2 o `[`/`]`. I collegamenti `?sezione=insetti`, `?sezione=micro`,
-`?sezione=funghi` aprono le tre collezioni; `insect-lab.html?specimen=ID` apre
-una singola stanza.
+I vecchi URL delle sottocategorie aprono lo stesso catalogo unificato. I
+collegamenti diretti alle stanze attive restano `insect-lab.html?specimen=ID`.
