@@ -41,7 +41,9 @@ const route =
   typeof location === "undefined"
     ? null
     : new URLSearchParams(location.search).get("specimen");
-const specimen = route !== null && /^\d+$/.test(route) ? Number(route) : -1;
+const requestedSpecimen = route !== null && /^\d+$/.test(route) ? Number(route) : -1;
+// The former mantis shrimp link now opens the unified crustacean habitat.
+const specimen = requestedSpecimen === 41 ? 38 : requestedSpecimen;
 const embedded =
   specimenKinds.includes(specimen) && window.parent && window.parent !== window;
 if (embedded) document.body.classList.add("embedded");
@@ -198,6 +200,7 @@ touchPads.forEach((element, index) => {
   };
   element.onpointerdown = event => {
     event.preventDefault();
+    audio.enable();
     trigger.pointer = event.pointerId;
     element.setPointerCapture(trigger.pointer);
     update(event);
@@ -211,7 +214,8 @@ touchPads.forEach((element, index) => {
       if (trigger.pointer !== event.pointerId) return;
       trigger.pointer = undefined;
       trigger.value = 0;
-      if (type !== "pointerup") trigger.pending = 0;
+      if (type === "pointerup") audio.enable();
+      else trigger.pending = 0;
       element.style?.setProperty("--pressure", "0%");
     });
 });
@@ -355,7 +359,7 @@ window.onkeydown = (e) => {
       "Enter",
     ].includes(e.code) ||
     (id >= 0 && id !== 4 && /^Key[WASD]$/.test(e.code)) ||
-    (smallAnimals[id]?.fix && /^Key[IJKO]$/.test(e.code))
+    (smallAnimals[id]?.reefControls && /^Key[IJKO]$/.test(e.code))
   ) {
     e.preventDefault();
     audio.enable();
@@ -373,8 +377,9 @@ window.onkeydown = (e) => {
     keys.add(e.code);
     if (!e.repeat && e.code === "KeyX" && smallAnimals[id]?.tapAction) tapAction = true;
     if (!e.repeat && smallAnimals[id]?.fix) {
-      if (e.code === "KeyA" || e.code === "KeyX") tapAction = true;
-      if (e.code === "KeyS" || e.code === "KeyZ") tapFix = true;
+      const reef = smallAnimals[id].reefControls;
+      if (reef && (e.code === "KeyA" || e.code === "KeyX")) tapAction = true;
+      if (e.code === "KeyZ" || (reef && e.code === "KeyS")) tapFix = true;
     }
     if (e.code === "KeyR" && !e.repeat && id >= 0) reset();
     if (e.code === "KeyP" && !e.repeat && id === 0)
@@ -455,11 +460,11 @@ function loop(ms) {
   let t = ms / 1000,
     k = id;
   const padAim = { x: pad?.axes[2] || 0, y: pad?.axes[3] || 0 };
-  const keyAim = smallAnimals[k]?.fix
+  const keyAim = smallAnimals[k]?.reefControls
     ? { x: +held("KeyO") - +held("KeyJ"), y: +held("KeyK") - +held("KeyI") }
     : { x: +held("KeyD") - +held("KeyA"), y: +held("KeyS") - +held("KeyW") };
   const aim =
-    Math.hypot(padAim.x, padAim.y) >= (smallAnimals[k]?.fix ? 0.12 : 0.22)
+    Math.hypot(padAim.x, padAim.y) >= (smallAnimals[k]?.reefControls ? 0.12 : 0.22)
       ? padAim
       : keyAim.x || keyAim.y
         ? keyAim
@@ -478,10 +483,12 @@ function loop(ms) {
         input.action ||= pressures.right > .12;
         touchTriggers.forEach(trigger => { trigger.pending = 0; });
       }
-      if (critter.fix) {
+      if (critter.fix)
+        input.fix = tapFix || held("KeyZ") || Boolean(pad?.buttons[5]?.pressed);
+      if (critter.reefControls) {
         input.action = held("KeyA") || held("KeyX") || tapAction;
         input.pressure = pad?.buttons[7]?.value ?? Number(Boolean(pad?.buttons[7]?.pressed));
-        input.fix = tapFix || held("KeyZ") || held("KeyS") || Boolean(pad?.buttons[5]?.pressed);
+        input.fix ||= held("KeyS");
         animal.step(dt, input, event => audio.play(k, event === "bounce" ? "action" : event === "power" ? "fix" : event));
       } else if (critter.shellAudio) {
         animal.step(dt, input, event => audio.shellTap(event));

@@ -78,7 +78,6 @@ alla rovescia.
 - **Mantide:** passo e mimetismo seguono il movimento dei rami.
 - **Stella marina:** spostamento del peso e cambio di braccio d'appoggio.
 - **Anemone:** orientamento della corona e apertura analogica.
-- **Scorpione:** trigger indipendenti per le due chele.
 - **Girino:** sequenza alternata dei colpi di coda; stesso lato per sterzare.
 - **Pesce arciere:** mira e getto graduato, con foglie che cadono e galleggiano.
 - **Vongola:** apertura graduata e alternanza di acqua limpida e sabbia.
@@ -117,8 +116,14 @@ mentre l’orientamento della testa e lo spostamento rimangono indipendenti.
 ## Cinque nuove creature e la pozza del paguro
 
 - **Ragno palombaro:** raccogli l’aria sul pelo dell’acqua. La bolla rende più faticoso scendere; la pressione su R2 regola quanta aria rilasci nella campana sotto la foglia.
-- **Granchio decoratore:** aggancia alghe o pietre al carapace. Le alghe mimetizzano, ma aumentano la deriva; le pietre stabilizzano in corrente e rallentano a terra.
+- **Granchio decoratore:** incorpora la stanza del gambero mantide. Colpisci con R2, solleva con L2 e carica/scarica con R1. Il peso rallenta sulla sabbia e stabilizza nella corrente; conchiglie e substrati cambiano il suono. Il vecchio link del gambero apre questa stessa stanza.
 - **Planaria:** un gesto divide il corpo in due, controllati separatamente dalle due levette. È una scorciatoia di gioco, non una simulazione dei tempi di rigenerazione.
-- **Idra:** estendi il corpo e trasferisci la presa quando tocchi un appoggio. Ogni appiglio diventa il perno per una capriola.
-- **Gambero mantide:** regola e rilascia il colpo con R2; con L2 sposti le conchiglie. Il guscio cambia nota, la roccia la fa risuonare e la sabbia la smorza.
+- **Idra:** estendi il corpo e trasferisci la presa quando tocchi un appoggio. Piante e radici sommerse offrono più risalite dal pavimento al soffitto anche lontano dalle pareti.
 - **Paguro:** ambiente della pozza di marea rinnovato in pixel art; i comandi e il cambio del guscio restano gli stessi.
+
+## Seconda iterazione: appigli, peso e sonar
+
+- **Bruco:** quattro foglie con massa e resistenza locali. Le punte alleggerite possono rialzarsi fino a creare un collegamento; un morso vicino alla base indebolisce o spezza la foglia.
+- **Millepiedi:** tieni R2 per distaccarti e guidare il corpo con la levetta sinistra, poi rilascia per riprendere contatto con la corteccia.
+- **Pipistrello:** vola in un sottotetto più grande dell’inquadratura. Il sonar rivela insetti minuscoli per poco: raggiungi una zanzara mentre è visibile per catturarla.
+- **Catalogo:** rimosso lo scorpione. L’unione dei due crostacei lascia un totale di 32 terrari.

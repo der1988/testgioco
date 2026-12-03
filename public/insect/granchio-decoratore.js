@@ -1,161 +1,350 @@
 import { disk, line, rect } from "./art.js";
 
-const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
-const shape = y => 182 + Math.sin(y * .037) * 18;
-const tide = (x, y) => clamp((x - shape(y)) / 54, 0, 1);
-const weeds = [[109,55],[141,104],[226,49],[258,131],[284,93],[233,148],[294,59]];
-const initial = () => ({
-  x:81,y:83,vx:0,vy:0,angle:0,stride:0,t:0,held:false,
-  wet:0,current:0,camouflaged:false,near:-1,load:[],
-  swimmer:{x:265,y:59,vx:-12,vy:0,angle:Math.PI},
-  pieces:[
-    {type:"alga",x:93,y:83,salt:0}, {type:"pietra",x:111,y:69,salt:1},
-    {type:"alga",x:131,y:96,salt:2}, {type:"alga",x:148,y:114,salt:3},
-    {type:"pietra",x:163,y:60,salt:4}, {type:"pietra",x:198,y:125,salt:5},
-    {type:"alga",x:219,y:62,salt:6}, {type:"alga",x:255,y:125,salt:7},
-    {type:"pietra",x:277,y:98,salt:8},
-  ],
-});
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const reach = 25;
+const beds = [
+  { x: 216, y: 58, rx: 66, ry: 23 },
+  { x: 203, y: 131, rx: 59, ry: 22 },
+];
+const shells = [
+  { x: 105, y: 90, type: "spirale" },
+  { x: 204, y: 62, type: "ventaglio" },
+  { x: 250, y: 123, type: "conchiglia" },
+  { x: 124, y: 130, type: "ventaglio" },
+  { x: 118, y: 62, type: "pietra" },
+  { x: 269, y: 88, type: "pietra" },
+  { x: 152, y: 116, type: "alga" },
+  { x: 226, y: 150, type: "alga" },
+];
+const timbres = {
+  spirale: { pitch: 310, ratio: 2.71, mass: 0.8, skin: "#bd9b86", shade: "#896f66", light: "#ddc19d" },
+  ventaglio: { pitch: 510, ratio: 2.23, mass: 0.56, skin: "#bf8e83", shade: "#825f62", light: "#e5ae99" },
+  conchiglia: { pitch: 230, ratio: 3.19, mass: 1.15, skin: "#8faaa0", shade: "#5e7d77", light: "#b2c4a8" },
+  pietra: { pitch: 163, ratio: 2.92, mass: 2.1, skin: "#a2a094", shade: "#6d7369", light: "#c5ba9e" },
+  alga: { pitch: 126, ratio: 1.73, mass: 0.18, skin: "#73956d", shade: "#496f5e", light: "#a3ad76" },
+};
+const channelEdge = y => 221 + Math.sin(y * .037) * 13;
+const wetness = (x, y) => clamp((x - channelEdge(y)) / 47, 0, 1);
+const substrate = (x, y) => beds.some((v) => ((x-v.x)/v.rx)**2+((y-v.y)/v.ry)**2<=1) ? "rock" : "sand";
 
-function updateFish(s, dt) {
-  const f=s.swimmer,d=Math.hypot(s.x-f.x,s.y-f.y);
-  const flee=!s.camouflaged&&d<44;
-  const targetX=flee?f.x+(f.x-s.x)*4:246+55*Math.cos(s.t*.56);
-  const targetY=flee?f.y+(f.y-s.y)*4:87+42*Math.sin(s.t*.87);
-  const x=targetX-f.x,y=targetY-f.y,h=Math.max(9,Math.hypot(x,y));
-  const k=1-Math.exp(-4.3*dt),speed=flee?55:23;
-  f.vx+=(x/h*speed-f.vx)*k;f.vy+=(y/h*speed-f.vy)*k;
-  f.x=clamp(f.x+f.vx*dt,224,303);f.y=clamp(f.y+f.vy*dt,22,157);
-  f.angle=Math.atan2(f.vy,f.vx);
+function tapSound(shell, force) {
+  const bed = substrate(shell.x, shell.y);
+  const timbre = timbres[shell.type];
+  return {
+    type: "shell-tap", material: shell.type, bed, force,
+    frequency: timbre.pitch * (bed === "rock" ? 1 : 0.83) * (1 + force * 0.08),
+    ratio: timbre.ratio,
+    decay: shell.type === "alga" ? 0.04 + force * 0.039 :
+      (bed === "rock" ? 0.18 : 0.067) + force * (bed === "rock" ? 0.18 : 0.052),
+  };
 }
-
+function nearest(state) {
+  let index = -1, distance = reach;
+  state.shells.forEach((v, i) => {
+    if (i === state.carrying || state.load.includes(i)) return;
+    const gap = Math.hypot(v.x - state.x, v.y - state.y);
+    if (gap < distance) { index = i; distance = gap; }
+  });
+  return index;
+}
 export function createGranchioDecoratore() {
-  const state=initial(),s=state;
-  return {state,step(dt,{x=0,y=0,action=false}={}){
-    dt=clamp(dt,0,.05);
-    s.t+=dt;
-    const wet=s.wet=tide(s.x,s.y);
-    s.current=Math.sin(s.t*.79)*21;
-    const algae=s.load.filter(i=>s.pieces[i].type==="alga").length;
-    const stones=s.load.length-algae;
-    const mag=Math.hypot(x,y), speed=50-algae*(3+6*wet)-stones*(5-3*wet);
-    const scale=mag>.03?Math.min(1,mag)/mag:0;
-    const mixed=1-Math.exp(-15*dt);
-    s.vx+=(x*scale*speed-s.vx)*mixed;
-    s.vy+=(y*scale*speed + s.current*wet*(1+algae*.26)/(1+stones*.88) - s.vy)*mixed;
-    if(mag>.09){
-      // A sidestepping crab faces a little ahead of its direction of travel.
-      const turn=Math.atan2(y,x)-Math.PI/2-s.angle;
-      s.angle+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-8*dt));
-    }
-    s.x=clamp(s.x+s.vx*dt,17,303);s.y=clamp(s.y+s.vy*dt,16,164);
-    s.stride+=mag>.03?Math.hypot(s.vx,s.vy)*dt*.42:0;
-    s.camouflaged=algae>0&&mag<.18&&weeds.some(([x,y])=>Math.hypot(s.x-x,s.y-y)<14+algae*6);
-    let distance=13;s.near=-1;
-    for(const [i,p] of s.pieces.entries()){
-      if(s.load.includes(i))continue;
-      const d=Math.hypot(s.x-p.x,s.y-p.y);
-      if(d<distance){s.near=i;distance=d;}
-    }
-    if(action&&!s.held){
-      if(s.near>=0&&s.load.length<3)s.load.push(s.near);
-      else if(s.load.length){
-        const p=s.pieces[s.load.pop()],a=s.angle+Math.PI;
-        p.x=clamp(s.x+Math.cos(a)*15,9,311);p.y=clamp(s.y+Math.sin(a)*15,10,170);
+  const state = {
+    x: 82, y: 90, angle: 0, stride: 0, charge: 0, carrying: -1,
+    near: 0, shells: shells.map(v => ({...v, vx:0, vy:0, pulse:0})),
+    ripples: [], lastTap: undefined, strike: 0, strikeAngle: 0, strikeReach: 0,
+    load: [], mass: 0, water: 0, current: 0,
+  };
+  let grip = false, fastener = false, tapped = false, peak = 0, time = 0;
+  function step(dt, { x = 0, y = 0, pressure, action = false, secondary = 0, fix = false } = {}, sound = () => {}) {
+    dt = clamp(dt, 0, 0.05);
+    if (!dt) return;
+    const strength = clamp(pressure ?? Number(action), 0, 1);
+    const press = strength > 0.015;
+    const pinch = secondary > 0.072;
+    time += dt;
+    const scale = Math.max(1, Math.hypot(x, y));
+    const wet = state.water = wetness(state.x, state.y);
+    // On the floor weight costs stride; in the channel it acts as ballast.
+    const ballast = state.load.reduce((n, i) => n + timbres[state.shells[i].type].mass, 0);
+    const rate = (state.carrying >= 0 ? 44 : 65) * (1 - 0.12 * wet) /
+      (1 + ballast * (0.18 - wet * 0.09));
+    const current = state.current = wet * 24 * Math.sin(time * 0.72) / (1 + ballast * 0.86);
+    state.x = clamp(state.x + x / scale * rate * dt, 20, 300);
+    state.y = clamp(state.y + (y / scale * rate + current) * dt, 22, 158);
+    state.stride += Math.hypot(x, y) / scale * rate * dt * 0.29;
+    if (Math.hypot(x, y) > 0.12) state.angle = Math.atan2(y, x);
+    state.strike = Math.max(0, state.strike - dt);
+    state.near = nearest(state);
+    if (pinch && !grip && state.near >= 0) state.carrying = state.near;
+    if (fix && !fastener) {
+      if (state.carrying >= 0 && state.load.length < 3) {
+        state.load.push(state.carrying);
+        state.carrying = -1;
+      } else if (state.carrying < 0 && state.load.length) {
+        const shed = state.shells[state.load.pop()];
+        shed.x = clamp(state.x - Math.cos(state.angle) * 16, 12, 307);
+        shed.y = clamp(state.y - Math.sin(state.angle) * 16, 16, 164);
+        shed.vx = shed.vy = 0;
       }
     }
-    s.held=action;
-    updateFish(s,dt);
-  }, draw:(g,t)=>draw(g,t,s)};
+    fastener = fix;
+    if (!pinch && grip && state.carrying >= 0) {
+      const dropped = state.shells[state.carrying];
+      dropped.vx = dropped.vy = 0;
+      state.carrying = -1;
+    }
+    grip = pinch;
+    if (state.carrying >= 0) {
+      const carried = state.shells[state.carrying];
+      carried.x = clamp(state.x + Math.cos(state.angle) * 17, 12, 307);
+      carried.y = clamp(state.y + Math.sin(state.angle) * 17, 16, 164);
+      carried.vx = carried.vy = 0;
+    }
+    state.mass = state.load.reduce((n, i) => n + timbres[state.shells[i].type].mass, 0);
+    state.near = nearest(state);
+    if (press) {
+      peak = Math.max(peak, strength);
+      state.charge = peak;
+    } else if (tapped) {
+      const shell = state.carrying < 0 && state.near >= 0 ? state.shells[state.near] : undefined;
+      if (shell) {
+        const force = Math.max(0.06, peak);
+        const angle = Math.atan2(shell.y - state.y, shell.x - state.x);
+        state.strikeAngle = angle;
+        state.strike = 0.20;
+        state.strikeReach = Math.hypot(shell.x - state.x, shell.y - state.y);
+        const impetus = force * 47 / (1 + timbres[shell.type].mass * 0.4);
+        shell.vx += Math.cos(angle) * impetus;
+        shell.vy += Math.sin(angle) * impetus;
+        shell.pulse = Math.max(0.19, force * 0.42);
+        state.ripples.push({ x:shell.x, y:shell.y, age:0, force });
+        if (state.ripples.length > 10) state.ripples.shift();
+        state.lastTap = tapSound(shell, force);
+        sound(state.lastTap);
+      }
+      state.charge = 0;
+      peak = 0;
+    }
+    tapped = press;
+    for (const [i, shell] of state.shells.entries()) {
+      if (state.load.includes(i)) {
+        shell.x = state.x;
+        shell.y = state.y;
+        shell.vx = shell.vy = shell.pulse = 0;
+        continue;
+      }
+      const glide = substrate(shell.x, shell.y) === "rock" ? 5.2 : 8.8;
+      shell.vx *= Math.exp(-dt * glide);
+      shell.vy *= Math.exp(-dt * glide);
+      shell.x = clamp(shell.x + shell.vx * dt, 12, 307);
+      shell.y = clamp(shell.y + shell.vy * dt, 16, 164);
+      shell.pulse = Math.max(0, shell.pulse - dt);
+    }
+    for (const ripple of state.ripples) ripple.age += dt;
+    state.ripples = state.ripples.filter(ripple => ripple.age < 0.65);
+    state.near = nearest(state);
+  }
+  return {state, step, draw: (ctx, t = 0) => scene(ctx, t, state)};
 }
 
-function around(s,u,v){const c=Math.cos(s.angle),q=Math.sin(s.angle);
-  return [s.x+u*c-v*q,s.y+u*q+v*c];}
-function piece(g,p,x,y,attached=false,t=0){
-  if(p.type==="pietra"){
-    const r=attached?2:3;
-    disk(g,x+1,y+1,r,"#6b624f");disk(g,x,y,r,"#93938a");
-    line(g,x-1,y-1,x+1,y-1,"#b8b39d");
+function ellipse(g, x, y, rx, ry, c) {
+  for (let j = -ry; j <= ry; j++) {
+    const span = Math.floor(rx * Math.sqrt(1 - (j / ry) ** 2));
+    rect(g, x-span, y+j, span*2+1, 1, c);
+  }
+}
+function algae(g, x, y, height, t) {
+  for (const s of [-1,0,1]) {
+    let a=x+s,b=y;
+    for (let j=1; j<=6; j++) {
+      const X=x+s*(1+j*1.5)+Math.sin(t*0.8+x+j*0.58)*j*0.66;
+      const Y=y-j*(height-Math.abs(s)*5)/6;
+      line(g,a,b,X,Y,s===0?"#81a18a":"#557f70");
+      if (j%2===0) rect(g,X-1,Y,3,1,"#95a78c");
+      a=X;b=Y;
+    }
+  }
+}
+
+function bed(g, v) {
+  const {x,y,rx,ry}=v;
+  ellipse(g,x+3,y+3,rx+1,ry+1,"#536e67");
+  ellipse(g,x,y,rx,ry,"#597b77");
+  ellipse(g,x-1,y-2,rx-2,ry-2,"#72938a");
+  for (let i=0;i<30;i++) {
+    const a=0.37+i*2.39, r=0.20+0.72*((i*11)%23)/23;
+    const xx=x+Math.cos(a)*rx*r, yy=y+Math.sin(a)*ry*r;
+    rect(g,xx,yy,2+i%8,1,i%3?"#68877f":"#8ca59a");
+  }
+  for (const s of [-1,1]) {
+    line(g,x+s*rx*0.60,y-ry*0.63,x+s*rx*0.20,y-ry*0.89,"#8ba69a");
+    line(g,x+s*rx*0.77,y+ry*0.48,x+s*rx*0.41,y+ry*0.79,"#63857a");
+  }
+}
+
+function shellArt(g, v, t, lifted = false) {
+  const {x,type} = v, y=v.y-(lifted?3:0);
+  const {skin,shade,light}=timbres[type];
+  ellipse(g,x+1,y+3+(lifted?3:0),7,3,"#586f65");
+  if (type==="pietra") {
+    ellipse(g,x,y,6,4,shade);
+    ellipse(g,x-1,y-1,5,3,skin);
+    line(g,x-4,y-2,x+1,y-3,light);
+    rect(g,x+3,y,2,1,shade);
+  } else if(type==="alga") {
+    for(const n of [-1,0,1]) {
+      const hx=x+n*3+Math.sin(t*1.35+n)*1.5,hy=y-4-Math.abs(n);
+      line(g,x,y+2,hx,hy,shade);
+      line(g,hx,hy,hx+n,hy-2,n?skin:light);
+    }
+    rect(g,x-1,y+1,3,1,skin);
+  } else if (type==="ventaglio") {
+    ellipse(g,x,y,7,5,shade);
+    ellipse(g,x,y-1,6,4,skin);
+    for(let i=-1;i<=1;i++) line(g,x,y+3,x+i*4,y-3,light);
+    rect(g,x-3,y+3,7,2,shade);
+  } else if(type==="conchiglia") {
+    ellipse(g,x,y,7,4,shade);
+    ellipse(g,x-1,y-1,6,3,skin);
+    line(g,x-5,y+1,x+1,y-3,light);
+    line(g,x-3,y+2,x+4,y-1,light);
+    rect(g,x+4,y,3,2,shade);
   } else {
-    const n=p.salt%2?1:-1,w=Math.sin(t*1.35+p.salt)*1.5;
-    for(const z of [-1,0,1]){
-      const hx=x+z*2+w,hy=y-4-Math.abs(z);
-      line(g,x,y,hx,hy,"#405f47");
-      line(g,hx,hy,hx+n,hy-2,z?"#638653":"#8e9b64");
+    disk(g,x,y,6,shade);
+    disk(g,x-1,y-1,5,skin);
+    line(g,x-4,y,x-3,y-3,light);
+    line(g,x-3,y-3,x+1,y-4,light);
+    line(g,x+1,y-4,x+3,y-1,shade);
+    line(g,x+3,y-1,x,y+2,shade);
+    line(g,x,y+2,x-1,y,shade);
+    rect(g,x,y-1,1,1,light);
+  }
+  if (v.pulse && Math.floor(t*22)%2) rect(g,x+4,y-4,2,1,light);
+}
+function gearOnBack(g, t, gear, x, y) {
+  const {skin, shade, light} = timbres[gear.type];
+  if (gear.type === "alga") {
+    for (const i of [-1, 0, 1]) {
+      const rx=x+i*2+Math.sin(t*1.5+i)*0.7;
+      line(g,x,y+1,rx,y-2-Math.abs(i),i ? skin : light);
+      rect(g,rx-1,y-2-Math.abs(i),2,1,shade);
     }
+    return;
+  }
+  ellipse(g,x,y,3,2,shade);
+  rect(g,x-2,y-1,4,2,skin);
+  rect(g,x-2,y-1,3,1,light);
+  if (gear.type === "spirale") rect(g,x+1,y,1,1,shade);
+  if (gear.type === "ventaglio") line(g,x,y-1,x-1,y+1,light);
+}
+function decorativeCrab(g, t, s) {
+  const active = s.strike > 0;
+  const charge = s.charge;
+  const angle = active ? s.strikeAngle : s.angle;
+  const ca=Math.cos(angle), sa=Math.sin(angle);
+  const {x,y}=s;
+  const p=(u,v)=>[x+ca*u-sa*v,y+sa*u+ca*v];
+  const pulse=active? 1-Math.abs(1-s.strike*10) : 0;
+  const color = "#bd856c", shade = "#694e4b", light = "#e3ad8b", ink = "#493e3e";
+  ellipse(g,x+1,y+3,10,6,"#536d61");
+  for(const side of [-1,1]){
+    for (let j=0;j<4;j++) {
+      const u=3-j*2.35;
+      const wave=Math.sin(s.stride+j*Math.PI+(side<0?Math.PI:0))*1.6;
+      const knee=p(u-1,side*7);
+      const toe=p(u-3+wave,side*(9+j%2));
+      line(g,...p(u,side*3.2),...knee,ink);
+      line(g,...knee,...toe,shade);
+      line(g,knee[0],knee[1]-1,toe[0],toe[1]-1,color);
+    }
+    const shoulder=p(3,side*3);
+    const elbow=p(7-charge*2,side*(6+charge*2));
+    const more=side===1 ? Math.max(2,s.strikeReach-16) : 0;
+    const claw=p((s.carrying>=0 ? 13 : 10)-charge*2 + pulse*more,side*(6-charge-Math.min(pulse*4,4)));
+    line(g,...shoulder,...elbow,shade);
+    line(g,...elbow,...claw,ink);
+    disk(g,...elbow,2,color);
+    disk(g,...claw,2,color);
+    const px=claw[0], py=claw[1];
+    const forward=3+(pulse*(side===1?2:0)), curl=s.carrying<0 ? 1 : 0;
+    line(g,px,py,px+ca*forward-sa*curl*side,py+sa*forward+ca*curl*side,light);
+    line(g,px,py,px+ca*(forward-0.8)+sa*1.75*side,py+sa*(forward-0.8)-ca*1.75*side,shade);
+  }
+  ellipse(g,x,y,7,5,ink);
+  ellipse(g,x,y-1,6,4,color);
+  line(g,...p(-4,-2),...p(3,-2),light);
+  line(g,...p(-4,2),...p(3,2),shade);
+  for (const side of [-1,1]) {
+    const eye=p(5,side*2.6);
+    line(g,...p(3,side*2),...eye,ink);
+    rect(g,...eye,2,2,ink);
+    rect(g,eye[0],eye[1],1,1,"#e2cb9b");
+  }
+  for(const [j,i] of s.load.entries()) {
+    const [a,b]=p(j===2?-5:-2,j===0?-2:j===1?2:0);
+    gearOnBack(g,t,s.shells[i],a,b-2);
   }
 }
 
-function fish(g,s,t){
-  const f=s.swimmer;
-  const at=(u,v)=>around(f,u,v);
-  disk(g,...at(0,0),3,"#45645d");
-  disk(g,...at(2,-1),2,"#a3af8b");
-  line(g,...at(-2,0),...at(-6,Math.sin(t*17)*2),"#829d7b");
-  rect(g,...at(3,-1),1,1,"#314e49");
-}
-function crab(g,s,t){
-  const main=s.camouflaged?"#75815a":"#ad765c", edge="#473c39";
-  const tint=s.camouflaged?"#84956a":"#c88a6b";
-  for(const sign of [-1,1])for(let i=0;i<4;i++){
-    const u=3-i*2.35,v=Math.sin(s.stride+i*Math.PI+(sign<0?Math.PI:0));
-    const joint=around(s,u-1.6,sign*6.6),foot=around(s,u-3+v*1.5,sign*(8.8+i%2));
-    line(g,...around(s,u,sign*3.1),...joint,edge);line(g,...joint,...foot,main);
+function scene(g,t,s) {
+  rect(g,0,0,320,180,"#3e5b57");
+  rect(g,6,6,308,168,"#899b86");
+  for(let y=7;y<174;y+=10) {
+    const c=y<53?"#8b9b88":y<107?"#8fa28d":"#849985";
+    rect(g,6,y,308,Math.min(10,174-y),c);
   }
-  for(const sign of [-1,1]){
-    const elbow=around(s,7,sign*6);
-    line(g,...around(s,3,sign*3),...elbow,main);
-    disk(g,...elbow,2,tint);
-    line(g,...elbow,...around(s,10,sign*5.4),edge);
-    line(g,...elbow,...around(s,9.5,sign*7.7),tint);
+  for (let y=6;y<174;y++) {
+    const x=Math.round(channelEdge(y)+Math.sin(t*1.25+y*0.23)*2);
+    rect(g,x-3,y,317-x,1,"#9bae91");
+    rect(g,x,y,314-x,1,"#71958b");
+    rect(g,x+15,y,299-x,1,"#658b84");
   }
-  disk(g,s.x,s.y,6,edge);
-  disk(g,s.x,s.y-1,5,main);
-  line(g,...around(s,-2,-2.1),...around(s,2.7,-2.1),tint);
-  for(const sign of [-1,1]){
-    line(g,...around(s,3,sign*2),...around(s,5,sign*2.8),edge);
-    rect(g,...around(s,5,sign*2.8),1,1,"#e2cb9b");
+  for(let i=0;i<94;i++){
+    const x=8+(i*59)%302,y=8+(i*43)%162;
+    const wet=wetness(x,y)>0.12;
+    rect(g,x,y,1+i%4,1,wet?"#73968b":i%5?"#819682":"#a1a995");
+    if(i%11===2) rect(g,x-1,y+1,2,1,"#8fa890");
   }
-  for(const [n,i] of s.load.entries()){
-    const [x,y]=around(s,-2.8+(n===2?-2:1),n===0?-2.4:n===1?2.4:0);
-    piece(g,s.pieces[i],x,y,true,t);
+  for(const v of beds) bed(g,v);
+  for(let i=0;i<24;i++){
+    const x=9+(i*49)%300+Math.sin(t*.86+i)*5,y=8+(i*37)%160;
+    rect(g,x,y,3+i%6,1,"#a7b49c");
+    if(i%4===0) rect(g,x+2,y+2,4,1,"#9db39f");
   }
-}
-function draw(g,t=0,s){
-  rect(g,0,0,320,180,"#536353");rect(g,6,6,308,168,"#a3916b");
-  for(let y=6;y<174;y++){
-    const b=shape(y)+Math.sin(y*.19+t*1.1)*2;
-    rect(g,b-3,y,314-b+3,1,"#b2aa81");
-    rect(g,b,y,314-b,1,"#698d82");
-    rect(g,b+18,y,296-b,1,"#577e76");
+  algae(g,31,54,24,t); algae(g,47,146,34,t);
+  algae(g,298,135,31,t); algae(g,271,52,24,t);
+  algae(g,110,44,21,t);
+  for (const rr of s.ripples) {
+    const r=2 + rr.age*(15+rr.force*28);
+    const c=rr.age<0.25?"#ccd2b3":"#a4b9a2";
+    line(g,rr.x-r,rr.y,rr.x-r*0.62,rr.y-r*0.34,c);
+    line(g,rr.x+r,rr.y,rr.x+r*0.62,rr.y-r*0.34,c);
+    line(g,rr.x-r*0.54,rr.y+r*0.24,rr.x+r*0.51,rr.y+r*0.28,c);
   }
-  for(let j=0;j<133;j++){
-    const x=9+j*147%293,y=9+(j*j*17+j*73)%159,water=x>shape(y);
-    if(water){
-      if(j%3===0)rect(g,clamp(x+Math.sin(t+j*.6)*4,8,303),y,3+j%7,1,j%2?"#70938a":"#648c83");
-    } else rect(g,x,y,j%4+1,1,j%2?"#aa9b76":"#938462");
-  }
-  for(const [x,y,r] of [[35,48,13],[71,136,18],[166,40,11],[24,99,10],[212,157,8],[295,151,12],[274,23,10]]){
-    disk(g,x+1,y+2,r,"#657363");disk(g,x,y,r-1,"#80897a");
-    line(g,x-r*.4,y-r*.56,x+r*.41,y-r*.52,"#a3a696");
-  }
-  fish(g,s,t);
-  for(const [i,[x,y]] of weeds.entries())for(let j=-2;j<=2;j++){
-    const a=6+((i*7+j*j*2)%9),w=Math.sin(t*1.2+i+j*.8)*2;
-    line(g,x+j,y,x+j*2+w,y-a,"#4f7055");
-    line(g,x+j*2+w,y-a,x+j*2+w+(j%2?2:-2),y-a-3,"#829867");
-  }
-  for(const [i,p] of s.pieces.entries())if(!s.load.includes(i)){
-    if(i===s.near){
-      const y=p.y+3+Math.sin(t*4)*.7;
-      rect(g,p.x-7,y,3,1,"#ded2a6");rect(g,p.x+4,y,3,1,"#ded2a6");
+  s.shells.forEach((v,i)=> {
+    if(i===s.carrying || s.load.includes(i)) return;
+    if(i===s.near && s.charge>0) {
+      rect(g,v.x-9,v.y-1,1,2,"#d8cbb2");
+      rect(g,v.x+9,v.y-1,1,2,"#d8cbb2");
     }
-    piece(g,p,p.x,p.y,false,t);
+    shellArt(g,v,t);
+  });
+  for(let i=0;i<13;i++) {
+    const x=247+(i*19)%59,y=11+((i*37+160+Math.round(22*(1-Math.cos(t*0.72))))%154);
+    rect(g,x,y,1,3+i%4,"#9ab5a5");
   }
-  crab(g,s,t);
-  rect(g,5,5,310,1,"#819780");rect(g,5,173,310,1,"#819780");
+  decorativeCrab(g,t,s);
+  if(s.carrying>=0) shellArt(g,s.shells[s.carrying],t,true);
+  for(const x of [3,314]) for(const y of [2,175]){
+    rect(g,x,y,3,3,"#53766a");rect(g,x+1,y+1,1,1,"#90a68e");
+  }
 }
-export function drawGranchioDecoratorePreview(g,t=0){
-  const s=initial();s.x=169+Math.sin(t*.7)*8;s.y=86;s.angle=-.21;
-  s.stride=t*6;s.load=[0,1,2];draw(g,t,s);
+
+export function drawGranchioDecoratorePreview(g,t=0) {
+  const {state}=createGranchioDecoratore();
+  state.x=118; state.y=93;state.shells[0].x=140;
+  state.charge=0.55;state.near=0;state.strikeAngle=0;
+  state.load=[4,6];
+  state.ripples.push({x:140,y:90,age:0.11+((t*.5)%0.42),force:0.73});
+  scene(g,t,state);
 }

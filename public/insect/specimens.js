@@ -97,21 +97,20 @@ export const specimens = [
   ],
   [
     "Bruco",
-    "Si sposta sulle foglie e ne rosicchia il bordo.",
-    "Mordi la foglia vicino alla punta: i pezzi che togli la alleggeriscono, il lembo si rialza e il rametto diventa un appiglio.",
-    "Levetta sinistra in orizzontale / frecce orizzontali / touch: avanza. Premi più volte R2 / X / Mordi alla punta. Quando il lembo raggiunge il rametto, cammina verso destra.",
+    "Si sposta tra rami e foglie e ne rosicchia la lamina.",
+    "Gli estremi alleggeriti si sollevano e possono raggiungere altre foglie. Rodere vicino alla base indebolisce la struttura e può spezzarla.",
+    "Stick sinistro / frecce / touch: scorri sulla foglia e sali o scendi sullo stelo. Premi R2 / X / Mordi in qualsiasi punto della foglia.",
   ],
-  ["Pipistrello", "Un sottotetto letto con l’eco.", "Sorvola le travi. Un’eco debole legge i dettagli vicini, una forte arriva più lontano e si spegne.", "Stick sinistro / frecce / touch: vola. Stick destro / WASD / Mira: orienta l’eco. Premi e rilascia R2 / X / Eco; più pressione dà più portata."],
+  ["Pipistrello", "Un piccolo pipistrello esplora un grande sottotetto buio.", "L’eco svela per un istante travi e minuscole zanzare. Avvicinati a quelle che hai appena rivelato per catturarle.", "Stick sinistro / frecce / touch: vola. Stick destro / WASD / Mira: orienta. Carica e rilascia R2 / X / Eco; più pressione dà più portata."],
   ["Termite", "Un labirinto che cambia mentre la colonia lo attraversa.", "Scava, porta via terra e depositala altrove. Osserva le compagne cambiare percorso.", "Stick sinistro / frecce / touch: cammina. Stick destro / WASD / Scegli: indica dove lavorare. Premi R2 / X / Scava o L2 / C / Deposita."],
   ["Medusa", "La forma del corpo cambia durante la nuotata.", "Contrai e riapri la campana per muoverti a impulsi. Lascia che la corrente ti porti tra una spinta e l’altra.", "R2 / X / Contrai: dosa la contrazione, poi rilascia. Stick sinistro / frecce / touch: guida la deriva."],
   ["Mantide", "Sui rami, immobilità e movimento hanno effetti diversi.", "Segui l’oscillazione del rovo e avvicinati senza allertare le mosche.", "Stick sinistro in orizzontale / frecce orizzontali / touch: avanza. Tieni R2 / X / Passo lento per muoverti con cautela."],
   ["Stella marina", "Cinque braccia e appigli sparsi sul fondo.", "Spostati tra i sassi cambiando braccio di presa, anziché trascinarti in linea retta.", "Stick destro / WASD / Braccio: scegli un braccio. Stick sinistro / frecce / touch: sposta il peso. Premi R2 / X / Aggancia quando il bersaglio si illumina."],
   ["Anemone", "Una corona fissa su una roccia esposta alla corrente.", "Inclina i tentacoli e aprili per intercettare quello che passa, senza spostare il corpo.", "Stick destro / WASD / Corona: inclina i tentacoli. R2 / X / Apri: dosa l’apertura."],
-  ["Scorpione", "Due chele con presa indipendente.", "Tieni fermo un sasso con una chela e sposta i rametti con l’altra. Lascia gli oggetti dove ti servono.", "Stick sinistro / frecce / touch: muoviti e orientati. L2 / C / Chela SX e R2 / X / Chela DX: chiudi o rilascia ciascuna presa."],
   ["Girino", "Il nuoto nasce dal ritmo della coda.", "Un ritmo alternato dà slancio. Ripeti un colpo sullo stesso lato, tornando al centro, per cambiare direzione.", "Stick sinistro in orizzontale / frecce orizzontali / touch: alterna i colpi. Una direzione tenuta ferma non nuota da sola."],
   ["Pesce arciere", "Una vasca con foglie sopra il pelo dell’acqua.", "Dosa un getto per far cadere una foglia e guarda dove la corrente la porta.", "Stick sinistro / frecce / touch: nuota. Stick destro / WASD / Mira: orienta in alto. Carica e rilascia R2 / X / Getto."],
   ["Vongola", "L’acqua limpida alterna il passo a ondate di sabbia.", "Apri le valve quando l’acqua è limpida, richiudile per schermare la sabbia.", "R2 / X / Valve: regola l’apertura. Su touch, più in alto premi, più si apre."],
-  ["Millepiedi", "Le zampe lavorano a ondate lungo il corpo.", "Sulla corteccia, attraversa i vuoti rallentando per fare presa prima di trasferire il peso.", "Stick sinistro in orizzontale / frecce orizzontali / touch: dosa l’andatura. R2 / X / Passo lento aiuta nei varchi."],
+  ["Millepiedi", "Le zampe lavorano a ondate lungo il corpo.", "Staccati per superare una fessura o cambiare appoggio. In aria continui a guidare il corpo con la levetta sinistra.", "Stick sinistro / frecce / touch: guida il corpo. Tieni R2 / X / Staccati per sollevarti, poi rilascia per ricadere sulla corteccia."],
   [
     "Reef Ambush",
     "Una creatura immaginaria con un braccio articolato e una pinza, in un piccolo fondale.",
@@ -120,10 +119,9 @@ export const specimens = [
   ],
 
   ["Ragno palombaro", "Sott’acqua usa una campana d’aria trattenuta dalla seta.", "Fai scorta d’aria in superficie: la bolla ti spinge verso l’alto. Dosala sotto la foglia per gonfiare la campana; altrove l’aria sale e si disperde.", "Stick sinistro / frecce / touch: nuota. Sfiora la superficie per caricare aria. Tieni R2 / X / Aria per dosare il rilascio."],
-  ["Granchio decoratore", "Porta sul carapace pezzi raccolti sul fondale.", "Prova a coprirti di alghe tra le fronde o ad attaccare un sassolino per resistere alla corrente. Il carico cambia come ti muovi.", "Stick sinistro / frecce / touch: spostati. R2 / X / Decora / Posa: attacca il pezzo vicino oppure posa l’ultimo."],
+  ["Granchio decoratore", "Un fondale di pietre, alghe e conchiglie che puoi colpire, sollevare o caricare sul dorso.", "Il peso rallenta sulla sabbia e stabilizza in corrente. Prova a colpire lo stesso guscio sulla roccia e sulla sabbia: risuona diversamente.", "Stick sinistro / frecce / touch: cammina. R2 / X / Colpetto: carica e rilascia il colpo. L2 / C / Sposta: tieni per sollevare, rilascia per posare. R1 / Z / Dorso: carica sul dorso o scarica."],
   ["Planaria", "Un verme piatto che scivola tra sassi e sedimento.", "In questo esperimento la divisione è istantanea: scivola su due percorsi separati e riavvicina i due corpi per riunirli.", "Stick sinistro / frecce / SX: guida il primo corpo. Stick destro / WASD / DX: guida il secondo. R2 / X / Dividi / Riunisci."],
-  ["Idra", "Si sposta facendo capriole tra due punti di appoggio.", "Tieni un’estremità ancorata, allunga l’altra e aspetta che il punto di contatto si illumini. Poi scambia presa per passare sopra o sotto le superfici.", "Stick sinistro / frecce / touch: allunga l’estremità libera. R2 / X / Scambia presa quando trovi un appoggio."],
-  ["Gambero mantide", "Un fondale di conchiglie che rispondono ai colpi.", "Prova colpetti leggeri e forti. Sposta una conchiglia dalla sabbia alla roccia e ascolta come cambia la risonanza.", "Stick sinistro / frecce / touch: cammina. Carica e rilascia R2 / X / Colpetto. Tieni e rilascia L2 / C / Sposta per prendere e posare."],
+  ["Idra", "Si sposta facendo capriole tra due punti di appoggio.", "Segui gli steli e i rami che si incontrano a mezz’acqua. Puoi arrivare dal fondo al soffitto anche senza seguire la parete.", "Stick sinistro / frecce / touch: allunga l’estremità libera. R2 / X / Scambia presa quando trovi un appoggio."],
 ];
 
-export const specimenKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31, 32, 33, 34, 36, 37, 38, 39, 40, 41];
+export const specimenKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 31, 32, 33, 34, 36, 37, 38, 39, 40];

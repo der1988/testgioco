@@ -1,10 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRagnoPalombaro } from "../public/insect/ragno-palombaro.js";
-import { createGranchioDecoratore } from "../public/insect/granchio-decoratore.js";
 import { createPlanaria } from "../public/insect/planaria.js";
 import { createIdra } from "../public/insect/idra.js";
-import { createGamberoMantide } from "../public/insect/gambero-mantide.js";
+import { createGranchioDecoratore } from "../public/insect/granchio-decoratore.js";
 import { labSound } from "../public/insect/sound.js";
 
 const dt = 1 / 60;
@@ -28,22 +27,6 @@ test("the diving bell spider retrieves air, then meters it into the bell or lets
   step(dt, { pressure: .9 });
   assert(state.air < carried);
   assert.equal(state.bell.air, stored);
-});
-
-test("decorator crab can attach, camouflage and drop decorations independently of movement", () => {
-  const crab = createGranchioDecoratore(), { state } = crab;
-  frames(crab, 8, { action: true });
-  assert.deepEqual(state.load, [0]);
-  Object.assign(state, { x: 109, y: 55 });
-  crab.step(dt);
-  assert.equal(state.camouflaged, true);
-  crab.step(dt, {action: true});
-  assert.deepEqual(state.load, []);
-  const [stone, kelp] = [createGranchioDecoratore(),createGranchioDecoratore()];
-  Object.assign(stone.state, {x: 251, y: 55, t: 1, load: [1]});
-  Object.assign(kelp.state, {x: 251, y: 55, t: 1, load: [0]});
-  frames(stone, 28); frames(kelp, 28);
-  assert(kelp.state.y > stone.state.y);
 });
 
 test("planaria splits on an edge, takes independent routes, and only rejoins nearby", () => {
@@ -79,9 +62,9 @@ test("idra transfers alternate ends from the floor to the cave ceiling", () => {
   assert.equal(hydra.state.base.ny, 1);
 });
 
-test("mantis shrimp trigger pressure and moving the same shell change the sound", () => {
-  const shrimp = createGamberoMantide(), taps = [];
-  const step = (input) => shrimp.step(dt, input, event => taps.push(event));
+test("decorator crab trigger pressure and moving the same shell change the sound", () => {
+  const crab = createGranchioDecoratore(), taps = [];
+  const step = (input) => crab.step(dt, input, event => taps.push(event));
   const tap = pressure => { step({ pressure }); step({}); };
   tap(.26);
   assert.equal(taps[0].bed, "sand");
@@ -89,10 +72,10 @@ test("mantis shrimp trigger pressure and moving the same shell change the sound"
   assert(taps[1].force > taps[0].force);
   assert.equal(taps[1].material, taps[0].material);
   step({secondary:1});
-  assert.equal(shrimp.state.carrying, 0);
+  assert.equal(crab.state.carrying, 0);
   for (let i = 0; i < 146; i++) step({x:1, y:-.26, secondary:1});
   step({});
-  assert.equal(shrimp.state.carrying, -1);
+  assert.equal(crab.state.carrying, -1);
   tap(.83);
   assert.equal(taps[2].material, taps[1].material);
   assert.equal(taps[2].bed, "rock");

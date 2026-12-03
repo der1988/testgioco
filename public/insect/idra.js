@@ -15,17 +15,62 @@ const surfaces = [
   [119,53,143,65, -.45,.89],
 ];
 
-function nearSurface(x,y,base) {
+// Two submerged groves overlap with separate hanging roots. The curved green veins
+// are grip surfaces; both ends of a grip follow the same animated geometry we paint.
+const plantShapes = [
+  { phase:.25, points:[[109,157],[106,132],[112,106],[108,82],[113,58],[112,39],[89,113],[131,99],[89,83],[131,61]],
+    edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[1,6,1],[2,7,1],[3,8,1],[4,9,1]] },
+  { phase:1.75, points:[[229,157],[231,132],[225,107],[230,82],[222,57],[228,39],[248,119],[204,104],[252,79],[204,59]],
+    edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[1,6,1],[2,7,1],[3,8,1],[4,9,1]] },
+  { phase:2.5, points:[[82,24],[86,42],[95,63],[76,77],[100,45]],
+    edges:[[0,1],[1,2],[2,3,1],[1,4,1]] },
+  { phase:3.85, points:[[255,24],[247,42],[244,63],[261,85],[231,49]],
+    edges:[[0,1],[1,2],[2,3,1],[1,4,1]] },
+];
+function growthAt(t) {
+  return plantShapes.flatMap(({ phase, points,edges })=>{
+    const root=points[0][1];
+    const moved=points.map(([x,y])=>{
+      const flex=Math.abs(y-root)/130;
+      return [x+Math.sin(t*1.04+phase+y*.012)*flex*3.4,y+Math.cos(t*1.18+phase+x*.01)*flex*1.5];
+    });
+    return edges.map(([a,b,leaf])=>[...moved[a],...moved[b],leaf]);
+  });
+}
+function plantGrip(segments,index,u,side) {
+  const [ax,ay,bx,by]=segments[index];
+  const dx=bx-ax,dy=by-ay,d=Math.hypot(dx,dy);
+  return {x:ax+dx*u,y:ay+dy*u,nx:dy/d*side,ny:-dx/d*side,plant:{index,u,side}};
+}
+function nearSurface(x,y,base,segments) {
   let nearest, limit=7;
-  for (const [ax,ay,bx,by,nx,ny] of surfaces) {
+  function sample(ax,ay,bx,by,nx,ny,i=-1) {
     const dx=bx-ax,dy=by-ay;
     const u=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1);
     const px=ax+dx*u,py=ay+dy*u;
     const d=Math.hypot(x-px,y-py);
     const span=Math.hypot(px-base.x,py-base.y);
     if(d<limit && span>=10 && span<=reach+3) {
-      nearest={x:px,y:py,nx,ny};
+      nearest=i<0?{x:px,y:py,nx,ny}:plantGrip(segments,i,u,
+        (dy*(base.x-px)-dx*(base.y-py))>=0?1:-1);
       limit=d;
+    }
+  }
+  for(const s of surfaces) sample(...s);
+  for(const [i,[ax,ay,bx,by]] of segments.entries()) sample(ax,ay,bx,by,0,0,i);
+  if(nearest) return nearest;
+  // A full stick aimed past rock still finds contact along the reach, so digital
+  // arrows can catch the underside when a shoot has grown close to it.
+  const dx=x-base.x,dy=y-base.y,d=Math.hypot(dx,dy);
+  let edgeDistance=d;
+  for(const [ax,ay,bx,by,nx,ny] of surfaces.slice(0,8)) {
+    const length=(ax-base.x)*nx+(ay-base.y)*ny;
+    const approach=dx*nx+dy*ny;
+    if(approach>=0) continue;
+    const u=length/approach,px=base.x+dx*u,py=base.y+dy*u;
+    const edge=(px-ax)*(bx-ax)+(py-ay)*(by-ay);
+    if(u*d>=10 && u*d<edgeDistance && edge>=0 && edge<=(bx-ax)**2+(by-ay)**2) {
+      nearest={x:px,y:py,nx,ny};edgeDistance=u*d;
     }
   }
   return nearest;
@@ -46,6 +91,9 @@ export function createIdra() {
     held=action;
     state.t+=dt;
     state.rings=state.rings.filter(p=>(p.age+=dt)<.5);
+    const growth=growthAt(state.t);
+    const pin=state.base.plant;
+    if(pin) Object.assign(state.base,plantGrip(growth,pin.index,pin.u,pin.side));
     const base=state.base;
     if(state.flip) {
       const turn=state.flip;
@@ -65,7 +113,7 @@ export function createIdra() {
     const spring=Math.min(1,dt*19);
     state.free.x += (tx-state.free.x)*spring;
     state.free.y += (ty-state.free.y)*spring;
-    state.candidate=nearSurface(state.free.x,state.free.y,base);
+    state.candidate=a>.16?nearSurface(state.free.x,state.free.y,base,growth):undefined;
     if(press && state.candidate) {
       const next=state.candidate;
       const angle=Math.atan2(base.y-next.y,base.x-next.x);
@@ -119,6 +167,21 @@ function paint(g,s,t=s.t) {
       line(g,a,b,c,d,"#a3af74");
       if(i%2===0) line(g,(a+c)*.5,(b+d)*.5,(a+c)*.5-10,(b+d)*.5-5,"#82975c");
     }
+  }
+  for(const [ax,ay,bx,by,leaf] of growthAt(s.t)) {
+    const length=Math.hypot(bx-ax,by-ay),nx=(by-ay)/length,ny=(ax-bx)/length;
+    if(leaf) {
+      for(let i=1;i<length;i++) {
+        const u=i/length,w=2+Math.sin(u*Math.PI)*4;
+        const x=ax+(bx-ax)*u,y=ay+(by-ay)*u;
+        line(g,x-nx*w,y-ny*w,x+nx*w,y+ny*w,"#496d50");
+        line(g,x,y,x+nx*w,y+ny*w,"#729560");
+      }
+    } else {
+      line(g,ax+nx,ay+ny,bx+nx,by+ny,"#50734f");
+      line(g,ax-nx,ay-ny,bx-nx,by-ny,"#689263");
+    }
+    line(g,ax,ay,bx,by,leaf?"#98b176":"#abc487");
   }
   const p=s.base, q=s.candidate||s.free;
   const deltaX=q.x-p.x, deltaY=q.y-p.y;
