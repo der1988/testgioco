@@ -158,7 +158,7 @@ test("a fly caught by a strand scores and the next prey resets the clock", () =>
   assert(w.run.hunt.time > 19 && w.run.hunt.time <= 20);
 });
 
-test("the public Lab boots, draws fifteen nature terrariums, and handles input and reset", async () => {
+test("the public Lab boots, draws seventeen nature terrariums, and handles input and reset", async () => {
   const context = new Proxy(
     {},
     {
@@ -207,24 +207,24 @@ test("the public Lab boots, draws fifteen nature terrariums, and handles input a
       for (let i = 0; i < frames; i++) callback((time += 16));
     };
     const grid = elements.get("grid");
-    assert.equal(grid.children.length, 15);
+    assert.equal(grid.children.length, 17);
     tick(10);
     for (const [index, button] of grid.children.entries()) {
       button.onclick();
       assert.equal(
         elements.get("view").textContent,
-        [0, 1, 5, 8, 9, 10].includes(index) ? "Vista laterale"
+        [0, 1, 5, 8, 9, 10, 15, 16].includes(index) ? "Vista laterale"
           : index === 11 ? "Vista in prospettiva"
           : index === 12 ? "Vista frontale" : "Vista dall’alto",
       );
       assert.equal(elements.get("stage").hidden, false);
       if (index >= 6) {
         assert.equal(elements.get("name").textContent, [
-          "Gerride", "Paguro", "Onisco", "Chiocciola", "Libellula", "Rana", "Geco", "Lombrico", "Polpo piccolo",
+          "Gerride", "Paguro", "Onisco", "Chiocciola", "Libellula", "Rana", "Geco", "Lombrico", "Polpo piccolo", "Farfalla", "Bruco",
         ][index - 6]);
         assert.equal(elements.get("touch-direction").hidden, index !== 13);
         assert.equal(elements.get("touch-left-specimen").hidden, index !== 13);
-        assert.equal(elements.get("touch-up").hidden, index === 8 || index === 9);
+        assert.equal(elements.get("touch-up").hidden, [8, 9, 16].includes(index));
         assert.equal(elements.get("action").hidden, index === 13);
       }
       for (const code of ["ArrowRight", "ArrowUp", "KeyX", "KeyZ"])

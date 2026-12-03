@@ -8,6 +8,8 @@ import { createRana, drawRanaPreview } from "./rana.js";
 import { createGeco, drawGecoPreview } from "./geco.js";
 import { createLombrico, drawLombricoPreview } from "./lombrico.js";
 import { createPolpo, drawPolpoPreview } from "./polpo.js";
+import { createFarfalla, drawFarfallaPreview } from "./farfalla.js";
+import { createBruco, drawBrucoPreview } from "./bruco.js";
 
 export const smallAnimals = {
   12: { create: createGerride, preview: drawGerridePreview, shade: "#437f7e", action: "REMATA" },
@@ -19,6 +21,8 @@ export const smallAnimals = {
   18: { create: createGeco, preview: drawGecoPreview, shade: "#6f877a", action: "TIENI: PRESA", view: "Vista frontale" },
   19: { create: createLombrico, preview: drawLombricoPreview, shade: "#946454", dual: true },
   20: { create: createPolpo, preview: drawPolpoPreview, shade: "#547b7d", action: "TIENI: INFILATI" },
+  21: { create: createFarfalla, preview: drawFarfallaPreview, shade: "#a58957", action: "BATTITI", tapAction: true, view: "Vista laterale" },
+  22: { create: createBruco, preview: drawBrucoPreview, shade: "#648355", action: "MORDI", tapAction: true, horizontal: true, view: "Vista laterale" },
 };
 
 // Render at the habitat's native resolution before shrinking the catalog tile.

@@ -89,6 +89,18 @@ export const specimens = [
     "Esplora una tana tra le rocce. Un braccio entra per primo nella fessura, poi lo segue il corpo.",
     "Levetta sinistra / frecce / touch: nuota. Vicino alla fessura tieni R2 / X / Infilati e muoviti verso l’apertura.",
   ],
+  [
+    "Farfalla",
+    "In questa scena il volo alterna battiti d’ala e planate.",
+    "Vola tra i rovi. Due battiti ti ridanno quota, poi puoi planare o entrare nella corrente ascendente che muove foglie e pulviscolo.",
+    "Levetta sinistra / frecce / touch: orienta la planata; in alto la allunghi, in basso scendi. Premi R2 / X / Battiti per due battiti d’ala.",
+  ],
+  [
+    "Bruco",
+    "Si sposta sulle foglie e ne rosicchia il bordo.",
+    "Mordi la foglia vicino alla punta: i pezzi che togli la alleggeriscono, il lembo si rialza e il rametto diventa un appiglio.",
+    "Levetta sinistra in orizzontale / frecce orizzontali / touch: avanza. Premi più volte R2 / X / Mordi alla punta. Quando il lembo raggiunge il rametto, cammina verso destra.",
+  ],
 ];
 
-export const specimenKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+export const specimenKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];

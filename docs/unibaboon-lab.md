@@ -57,3 +57,12 @@ gamepad e touch; nessun punto, conto alla rovescia o passaggio obbligatorio.
   equivalenti con frecce e WASD oppure due controlli touch simultanei.
 - **Polpo piccolo:** sonda la fessura con un braccio, poi la attraversa
   stringendo il corpo o si ritira lungo lo stesso passaggio.
+
+## Farfalla e bruco
+
+- **Farfalla:** due battiti su pressione, poi planata con inerzia.
+  Una corrente leggibile dai movimenti del rovo e delle particelle offre
+  portanza anche senza premere il tasto dei battiti.
+- **Bruco:** il bordo della foglia è cibo e superficie di gioco.
+  A ogni morso cambia la forma del lembo percorribile; alleggerendosi,
+  la foglia si solleva fino a raggiungere un rametto.

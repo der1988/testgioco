@@ -175,12 +175,14 @@ $("sound").onclick = () => {
 };
 select(0);
 const touchKeys = new Set();
+let tapAction = false;
 for (const button of document.querySelectorAll("[data-key]")) {
   const code = button.dataset.key;
   button.onpointerdown = (event) => {
     event.preventDefault();
     button.setPointerCapture(event.pointerId);
     touchKeys.add(code);
+    if (code === "KeyX" && smallAnimals[id]?.tapAction) tapAction = true;
   };
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
     button.addEventListener(type, () => touchKeys.delete(code));
@@ -188,6 +190,7 @@ for (const button of document.querySelectorAll("[data-key]")) {
 const held = (code) => keys.has(code) || touchKeys.has(code);
 function reset() {
   targeting = flyTargeting();
+  tapAction = false;
   audio.chase(false);
   spiderShoulders = undefined;
   spiderPaused = false;
@@ -318,6 +321,7 @@ window.onkeyup = (e) => keys.delete(e.code);
 window.onblur = () => {
   keys.clear();
   touchKeys.clear();
+  tapAction = false;
   touchDirection = undefined;
   touchLeft = undefined;
   aimPointer = leftPointer = undefined;
@@ -397,8 +401,11 @@ function loop(ms) {
         ? keyAim
         : touchDirection;
   if (smallAnimals[k]) {
-    if (!document.hidden)
-      animal.step(dt, { x: touchLeft?.x ?? x, y: touchLeft?.y ?? y, aim, action: fire });
+    if (!document.hidden) {
+      // A quick touch can start and end between animation frames.
+      animal.step(dt, { x: touchLeft?.x ?? x, y: touchLeft?.y ?? y, aim, action: fire || tapAction });
+      tapAction = false;
+    }
     animal.draw(g, t);
     return;
   }
