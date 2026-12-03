@@ -158,7 +158,7 @@ test("a fly caught by a strand scores and the next prey resets the clock", () =>
   assert(w.run.hunt.time > 19 && w.run.hunt.time <= 20);
 });
 
-test("the public Lab boots, draws seventeen nature terrariums, and handles input and reset", async () => {
+test("the public Lab boots, draws thirty nature terrariums, and handles input and reset", async () => {
   const context = new Proxy(
     {},
     {
@@ -207,25 +207,28 @@ test("the public Lab boots, draws seventeen nature terrariums, and handles input
       for (let i = 0; i < frames; i++) callback((time += 16));
     };
     const grid = elements.get("grid");
-    assert.equal(grid.children.length, 17);
+    assert.equal(grid.children.length, 30);
     tick(10);
     for (const [index, button] of grid.children.entries()) {
       button.onclick();
       assert.equal(
         elements.get("view").textContent,
-        [0, 1, 5, 8, 9, 10, 15, 16].includes(index) ? "Vista laterale"
+        [0, 1, 5, 8, 9, 10, 15, 16, 17, 19, 20, 22, 26, 27, 28].includes(index) ? "Vista laterale"
           : index === 11 ? "Vista in prospettiva"
           : index === 12 ? "Vista frontale" : "Vista dall’alto",
       );
       assert.equal(elements.get("stage").hidden, false);
       if (index >= 6) {
         assert.equal(elements.get("name").textContent, [
-          "Gerride", "Paguro", "Onisco", "Chiocciola", "Libellula", "Rana", "Geco", "Lombrico", "Polpo piccolo", "Farfalla", "Bruco",
+          "Gerride", "Paguro", "Onisco", "Chiocciola", "Libellula", "Rana", "Geco", "Lombrico", "Polpo piccolo", "Farfalla", "Bruco", "Pipistrello", "Termite", "Medusa", "Mantide", "Stella marina",
+          "Pulce", "Anemone", "Scorpione", "Girino", "Pesce arciere", "Vongola", "Millepiedi", "Topolino",
         ][index - 6]);
-        assert.equal(elements.get("touch-direction").hidden, index !== 13);
-        assert.equal(elements.get("touch-left-specimen").hidden, index !== 13);
-        assert.equal(elements.get("touch-up").hidden, [8, 9, 16].includes(index));
-        assert.equal(elements.get("action").hidden, index === 13);
+        assert.equal(elements.get("touch-direction").hidden, ![13, 17, 18, 21, 23, 26].includes(index));
+        assert.equal(elements.get("touch-left-specimen").hidden, ![13, 20, 25, 28, 29].includes(index));
+        assert.equal(elements.get("touch-up").hidden, [8, 9, 16, 20, 22, 25, 28].includes(index));
+        assert.equal(elements.get("action").hidden, [13, 17, 18, 19, 23, 24, 25, 26, 27].includes(index));
+        assert.equal(elements.get("pressure-r").hidden, ![17, 18, 19, 23, 24, 26, 27].includes(index));
+        assert.equal(elements.get("pressure-l").hidden, ![18, 24].includes(index));
       }
       for (const code of ["ArrowRight", "ArrowUp", "KeyX", "KeyZ"])
         window.onkeydown({ code, preventDefault() {} });

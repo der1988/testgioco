@@ -97,6 +97,12 @@
       touch-action: none;
       padding: 6px;
     }
+    #touch .pressure {
+      min-width: 62px;
+      min-height: 60px;
+      font-size: 11px;
+      background: linear-gradient(to top, #72956a var(--pressure, 0%), #243638 var(--pressure, 0%));
+    }
     #touch button:active {
       background: #61796a;
     }
@@ -205,6 +211,8 @@
         >
           MIRA<br />＋
         </button>
+        <button class="pressure" id="pressure-l" type="button" hidden>L2</button>
+        <button class="pressure" id="pressure-r" type="button" hidden>R2</button>
         <button id="action" data-key="KeyX">AZIONE</button
         ><button id="jump" data-key="KeyZ">SALTO</button>
       </div>

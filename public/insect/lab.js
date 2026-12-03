@@ -10,6 +10,7 @@ import {
 } from "./simulation.js";
 import { specimens, specimenKinds } from "./specimens.js";
 import { smallAnimals, smallAnimalPreviewRenderer } from "./small-animals.js";
+import { readPressures, touchPressure } from "./pressure.js";
 import {
   habitat,
   bug,
@@ -134,8 +135,10 @@ function pointerVector(pad, event, normalized = true) {
   return length > 0.18 ? { x: x / scale, y: y / scale } : undefined;
 }
 function aimTouch(event) {
-  const vector = pointerVector(aimPad, event, Boolean(smallAnimals[id]?.dual));
-  if (vector || smallAnimals[id]?.dual) touchDirection = vector;
+  const animal = smallAnimals[id];
+  const independent = animal?.dual || animal?.aim;
+  const vector = pointerVector(aimPad, event, Boolean(independent));
+  if (vector || independent) touchDirection = vector;
 }
 aimPad.onpointerdown = (event) => {
   event.preventDefault();
@@ -159,7 +162,7 @@ for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
   aimPad.addEventListener?.(type, (event) => {
     if (event.pointerId === aimPointer) {
       aimPointer = undefined;
-      if (id === 1 || id === 5 || id === 10 || smallAnimals[id]?.dual) touchDirection = undefined;
+      if (id === 1 || id === 5 || id === 10 || smallAnimals[id]?.dual || smallAnimals[id]?.aim) touchDirection = undefined;
     }
   });
   leftPad.addEventListener?.(type, (event) => {
@@ -174,6 +177,43 @@ $("sound").onclick = () => {
   $("sound").textContent = audio.toggle() ? "SUONO OFF" : "SUONO ON";
 };
 select(0);
+const touchPads = [$("pressure-r"), $("pressure-l")];
+const touchTriggers = touchPads.map(() => ({ value: 0, pending: 0, pointer: undefined }));
+let pressures = {};
+function clearPressure() {
+  pressures = {};
+  for (const [j, trigger] of touchTriggers.entries()) {
+    trigger.value = trigger.pending = 0;
+    trigger.pointer = undefined;
+    touchPads[j].style?.setProperty("--pressure", "0%");
+  }
+}
+touchPads.forEach((element, index) => {
+  const trigger = touchTriggers[index];
+  const update = event => {
+    const rect = element.getBoundingClientRect();
+    trigger.value = touchPressure(event.clientY, rect.top, rect.height);
+    element.style?.setProperty("--pressure", `${trigger.value * 100}%`);
+  };
+  element.onpointerdown = event => {
+    event.preventDefault();
+    trigger.pointer = event.pointerId;
+    element.setPointerCapture(trigger.pointer);
+    update(event);
+    trigger.pending = trigger.value;
+  };
+  element.onpointermove = event => {
+    if (trigger.pointer === event.pointerId) update(event);
+  };
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+    element.addEventListener?.(type, event => {
+      if (trigger.pointer !== event.pointerId) return;
+      trigger.pointer = undefined;
+      trigger.value = 0;
+      if (type !== "pointerup") trigger.pending = 0;
+      element.style?.setProperty("--pressure", "0%");
+    });
+});
 const touchKeys = new Set();
 let tapAction = false;
 for (const button of document.querySelectorAll("[data-key]")) {
@@ -191,6 +231,7 @@ const held = (code) => keys.has(code) || touchKeys.has(code);
 function reset() {
   targeting = flyTargeting();
   tapAction = false;
+  clearPressure();
   audio.chase(false);
   spiderShoulders = undefined;
   spiderPaused = false;
@@ -235,11 +276,14 @@ function open(index) {
   g.imageSmoothingEnabled = false;
   audio.enable();
   const critter = smallAnimals[k];
+  const analogMove = critter?.dual || critter?.movePad;
   const aimLabel =
-    critter?.dual ? "DX" : k === 1 ? "TIRA / RILASCIA" : k === 5 || k === 11 ? "ORIENTA" : k === 10 ? "QUOTA" : "MIRA";
-  $("touch-direction").hidden = k === 4 || (Boolean(critter) && !critter.dual);
-  $("touch-left-specimen").hidden = !critter?.dual;
-  $("touch-arrows").hidden = Boolean(critter?.dual);
+    critter?.dual ? "DX" : critter?.aim ?? (k === 1 ? "TIRA / RILASCIA" : k === 5 || k === 11 ? "ORIENTA" : k === 10 ? "QUOTA" : "MIRA");
+  $("touch-direction").hidden = k === 4 || (Boolean(critter) && !critter.dual && !critter.aim);
+  leftPad.hidden = !analogMove;
+  leftPad.textContent = critter?.dual ? "SX" : "MUOVI";
+  leftPad.setAttribute("aria-label", critter?.dual ? "Levetta sinistra del lombrico" : "Levetta del movimento");
+  $("touch-arrows").hidden = Boolean(analogMove || critter?.stationary);
   $("touch-up").hidden = Boolean(critter?.horizontal);
   $("touch-down").hidden = Boolean(critter?.horizontal);
   $("touch-direction").textContent = aimLabel;
@@ -247,7 +291,17 @@ function open(index) {
   $("jump").hidden = k !== 0 && k !== 11 && k !== 10;
   $("jump").textContent = k === 10 ? "TARGET" : k === 11 ? "FLIP" : "SALTO";
   $("spider-hud").hidden = k !== 0;
-  $("action").hidden = k === 5 || Boolean(critter?.dual);
+  $("action").hidden = k === 5 || Boolean(critter?.dual || critter?.noAction || critter?.pressure);
+  touchPads[0].hidden = !critter?.pressure;
+  touchPads[1].hidden = !critter?.secondary;
+  if (critter?.pressure) {
+    touchPads[0].textContent = critter.pressure;
+    touchPads[0].setAttribute("aria-label", critter.pressure + ": tocca più in alto per aumentare l’intensità");
+  }
+  if (critter?.secondary) {
+    touchPads[1].textContent = critter.secondary;
+    touchPads[1].setAttribute("aria-label", critter.secondary + ": tocca più in alto per aumentare l’intensità");
+  }
   $("action").textContent = smallAnimals[k]?.action ?? (
     k === 0
       ? "FILO"
@@ -289,6 +343,7 @@ window.onkeydown = (e) => {
       "ArrowUp",
       "ArrowDown",
       "KeyX",
+      "KeyC",
       "KeyZ",
       "KeyR",
       "KeyP",
@@ -322,6 +377,7 @@ window.onblur = () => {
   keys.clear();
   touchKeys.clear();
   tapAction = false;
+  clearPressure();
   touchDirection = undefined;
   touchLeft = undefined;
   aimPointer = leftPointer = undefined;
@@ -403,7 +459,18 @@ function loop(ms) {
   if (smallAnimals[k]) {
     if (!document.hidden) {
       // A quick touch can start and end between animation frames.
-      animal.step(dt, { x: touchLeft?.x ?? x, y: touchLeft?.y ?? y, aim, action: fire || tapAction });
+      const critter = smallAnimals[k];
+      const input = { x: touchLeft?.x ?? x, y: touchLeft?.y ?? y, aim, action: fire || tapAction };
+      if (critter.pressure || critter.secondary) {
+        pressures = readPressures(pad, touchTriggers[0].value || touchTriggers[0].pending,
+          touchTriggers[1].value || touchTriggers[1].pending,
+          { right: held("KeyX"), left: held("KeyC") }, dt, pressures);
+        input.pressure = pressures.right;
+        input.secondary = pressures.left;
+        input.action ||= pressures.right > .12;
+        touchTriggers.forEach(trigger => { trigger.pending = 0; });
+      }
+      animal.step(dt, input);
       tapAction = false;
     }
     animal.draw(g, t);

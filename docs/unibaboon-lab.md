@@ -66,3 +66,27 @@ gamepad e touch; nessun punto, conto alla rovescia o passaggio obbligatorio.
 - **Bruco:** il bordo della foglia è cibo e superficie di gioco.
   A ogni morso cambia la forma del lembo percorribile; alleggerendosi,
   la foglia si solleva fino a raggiungere un rametto.
+
+## Tredici altri esperimenti di Natura
+
+Sono 30 ambienti giocabili in Insect Lab, più Reef Ambush come cartuccia
+separata. Le nuove scene conservano la pixel art e non hanno punteggio
+o conto alla rovescia.
+
+- **Pipistrello:** mira indipendente e intensità del grilletto per gli echi.
+- **Termite:** scavo e deposito cambiano i percorsi della colonia.
+- **Medusa:** un impulso nasce dalla contrazione e riapertura, con deriva.
+- **Mantide:** passo e mimetismo seguono il movimento dei rami.
+- **Stella marina:** spostamento del peso e cambio di braccio d'appoggio.
+- **Pulce:** salti brevi fra appigli mobili, guidati dalla fase del vento.
+- **Anemone:** orientamento della corona e apertura analogica.
+- **Scorpione:** trigger indipendenti per le due chele.
+- **Girino:** sequenza alternata dei colpi di coda; stesso lato per sterzare.
+- **Pesce arciere:** mira e getto graduato, con foglie che cadono e galleggiano.
+- **Vongola:** apertura graduata e alternanza di acqua limpida e sabbia.
+- **Millepiedi:** un'onda di passi diversa a seconda della velocità.
+- **Topolino:** velocità e fondo cambiano il rumore e la reazione degli animali.
+
+I grilletti analogici leggono tutta la corsa. Su tastiera X (destra) e C
+(sinistra) fanno salire la pressione finché si tengono premuti; su touch
+la posizione verticale sulla superficie determina la pressione.
