@@ -110,7 +110,7 @@ export const specimens = [
   ["Girino", "Il nuoto nasce dal ritmo della coda.", "Un ritmo alternato dà slancio. Ripeti un colpo sullo stesso lato, tornando al centro, per cambiare direzione.", "Stick sinistro in orizzontale / frecce orizzontali / touch: alterna i colpi. Una direzione tenuta ferma non nuota da sola."],
   ["Pesce arciere", "Una vasca con foglie sopra il pelo dell’acqua.", "Dosa un getto per far cadere una foglia e guarda dove la corrente la porta.", "Stick sinistro / frecce / touch: nuota. Stick destro / WASD / Mira: orienta in alto. Carica e rilascia R2 / X / Getto."],
   ["Vongola", "L’acqua limpida alterna il passo a ondate di sabbia.", "Apri le valve quando l’acqua è limpida, richiudile per schermare la sabbia.", "R2 / X / Valve: regola l’apertura. Su touch, più in alto premi, più si apre."],
-  ["Millepiedi", "Le zampe lavorano a ondate lungo il corpo.", "Staccati per superare una fessura o cambiare appoggio. In aria continui a guidare il corpo con la levetta sinistra.", "Stick sinistro / frecce / touch: guida il corpo. Tieni R2 / X / Staccati per sollevarti, poi rilascia per ricadere sulla corteccia."],
+  ["Millepiedi", "Le zampe lavorano a ondate lungo il corpo.", "Solleva solo la parte davanti per cercare un appoggio oltre la fessura. Le zampe dietro restano sulla corteccia.", "Stick sinistro / frecce / touch: cammina. Tieni R2 / X / Solleva davanti e usa la stessa levetta per guidare la parte libera. Rilascia per riappoggiarla."],
   [
     "Reef Ambush",
     "Una creatura immaginaria con un braccio articolato e una pinza, in un piccolo fondale.",

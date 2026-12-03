@@ -124,6 +124,6 @@ mentre l’orientamento della testa e lo spostamento rimangono indipendenti.
 ## Seconda iterazione: appigli, peso e sonar
 
 - **Bruco:** quattro foglie con massa e resistenza locali. Le punte alleggerite possono rialzarsi fino a creare un collegamento; un morso vicino alla base indebolisce o spezza la foglia.
-- **Millepiedi:** tieni R2 per distaccarti e guidare il corpo con la levetta sinistra, poi rilascia per riprendere contatto con la corteccia.
+- **Millepiedi:** tieni R2 per sollevare soltanto la parte anteriore e guidala con la levetta sinistra. La metà posteriore resta sulla corteccia; rilascia R2 per riappoggiare la testa.
 - **Pipistrello:** vola in un sottotetto più grande dell’inquadratura. Il sonar rivela insetti minuscoli per poco: raggiungi una zanzara mentre è visibile per catturarla.
 - **Catalogo:** rimosso lo scorpione. L’unione dei due crostacei lascia un totale di 32 terrari.

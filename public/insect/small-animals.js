@@ -50,7 +50,7 @@ export const smallAnimals = {
   31: { create: createGirino, preview: drawGirinoPreview, shade: "#6d8b63", horizontal: true, noAction: true, movePad: true },
   32: { create: createPesceArciere, preview: drawPesceArcierePreview, shade: "#71a7a5", aim: "MIRA", pressure: "GETTO", view: "Vista laterale" },
   33: { create: createVongola, preview: drawVongolaPreview, shade: "#af9680", pressure: "VALVE", stationary: true, view: "Vista laterale" },
-  34: { create: createMillepiedi, preview: drawMillepiediPreview, shade: "#96705a", action: "TIENI: STACCATI", tapAction: true, movePad: true, view: "Vista laterale" },
+  34: { create: createMillepiedi, preview: drawMillepiediPreview, shade: "#96705a", action: "SOLLEVA DAVANTI", tapAction: true, movePad: true, view: "Vista laterale" },
   36: { create: createReefAmbush, preview: drawReefAmbushPreview, shade: "#527c79", aim: "BRACCIO", action: "AFFERRA", fix: "FISSA", reefControls: true, movePad: "BASE", horizontal: true, tapAction: true, view: "Vista laterale" },
   37: { create: createRagnoPalombaro, preview: drawRagnoPalombaroPreview, shade: "#4b8a83", pressure: "ARIA", movePad: true, view: "Vista laterale" },
   38: { create: createGranchioDecoratore, preview: drawGranchioDecoratorePreview, shade: "#719778", pressure: "COLPETTO", secondary: "SPOSTA", fix: "DORSO", movePad: true, shellAudio: true },
