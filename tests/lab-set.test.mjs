@@ -44,6 +44,8 @@ test("the framing overlay retains clear alpha at every game icon and the middle 
     for(const [x,y] of [[102,250],[404,251]])
       for(let oy=-4;oy<=4;oy++) for(let ox=-16;ox<=16;ox++)
         assert(!opaque(x+ox,y+oy),"bottom map captions stay legible above the workbench");
+    for(let y=37;y<=45;y++) for(let x=194;x<=244;x++)
+      assert(!opaque(x,y),"mountain caption stays clear of the newly lit rafters");
     for(let y=47;y<239;y++) for(let x=33;x<446;x++)
       assert(!opaque(x,y),`intrusion into the clear central playing area: ${x},${y}`);
   }
@@ -61,4 +63,13 @@ test("hand made scenery spans the edges and anchors the scientist at the lower w
 test("bubbles and lamps animate as discrete pixel-art changes",()=>{
   assert.deepEqual(draw(2),draw(2.07));
   assert.notDeepEqual(draw(2),draw(2.26));
+});
+
+test("foreground silhouettes frame a lit bench instead of covering it",()=>{
+  function colorAt(x,y) {
+    return draw(2).findLast(([,a,b,w,h])=>x>=a&&x<a+w&&y>=b&&y<b+h)?.[0];
+  }
+  assert.equal(colorAt(18,254),"#17141f");
+  assert.equal(colorAt(478,254),"#282132");
+  assert.match(colorAt(232,253),/^#b17f61$/);
 });

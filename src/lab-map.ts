@@ -20,7 +20,7 @@ const zones: Record<HabitatKey, Zone> = {
     sites:[[218,193],[184,182],[255,188],[177,213],[217,217],[255,217],[290,204],[280,177]],
   },
   montagna: {
-    center:[230,62], size:[59,26], color:"#c5e0dc", caption:"MONTAGNA", tag:[219,32],
+    center:[230,62], size:[59,26], color:"#c5e0dc", caption:"MONTAGNA", tag:[219,41],
     sites:[[234,58],[280,69],[186,64],[321,69],[216,81],[265,82]],
   },
   grotta: {

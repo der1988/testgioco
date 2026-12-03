@@ -38,16 +38,14 @@ function fixture() {
   return { track, music, page: track.ownerDocument };
 }
 
-test("menu music is configured to loop quietly but first play waits for a trusted unlock", async () => {
+test("visible menu starts the looping theme without a gesture", async () => {
   const { track, music } = fixture();
   assert.equal(track.loop, true);
   assert.equal(track.preload, "metadata");
   assert.ok(track.volume > 0 && track.volume <= .25);
   music.sync(true);
   music.sync(true);
-  assert.equal(track.plays, 0);
-  music.unlock();
-  assert.equal(track.plays, 1); // before any await, preserving browser activation
+  assert.equal(track.plays, 1);
   track.deferred[0].start();
   await Promise.resolve();
   music.unlock();
@@ -58,7 +56,6 @@ test("menu music is configured to loop quietly but first play waits for a truste
 test("in-game and hidden state pause the same media element without seeking", async () => {
   const { track, music, page } = fixture();
   music.sync(true);
-  music.unlock();
   track.deferred[0].start();
   await Promise.resolve();
   track.currentTime = 17.42;
@@ -84,7 +81,6 @@ test("in-game and hidden state pause the same media element without seeking", as
 test("a stale delayed play is stopped after exit and cannot poison a valid re-entry", async () => {
   const { track, music } = fixture();
   music.sync(true);
-  music.unlock();
   music.sync(false);
   assert.equal(track.pauses, 1);
   track.deferred[0].start();
@@ -107,7 +103,6 @@ test("a stale delayed play is stopped after exit and cannot poison a valid re-en
 test("an autoplay refusal is not polled; a later interaction can retry", async () => {
   const { track, music } = fixture();
   music.sync(true);
-  music.unlock();
   track.deferred[0].reject(new DOMException("autoplay refused", "NotAllowedError"));
   await Promise.resolve();
   for(let i=0;i<60;i++) music.sync(true);
@@ -135,4 +130,18 @@ test("existing sound preferences and disposal silence transport without replayin
   music.unlock();
   music.sync(true);
   assert.equal(track.plays, 1);
+});
+
+test("the first gesture can retry while the initial attempt is still pending", async () => {
+  const { track, music } = fixture();
+  music.sync(true);
+  music.unlock();
+  assert.equal(track.plays, 2);
+  track.deferred[0].reject(new DOMException("autoplay refused", "NotAllowedError"));
+  await Promise.resolve();
+  music.sync(true);
+  assert.equal(track.plays, 2);
+  track.deferred[1].start();
+  await Promise.resolve();
+  assert.equal(track.paused, false);
 });

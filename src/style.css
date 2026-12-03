@@ -577,3 +577,51 @@ body[data-catalog] { background:#211c32; }
 /* Keep the scientist's feet on the counter and most of the mascot below
    the lowest map pins, without changing its native walk cycle. */
 #lab-scientist { transform:scale(.94,.82); transform-origin:50% 95.55%; }
+
+/* Fill the playable viewport, not a fixed-width cabinet. Use the actual space
+   above the controls to size the canvas without stretching or clipping it. */
+body:not([data-catalog]) #arcade {
+  width:100%; max-width:none; height:100dvh; min-height:0;
+  display:grid; grid-template-rows:minmax(0,1fr) auto; overflow:hidden;
+}
+body:not([data-catalog]) #stage {
+  position:relative; min-width:0; min-height:0; display:grid;
+  grid-template-areas:"board"; grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr); align-items:stretch;
+}
+body:not([data-catalog]) #playfield {
+  grid-area:board; container-type:size; width:100%; min-width:0; min-height:0;
+  display:grid; place-items:center;
+}
+body:not([data-catalog]) #screen {
+  width:min(100cqw,177.7777778cqh); height:auto; image-rendering:pixelated;
+}
+body:not([data-catalog]) #classic { width:100%; height:100%; aspect-ratio:auto; }
+body[data-touch]:not([data-catalog]) #stage[data-controls] {
+  grid-template-areas:"board"; grid-template-columns:minmax(0,1fr);
+  align-items:stretch;
+}
+body[data-touch]:not([data-catalog]) #stage[data-controls] .touch-side {
+  position:absolute; z-index:1; inset-block-end:6px; grid-area:auto;
+  pointer-events:none; padding:2px; gap:3px;
+}
+body[data-touch]:not([data-catalog]) #touch-left { inset-inline-start:6px; }
+body[data-touch]:not([data-catalog]) #touch-right { inset-inline-end:6px; }
+body[data-touch]:not([data-catalog]) .touch-side :is(button,.touch-stick) { pointer-events:auto; }
+body[data-touch]:not([data-catalog]) .touch-stick {
+  width:clamp(58px,19dvh,102px); background:#142329a6;
+}
+body[data-touch]:not([data-catalog]) .touch-actions button:not([data-active]) {
+  background:#142329a6;
+}
+@media (orientation:portrait) {
+  body[data-touch]:not([data-catalog]) #stage[data-controls] {
+    grid-template-areas:"board board" "left right";
+    grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:minmax(0,1fr) auto;
+  }
+  body[data-touch]:not([data-catalog]) #stage[data-controls] .touch-side {
+    position:static; padding-block:8px;
+  }
+  body[data-touch]:not([data-catalog]) #stage[data-controls] #touch-left { grid-area:left; }
+  body[data-touch]:not([data-catalog]) #stage[data-controls] #touch-right { grid-area:right; }
+}

@@ -6,7 +6,7 @@ const menuGain = .3;
 // transport pauses, so the next menu starts exactly where the last one ended.
 export function createMenuMusic(track: HTMLAudioElement) {
   const page = track.ownerDocument;
-  let inMenu = false, unlocked = false, disposed = false;
+  let inMenu = false, disposed = false;
   let volume = .65, muted = false;
   let attempted = false, request = 0, pending: number | undefined;
 
@@ -20,7 +20,7 @@ export function createMenuMusic(track: HTMLAudioElement) {
   applyPreferences();
 
   function wanted() {
-    return inMenu && unlocked && !disposed && !page.hidden && !muted && volume > 0;
+    return inMenu && !disposed && !page.hidden && !muted && volume > 0;
   }
 
   function pause() {
@@ -34,16 +34,16 @@ export function createMenuMusic(track: HTMLAudioElement) {
     if (!wanted() && !track.paused) track.pause();
   }
 
-  function reconcile() {
+  function reconcile(fromGesture = false) {
     if (!wanted()) { pause(); return; }
-    if (pending !== undefined || attempted || !track.paused) return;
+    if (!track.paused || (!fromGesture && (pending !== undefined || attempted))) return;
 
     attempted = true;
     const id = ++request;
     pending = id;
     try {
-      // Keep this call in the same JavaScript stack as the trusted gesture.
-      // Resuming later is allowed only if the browser now accepts playback.
+      // Attempt playback on entry. If the browser requires a gesture, retry
+      // synchronously in that gesture without waiting for an earlier request.
       Promise.resolve(track.play()).then(
         () => {
           if (pending === id) pending = undefined;
@@ -59,7 +59,8 @@ export function createMenuMusic(track: HTMLAudioElement) {
     }
   }
 
-  page.addEventListener("visibilitychange", reconcile);
+  const onVisibilityChange = () => reconcile();
+  page.addEventListener("visibilitychange", onVisibilityChange);
   track.addEventListener("play", onPlayback);
   track.addEventListener("playing", onPlayback);
   return {
@@ -69,10 +70,7 @@ export function createMenuMusic(track: HTMLAudioElement) {
     },
     unlock() {
       if (disposed) return;
-      unlocked = true;
-      // A new interaction can recover from an earlier autoplay refusal.
-      if (pending === undefined) attempted = false;
-      reconcile();
+      reconcile(true);
     },
     setPreferences(preferences: MusicPreferences) {
       if (disposed) return;
@@ -86,7 +84,7 @@ export function createMenuMusic(track: HTMLAudioElement) {
       if (disposed) return;
       disposed = true;
       pause();
-      page.removeEventListener("visibilitychange", reconcile);
+      page.removeEventListener("visibilitychange", onVisibilityChange);
       track.removeEventListener("play", onPlayback);
       track.removeEventListener("playing", onPlayback);
     },
