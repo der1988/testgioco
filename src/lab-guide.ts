@@ -13,7 +13,7 @@ const territories: Record<HabitatKey,number[]> = {
   montagna:[15,18,51],
   grotta:[0,49],
   notte:[10,23,46],
-  micro:[39,50,134],
+  micro:[39,50],
 };
 export const habitatOf = (id:number):HabitatKey => (
   (Object.keys(territories) as HabitatKey[]).find(key=>territories[key].includes(id)) ?? "suolo"
@@ -37,10 +37,10 @@ export const fieldGames: Record<string,Guide> = {
   },
   GRAVITY:{
     title:"Microcosmo", habitat:"micro",
-    goal:"Concentra organismi di misure diverse con un campo virtuale e rilasciali lungo la direzione scelta.",
-    bio:"Un giocattolo di fisica ispirato a una goccia al microscopio. Il campo non è una capacità dei batteri reali.",
-    pad:"Levetta sinistra per muoverti, destra per mirare. Dosa R2 per attrarre, L2 per respingere. Rilascia R2 per lanciare, a meno che L2 sia ancora premuto. Pressioni uguali si annullano.",
-    alternate:"Frecce, I/J/K/O per mirare, A/S per il campo. Su touch, tocca più in alto nei due comandi per aumentare la forza.",
+    goal:"Raccogli i puntini luminosi in orbita. Lanciali sopra il pelo dell’acqua e guarda la scia e gli schizzi quando ricadono. Nessun punteggio.",
+    bio:"Una scena marina ispirata alla bioluminescenza, con un campo virtuale attorno al nucleo.",
+    pad:"Levetta sinistra per muovere il nucleo, destra per mirare. Dosa R2 per attirare i puntini in orbita e rilascialo per lanciarli. Dosa L2 per respingerli.",
+    alternate:"Frecce per muovere il nucleo, I/J/K/O per mirare, A/S per il campo. Su touch, tocca più in alto nei due comandi per aumentare la forza.",
   },
   "ORBITA DI LUCE":{
     title:"Falena · Orbita di luce", habitat:"notte",

@@ -296,9 +296,13 @@ const atlas:Record<string,Plate>={
     g.p(10,12,gold,2);g.p(14,13,"#e2bc8c",2);g.chain(blue,[8,7],[9,3],[10,7]);g.p(9,7,pale);
     g.glint(16,7,amber);g.p(19,5,sand);
   }],
-  GRAVITY:[night,g=>{
-    g.loop(12,12,9,6,"#69758b",.45,5.4);g.loop(12,12,7,9,sea,2,5.9);g.loop(12,12,5,4,blue,1.3,5.2);
-    g.oval(12,12,3,3,"#8c8db2");g.glint(12,12,pale);g.p(19,7,lime,2,2);g.p(4,7,plum);g.p(18,17,pale);
+  GRAVITY:[micro,g=>{
+    g.p(3,10,"#225453",18,11);
+    wave(g,"#a3c4a0",10);wave(g,"#62958d",19);
+    g.loop(10,15,7,4,"#618b87",.4,5.7);g.loop(10,15,5,3,blue);
+    g.oval(10,15,2,2,"#b1ce91");g.glint(10,15,"#e1e6af");
+    g.chain("#73ac9c",[13,14],[16,8],[18,5],[20,4]);
+    g.glint(20,4,pale);g.p(18,9,lime);g.p(5,15,blue);g.p(18,17,pale);
   }],
   "PARITY OAR":[water,g=>{
     wave(g,sea,4);wave(g,blue,21);

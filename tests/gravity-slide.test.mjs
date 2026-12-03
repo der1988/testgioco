@@ -53,14 +53,14 @@ test("released attraction sends only gathered cells along the aimed axis, with s
   assert.deepEqual(heard.map(a=>a[0]),["micro","micro"]);
   assert(g.state.cues.some(v=>v.kind==="release"));
 });
-test("repulsion release is not a slingshot and all matter stays on the slide",()=>{
+test("repulsion release is not a slingshot and all unlaunched matter stays underwater",()=>{
   const g=createGravity();
   frames(g,110,{leftTrigger:1});
   frames(g,30);
   assert(!g.state.cues.some(v=>v.kind==="release"));
-  assert(g.state.bits.every(v=>v.x>=13+v.r&&v.x<=307-v.r&&v.y>=30+v.r&&v.y<=166-v.r));
+  assert(g.state.bits.every(v=>v.x>=13+v.r&&v.x<=307-v.r&&v.y>=43+v.r*.6&&v.y<=170-v.r));
 });
-test("the slide and tile emit native integer pixels",()=>{
+test("the marine scene and tile emit native integer pixels",()=>{
   const drawn=[];
   const ctx={fillRect(...p){drawn.push(p);}};
   const d=new Pixels(ctx);
@@ -73,4 +73,68 @@ test("the slide and tile emit native integer pixels",()=>{
   gravity.preview(d,1.3);
   assert.deepEqual(drawn[0],[0,0,60,34]);
   assert(drawn.every(p=>p.every(Number.isInteger)));
+});
+test("an attracted particle revolves around the subject, not the independent aim point",()=>{
+  const g=createGravity();
+  const b=g.state.bits[0];
+  Object.assign(b,{x:194,y:98,mass:.78,response:1,drift:.38,r:1,vx:0,vy:0});
+  let previous=0,swept=0;
+  let min=Infinity,max=0;
+  for(let n=0;n<240;n++){
+    frames(g,1,{rightTrigger:1,rx:0,ry:-1});
+    const {core}=g.state;
+    const dx=b.x-core.x,dy=b.y-core.y;
+    const next=Math.atan2(dy,dx);
+    swept+=Math.atan2(Math.sin(next-previous),Math.cos(next-previous));
+    previous=next;
+    if(n>80){min=Math.min(min,Math.hypot(dx,dy));max=Math.max(max,Math.hypot(dx,dy));}
+  }
+  assert(swept > Math.PI*1.6,`total rotation: ${swept}`);
+  assert(min>7 && max<31,`orbit radius ${min} to ${max}`);
+  assert(b.glow>.3);
+});
+test("an upward release crosses the surface, turns under gravity, and enters with splash",()=>{
+  const heard=[];
+  const g=createGravity({effect(){},sound(k,l){heard.push([k,l]);}});
+  const b=g.state.bits[0];
+  g.state.bits=[b];
+  g.state.core.y=59;
+  Object.assign(b,{x:174,y:60,mass:.78,response:1,r:1,vx:0,vy:0});
+  frames(g,38,{rightTrigger:1,rx:0,ry:-1});
+  assert.equal(b.airborne,false);
+  assert(g.state.splashes.length===0);
+  let launch=false,fall=false,impact=false,minY=Infinity;
+  for(let j=0;j<320;j++){
+    frames(g,1,{rx:0,ry:-1});
+    if(b.airborne){
+      launch ||= b.y<43 && b.vy<0;
+      fall ||= b.y<43 && b.vy>0;
+      minY=Math.min(minY,b.y);
+    }
+    if(g.state.splashes.length){
+      assert(!b.airborne && b.y>=43);
+      impact=true;
+      break;
+    }
+  }
+  assert(launch && fall && impact,`ascent ${launch}, fall ${fall}, impact ${impact}`);
+  assert(minY<20,`apex ${minY}`);
+  assert(heard.some(([kind])=>kind==="water"));
+  assert(g.state.splashes[0].power > .4);
+  frames(g,100);
+  assert.equal(g.state.splashes.length,0);
+});
+test("a downward throw stays in water without a false splash",()=>{
+  const g=createGravity();
+  const b=g.state.bits[0];
+  g.state.bits=[b];
+  g.state.core.y=58;
+  Object.assign(b,{x:166,y:61,mass:1,r:1,vx:0,vy:0});
+  frames(g,35,{rightTrigger:.9,rx:0,ry:1});
+  for(let j=0;j<250;j++) {
+    frames(g,1,{rx:0,ry:1});
+    assert.equal(b.airborne,false);
+    assert.equal(g.state.splashes.length,0);
+  }
+  assert(b.y>=43);
 });

@@ -187,6 +187,7 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
     time = 0;
   const previous = {};
   const stubs = {
+    location: { search: "?specimen=134" },
     document: {
       getElementById(id) {
         if (!elements.has(id)) elements.set(id, element());
@@ -214,21 +215,22 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
       for (let i = 0; i < frames; i++) callback((time += 16));
     };
     const grid = elements.get("grid");
-    assert.equal(grid.children.length, 31);
+    assert.equal(grid.children.length, 30);
+    assert(!bodyClasses.has("playing"), "archived room link falls back to the catalog");
     tick(10);
     const finalNames = [
       "Gerride", "Paguro", "Onisco", "Libellula", "Rana", "Lombrico", "Farfalla", "Bruco",
       "Pipistrello", "Termite", "Medusa", "Mantide", "Stella marina", "Anemone",
       "Pesce arciere", "Millepiedi", "Reef Ambush", "Idra", "La stanza al buio",
       "Collembolo", "Larva luminosa", "Ragno saltatore",
-      "Zanzara", "Batterio luminoso marino", "Fungo a nido d’uccello",
+      "Zanzara", "Fungo a nido d’uccello",
     ];
     const rightPad = new Set(["Lombrico", "Pipistrello", "Termite", "Stella marina", "Anemone", "Pesce arciere", "Reef Ambush", "La stanza al buio", "Ragno saltatore"]);
     const leftPad = new Set(["Lombrico", "Pipistrello", "Mantide", "Millepiedi", "Reef Ambush", "Idra",
-      "La stanza al buio", "Collembolo", "Larva luminosa", "Ragno saltatore", "Zanzara", "Batterio luminoso marino", "Fungo a nido d’uccello"]);
+      "La stanza al buio", "Collembolo", "Larva luminosa", "Ragno saltatore", "Zanzara", "Fungo a nido d’uccello"]);
     const xOnly = new Set(["Onisco", "Mantide", "Reef Ambush", "Larva luminosa", "Fungo a nido d’uccello"]);
     const analog = new Set(["Pipistrello", "Termite", "Medusa", "Anemone", "Pesce arciere",
-      "La stanza al buio", "Collembolo", "Larva luminosa", "Ragno saltatore", "Zanzara", "Batterio luminoso marino"]);
+      "La stanza al buio", "Collembolo", "Larva luminosa", "Ragno saltatore", "Zanzara"]);
     for (const [index, button] of grid.children.entries()) {
       button.onclick();
       const name = index < 6

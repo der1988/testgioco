@@ -1,4 +1,5 @@
 import { disk, line, rect } from "../art.js";
+import { drawMarineGlowHabitat } from "../marine-glow-art.js";
 
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
 const unit=v=>clamp(v||0,0,1);
@@ -238,13 +239,7 @@ const glow=game(()=>({x:151,y:92,vx:0,vy:0,spin:0,active:false,trails:[],particl
     p.glow=Math.max(p.glow,lit);drift(p,h,0.88);
   }
 },(g,t,s)=>{
-  room(g,t,4);
-  rect(g,7,9,306,39,"#2f5059");
-  rect(g,8,121,304,51,"#254654");
-  for(let i=0;i<34;i++){
-    const x=12+i*83%285,y=14+i*67%150;
-    rect(g,x+Math.sin(t*.72+i)*3,y,4+i%7,1,i%3?"#395f68":"#456e72");
-  }
+  drawMarineGlowHabitat((x,y,w,h,color)=>rect(g,x,y,w,h,color),t);
   for(const a of s.trails){
     for(let j=0;j<3;j++)
       arc(g,a.x,a.y,9+j*8,"#547e7c",17,t*(1.9+a.k)+j,t*(1.9+a.k)+j+2.7);

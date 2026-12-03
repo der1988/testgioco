@@ -3,20 +3,21 @@ import assert from "node:assert/strict";
 import { collectionEntries, collectionAnimals, retiredCollections } from "../public/insect/collections/index.js";
 import { specimens, specimenKinds } from "../public/insect/specimens.js";
 
-const expectedIDs = [118, 134, 144];
+const sourceIDs = [118, 134, 144];
+const liveIDs = [118, 144];
 const canonical = value => String(value).normalize("NFKC").trim().toLocaleLowerCase("it-IT");
 
-test("Natura merges the three retained experiments into its single habitat catalog", () => {
+test("Natura merges the two retained experiments into its single habitat catalog", () => {
   assert.deepEqual(retiredCollections, ["mammiferi", "insetti", "rettili", "micro", "funghi"]);
-  assert.deepEqual(collectionEntries.map(({id}) => id), expectedIDs);
-  assert.deepEqual(Object.keys(collectionAnimals).map(Number), expectedIDs);
-  assert.equal(specimenKinds.length, 31);
-  assert.equal(specimens.length, 31);
-  assert.deepEqual(specimenKinds.slice(-3), expectedIDs);
-  assert.deepEqual(specimens.slice(-3).map(([name]) => name), ["Zanzara", "Batterio luminoso marino", "Fungo a nido d’uccello"]);
-  for (const id of [136, 137, 139]) assert(!specimenKinds.includes(id));
-  const names = new Set(specimens.slice(0, -3).map(s => canonical(s[0])));
-  for (const entry of collectionEntries) {
+  assert.deepEqual(collectionEntries.map(({id}) => id), sourceIDs);
+  assert.deepEqual(Object.keys(collectionAnimals).map(Number), sourceIDs);
+  assert.equal(specimenKinds.length, 30);
+  assert.equal(specimens.length, 30);
+  assert.deepEqual(specimenKinds.slice(-2), liveIDs);
+  assert.deepEqual(specimens.slice(-2).map(([name]) => name), ["Zanzara", "Fungo a nido d’uccello"]);
+  for (const id of [134, 136, 137, 139]) assert(!specimenKinds.includes(id));
+  const names = new Set(specimens.slice(0, -2).map(s => canonical(s[0])));
+  for (const entry of collectionEntries.filter(({id}) => liveIDs.includes(id))) {
     const {id, specimen, animal} = entry;
     assert.equal(specimenKinds.filter(kind => kind === id).length, 1, `room id ${id} appears exactly once`);
     assert.equal(specimen.length, 4, `room id ${id} needs name, biology, experiment and controls`);
@@ -30,11 +31,11 @@ test("Natura merges the three retained experiments into its single habitat catal
   }
 });
 
-test("the ten archived games are not selectable by catalog entry or room ID", () => {
+test("the eleven archived games are not selectable by catalog entry or room ID", () => {
   const archived = [
     [15, "Chiocciola"], [18, "Geco"], [31, "Girino"], [20, "Polpo piccolo"],
     [50, "Rotifero"], [38, "Granchio decoratore"], [44, "La pozza delle maree"],
-    [39, "Planaria"], [37, "Ragno palombaro"], [33, "Vongola"],
+    [39, "Planaria"], [37, "Ragno palombaro"], [33, "Vongola"], [134, "Batterio luminoso marino"],
   ];
   for (const [id, label] of archived) {
     assert(!specimenKinds.includes(id), label);
@@ -95,7 +96,7 @@ function canvasRig(name) {
   };
 }
 
-test("the three retained previews and running specimens safely draw and accept shared controls", () => {
+test("the two public rooms and the preserved marine scene safely draw and accept shared controls", () => {
     for (const {specimen:[name], animal} of collectionEntries) {
       const room = animal.create();
       const neighbor = animal.create();
