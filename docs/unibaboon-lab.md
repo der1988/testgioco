@@ -25,3 +25,12 @@ la malinconia, quando emergono, passano per atmosfera e gesto, non per spiegazio
 Per gli altri terrari, partire da una situazione e da un gesto caratteristico
 della creatura. Prima verificare che sia piacevole ripetere quel gesto nel
 suo ambiente, poi decidere quali dettagli o interazioni meritano di restare.
+
+## Direzione visiva comune
+
+Animali e materiali del terrario sono disegnati a vettori nel canvas,
+senza grana aggiunta. Ogni vasca ha una palette e una luce propria.
+Il movimento di un elemento può suggerire l'habitat senza aggiungere regole:
+l'erba del prato si piega, le foglie sui rami oscillano, le piante della vasca
+seguono una corrente leggera. Posizione delle superfici, coperture esistenti,
+comandi, collisioni e interazioni restano quelle della simulazione.

@@ -74,6 +74,20 @@ function paintRoom(ctx) {
         i % 2 ? "rgba(16,18,23,.40)" : "rgba(222,177,132,.36)", .24);
     }
   }
+  // The sheltered corners of the case catch a little bark and dry moss.
+  // Dressing only: none of these silhouettes imply a new climbing surface.
+  for (const [x,y,w] of [[22,195,11],[39,195,6],[330,195,13],[316,196,7]]) {
+    oval(ctx,x,y+.55,w,.74,"#171f2375",-.055);
+    oval(ctx,x,y-.54,w*.85,1.12,"#4d5140",-.1);
+    for(let i=0;i<5;i++){
+      const dx=(i-2)*w*.26;
+      oval(ctx,x+dx,y-1.34-Math.sin(i*1.6)*.47,w*.13,.54,i%2?"#778466":"#59694f",-.17);
+    }
+  }
+  ctx.beginPath();
+  ctx.moveTo(20,194);ctx.quadraticCurveTo(32,192,42,194);
+  ctx.strokeStyle="#89765b";ctx.lineWidth=.47;ctx.stroke();
+
   const shadeEdge = ctx.createRadialGradient(185, 92, 80, 185, 92, 224);
   shadeEdge.addColorStop(0, "rgba(16,22,28,0)");
   shadeEdge.addColorStop(1, "rgba(16,22,28,.58)");
