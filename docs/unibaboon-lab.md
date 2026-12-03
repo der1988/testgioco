@@ -139,3 +139,11 @@ Dopo la revisione, il menu mostra 34 terrari in Natura e cinque giochi in Basic.
 - **Seta e aria** (Ragno + Ragno palombaro): la seta permette di scendere con la bolla piena e alimentare la campana sommersa.
 - **La stanza al buio** (Pipistrello + Mosca): nella stessa soffitta la cattura cambia il personaggio controllato. In volo la mosca è esposta; chiudendo le ali può cadere fuori dal cono del sonar.
 - **Orbita di luce** (Gravity + Moth Lens, sezione Basic): i grilletti agiscono sulla lampada, non sulla falena; la luce in movimento guida il volo tra gli ostacoli. Dopo il rilascio, la lampada conserva più a lungo lo slancio.
+
+### Cinque nuovi esperimenti di Natura
+
+- **Collembolo (47):** carica e rilascia per scattare lungo la normale del suolo o della pietra.
+- **Formica tessitrice (48):** due prese indipendenti e tre punti di cucitura persistenti.
+- **Larva luminosa (49):** più fili regolabili cambiano le traiettorie dei moscerini; puoi catturarli e liberarli.
+- **Rotifero (50):** due pressioni analogiche governano il nuoto o i vortici delle particelle, secondo l'ancoraggio.
+- **Ragno saltatore (51):** balzo caricato e mira indipendente; ombre e prospettiva sostituiscono il mirino di atterraggio.

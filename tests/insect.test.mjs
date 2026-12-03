@@ -207,7 +207,7 @@ test("the public Lab boots, draws thirty-four nature terrariums, and handles inp
       for (let i = 0; i < frames; i++) callback((time += 16));
     };
     const grid = elements.get("grid");
-    assert.equal(grid.children.length, 34);
+    assert.equal(grid.children.length, 39);
     tick(10);
     const finalNames = [
       "Gerride", "Paguro", "Onisco", "Chiocciola", "Libellula", "Rana", "Geco", "Lombrico", "Polpo piccolo", "Farfalla", "Bruco",
@@ -215,24 +215,25 @@ test("the public Lab boots, draws thirty-four nature terrariums, and handles inp
       "Pesce arciere", "Vongola", "Millepiedi", "Reef Ambush",
       "Ragno palombaro", "Granchio decoratore", "Planaria", "Idra",
       "La pozza delle maree", "La stanza al buio",
+      "Collembolo", "Formica tessitrice", "Larva luminosa", "Rotifero", "Ragno saltatore",
     ];
     const side = new Set(["Onisco", "Chiocciola", "Libellula", "Farfalla", "Bruco", "Pipistrello",
-       "Medusa", "Mantide", "Pesce arciere", "Vongola", "Millepiedi", "Reef Ambush", "Ragno palombaro", "Idra", "La stanza al buio"]);
-    const rightPad = new Set(["Lombrico", "Pipistrello", "Termite", "Stella marina", "Anemone", "Pesce arciere", "Reef Ambush", "Planaria", "La stanza al buio"]);
+       "Medusa", "Mantide", "Pesce arciere", "Vongola", "Millepiedi", "Reef Ambush", "Ragno palombaro", "Idra", "La stanza al buio", "Collembolo", "Larva luminosa"]);
+    const rightPad = new Set(["Lombrico", "Pipistrello", "Termite", "Stella marina", "Anemone", "Pesce arciere", "Reef Ambush", "Planaria", "La stanza al buio", "Formica tessitrice", "Ragno saltatore"]);
     const leftPad = new Set(["Lombrico", "Pipistrello", "Mantide", "Girino", "Millepiedi", "Reef Ambush",
       "Ragno palombaro", "Granchio decoratore", "Planaria", "Idra",
-      "La pozza delle maree", "La stanza al buio"]);
-    const xOnly = new Set(["Onisco", "Chiocciola", "Mantide", "Girino", "Reef Ambush"]);
+      "La pozza delle maree", "La stanza al buio", "Collembolo", "Formica tessitrice", "Larva luminosa", "Ragno saltatore"]);
+    const xOnly = new Set(["Onisco", "Chiocciola", "Mantide", "Girino", "Reef Ambush", "Larva luminosa"]);
     const analog = new Set(["Pipistrello", "Termite", "Medusa", "Anemone", "Pesce arciere", "Vongola", "Ragno palombaro", "Granchio decoratore",
-      "La pozza delle maree", "La stanza al buio"]);
+      "La pozza delle maree", "La stanza al buio", "Collembolo", "Larva luminosa", "Rotifero", "Ragno saltatore"]);
     for (const [index, button] of grid.children.entries()) {
       button.onclick();
       const name = finalNames[index-6];
       assert.equal(
         elements.get("view").textContent,
         index === 0 || index === 1 || index === 5 || side.has(name) ? "Vista laterale"
-          : name === "Rana" ? "Vista in prospettiva"
-          : name === "Geco" ? "Vista frontale" : "Vista dall’alto",
+          : ["Rana", "Ragno saltatore"].includes(name) ? "Vista in prospettiva"
+          : ["Geco", "Formica tessitrice"].includes(name) ? "Vista frontale" : name === "Rotifero" ? "Vista al microscopio" : "Vista dall’alto",
       );
       assert.equal(elements.get("stage").hidden, false);
       if (index === 5) assert.equal(elements.get("jump").hidden, true);
@@ -241,10 +242,10 @@ test("the public Lab boots, draws thirty-four nature terrariums, and handles inp
         assert.equal(elements.get("touch-direction").hidden, !rightPad.has(name));
         assert.equal(elements.get("touch-left-specimen").hidden, !leftPad.has(name));
         assert.equal(elements.get("touch-up").hidden, xOnly.has(name));
-        assert.equal(elements.get("action").hidden, analog.has(name) || ["Lombrico", "Girino"].includes(name));
+        assert.equal(elements.get("action").hidden, analog.has(name) || ["Lombrico", "Girino", "Formica tessitrice"].includes(name));
         assert.equal(elements.get("pressure-r").hidden, !analog.has(name));
-        assert.equal(elements.get("pressure-l").hidden, !["Termite", "Granchio decoratore", "La pozza delle maree"].includes(name));
-        assert.equal(elements.get("jump").hidden, !["Reef Ambush", "Granchio decoratore", "La pozza delle maree", "La stanza al buio"].includes(name));
+        assert.equal(elements.get("pressure-l").hidden, !["Termite", "Granchio decoratore", "La pozza delle maree", "Larva luminosa", "Rotifero"].includes(name));
+        assert.equal(elements.get("jump").hidden, !["Reef Ambush", "Granchio decoratore", "La pozza delle maree", "La stanza al buio", "Formica tessitrice", "Larva luminosa", "Rotifero"].includes(name));
       }
       for (const code of ["ArrowRight", "ArrowUp", "KeyX", "KeyZ"])
         window.onkeydown({ code, preventDefault() {} });

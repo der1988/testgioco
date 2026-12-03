@@ -32,6 +32,12 @@ import { createGranchioDecoratore, drawGranchioDecoratorePreview } from "./granc
 import { createPozzaMaree, drawPozzaMareePreview } from "./pozza-maree.js";
 import { createStanzaBuio, drawStanzaBuioPreview } from "./stanza-buio.js";
 
+import { createCollembolo, drawCollemboloPreview } from "./collembolo.js";
+import { createFormicaTessitrice, drawFormicaTessitricePreview } from "./formica-tessitrice.js";
+import { createLarvaLuminosa, drawLarvaLuminosaPreview } from "./larva-luminosa.js";
+import { createRotifero, drawRotiferoPreview } from "./rotifero.js";
+import { createRagnoSaltatore, drawRagnoSaltatorePreview } from "./ragno-saltatore.js";
+
 export const smallAnimals = {
   12: { create: createGerride, preview: drawGerridePreview, shade: "#437f7e", action: "REMATA" },
   13: { create: createPaguro, preview: drawPaguroPreview, shade: "#a77a57", action: "CAMBIA GUSCIO" },
@@ -61,6 +67,11 @@ export const smallAnimals = {
   40: { create: createIdra, preview: drawIdraPreview, shade: "#71a685", action: "SCAMBIA PRESA", tapAction: true, movePad: true, view: "Vista laterale" },
   44: { create: createPozzaMaree, preview: drawPozzaMareePreview, shade: "#80a391", pressure: "COLPETTO", secondary: "PRENDI", fix: "FISSA", movePad: true, shellAudio: true },
   46: { create: createStanzaBuio, preview: drawStanzaBuioPreview, shade: "#7b7193", pressure: "ECO", fix: "ALI", movePad: true, aim: "MIRA", view: "Vista laterale" },
+  47: { create: createCollembolo, preview: drawCollemboloPreview, shade: "#967b59", pressure: "SCATTO", movePad: true, view: "Vista laterale" },
+  48: { create: createFormicaTessitrice, preview: drawFormicaTessitricePreview, shade: "#718657", dual: true, fix: "CUCI", view: "Vista frontale" },
+  49: { create: createLarvaLuminosa, preview: drawLarvaLuminosaPreview, shade: "#557f85", horizontal: true, movePad: "FILO", pressure: "CALA", secondary: "RITIRA", fix: "LIBERA", view: "Vista laterale" },
+  50: { create: createRotifero, preview: drawRotiferoPreview, shade: "#70a198", stationary: true, pressure: "CIGLIA DX", secondary: "CIGLIA SX", fix: "ANCORA", view: "Vista al microscopio" },
+  51: { create: createRagnoSaltatore, preview: drawRagnoSaltatorePreview, shade: "#a17860", movePad: true, aim: "MIRA", pressure: "BALZO", view: "Vista in prospettiva" },
 };
 
 // Render at the habitat's native resolution before shrinking the catalog tile.
