@@ -65,7 +65,7 @@ The canvas now renders at 1920 × 1080 with smooth arcade primitives. Natura ret
 
 
 ### Reef Ambush and habitat refinement
-Chain is no longer listed in Basic. Its replacement, Reef Ambush, appears in Natura: a small moray leaves its den using either stick, stalks fish and crabs, strikes on an R2 press, and automatically brings a catch home before re-arming. Small stick deflections reduce detection; prey react to front-facing approaches and abrupt movement. Keyboard arrows or I/J/K/O guide, A strikes; touch offers a movement stick and Strike. This is a simplified planar predator simulation, with procedural swimming and proximity-based capture rather than biological jaw or fluid dynamics.
+Reef Ambush is a native Natura terrarium with its own underwater pixel habitat. Move the base with the left stick or horizontal arrows; guide the arm with the right stick or I/J/K/O. R1 (Z or S) fixes the joints; R2 (X or A) strikes, then the creature retreats and re-arms. Touch uses Base, Braccio, Fissa and Afferra. The terrarium shows no arcade score or timer.
 
 Gravity now uses randomly distributed tiny black particles with varied radii and attraction response on a light background. The fly buzz is quieter, lower and smoother. Grasshopper feet are aligned to support surfaces; ground-level tall-grass patches actually break the bird's line of sight. Automated checks cover cover detection, predator disengagement and the ambush recovery state cycle; a physical gamepad and subjective audio/visual review remain manual checks.
 

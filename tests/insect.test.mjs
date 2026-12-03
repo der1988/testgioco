@@ -158,7 +158,7 @@ test("a fly caught by a strand scores and the next prey resets the clock", () =>
   assert(w.run.hunt.time > 19 && w.run.hunt.time <= 20);
 });
 
-test("the public Lab boots, draws thirty nature terrariums, and handles input and reset", async () => {
+test("the public Lab boots, draws twenty-nine nature terrariums, and handles input and reset", async () => {
   const context = new Proxy(
     {},
     {
@@ -207,28 +207,38 @@ test("the public Lab boots, draws thirty nature terrariums, and handles input an
       for (let i = 0; i < frames; i++) callback((time += 16));
     };
     const grid = elements.get("grid");
-    assert.equal(grid.children.length, 30);
+    assert.equal(grid.children.length, 29);
     tick(10);
+    const finalNames = [
+      "Gerride", "Paguro", "Onisco", "Chiocciola", "Libellula", "Rana", "Geco", "Lombrico", "Polpo piccolo", "Farfalla", "Bruco",
+      "Pipistrello", "Termite", "Medusa", "Mantide", "Stella marina", "Anemone", "Scorpione", "Girino",
+      "Pesce arciere", "Vongola", "Millepiedi", "Reef Ambush",
+    ];
+    const side = new Set(["Onisco", "Chiocciola", "Libellula", "Farfalla", "Bruco", "Pipistrello",
+       "Medusa", "Mantide", "Pesce arciere", "Vongola", "Millepiedi", "Reef Ambush"]);
+    const rightPad = new Set(["Lombrico", "Pipistrello", "Termite", "Stella marina", "Anemone", "Pesce arciere", "Reef Ambush"]);
+    const leftPad = new Set(["Lombrico", "Mantide", "Girino", "Millepiedi", "Reef Ambush"]);
+    const xOnly = new Set(["Onisco", "Chiocciola", "Bruco", "Mantide", "Girino", "Millepiedi", "Reef Ambush"]);
+    const analog = new Set(["Pipistrello", "Termite", "Medusa", "Anemone", "Scorpione", "Pesce arciere", "Vongola"]);
     for (const [index, button] of grid.children.entries()) {
       button.onclick();
+      const name = finalNames[index-6];
       assert.equal(
         elements.get("view").textContent,
-        [0, 1, 5, 8, 9, 10, 15, 16, 17, 19, 20, 22, 26, 27, 28].includes(index) ? "Vista laterale"
-          : index === 11 ? "Vista in prospettiva"
-          : index === 12 ? "Vista frontale" : "Vista dall’alto",
+        index === 0 || index === 1 || index === 5 || side.has(name) ? "Vista laterale"
+          : name === "Rana" ? "Vista in prospettiva"
+          : name === "Geco" ? "Vista frontale" : "Vista dall’alto",
       );
       assert.equal(elements.get("stage").hidden, false);
       if (index >= 6) {
-        assert.equal(elements.get("name").textContent, [
-          "Gerride", "Paguro", "Onisco", "Chiocciola", "Libellula", "Rana", "Geco", "Lombrico", "Polpo piccolo", "Farfalla", "Bruco", "Pipistrello", "Termite", "Medusa", "Mantide", "Stella marina",
-          "Pulce", "Anemone", "Scorpione", "Girino", "Pesce arciere", "Vongola", "Millepiedi", "Topolino",
-        ][index - 6]);
-        assert.equal(elements.get("touch-direction").hidden, ![13, 17, 18, 21, 23, 26].includes(index));
-        assert.equal(elements.get("touch-left-specimen").hidden, ![13, 20, 25, 28, 29].includes(index));
-        assert.equal(elements.get("touch-up").hidden, [8, 9, 16, 20, 22, 25, 28].includes(index));
-        assert.equal(elements.get("action").hidden, [13, 17, 18, 19, 23, 24, 25, 26, 27].includes(index));
-        assert.equal(elements.get("pressure-r").hidden, ![17, 18, 19, 23, 24, 26, 27].includes(index));
-        assert.equal(elements.get("pressure-l").hidden, ![18, 24].includes(index));
+        assert.equal(elements.get("name").textContent, name);
+        assert.equal(elements.get("touch-direction").hidden, !rightPad.has(name));
+        assert.equal(elements.get("touch-left-specimen").hidden, !leftPad.has(name));
+        assert.equal(elements.get("touch-up").hidden, xOnly.has(name));
+        assert.equal(elements.get("action").hidden, analog.has(name) || ["Lombrico", "Girino"].includes(name));
+        assert.equal(elements.get("pressure-r").hidden, !analog.has(name));
+        assert.equal(elements.get("pressure-l").hidden, !["Termite","Scorpione"].includes(name));
+        assert.equal(elements.get("jump").hidden, name !== "Reef Ambush");
       }
       for (const code of ["ArrowRight", "ArrowUp", "KeyX", "KeyZ"])
         window.onkeydown({ code, preventDefault() {} });

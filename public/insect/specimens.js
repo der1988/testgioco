@@ -106,14 +106,18 @@ export const specimens = [
   ["Medusa", "La forma del corpo cambia durante la nuotata.", "Contrai e riapri la campana per muoverti a impulsi. Lascia che la corrente ti porti tra una spinta e l’altra.", "R2 / X / Contrai: dosa la contrazione, poi rilascia. Stick sinistro / frecce / touch: guida la deriva."],
   ["Mantide", "Sui rami, immobilità e movimento hanno effetti diversi.", "Segui l’oscillazione del rovo e avvicinati senza allertare le mosche.", "Stick sinistro in orizzontale / frecce orizzontali / touch: avanza. Tieni R2 / X / Passo lento per muoverti con cautela."],
   ["Stella marina", "Cinque braccia e appigli sparsi sul fondo.", "Spostati tra i sassi cambiando braccio di presa, anziché trascinarti in linea retta.", "Stick destro / WASD / Braccio: scegli un braccio. Stick sinistro / frecce / touch: sposta il peso. Premi R2 / X / Aggancia quando il bersaglio si illumina."],
-  ["Pulce", "Fili d’erba che si piegano e poi tornano indietro.", "Aspetta che due steli si avvicinino: un salto corto basta quando il vento li porta a tiro.", "Stick sinistro in orizzontale / frecce orizzontali / touch: scegli il lato. Premi R2 / X / Salta per staccarti."],
   ["Anemone", "Una corona fissa su una roccia esposta alla corrente.", "Inclina i tentacoli e aprili per intercettare quello che passa, senza spostare il corpo.", "Stick destro / WASD / Corona: inclina i tentacoli. R2 / X / Apri: dosa l’apertura."],
   ["Scorpione", "Due chele con presa indipendente.", "Tieni fermo un sasso con una chela e sposta i rametti con l’altra. Lascia gli oggetti dove ti servono.", "Stick sinistro / frecce / touch: muoviti e orientati. L2 / C / Chela SX e R2 / X / Chela DX: chiudi o rilascia ciascuna presa."],
   ["Girino", "Il nuoto nasce dal ritmo della coda.", "Un ritmo alternato dà slancio. Ripeti un colpo sullo stesso lato, tornando al centro, per cambiare direzione.", "Stick sinistro in orizzontale / frecce orizzontali / touch: alterna i colpi. Una direzione tenuta ferma non nuota da sola."],
   ["Pesce arciere", "Una vasca con foglie sopra il pelo dell’acqua.", "Dosa un getto per far cadere una foglia e guarda dove la corrente la porta.", "Stick sinistro / frecce / touch: nuota. Stick destro / WASD / Mira: orienta in alto. Carica e rilascia R2 / X / Getto."],
   ["Vongola", "L’acqua limpida alterna il passo a ondate di sabbia.", "Apri le valve quando l’acqua è limpida, richiudile per schermare la sabbia.", "R2 / X / Valve: regola l’apertura. Su touch, più in alto premi, più si apre."],
   ["Millepiedi", "Le zampe lavorano a ondate lungo il corpo.", "Sulla corteccia, attraversa i vuoti rallentando per fare presa prima di trasferire il peso.", "Stick sinistro in orizzontale / frecce orizzontali / touch: dosa l’andatura. R2 / X / Passo lento aiuta nei varchi."],
-  ["Topolino", "Tra foglie secche, rametti e zone di terra nuda.", "Cammina piano o corri e guarda come reagiscono gli altri animali al rumore sotto le zampe.", "Stick sinistro / frecce / touch: inclina poco per avanzare piano. Tieni R2 / X / Passo lento per ridurre il rumore."],
+  [
+    "Reef Ambush",
+    "Una creatura immaginaria con un braccio articolato e una pinza, in un piccolo fondale.",
+    "Allunga il braccio fuori dalla tana e fissalo dove vuoi. Avvicinati a pesci e granchi, poi afferra: la creatura si ritira nella tana.",
+    "Levetta sinistra / frecce orizzontali / touch: sposta la base. Levetta destra / I/J/K/O / Braccio: allunga e orienta. R1 / Z (o S) / Fissa: blocca i segmenti. R2 / X (o A) / Afferra: scatta.",
+  ],
 ];
 
-export const specimenKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35];
+export const specimenKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31, 32, 33, 34, 36];

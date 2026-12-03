@@ -216,6 +216,7 @@ touchPads.forEach((element, index) => {
 });
 const touchKeys = new Set();
 let tapAction = false;
+let tapFix = false;
 for (const button of document.querySelectorAll("[data-key]")) {
   const code = button.dataset.key;
   button.onpointerdown = (event) => {
@@ -223,6 +224,7 @@ for (const button of document.querySelectorAll("[data-key]")) {
     button.setPointerCapture(event.pointerId);
     touchKeys.add(code);
     if (code === "KeyX" && smallAnimals[id]?.tapAction) tapAction = true;
+    if (code === "KeyZ" && smallAnimals[id]?.fix) tapFix = true;
   };
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
     button.addEventListener(type, () => touchKeys.delete(code));
@@ -231,6 +233,7 @@ const held = (code) => keys.has(code) || touchKeys.has(code);
 function reset() {
   targeting = flyTargeting();
   tapAction = false;
+  tapFix = false;
   clearPressure();
   audio.chase(false);
   spiderShoulders = undefined;
@@ -281,15 +284,15 @@ function open(index) {
     critter?.dual ? "DX" : critter?.aim ?? (k === 1 ? "TIRA / RILASCIA" : k === 5 || k === 11 ? "ORIENTA" : k === 10 ? "QUOTA" : "MIRA");
   $("touch-direction").hidden = k === 4 || (Boolean(critter) && !critter.dual && !critter.aim);
   leftPad.hidden = !analogMove;
-  leftPad.textContent = critter?.dual ? "SX" : "MUOVI";
+  leftPad.textContent = critter?.dual ? "SX" : typeof critter?.movePad === "string" ? critter.movePad : "MUOVI";
   leftPad.setAttribute("aria-label", critter?.dual ? "Levetta sinistra del lombrico" : "Levetta del movimento");
   $("touch-arrows").hidden = Boolean(analogMove || critter?.stationary);
   $("touch-up").hidden = Boolean(critter?.horizontal);
   $("touch-down").hidden = Boolean(critter?.horizontal);
   $("touch-direction").textContent = aimLabel;
   $("touch-direction").setAttribute("aria-label", critter?.dual ? "Levetta destra del lombrico" : aimLabel);
-  $("jump").hidden = k !== 0 && k !== 11 && k !== 10;
-  $("jump").textContent = k === 10 ? "TARGET" : k === 11 ? "FLIP" : "SALTO";
+  $("jump").hidden = k !== 0 && k !== 11 && k !== 10 && !critter?.fix;
+  $("jump").textContent = critter?.fix ?? (k === 10 ? "TARGET" : k === 11 ? "FLIP" : "SALTO");
   $("spider-hud").hidden = k !== 0;
   $("action").hidden = k === 5 || Boolean(critter?.dual || critter?.noAction || critter?.pressure);
   touchPads[0].hidden = !critter?.pressure;
@@ -350,7 +353,8 @@ window.onkeydown = (e) => {
       "Escape",
       "Enter",
     ].includes(e.code) ||
-    (id >= 0 && id !== 4 && /^Key[WASD]$/.test(e.code))
+    (id >= 0 && id !== 4 && /^Key[WASD]$/.test(e.code)) ||
+    (smallAnimals[id]?.fix && /^Key[IJKO]$/.test(e.code))
   ) {
     e.preventDefault();
     audio.enable();
@@ -366,6 +370,10 @@ window.onkeydown = (e) => {
       return;
     }
     keys.add(e.code);
+    if (!e.repeat && smallAnimals[id]?.fix) {
+      if (e.code === "KeyA" || e.code === "KeyX") tapAction = true;
+      if (e.code === "KeyS" || e.code === "KeyZ") tapFix = true;
+    }
     if (e.code === "KeyR" && !e.repeat && id >= 0) reset();
     if (e.code === "KeyP" && !e.repeat && id === 0)
       spiderPaused = !spiderPaused;
@@ -377,6 +385,7 @@ window.onblur = () => {
   keys.clear();
   touchKeys.clear();
   tapAction = false;
+  tapFix = false;
   clearPressure();
   touchDirection = undefined;
   touchLeft = undefined;
@@ -446,12 +455,11 @@ function loop(ms) {
   let t = ms / 1000,
     k = id;
   const padAim = { x: pad?.axes[2] || 0, y: pad?.axes[3] || 0 };
-  const keyAim = {
-    x: +held("KeyD") - +held("KeyA"),
-    y: +held("KeyS") - +held("KeyW"),
-  };
+  const keyAim = smallAnimals[k]?.fix
+    ? { x: +held("KeyO") - +held("KeyJ"), y: +held("KeyK") - +held("KeyI") }
+    : { x: +held("KeyD") - +held("KeyA"), y: +held("KeyS") - +held("KeyW") };
   const aim =
-    Math.hypot(padAim.x, padAim.y) >= 0.22
+    Math.hypot(padAim.x, padAim.y) >= (smallAnimals[k]?.fix ? 0.12 : 0.22)
       ? padAim
       : keyAim.x || keyAim.y
         ? keyAim
@@ -470,8 +478,16 @@ function loop(ms) {
         input.action ||= pressures.right > .12;
         touchTriggers.forEach(trigger => { trigger.pending = 0; });
       }
-      animal.step(dt, input);
+      if (critter.fix) {
+        input.action = held("KeyA") || held("KeyX") || tapAction;
+        input.pressure = pad?.buttons[7]?.value ?? Number(Boolean(pad?.buttons[7]?.pressed));
+        input.fix = tapFix || held("KeyZ") || held("KeyS") || Boolean(pad?.buttons[5]?.pressed);
+        animal.step(dt, input, event => audio.play(k, event === "bounce" ? "action" : event === "power" ? "fix" : event));
+      } else {
+        animal.step(dt, input);
+      }
       tapAction = false;
+      tapFix = false;
     }
     animal.draw(g, t);
     return;

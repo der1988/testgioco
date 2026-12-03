@@ -16,14 +16,14 @@ import { createTermite, drawTermitePreview } from "./termite.js";
 import { createMedusa, drawMedusaPreview } from "./medusa.js";
 import { createMantide, drawMantidePreview } from "./mantide.js";
 import { createStellaMarina, drawStellaMarinaPreview } from "./stella-marina.js";
-import { createPulce, drawPulcePreview } from "./pulce.js";
 import { createAnemone, drawAnemonePreview } from "./anemone.js";
 import { createScorpione, drawScorpionePreview } from "./scorpione.js";
 import { createGirino, drawGirinoPreview } from "./girino.js";
 import { createPesceArciere, drawPesceArcierePreview } from "./pesce-arciere.js";
 import { createVongola, drawVongolaPreview } from "./vongola.js";
 import { createMillepiedi, drawMillepiediPreview } from "./millepiedi.js";
-import { createTopolino, drawTopolinoPreview } from "./topolino.js";
+
+import { createReefAmbush, drawReefAmbushPreview } from "./reef-ambush.js";
 
 export const smallAnimals = {
   12: { create: createGerride, preview: drawGerridePreview, shade: "#437f7e", action: "REMATA" },
@@ -42,14 +42,13 @@ export const smallAnimals = {
   25: { create: createMedusa, preview: drawMedusaPreview, shade: "#7194a1", pressure: "CONTRAI", view: "Vista laterale" },
   26: { create: createMantide, preview: drawMantidePreview, shade: "#879760", action: "PASSO LENTO", horizontal: true, movePad: true, view: "Vista laterale" },
   27: { create: createStellaMarina, preview: drawStellaMarinaPreview, shade: "#c78872", aim: "BRACCIO", action: "AGGANCIA", tapAction: true },
-  28: { create: createPulce, preview: drawPulcePreview, shade: "#7e9460", action: "SALTA", horizontal: true, tapAction: true, view: "Vista laterale" },
   29: { create: createAnemone, preview: drawAnemonePreview, shade: "#a47488", aim: "CORONA", pressure: "APRI", stationary: true },
   30: { create: createScorpione, preview: drawScorpionePreview, shade: "#aa805a", pressure: "CHELA DX", secondary: "CHELA SX" },
   31: { create: createGirino, preview: drawGirinoPreview, shade: "#6d8b63", horizontal: true, noAction: true, movePad: true },
   32: { create: createPesceArciere, preview: drawPesceArcierePreview, shade: "#71a7a5", aim: "MIRA", pressure: "GETTO", view: "Vista laterale" },
   33: { create: createVongola, preview: drawVongolaPreview, shade: "#af9680", pressure: "VALVE", stationary: true, view: "Vista laterale" },
   34: { create: createMillepiedi, preview: drawMillepiediPreview, shade: "#96705a", action: "PASSO LENTO", horizontal: true, movePad: true, view: "Vista laterale" },
-  35: { create: createTopolino, preview: drawTopolinoPreview, shade: "#9b8767", action: "PASSO LENTO", movePad: true },
+  36: { create: createReefAmbush, preview: drawReefAmbushPreview, shade: "#527c79", aim: "BRACCIO", action: "AFFERRA", fix: "FISSA", movePad: "BASE", horizontal: true, tapAction: true, view: "Vista laterale" },
 };
 
 // Render at the habitat's native resolution before shrinking the catalog tile.

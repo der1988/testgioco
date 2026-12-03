@@ -50,7 +50,7 @@ export function labSound() {
   }
   function play(kind, event) {
     if (muted || context?.state !== "running" || !events[event]) return;
-    const [frequency, shape] = themes[kind];
+    const [frequency, shape] = themes[kind] ?? themes[11];
     const [from, to, duration, volume] = events[event];
     const start = context.currentTime;
     if ((event === "step" || event === "buzz") && start < stepAt) return;

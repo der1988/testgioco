@@ -1,4 +1,3 @@
-import { reef } from "./games/reef";
 import {
   catalogDirection,
   catalogRepeat,
@@ -453,7 +452,7 @@ function refreshReleases() {
   basicEntries = [...fullCatalog, ...releases].filter((entry) =>
     selectedBasic.has(entry.name),
   );
-  insectEntries = [...terrariums, { name: reef.name, goal: reef.goal, palette: reef.palette, preview: reef.preview, mechanic: "STEALTH PREDATION", cart: reef }];
+  insectEntries = terrariums;
   entries = category === "basic" ? basicEntries : insectEntries;
   selection = Math.max(
     0,
