@@ -232,26 +232,72 @@ test("52 flat entries cap each gameplay mechanic at two", async (t) => {
             assert(game.hud().length > 0);
           }
         }
-        // This fusion is an untimed workshop with a solvable goal, not a timed arcade round.
-        if (cart.name !== "ORBITA DI LUCE") assert(["win", "lose"].includes(game.outcome()));
+        // These are continuous games: a finished flock or orbit does not end play.
+        if (!["ORBITA DI LUCE", "SHEEPDOG"].includes(cart.name))
+          assert(["win", "lose"].includes(game.outcome()));
         assert.equal(cart.create(effects).outcome(), undefined);
       });
-    await t.test("Sheepdog can herd all nine sheep into the pen", () => {
-      const cart = full.find((cart) => cart.name === "SHEEPDOG");
-      let arrivals = 0;
-      const game = cart.create({ ...effects, effect: () => arrivals++ });
-      for (let frame = 0; frame < 1200 && !game.outcome(); frame++) {
-        const beforePen = frame < 600;
-        game.step(1 / 120, {
-          x: beforePen && frame % 120 < 25 ? 1 : 0,
-          y: 0,
-          held: () => false,
-          pressed: (key) => key === "a" && beforePen && frame % 120 === 0,
-        });
+    await t.test("Sheepdog can herd a randomized flock and starts a fresh round without losing score", async () => {
+      const { createSheepdogWorld, pasture, sheepPen } = await vite.ssrLoadModule("/src/oddities/sheepdog.ts");
+      const calls = [];
+      let seed = 3;
+      const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
+      const world = createSheepdogWorld({
+        sound: (tone) => calls.push(tone),
+        effect: (_x,_y,_color,tone) => calls.push(tone),
+      }, random);
+      const s = world.state;
+      const layout = () => s.flock.map(q => [q.x,q.y]);
+      const idle = {x: 0, y: 0, held: () => false, pressed: () => false};
+      const valid = ({dog,flock}) => {
+        assert.equal(flock.length, 9);
+        for (const [j,q] of flock.entries()) {
+          assert.equal(q.sheltered, false);
+          assert(q.x > pasture.left + q.r && q.x < sheepPen.left - 30);
+          assert(q.y > pasture.top + q.r && q.y < pasture.bottom - q.r);
+          for (const v of [...flock.slice(j+1),dog])
+            assert(Math.hypot(q.x-v.x,q.y-v.y) > q.r+v.r);
+        }
+      };
+      for (let j = 0; j < 80; j++)
+        valid(createSheepdogWorld(effects, random).state);
+      seed = 3;
+      valid(s);
+      const before = layout(), firstDog = [s.dog.x,s.dog.y];
+      let target, picked = 0, furthestCamera = 0;
+      for (let j = 0; j < 24000 && !s.completed; j++) {
+        if (!target || target.sheltered || target.x >= sheepPen.left-24 || j-picked>1800) {
+          target = s.flock.filter(q=>!q.sheltered && q.x<sheepPen.left-24)
+            .sort((a,b)=>a.x-b.x)[0] ?? s.flock.find(q=>!q.sheltered);
+          picked=j;
+        }
+        const dx=sheepPen.left-target.x,dy=(sheepPen.gateTop+sheepPen.gateBottom)*.5-target.y;
+        const l=Math.hypot(dx,dy)||1, cx=dx/l,cy=dy/l;
+        const ddx=s.dog.x-target.x,ddy=s.dog.y-target.y;
+        const gap=Math.hypot(ddx,ddy), cross=ddx*cx+ddy*cy;
+        const offAxis=-ddx*cy+ddy*cx, dir=offAxis<0?-1:1;
+        let x=-cx*35-ddx,y=-cy*35-ddy;
+        // Approach from the far side instead of driving sheep away from the gate.
+        if(cross>-15 && gap<72) {
+          if(cross>-2 && Math.abs(offAxis)<63) [x,y]=[-cy*dir*73-ddx,cx*dir*73-ddy];
+          else [x,y]=[-cx*43-cy*dir*26-ddx,-cy*43+cx*dir*26-ddy];
+        }
+        const normalizer=Math.max(11,Math.hypot(x,y));
+        world.step(1/60,{...idle,x:x/normalizer,y:y/normalizer});
+        furthestCamera=Math.max(furthestCamera,s.view.x);
       }
-      assert.equal(game.outcome(), "win");
-      assert.equal(arrivals, 9);
-      assert.match(game.hud(), /IN PEN 9\/9/);
+      assert.equal(s.completed, 1);
+      assert.equal(s.home, 9);
+      assert(furthestCamera>100);
+      assert.equal(world.score(),1800);
+      assert.match(world.hud(), /ROUND 1 COMPLETE/);
+      assert(calls.includes("hoof") && calls.includes("bleat") && calls.includes("win"));
+      for(let j=0;j<175;j++) world.step(1/60,idle);
+      valid(s);
+      assert.notDeepEqual(layout(),before);
+      assert.notDeepEqual([s.dog.x,s.dog.y],firstDog);
+      assert.match(world.hud(), /IN PEN 0\/9  ROUND 2/);
+      assert.equal(world.score(),1800);
     });
     await t.test("Ink Debt can be solved using only valid pours", () => {
       const game = full

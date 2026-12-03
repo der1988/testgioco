@@ -93,3 +93,64 @@ test("the new Basic cartridge advertises the same analog and digital controls it
   assert.match(g.hud(),/R2 100%/);
   assert.equal(g.outcome(),undefined);
 });
+
+test("the moth has a distinct changing silhouette and the lamp retains a separate warm light",()=>{
+  const g=createOrbitaLuce();
+  function raster(draw){
+    const marks=new Map();
+    draw({rect(x,y,w,h,color){
+      for(let j=0;j<Math.round(h);j++)for(let i=0;i<Math.round(w);i++)
+        marks.set([Math.round(x)+i,Math.round(y)+j].join(","),color);
+    }});
+    return marks;
+  }
+  const lamp=[g.state.lamp.x,g.state.lamp.y].join(",");
+  const a=raster(ctx=>g.draw(ctx));
+  g.state.clock=.08;
+  const b=raster(ctx=>g.draw(ctx));
+  const wing="#f2dec0",head="#f7e6cb";
+  const wings=map=>[...map].filter(([,color])=>color===wing).map(([at])=>at);
+  assert.notDeepEqual(wings(a),wings(b));
+  assert(wings(a).length>3&&wings(b).length>3);
+  assert([...b.values()].includes(head));
+  assert.equal(a.get(lamp),"#fff1c6");
+  assert([...raster(ctx=>orbitaLuce.preview(ctx,1)).values()].includes(head));
+});
+
+test("obstruction blocks visible lamp motes rather than suggesting light through solid bark",()=>{
+  const g=createOrbitaLuce();
+  Object.assign(g.state.lamp,{x:91,y:72});
+  const motes=[];
+  g.draw({rect(x,y,w,h,c){if(c==="#9d916d"||c==="#536a58")motes.push({x,y});}});
+  assert(motes.length>6);
+  assert(motes.every(p=>p.x<100),"no rays or motes pass through the first physical obstacle");
+});
+
+test("a flying moth uses restrained flutter and hush callbacks",()=>{
+  const sounds=[];
+  const g=createOrbitaLuce({effect(){},sound(tone){sounds.push(tone);}});
+  tick(g,42,{x:1,rightTrigger:1});
+  tick(g,360,{x:-1,rightTrigger:1});
+  const flutters=sounds.filter(x=>x==="flutter").length;
+  assert(flutters>=1&&flutters<=2);
+  assert.equal(sounds.filter(x=>x==="night").length,1);
+});
+
+test("the swaying leaf’s visible position controls a real lamp collision",()=>{
+  function brush(phase){
+    const g=createOrbitaLuce();
+    g.state.clock=phase;
+    Object.assign(g.state.lamp,{x:150,y:151,vx:100,vy:0});
+    tick(g,4);
+    let at;
+    g.draw({rect(x,y,w,h,c){if(c==="#71845d"&&w===12)at={x,y};}});
+    assert(at);
+    return {at,x:g.state.lamp.x,vx:g.state.lamp.vx};
+  }
+  const inReach=brush(0), shiftedAway=brush(1.15);
+  assert(shiftedAway.at.x>inReach.at.x+6);
+  assert(inReach.vx<0,"the lamp brushes and bounces off the leftmost leaf position");
+  assert(inReach.x<=inReach.at.x-5);
+  assert(shiftedAway.vx>0&&shiftedAway.x>inReach.x+1,
+    "the moved leaf opens the same route");
+});

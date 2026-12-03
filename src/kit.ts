@@ -9,7 +9,8 @@ export type Tone =
   | "power"
   | "combo"
   | "win"
-  | "lose";
+  | "lose"
+  | "water" | "hoof" | "bleat" | "flutter" | "night" | "micro";
 export type Point = { x: number; y: number };
 export type Ball = Point & { vx: number; vy: number; r: number };
 export type Block = Point & { w: number; h: number; kind: number; hp: number };
@@ -42,6 +43,7 @@ export type Game = {
   score(): number;
   outcome(): "win" | "lose" | undefined;
   level?(): number;
+  completedRounds?(): number;
   sandbox?: boolean;
 };
 export type Cartridge = {

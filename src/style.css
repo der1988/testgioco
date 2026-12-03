@@ -282,3 +282,78 @@ body[data-terrarium][data-touch] #playfield { width:100%; }
 /* Natura has one catalog, with no secondary tab bar. */
 .catalog-masthead { min-width:0; display:grid; gap:7px; }
 #habitats-heading { margin:0; font-size:clamp(12px,2vw,16px); color:#d5e0d1; font-weight:normal; }
+
+/* The menu is a field guide: alphabetical index / map / specimen plate. */
+body[data-catalog] { background:#101a19; }
+body[data-catalog] #arcade { width:min(100%,1600px); }
+#catalog-screen { padding:clamp(10px,2.4vw,36px); gap:clamp(8px,1.5vw,19px); color:#ecebd8; }
+.catalog-header h1 { font-size:clamp(19px,3vw,42px); letter-spacing:-.05em; }
+#catalog-screen .catalog-kicker { margin:0 0 4px; font-size:10px; text-transform:uppercase; letter-spacing:.16em; color:#b5bc9b; }
+.catalog-body { grid-template-columns:minmax(0,.84fr) minmax(0,1.65fr) minmax(0,1.04fr); gap:clamp(6px,1.2vw,16px); }
+.catalog-list, #lab-map-panel, #catalog-detail { margin:0; border:1px solid #576955; background:#1b2926; min-width:0; min-height:0; border-radius:4px; overflow:hidden; }
+.catalog-list { display:grid; grid-template-rows:auto minmax(0,1fr); }
+.panel-heading { display:flex; align-items:center; justify-content:space-between; gap:5px; padding:9px 10px; border-bottom:1px solid #526351; }
+.panel-heading h2, #catalog-position { margin:0; font-size:clamp(10px,1.3vw,14px); }
+#catalog-position { flex:none; color:#d5ec99; }
+#grid-scroll { padding:3px; scrollbar-color:#82936d #202f27; }
+#game-grid { display:flex; flex-direction:column; gap:2px; }
+.game-card { position:relative; min-height:34px; padding:7px 8px 7px 14px; background:#24342d; border:0; box-shadow:none; text-align:left; font-size:13px; }
+.game-card strong { color:#e4e6d0; font-size:inherit; }
+.game-card[data-selected] { background:#dcef9d; outline:none; }
+.game-card[data-selected] strong { color:#142315; }
+.game-card[data-selected]::before { content:""; position:absolute; top:50%; left:5px; border:4px solid transparent; border-right:0; border-left-color:#31442b; transform:translateY(-50%); }
+.game-card:not([data-selected]):hover { background:#334838; outline:none; }
+.game-card:focus-visible { outline:2px solid #f4ffd4; outline-offset:-2px; }
+#lab-map-panel { display:grid; grid-template-rows:auto minmax(0,1fr) auto; background:#202f29; }
+.lab-map-plate { display:grid; place-items:center; min-height:0; background:#162321; padding:3px; }
+#lab-map { display:block; width:100%; height:100%; min-height:0; min-width:0; object-fit:contain; image-rendering:pixelated; }
+#lab-map-panel figcaption { display:flex; align-items:center; gap:8px; padding:9px 10px; color:#e2edaf; border-top:1px solid #526351; font-size:13px; }
+.map-led { width:7px; height:7px; background:#e9dfa6; transform:rotate(45deg); }
+#catalog-detail { overflow:auto; scrollbar-color:#82936d #202f27; padding:clamp(6px,1.2vw,13px); background:#23312a; }
+#selected-preview { width:100%; height:auto; display:block; aspect-ratio:16/9; image-rendering:pixelated; border:1px solid #657661; background:#182620; }
+#catalog-detail h2 { font-size:clamp(14px,1.65vw,24px); margin:7px 0 5px; line-height:1.04; color:#f0f3cb; }
+#catalog-detail p { font:clamp(10px,1.12vw,14px)/1.44 monospace; margin:0 0 8px; }
+#catalog-detail .detail-block { border-top:1px solid #637157; padding-top:5px; }
+.detail-label { display:block; color:#e3e8af; text-transform:uppercase; letter-spacing:.15em; font-weight:bold; font-size:.84em; margin-bottom:2px; }
+#selected-controls { border:0; padding:0; }
+#selected-alternate { color:#c1cdb1; }
+.catalog-bar { min-height:34px; }
+#catalog-play { background:#e1eea9; color:#15281c; border-color:#eff8b8; min-width:90px; }
+#catalog-play kbd, #catalog-play small { color:#29462c; }
+#catalog-audio .sound { gap:6px; }
+#catalog-audio .sound label { color:#c4cba9; }
+body[data-terrarium] .sound { display:flex; }
+body[data-catalog] .sound button { min-height:32px; }
+#screen { image-rendering:pixelated; }
+
+@media (orientation:landscape) and (max-height:520px) {
+  #catalog-screen { padding:7px max(8px,env(safe-area-inset-right)) 7px max(8px,env(safe-area-inset-left)); gap:5px; }
+  .catalog-body { grid-template-columns:minmax(0,.82fr) minmax(0,1.45fr) minmax(0,1.05fr); }
+  #catalog-screen .catalog-kicker { font-size:8px; }
+  .panel-heading, #lab-map-panel figcaption { padding:5px 6px; }
+  #lab-map-panel figcaption { font-size:10px; }
+  .game-card { min-height:30px; font-size:11px; }
+  #selected-preview { max-height:85px; object-fit:contain; }
+  .catalog-bar { padding-top:2px; font-size:10px; }
+  #catalog-play { min-height:32px; }
+}
+@media (orientation:portrait) and (max-width:680px) {
+  .catalog-body { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); grid-template-rows:minmax(120px,38%) minmax(0,1fr); }
+  .catalog-list { grid-row:1 / span 2; }
+  #lab-map-panel, #catalog-detail { grid-column:2; }
+  .game-card { font-size:11px; min-height:35px; }
+  #catalog-screen h1 { font-size:17px; }
+  #catalog-screen .catalog-kicker { font-size:8px; }
+  #catalog-detail p { font-size:11px; }
+  #catalog-audio .sound label { display:none; }
+  #catalog-audio input { width:45px; }
+  .catalog-bar { font-size:9px; gap:3px; }
+  .catalog-bar small { display:none; }
+}
+
+#alternate-guide { margin:4px 0 6px; color:#c1cdb1; }
+#alternate-guide summary { cursor:pointer; font-size:clamp(10px,1vw,13px); padding:3px 0; }
+#alternate-guide p { padding-top:4px; }
+@media (max-width:430px) {
+  body[data-touch] #catalog-audio .sound input { display:block; }
+}

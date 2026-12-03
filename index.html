@@ -10,30 +10,37 @@
 <body>
 <main id="arcade">
   <section id="catalog-screen" tabindex="-1" aria-label="Micro Arcade catalog">
-    <div class="catalog-masthead">
     <header class="catalog-header">
-      <h1>Moonybaboon <span>Micro Arcade</span></h1>
-      <div class="categories" role="tablist" aria-label="Categorie">
-        <button id="category-basic" type="button" role="tab" aria-selected="true">L1 · Basic</button>
-        <button id="category-natura" type="button" role="tab" aria-selected="false">Natura · R1</button>
+      <div>
+        <p class="catalog-kicker">Laboratorio di esperienze naturali</p>
+        <h1>Moonybaboon <span>Micro Arcade</span></h1>
       </div>
+      <div id="catalog-audio"></div>
     </header>
-    <h2 id="habitats-heading" hidden>Habitat originali</h2>
-    </div>
     <div class="catalog-body">
-      <div id="grid-scroll"><div id="game-grid"></div></div>
+      <section class="catalog-list" aria-label="Elenco alfabetico dei giochi">
+        <div class="panel-heading"><h2>Esperienze</h2><p id="catalog-position"></p></div>
+        <div id="grid-scroll"><div id="game-grid" role="group" aria-label="Titoli dei giochi"></div></div>
+      </section>
+      <figure id="lab-map-panel">
+        <div class="panel-heading"><h2>Mappa del laboratorio</h2></div>
+        <div class="lab-map-plate"><canvas id="lab-map" width="480" height="270" role="img"></canvas></div>
+        <figcaption><span class="map-led" aria-hidden="true"></span><span id="map-habitat"></span></figcaption>
+      </figure>
       <aside id="catalog-detail" aria-live="polite">
-        <p id="catalog-position"></p>
+        <canvas id="selected-preview" width="320" height="180" role="img"></canvas>
         <h2 id="selected-name"></h2>
         <p id="selected-goal"></p>
-        <p id="selected-controls"></p>
+        <p class="detail-block"><span class="detail-label">Ispirazione</span><span id="selected-inspiration"></span></p>
+        <p class="detail-block"><span class="detail-label">PlayStation</span><span id="selected-controls"></span></p>
+        <details id="alternate-guide"><summary>Tastiera e touch</summary><p id="selected-alternate"></p></details>
         <p id="selected-record" hidden></p>
       </aside>
     </div>
     <footer class="catalog-bar" aria-label="Comandi del catalogo">
-      <span><kbd>✚ / LS</kbd> Seleziona <small>Frecce</small> · <kbd>L1 / R1</kbd> Categorie <small>Q / E</small></span>
-      <button id="catalog-play" type="button"><kbd>A / ✕</kbd> Avvia <small>Invio</small></button>
-      <span><kbd>B / ○</kbd> Indietro <small>Esc</small></span>
+      <span><kbd>✚ / levetta sinistra</kbd> Seleziona <small>↑ / ↓</small></span>
+      <button id="catalog-play" type="button"><kbd>✕</kbd> Avvia <small>Invio</small></button>
+      <span><kbd>○</kbd> Torna al catalogo <small>Esc</small></span>
     </footer>
   </section>
   <div id="stage" hidden>
@@ -41,7 +48,7 @@
       <canvas id="screen" width="1920" height="1080" tabindex="0" aria-label="Moonybaboon Micro Arcade. Arrows navigate. A or Enter selects. Escape pauses or goes back."></canvas>
       <div id="classic" hidden>
         <iframe id="cabinet" title="Classic arcade cabinet"></iframe>
-        <button id="back" type="button">B / ○ · CATALOGO</button>
+        <button id="back" type="button">○ · CATALOGO</button>
       </div>
     </div>
     <div id="touch-left" class="touch-side" hidden>
@@ -69,16 +76,16 @@
       <span id="touch-aim-label" class="touch-caption" aria-hidden="true"></span>
     </div>
   </div>
-  <nav aria-label="Arcade controls">
-    <button id="catalog" type="button">MICRO ARCADE</button>
+  <nav id="play-nav" aria-label="Comandi partita">
+    <button id="catalog" type="button">○ · CATALOGO</button>
     <button id="lab" type="button" disabled>LAB</button>
     <div class="touch-menu">
       <button id="touch-primary" type="button" hidden></button>
       <button id="touch-secondary" type="button" hidden></button>
     </div>
-    <div class="sound">
-      <button id="mute" type="button" aria-pressed="false">SOUND ON</button>
-      <label for="volume">VOL</label><input id="volume" type="range" min="0" max="100" value="65">
+    <div class="sound" id="sound-settings">
+      <button id="mute" type="button" aria-pressed="false">SUONO ON</button>
+      <label for="volume">Volume</label><input id="volume" type="range" min="0" max="100" value="65">
     </div>
   </nav>
 </main>

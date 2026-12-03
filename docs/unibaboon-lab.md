@@ -157,3 +157,23 @@ ritirati dal catalogo; i sorgenti restano conservati.
 
 I vecchi URL delle sottocategorie aprono lo stesso catalogo unificato. I
 collegamenti diretti alle stanze attive restano `insect-lab.html?specimen=ID`.
+
+## Moonybaboon Micro Arcade · un unico laboratorio
+
+La home ora raccoglie 45 esperienze in un elenco alfabetico: le 41 stanze di
+Natura e quattro nuovi nomi giocabili per i prototipi già in Basic. Moth Post
+resta nei sorgenti, ma non è più nel menu né nella navigazione pubblica.
+I riferimenti di salvataggio dei quattro prototipi non cambiano.
+
+| Nome pubblico | Prototipo | Habitat e gesto |
+| --- | --- | --- |
+| Coleottero rematore | Parity Oar | Stagno; le due levette muovono separatamente le zampe, con recupero al centro. |
+| Cane da pastore | Sheepdog | Pascolo più grande, camera che segue il cane e nuove disposizioni dopo ogni raccolta. |
+| Microcosmo | Gravity | Vetrino immaginario; mira separata e campi analogici opposti per organismi di misure diverse. |
+| Falena · Orbita di luce | Orbita di luce | Giardino notturno, lampada indiretta e foglie mobili con collisioni; percorso ai tre fiori. |
+
+La mappa in pixel art individua un punto per ogni esperienza e evidenzia
+l'habitat selezionato. La scheda mostra una scena renderizzata dal gioco,
+l'ispirazione e i comandi: croce/levetta sinistra, ✕ per avviare e ○ per tornare.
+La selezione e lo scorrimento vengono ripristinati al ritorno, mentre volume e
+muto sono condivisi fra le stanze. Tastiera e touch restano disponibili.

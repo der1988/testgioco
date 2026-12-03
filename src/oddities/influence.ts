@@ -1,5 +1,6 @@
 import { ball, clamp, distance, integrate, paintBall, rand } from "../kit";
-import { session } from "../experiments/common";
+import { prototype, session } from "../experiments/common";
+import type { Pixels } from "../pixels";
 import { odd, slide } from "./common";
 
 export const moth = odd(
@@ -158,13 +159,148 @@ export const skyStaple = odd(
   },
 );
 
-export const parity = odd(
+const pondPalette = ["#283930", "#476358", "#729183", "#abc19c", "#e7d8ad"] as const;
+type PondWake = { x: number; y: number; age: number; power: number; direction: number };
+
+function pondLine(d: Pixels, x: number, y: number, a: number, b: number, ink: string) {
+  const size = Math.max(1, Math.ceil(Math.hypot(a - x, b - y)));
+  for (let i = 0; i <= size; i++) d.rect(x + (a - x) * i / size, y + (b - y) * i / size, 1, 1, ink);
+}
+
+function pondOval(d: Pixels, x: number, y: number, rx: number, ry: number, ink: string) {
+  for (let row = -ry; row <= ry; row++) {
+    const span = Math.floor(rx * Math.sqrt(1 - (row / ry) ** 2));
+    d.rect(x - span, y + row, 2 * span + 1, 1, ink);
+  }
+}
+
+function pondRing(d: Pixels, x: number, y: number, r: number, squash: number, ink: string, offset = 0) {
+  const count = Math.max(10, Math.ceil(r * 5));
+  for (let i = 0; i < count; i++) {
+    if ((i + offset) % 9 < 3) continue;
+    const a = i / count * 2 * Math.PI;
+    d.rect(x + Math.cos(a) * r, y + Math.sin(a) * r * squash, 1, 1, ink);
+  }
+}
+
+function drawPond(d: Pixels, t: number) {
+  d.rect(0, 24, 320, 156, "#6a8064");
+  for (let i = 0; i < 80; i++) {
+    const x = (i * 73 + 29) % 320, y = 24 + i * 57 % 154;
+    d.rect(x, y, 2 + i % 5, 1, i % 3 ? "#778a68" : "#596f59");
+  }
+  for (let x = 7; x < 314; x++) {
+    const edge = Math.max(0, 18 - Math.min(x - 7, 313 - x)) * .15;
+    const high = 29 + Math.round(1.6 * Math.sin(x * 0.066) + edge);
+    const low = 169 + Math.round(2.4 * Math.cos(x * 0.053) - edge);
+    d.rect(x, high - 2, 1, low - high + 5, "#969874");
+    d.rect(x, high, 1, low - high, "#80a088");
+    if (x > 14 && x < 306) d.rect(x, high + 4, 1, low - high - 9, "#678e80");
+    if (x > 24 && x < 298) d.rect(x, high + 10, 1, low - high - 22, "#578579");
+    if (x > 49 && x < 269) {
+      const sway = Math.round(Math.sin(x * .046) * 5);
+      d.rect(x, 58 + sway, 1, 91 - sway, "#527e75");
+    }
+    if (x % 6 < 3) {
+      d.rect(x, high, 1, 1, "#adb291");
+      d.rect(x, low, 1, 1, "#768a66");
+    }
+  }
+  for (let i = 0; i < 53; i++) {
+    const x = 14 + (i * 59 + Math.round(Math.sin(t * .75 + i) * 5)) % 287;
+    const y = 37 + i * 47 % 125;
+    d.rect(x, y, 3 + i % 14, 1, i % 6 === 1 ? "#83a997" : "#699286");
+    if (i % 7 === 0) d.rect(x - 4, y + 3, 5, 1, "#6d9a8b");
+  }
+  for (const [i, x] of [15, 33, 75, 110, 211, 266, 293, 302].entries()) {
+    const down = i % 3 !== 1, y = down ? 174 : 28;
+    const side = i % 2 ? -1 : 1;
+    const h = 9 + i * 7 % 14;
+    const bow = Math.sin(t * (0.87 + i * .025) + i) * 1.7;
+    const a = x + side * 4 + bow, b = y + (down ? -h : h);
+    pondLine(d, x, y, a, b, "#5a7758");
+    pondLine(d, x, y, a + 8, b + (down ? 5 : -5), "#78936a");
+    d.rect(a - 1, b, 2, 2, "#a29a68");
+  }
+  for (const [i, x, y] of [[0, 35, 44], [1, 81, 151], [2, 164, 47], [3, 244, 44], [4, 287, 146]]) {
+    const bob = Math.sin(t * .91 + i) * 1.35;
+    pondOval(d, x + bob, y + 1, 7 + i % 2, 3, "#446e5d");
+    pondOval(d, x + bob - 1, y, 6 + i % 2, 2, "#719364");
+    pondLine(d, x + bob, y, x + bob + 8, y - 2, "#618b78");
+    d.rect(x + bob - 4, y - 1, 3, 1, "#a3ad76");
+  }
+}
+
+function drawPondGate(d: Pixels, x: number, y: number, active: boolean, visited: boolean, t: number, scale = 1) {
+  const phase = ((t % 1.45) + 1.45) % 1.45 / 1.45;
+  if (active) {
+    pondRing(d, x, y, (9 + phase * 7) * scale, .88, phase > .68 ? "#a3c6a9" : "#e2d6a5");
+    pondRing(d, x, y, 15 * scale, .94, "#a0c1a7", 4);
+    d.rect(x - 1, y, 2, 1, "#e5d9ae");
+  } else pondRing(d, x, y, 14.5 * scale, .94, visited ? "#658e83" : "#89ac99");
+}
+
+function legTip(x: number, y: number, angle: number, side: -1 | 1, stroke: number) {
+  const back = -5 - stroke * 7;
+  const span = side * (11 - Math.abs(stroke) * 2.1);
+  return { x: x + Math.cos(angle) * back - Math.sin(angle) * span,
+    y: y + Math.sin(angle) * back + Math.cos(angle) * span };
+}
+
+function drawPondWake(d: Pixels, wake: PondWake) {
+  const r = 1.8 + wake.age * (12 + wake.power * 9);
+  pondRing(d, wake.x, wake.y, r, .7, wake.age < .23 ? "#d2d7ab" : wake.age < .56 ? "#a5c2a8" : "#80a798",
+    wake.direction < 0 ? 5 : 0);
+  if (wake.age < .3 && wake.power >= .6) {
+    const n = wake.age * 20;
+    d.rect(wake.x - n, wake.y + n * .4, 1, 1, "#dce0bb");
+    d.rect(wake.x + n * .65, wake.y - n * .71, 1, 1, "#ced6b2");
+  }
+}
+
+function drawDivingBeetle(d: Pixels, x: number, y: number, angle: number, left: number, right: number, t: number, speed: number) {
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const local = (a: number, b: number): [number, number] => [x + a * cos - b * sin, y + a * sin + b * cos];
+  const l = (a: number, b: number, c: number, e: number, ink: string) => pondLine(d, ...local(a, b), ...local(c, e), ink);
+  const dot = (a: number, b: number, ink: string) => d.rect(...local(a, b), 1, 1, ink);
+  for (const side of [-1, 1] as const) {
+    const stroke = side === -1 ? left : right;
+    const shimmer = Math.sin(t * (4 + Math.min(7, speed * 0.22)) + side) * (speed > 2 ? 0.7 : 0.42);
+    for (const a of [1, 3]) {
+      const seam = a + 2 + shimmer;
+      l(a, side * 2, seam, side * 5, "#4f5b49");
+      l(seam, side * 5, seam - 2, side * 6, "#465644");
+    }
+    const knee = -3 - stroke * 3;
+    l(-2, side * 3, knee, side * 7, "#495646");
+    const tip = legTip(x, y, angle, side, stroke);
+    pondLine(d, ...local(knee, side * 7), tip.x, tip.y, "#56634e");
+    if (Math.abs(stroke) > .27) pondLine(d, ...local(knee - 1, side * 7), tip.x - cos, tip.y - sin, "#887d5b");
+  }
+  for (let row = -3; row <= 3; row++) {
+    const trim = row === -3 ? "#b3a174" : row === 3 ? "#7f7954" : "#3e4d3e";
+    l(-7 + Math.abs(row) * .61, row, 4 - Math.abs(row) * .63, row, trim);
+  }
+  l(-5, -2, 2, -2, "#626b52");
+  l(-6, 1, 1, 1, "#495544");
+  l(3, -2, 6, -1, "#59624a");
+  l(3, 2, 6, 1, "#495745");
+  l(5, -1, 8, -3, "#536650");
+  l(5, 1, 8, 3, "#536650");
+  dot(0, 0, "#394a3b");
+  dot(6, 0, "#d0bd88");
+}
+
+export const parity = prototype(
   "PARITY OAR",
-  "UP DOWN LEFT OAR   I K RIGHT OAR",
-  "ALTERNATE STROKES TO AIM AND CROSS THE BUOYS",
-  2,
-  (fx, p) => {
-    const boat = ball(47, 95, 5);
+  "UP DOWN LEFT LEG   I K RIGHT LEG",
+  "PADDLE THE BEETLE THROUGH FIVE RIPPLES",
+  pondPalette,
+  (fx) => {
+    const p = pondPalette;
+    const beetle = ball(47, 95, 5);
+    let wakes: PondWake[] = [];
+    const wakeCooldown = [0, 0];
     let heading = 0,
       next = 0,
       last = "",
@@ -183,6 +319,10 @@ export const parity = odd(
     ];
     return session(p, 70, {
       step(dt, i) {
+        for (const w of wakes) w.age += dt;
+        wakes = wakes.filter((w) => w.age < 0.79);
+        wakeCooldown[0] = Math.max(0, wakeCooldown[0] - dt);
+        wakeCooldown[1] = Math.max(0, wakeCooldown[1] - dt);
         // A stroke works away from centre; recovery does not undo the thrust.
         const strokeAxis = (value: number) => {
           const magnitude = Math.abs(value);
@@ -198,80 +338,62 @@ export const parity = odd(
           const increase = Math.max(0, Math.abs(stroke) - prior);
           if (increase === 0) continue;
           const thrust = Math.sign(stroke) * increase;
-          // Screen-down is a backward pull, driving the boat forwards.
+          // Screen-down is a backward kick, driving the beetle forwards.
           spin += (side === "left" ? 1 : -1) * thrust * 1.6;
           const impulse = thrust * 39 * (i.power ?? 1);
-          boat.vx += Math.cos(heading) * impulse;
-          boat.vy += Math.sin(heading) * impulse;
+          beetle.vx += Math.cos(heading) * impulse;
+          beetle.vy += Math.sin(heading) * impulse;
+          const slot = side === "left" ? 0 : 1;
+          if (!wakeCooldown[slot]) {
+            const tip = legTip(beetle.x, beetle.y, heading, side === "left" ? -1 : 1, stroke);
+            wakes.push({ ...tip, age: 0, power: Math.abs(stroke), direction: Math.sign(stroke) });
+            wakeCooldown[slot] = 0.054;
+          }
           if (prior === 0) {
             streak = side === last ? 0 : Math.min(4, streak + 1);
             last = side;
-            fx.sound("bounce");
+            fx.sound("water");
           }
         }
         previousLeft = left;
         previousRight = right;
         heading += spin * dt;
         spin *= Math.exp(-dt * 5);
-        boat.vx *= Math.pow(0.26, dt);
-        boat.vy *= Math.pow(0.26, dt);
-        integrate(boat, dt);
-        if (boat.x < 14 || boat.x > 306) {
-          boat.x = clamp(boat.x, 14, 306);
-          boat.vx *= -0.65;
+        beetle.vx *= Math.pow(0.26, dt);
+        beetle.vy *= Math.pow(0.26, dt);
+        integrate(beetle, dt);
+        if (beetle.x < 14 || beetle.x > 306) {
+          beetle.x = clamp(beetle.x, 14, 306);
+          beetle.vx *= -0.65;
         }
-        if (boat.y < 32 || boat.y > 164) {
-          boat.y = clamp(boat.y, 32, 164);
-          boat.vy *= -0.65;
+        if (beetle.y < 32 || beetle.y > 164) {
+          beetle.y = clamp(beetle.y, 32, 164);
+          beetle.vy *= -0.65;
         }
-        if (gates[next] && distance(boat, gates[next]) < 17) {
+        if (gates[next] && distance(beetle, gates[next]) < 17) {
           next++;
-          fx.effect(boat.x, boat.y, p[4], "power");
+          fx.effect(beetle.x, beetle.y, p[4], "power");
         }
       },
-      draw(d) {
-        for (const [sign, stroke] of [
-          [-1, left],
-          [1, right],
-        ]) {
-          const ax = boat.x - Math.sin(heading) * sign * 4,
-            ay = boat.y + Math.cos(heading) * sign * 4;
-          const angle = heading + sign * (1.1 + stroke * 0.8);
-          d.line(
-            ax,
-            ay,
-            ax + Math.cos(angle) * 12,
-            ay + Math.sin(angle) * 12,
-            p[3],
-          );
-          if (Math.abs(stroke) > 0)
-            d.ring(
-              ax + Math.cos(angle) * 12,
-              ay + Math.sin(angle) * 12,
-              2 + (1 - Math.abs(stroke)) * 7,
-              p[2],
-            );
-        }
-        gates.forEach((g, j) => {
-          d.ring(g.x, g.y, 15, j === next ? p[4] : p[2]);
-        });
-        d.line(
-          boat.x - Math.cos(heading) * 6,
-          boat.y - Math.sin(heading) * 6,
-          boat.x + Math.cos(heading) * 8,
-          boat.y + Math.sin(heading) * 8,
-          p[4],
-          5,
-        );
+      draw(d, t) {
+        drawPond(d, t);
+        gates.forEach((g, j) => drawPondGate(d, g.x, g.y, j === next, j < next, t));
+        for (const w of wakes) drawPondWake(d, w);
+        drawDivingBeetle(d, beetle.x, beetle.y, heading, left, right, t, Math.hypot(beetle.vx, beetle.vy));
       },
-      hud: () => `BUOYS ${next}/5  ALTERNATION ${streak}`,
+      hud: () => `RIPPLES ${next}/5  ALTERNATION ${streak}`,
       score: () => next * 110 + streak,
       win: () => next === 5,
     });
   },
-  (d, t, p) => {
-    d.line(20, 19, 40, 13, p[4], 3);
-    d.line(27, 10 + Math.sin(t * 8) * 3, 31, 26, p[3]);
+  (d, t) => {
+    d.rect(9, 2, 46, 31, "#789271");
+    d.rect(12, 4, 39, 27, "#537d70");
+    d.rect(9, 13, 6, 8, "#88956c");
+    d.rect(47, 21, 8, 8, "#899b76");
+    const l = Math.sin(t * 5), r = Math.sin(t * 5 + 2.2);
+    drawPondGate(d, 41, 15, true, false, t, 0.48);
+    drawDivingBeetle(d, 26 + Math.sin(t * 2.4) * 2, 20, -0.22, l, r, t, 12);
   },
 );
 

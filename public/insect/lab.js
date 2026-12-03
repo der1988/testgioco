@@ -31,7 +31,12 @@ import { classicHabitatPreviews } from "./classic-habitat-art.js";
 import { hopWorld, ledges, ledgeHeight } from "./jump.js";
 import { labSound } from "./sound.js";
 import { padMenuIntent } from "./navigation.js";
-const audio = labSound();
+let borrowedAudio;
+try {
+  if (window.parent && window.parent !== window)
+    borrowedAudio = window.parent[Symbol.for("moonybaboon.lab.audioContext")]?.();
+} catch {} // standalone and cross-origin frames create their own audio context
+const audio = labSound(undefined, borrowedAudio);
 const $ = (id) => document.getElementById(id),
   grid = $("grid"),
   stage = $("stage"),
@@ -175,9 +180,24 @@ for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
     }
   });
 }
+const soundKey = "moonybaboon.micro.audio";
+function syncSoundPreferences() {
+  try {
+    const value = JSON.parse(localStorage.getItem(soundKey) || "null") ?? {volume:.65,muted:false};
+    audio.setPreferences(value);
+    $("sound").textContent = value.muted ? "SUONO OFF" : "SUONO ON";
+    return value;
+  } catch { return {volume:.65,muted:false}; }
+}
+syncSoundPreferences();
+window.addEventListener?.("storage",(event)=>{ if(event.key===soundKey) syncSoundPreferences(); });
+window.addEventListener?.("pagehide",()=>audio.dispose());
 $("sound").onclick = () => {
+  const value = syncSoundPreferences();
   audio.enable();
-  $("sound").textContent = audio.toggle() ? "SUONO OFF" : "SUONO ON";
+  const muted = audio.toggle();
+  $("sound").textContent = muted ? "SUONO OFF" : "SUONO ON";
+  try{localStorage.setItem(soundKey,JSON.stringify({...value,muted}));}catch{}
 };
 select(0);
 const touchPads = [$("pressure-r"), $("pressure-l")];
@@ -331,6 +351,8 @@ function open(index) {
   $("mechanic").textContent = "ESPERIMENTO — " + specimens[index][2];
 }
 function back() {
+  audio.habitat(-1,0);
+  audio.suspend(true);
   if (embedded) {
     window.parent.postMessage("moonybaboon:arcade", location.origin);
     return;
@@ -404,7 +426,7 @@ function loop(ms) {
   requestAnimationFrame(loop);
   let dt = last ? Math.min(id === 0 ? 0.05 : 0.033, (ms - last) / 1000) : 0;
   last = ms;
-  audio.chase(id === 10 && Boolean(targeting.state.target) && !targeting.state.selecting && !document.hidden);
+
   let pad;
   try {
     pad = Array.from(navigator.getGamepads?.() || []).find((p) => p?.connected);
@@ -412,8 +434,11 @@ function loop(ms) {
   const options = Boolean(pad?.buttons[9]?.pressed);
   if (id === 0 && options && !optionsHeld) spiderPaused = !spiderPaused;
   optionsHeld = options;
+  audio.suspend(Boolean(document.hidden || id < 0 || (id === 0 && spiderPaused)));
+  audio.chase(id === 10 && Boolean(targeting.state.target) && !targeting.state.selecting && !document.hidden);
   const intent = padMenuIntent(pad, padState);
   padState = intent.state;
+  if (intent.confirm) audio.enable();
   if (intent.back) {
     if (id >= 0) back();
     else if (window.location) window.location.href = "./";
@@ -487,6 +512,7 @@ function loop(ms) {
       }
       if (critter.fix)
         input.fix = tapFix || held("KeyZ") || Boolean(pad?.buttons[5]?.pressed);
+      audio.habitat(k,dt,{moving:Math.hypot(input.x,input.y),action:input.action,pressure:input.pressure,secondary:input.secondary,fix:input.fix});
       if (critter.reefControls) {
         input.action = held("KeyA") || held("KeyX") || tapAction;
         input.pressure = pad?.buttons[7]?.value ?? Number(Boolean(pad?.buttons[7]?.pressed));
@@ -503,7 +529,7 @@ function loop(ms) {
     animal.draw(g, t);
     return;
   }
-  audio.play(k, "ambient");
+  audio.habitat(k,dt,{moving:Math.hypot(x,y),action:fire,fix:held("KeyZ"),paused:k===0&&spiderPaused});
   if (k <= 1) {
     if (k === 1) {
       drawMeadowRoom(g, t);
@@ -610,7 +636,6 @@ function loop(ms) {
     const captured = swarm.collected;
     swarm.step(dt, state, timeAlive, true, targeting.state.target);
     if (swarm.collected > captured) audio.play(k, "delivery");
-    if (state.wings) audio.play(k, "buzz");
     for (const mote of swarm.motes)
       if (!mote.cool) {
         const yy = mote.y - mote.z;

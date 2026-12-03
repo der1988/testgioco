@@ -1,213 +1,379 @@
-import { ball, block, clamp, hit, type Ball, type Point } from "../kit";
-import { session } from "../experiments/common";
+import { ball, block, clamp, hit, type Ball, type Controls, type Point, type Services } from "../kit";
+import type { Pixels } from "../pixels";
 import { odd } from "./common";
 
-const entrance = { x: 239, y: 106 };
+const screen = { w: 320, h: 180, top: 24 };
+export const pasture = { left: 13, top: 30, right: 543, bottom: 303 };
+export const sheepPen = { left: 426, top: 99, right: 521, bottom: 226, gateTop: 140, gateBottom: 185 };
+const entrance = { x: sheepPen.left, y: (sheepPen.gateTop + sheepPen.gateBottom) / 2 };
+const { left, top, right, bottom, gateTop, gateBottom } = sheepPen;
 const fence = [
-  block(240, 61, 62, 3),
-  block(240, 148, 62, 3),
-  block(300, 61, 3, 90),
-  block(240, 61, 3, 25),
-  block(240, 126, 3, 25),
+  block(left, top, right - left + 3, 3),
+  block(left, bottom, right - left + 3, 3),
+  block(right, top, 3, bottom - top + 3),
+  block(left, top, 3, gateTop - top),
+  block(left, gateBottom, 3, bottom - gateBottom + 3),
 ];
-const count = 9;
-const dogColor = "#d49a68";
-const grass = [
-  [27, 51],
-  [54, 83],
-  [91, 45],
-  [114, 151],
-  [157, 57],
-  [173, 144],
-  [195, 79],
-  [220, 153],
-  [273, 42],
-  [283, 159],
-];
-
-type Sheep = Ball & { phase: number; sheltered: boolean };
+const count = 9, rest = 2.45;
+const grass = ["#6e905c", "#799763", "#88a46b", "#9cad73"];
+const dogColor = "#c27a50", fleece = "#f3edd0";
+type Sheep = Ball & { phase: number; sheltered: boolean; heading: number; stride: number };
+type SheepdogFX = Pick<Services, "effect" | "sound">;
+type View = { x: number; y: number };
+type Art = Pick<Pixels, "rect" | "text">;
+const noop: SheepdogFX = { effect() {}, sound() {} };
+const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const mix = (a: number,b: number,q: number) => a+(b-a)*q;
 
 function walk(animal: Ball, dt: number) {
-  const x = animal.x;
-  const y = animal.y;
-  animal.x = clamp(x + animal.vx * dt, 15 + animal.r, 305 - animal.r);
-  if (fence.some((post) => hit(animal, post))) {
+  const x = animal.x, y = animal.y;
+  animal.x = clamp(x + animal.vx * dt, pasture.left + animal.r, pasture.right - animal.r);
+  if (fence.some((p) => hit(animal, p))) {
     animal.x = x;
     animal.vx = 0;
   }
-  animal.y = clamp(y + animal.vy * dt, 31 + animal.r, 164 - animal.r);
-  if (fence.some((post) => hit(animal, post))) {
+  animal.y = clamp(y + animal.vy * dt, pasture.top + animal.r, pasture.bottom - animal.r);
+  if (fence.some((p) => hit(animal, p))) {
     animal.y = y;
     animal.vy = 0;
   }
 }
 
-export const sheepdog = odd(
+function toView(p: Point) {
+  return {
+    x: clamp(p.x - 150, 0, pasture.right + 15 - screen.w),
+    y: clamp(p.y - 101, 0, pasture.bottom + 12 - screen.h),
+  };
+}
+function spawn(random: () => number) {
+  const dog = ball(63 + random() * 37, 128 + random() * 55, 4);
+  const flock: Sheep[] = [];
+  // Disjoint starting pockets prevent clumps from overlapping even on hostile seeds.
+  // All pockets are west of the paddock in the single connected, obstacle-free field.
+  const groups = [
+    { x: 152 + random() * 47, y: 58 + random() * 70 },
+    { x: 171 + random() * 62, y: 204 + random() * 55 },
+    { x: 280 + random() * 71, y: 92 + random() * 136 },
+  ];
+  for (const [k, c] of groups.entries()) for (let j = 0; j < 3; j++) {
+    const x = c.x + (j - 1) * 17 + (random() - .5) * 4;
+    const y = c.y + (j === 1 ? -11 : 9) + (random() - .5) * 5;
+    flock.push({ ...ball(x,y,4), phase: (k*3+j)*2.399+random(), sheltered: false,
+      heading: (random()-.5)*Math.PI*2, stride: 0 });
+  }
+  return { dog, flock };
+}
+
+export function createSheepdogWorld(fx: SheepdogFX = noop, random = Math.random) {
+  let round = spawn(random);
+  const state = {
+    ...round, view: toView(round.dog), home: 0, total: 0, completed: 0, barks: 0, bark: 0,
+    heading: 0, stride: 0, panic: 0, time: 0, celebration: 0,
+  };
+  let footAt = 0, nextCall = 11 + random()*8, stepTravel = 0, bleatAt = 0, arrivalSoundAt = 0;
+  function step(dt: number,input: Controls) {
+    dt=clamp(dt,0,.05);
+    if(!dt) return;
+    state.time += dt;
+    if (state.celebration > 0) {
+      state.celebration = Math.max(0,state.celebration-dt);
+      if (state.celebration > 0) return;
+      round = spawn(random);
+      Object.assign(state, round, { view:toView(round.dog), home:0, bark:0, heading:0, stride:0, panic:0 });
+      stepTravel=0;
+    }
+    const { dog, flock } = state, time=state.time;
+    const alpha=1-Math.exp(-dt*9);
+    const speed=input.x&&input.y?105*Math.SQRT1_2:105;
+    dog.vx+=(input.x*speed-dog.vx)*alpha;
+    dog.vy+=(input.y*speed-dog.vy)*alpha;
+    const moving=Math.hypot(dog.vx,dog.vy);
+    if(moving>4) state.heading=Math.atan2(dog.vy,dog.vx);
+    const from={x:dog.x,y:dog.y};
+    walk(dog,dt);
+    const advanced=gap(from,dog);
+    state.stride+=advanced*.34;
+    stepTravel+=advanced;
+    if(stepTravel>=15&&time>=footAt){
+      fx.sound("hoof", .65);
+      stepTravel=0; footAt=time+.19;
+    }
+    const targetView=toView(dog), follow=1-Math.exp(-dt*8);
+    state.view.x=mix(state.view.x,targetView.x,follow);
+    state.view.y=mix(state.view.y,targetView.y,follow);
+
+    state.bark=Math.max(0,state.bark-dt);
+    if(input.pressed("a")&&state.bark===0){
+      state.bark=.65;state.barks++;fx.sound("bounce");
+    }
+    const useBark=state.bark>.34, influence=(useBark?79:57)*(input.power??1);
+    state.panic=0;
+    const snapshot=flock.map(s=>({...s}));
+    for(const [index,sheep] of flock.entries()){
+      const original=snapshot[index], dx=sheep.x-dog.x,dy=sheep.y-dog.y;
+      const dogGap=Math.max(1,Math.hypot(dx,dy));
+      let vx=Math.cos(time*.7+sheep.phase)*5,vy=Math.sin(time*.8+sheep.phase)*5,near=0;
+      // Preserve the flock's cohesion, heading sharing, and short-range separation.
+      for(const other of snapshot){
+        if(other===original||other.sheltered!==sheep.sheltered)continue;
+        const x=other.x-sheep.x,y=other.y-sheep.y,dist=Math.hypot(x,y);
+        if(dist<54&&dist>.001){
+          near++;vx+=x*.27+other.vx*.1;vy+=y*.27+other.vy*.1;
+          if(dist<13){vx-=x/dist*(13-dist)*2.3;vy-=y/dist*(13-dist)*2.3;}
+        }
+      }
+      if(near>3){vx*=3/near;vy*=3/near;}
+      if(sheep.sheltered){
+        vx+=(left+17+(index%3)*26-sheep.x)*.9;
+        vy+=(top+23+Math.floor(index/3)*40-sheep.y)*.9;
+      }else{
+        if(dogGap<influence){
+          const scattered=dogGap<22&&moving>73;
+          const force=(1-dogGap/influence)*(scattered||useBark?128:86);
+          const scatter=scattered?Math.sin(sheep.phase*4)*18:0;
+          vx+=dx/dogGap*force-dy/dogGap*scatter;
+          vy+=dy/dogGap*force+dx/dogGap*scatter;
+          if(scattered)state.panic++;
+        }
+        // The last steps toward the gate form a funnel, not an invisible fence.
+        if(sheep.x>left-39&&sheep.x<left+13){
+          const linedUp=Math.abs(sheep.y-entrance.y)<16;
+          vy+=clamp((entrance.y-sheep.y)*1.6,-42,42);
+          if(linedUp) vx+=29;
+          else vx=Math.min(vx,7);
+        }else if(sheep.x>=left+13&&(sheep.y<top-4||sheep.y>bottom+7)){
+          // Sheep that stray above/below the barn can come back to the entrance
+          // instead of parking against a fence that has no gate on that side.
+          vx-=9;
+        }
+      }
+      const max=sheep.sheltered?17:61, norm=Math.max(1,Math.hypot(vx,vy)/max);
+      sheep.vx+=(vx/norm-sheep.vx)*alpha*.57;sheep.vy+=(vy/norm-sheep.vy)*alpha*.57;
+      if(Math.hypot(sheep.vx,sheep.vy)>3) sheep.heading=Math.atan2(sheep.vy,sheep.vx);
+      const old={x:sheep.x,y:sheep.y};walk(sheep,dt);sheep.stride+=gap(old,sheep)*.24;
+      if(!sheep.sheltered&&sheep.x>left+10&&sheep.x<right-4&&sheep.y>top+7&&sheep.y<bottom-5){
+        sheep.sheltered=true;state.home++;state.total++;
+        const x=sheep.x-state.view.x,y=sheep.y-state.view.y;
+        if(x>4&&x<316&&y>screen.top+3&&y<176) {
+          if(time>=arrivalSoundAt) {fx.effect(x,y,"#c4d29a","bleat");arrivalSoundAt=time+.32;}
+        } else if(time>=arrivalSoundAt){fx.sound("bleat", .75);arrivalSoundAt=time+.32;}
+      }
+    }
+    if(state.panic&&time>=bleatAt&&time>=arrivalSoundAt){
+      fx.sound("bleat",.5);bleatAt=time+2.8+random()*3;
+    }
+    if(time>=nextCall){fx.sound("night",.3);nextCall=time+15+random()*10;}
+    if(state.home===count){
+      state.completed++;state.celebration=rest;fx.sound("win",.5);
+    }
+  }
+  return {state,step,score:()=>Math.max(0,state.total*200-Math.min(80,state.barks*5)),
+    hud:()=>state.celebration
+      ? `IN PEN 9/9  ROUND ${state.completed} COMPLETE`
+      : `IN PEN ${state.home}/${count}  ROUND ${state.completed+1}${state.panic ? "  SCATTERING" : ""}`,
+  };
+}
+
+function oval(d: Art,x:number,y:number,rx:number,ry:number,c:string) {
+  for(let off=-Math.floor(ry);off<=Math.floor(ry);off++){
+    const span=Math.floor(rx*Math.sqrt(1-(off/ry)**2));
+    d.rect(x-span,y+off,2*span+1,1,c);
+  }
+}
+function stroke(d:Art,x:number,y:number,xx:number,yy:number,c:string){
+  const n=Math.max(1,Math.ceil(Math.max(Math.abs(xx-x),Math.abs(yy-y))));
+  for(let i=0;i<=n;i++) d.rect(mix(x,xx,i/n),mix(y,yy,i/n),1,1,c);
+}
+function turf(d: Art,t:number,view:View){
+  d.rect(view.x, view.y, 320, 180, "#759258");
+  // A slow gradient of greenery across the field, grazing traces and soft hoof paths.
+  for(let sy=24;sy<180;sy++){
+    const y=view.y+sy;
+    const edge=110+Math.sin(y*.024)*58+Math.sin(y*.091)*14;
+    const far=320+Math.sin(y*.04+1)*54;
+    d.rect(0,y,edge,1,"#7f9b60");
+    d.rect(far,y,558-far,1,"#88a26a");
+    const path=entrance.y+Math.sin((y-72)*.04)*8;
+    if(y>path-7&&y<path+7){
+      const offset=11*Math.sin(y*.12);
+      d.rect(left-68+offset,y,96-offset,1,y%5===0?"#9aa76f":"#8ca168");
+    }
+  }
+  for(let j=0;j<390;j++){
+    const x=12+j*89%533,y=30+j*59%272,tint=grass[j%4];
+    if(x<view.x-12||x>view.x+331||y<view.y+19||y>view.y+181)continue;
+    d.rect(x,y,1+j%4,1,tint);
+    if(j%8===0){
+      const sway=Math.sin(t*1.1+x*.04)*2;
+      stroke(d,x,y,x-2+sway,y-4,"#5c8052");
+      stroke(d,x,y+1,x+2+sway,y-4,"#91aa6e");
+      if(j%24===0)d.rect(x-2+sway,y-5,1,1,"#dbca91");
+    }
+  }
+  for(const [x,y,a] of [[43,55,16],[66,280,14],[288,42,18],[342,278,17],[504,51,13],[464,280,18]]){
+    if(x<view.x-26||x>view.x+346||y<view.y||y>view.y+207) continue;
+    oval(d,x+7,y+6,a+2,a*.42,"#64864f");oval(d,x,y,a,a*.52,"#557a4c");
+    oval(d,x-1,y-3,a*.9,a*.41,"#698e56");
+    oval(d,x-3,y-5,a*.62,a*.31,"#82a368");
+    for(let i=0;i<5;i++)d.rect(x-a*.44+i*4,y-Math.sin(t*.6+i)*2-4,2,1,"#9aac71");
+  }
+  for(const [x,y] of [[85,196],[144,65],[180,272],[222,198],[346,134],[471,266],[531,91]]){
+    oval(d,x+1,y+1,7,3,"#748b58");oval(d,x,y,6,3,"#888b6f");
+    d.rect(x-3,y-2,5,1,"#aaa482");
+  }
+  d.rect(6,29,546,2,"#5e7d4d");d.rect(6,304,546,2,"#607d50");
+  d.rect(9,29,2,277,"#607e4d");d.rect(550,29,2,277,"#607e4d");
+}
+
+function pen(d: Art, openLight: boolean) {
+  d.rect(left+3,top+3,right-left-3,bottom-top-3,"#a2a475");
+  for(let i=0;i<80;i++){
+    const x=left+7+(i*29)%82,y=top+7+(i*39)%115;
+    d.rect(x,y,1+i%3,1,i%4?"#969c6d":"#b3b081");
+  }
+  // Old red barn behind the pens, its open door visible from the path.
+  const bx=left+46,by=top-16;
+  oval(d,bx+28,by+31,28,8,"#779056");
+  d.rect(bx+4,by+9,43,23,"#875d49");
+  d.rect(bx+4,by+9,43,2,"#a97553");
+  for(let j=0;j<39;j+=5)d.rect(bx+6+j,by+12,1,18,j%2?"#95684c":"#795843");
+  for(let i=0;i<17;i++){
+    const w=2*i+14;
+    d.rect(bx+24-w/2,by-9+i,w,1,i%5===0?"#785c48":"#624b3e");
+    if(i%3===0)d.rect(bx+24-w/2,by-9+i,w/2,1,"#876a51");
+  }
+  d.rect(bx+20,by+16,14,16,"#554838");
+  d.rect(bx+21,by+17,12,15,"#5e4d3e");
+  d.rect(bx+9,by+15,7,6,"#d1b988");d.rect(bx+12,by+16,1,4,"#9f805d");
+  d.rect(bx+37,by+15,5,6,"#ccb489");
+  d.rect(bx+3,by+31,46,2,"#826c4d");
+
+  d.rect(left+2,gateTop+4,8,gateBottom-gateTop-8,openLight?"#b8c18a":"#aaaf75");
+  for(const p of fence) {
+    d.rect(p.x+1,p.y+2,p.w,p.h,"#768053");
+    d.rect(p.x,p.y,p.w,p.h,"#84694b");
+    d.rect(p.x,p.y,p.w,1,"#d1b687");
+    for(let i=0;i<Math.max(p.w,p.h);i+=11) {
+      const px=p.w>p.h?p.x+i:p.x,py=p.w>p.h?p.y:p.y+i;
+      d.rect(px-1,py-1,3,4,"#9b7955");d.rect(px,py-1,2,1,"#d7bb8b");
+    }
+  }
+  for(const y of [gateTop-4,gateBottom]){
+    d.rect(left-1,y,5,5,"#7d6447");
+    d.rect(left-1,y,5,1,"#d8be8b");
+  }
+  d.text("PEN",left+21,top-9,"#f1e7c2",1,"center");
+}
+
+function sheepSprite(d:Art,s:Pick<Sheep,"x"|"y"|"heading"|"stride">, t: number) {
+  const {x,y}=s,f=Math.cos(s.heading)<-.15?-1:1;
+  const front=x+Math.cos(s.heading)*5,foreY=y+Math.sin(s.heading)*3;
+  const stride=Math.round(Math.sin(s.stride)*1.3);
+  oval(d,x+1,y+3,5,2,"#627844");
+  for(let i=-1;i<=1;i+=2){
+    d.rect(x+i*2,y+2,1,2+i*stride,"#645f50");
+    d.rect(x+i*2+f,y+2,1,2-i*stride,"#77715b");
+  }
+  oval(d,x,y,4.7,3.8,"#d8d1b5");
+  oval(d,x-1,y-1,4,3.5,"#ebe1c3");
+  for(const [u,v] of [[-2,-2],[0,-3],[2,-2],[-2,1],[1,1]]) {
+    d.rect(x+u,y+v,2,1,"#f3ead0");
+  }
+  oval(d,front,foreY,2,2,"#655c4e");
+  d.rect(front+f,foreY-1,1,1,"#dacba5");
+  if(Math.sin(t*.8+s.heading)>-.94) d.rect(front+f*2,foreY,1,1,"#c0ad89");
+}
+
+function dogSprite(d: Art,s:{dog:Point; heading:number; stride:number},t:number){
+  const {dog,heading,stride}=s, ux=Math.cos(heading),uy=Math.sin(heading);
+  const local=(u:number,v:number):[number,number] => [dog.x+ux*u-uy*v,dog.y+uy*u+ux*v];
+  oval(d,dog.x+1,dog.y+3,6,2,"#667e49");
+  const wag=Math.sin(t*7)*2;
+  stroke(d,...local(-3,0),...local(-8,wag),"#7e5140");
+  d.rect(...local(-8,wag),2,1,"#dec494");
+  for(const side of [-1,1]){
+    const kick=Math.sin(stride+side*Math.PI/2)*1.5;
+    stroke(d,...local(-1,side*1),...local(-3+kick,side*4),"#724a3c");
+    stroke(d,...local(2,side*1),...local(3-kick,side*3),"#e0ad79");
+  }
+  oval(d,dog.x,dog.y,5,3.7,"#754b3d");oval(d,dog.x,dog.y-1,4,3,dogColor);
+  d.rect(...local(0,-1),3,2,"#a45f43");
+  const [x,y]=local(4,0);
+  oval(d,x,y,3,2.4,"#e7c298");
+  d.rect(...local(3,-2),2,1,"#8c5846");
+  d.rect(...local(3,2),1,1,"#5f493e");
+  d.rect(...local(6,0),1,1,"#372c2a");
+}
+
+function mapDot(x:number,y:number):[number,number] {
+  return [260+(x-pasture.left)/(pasture.right-pasture.left)*49,
+    33+(y-pasture.top)/(pasture.bottom-pasture.top)*25];
+}
+function overview(d:Art,s:ReturnType<typeof createSheepdogWorld>["state"]){
+  d.rect(256,28,58,33,"#576f48");d.rect(257,29,56,31,"#72875b");
+  const [px,py]=mapDot(left,top),[rx,ry]=mapDot(right,bottom);
+  d.rect(px,py,rx-px,ry-py,"#a0a376");
+  d.rect(px,py,rx-px,1,"#d2ba86");d.rect(rx,py,1,ry-py,"#d2ba86");
+  d.rect(px,ry,rx-px+1,1,"#d2ba86");
+  for(const sh of s.flock) if(!sh.sheltered)d.rect(...mapDot(sh.x,sh.y),1,1,fleece);
+  d.rect(...mapDot(s.dog.x,s.dog.y),2,2,"#702f23");
+}
+
+function landscape(screenArt: Pixels,s:ReturnType<typeof createSheepdogWorld>["state"]){
+  const view={x:Math.round(s.view.x),y:Math.round(s.view.y)};
+  const d:Art={
+    rect(x,y,w,h,c){if(x+w>=view.x&&x<=view.x+320&&y+h>=view.y+24&&y<=view.y+180)
+      screenArt.rect(x-view.x,y-view.y,w,h,c);},
+    text(str,x,y,c,scale,align){screenArt.text(str,x-view.x,y-view.y,c,scale,align);},
+  };
+  turf(d,s.time,view);
+  if(left-25<view.x+320)pen(d,s.celebration>0);
+  for(const sh of [...s.flock].sort((a,b)=>a.y-b.y))sheepSprite(d,sh,s.time);
+  if(s.bark>.34){
+    const r=12+(.65-s.bark)*150;
+    for(let i=0;i<90;i++) if(i%6<3) {
+      const a=i/90*Math.PI*2;
+      d.rect(s.dog.x+Math.cos(a)*r,s.dog.y+Math.sin(a)*r,1,1,"#dec68b");
+    }
+  }
+  dogSprite(d,s,s.time);
+  if(entrance.x-view.x>318){
+    const y=clamp(entrance.y-view.y,73,164);
+    screenArt.rect(287,y-3,27,11,"#64764d");
+    screenArt.text("PEN >",290,y,"#f4e3b4");
+  }
+  overview(screenArt,s);
+  if(s.celebration>0){
+    screenArt.rect(74,70,172,46,"#48543b");
+    screenArt.rect(76,72,168,42,"#67704c");
+    screenArt.rect(77,73,166,1,"#c3ba86");
+    screenArt.text("FLOCK HOME",160,80,"#f9ebbf",2,"center");
+    screenArt.text("A NEW FLOCK IS COMING",160,102,"#e4d5a5",1,"center");
+  }
+}
+export const sheepdog=odd(
   "SHEEPDOG",
   "ARROWS DOG   A BARK",
-  "GUIDE ALL NINE SHEEP INTO THE OPEN PEN",
+  "GUIDE ALL NINE SHEEP INTO THE PEN. A NEW FLOCK FOLLOWS.",
   3,
-  (fx, p) => {
-    const dog = ball(74, 110, 4);
-    const flock: Sheep[] = Array.from({ length: count }, (_, j) => ({
-      ...ball(105 + (j % 3) * 18, 86 + Math.floor(j / 3) * 18 + (j % 2) * 5, 4),
-      phase: j * 2.399,
-      sheltered: false,
-    }));
-    let home = 0,
-      bark = 0,
-      heading = 0,
-      barks = 0,
-      panic = 0;
-    return session(p, 90, {
-      step(dt, input, time) {
-        const alpha = 1 - Math.exp(-dt * 9);
-        const speed = input.x && input.y ? 105 * Math.SQRT1_2 : 105;
-        dog.vx += (input.x * speed - dog.vx) * alpha;
-        dog.vy += (input.y * speed - dog.vy) * alpha;
-        if (Math.hypot(dog.vx, dog.vy) > 4)
-          heading = Math.atan2(dog.vy, dog.vx);
-        walk(dog, dt);
-
-        bark = Math.max(0, bark - dt);
-        if (input.pressed("a") && bark === 0) {
-          bark = 0.65;
-          barks++;
-          fx.sound("bounce");
-        }
-        const useBark = bark > 0.34;
-        const moving = Math.hypot(dog.vx, dog.vy);
-        const influence = (useBark ? 79 : 57) * (input.power ?? 1);
-        panic = 0;
-
-        // Flock forces are evaluated from a snapshot so sheep react simultaneously.
-        const snapshot = flock.map((sheep) => ({ ...sheep }));
-        for (const [index, sheep] of flock.entries()) {
-          const original = snapshot[index];
-          const dx = sheep.x - dog.x,
-            dy = sheep.y - dog.y;
-          const gap = Math.max(1, Math.hypot(dx, dy));
-          let vx = Math.cos(time * 0.7 + sheep.phase) * 5;
-          let vy = Math.sin(time * 0.8 + sheep.phase) * 5;
-          let near = 0;
-          for (const other of snapshot) {
-            if (other === original || other.sheltered !== sheep.sheltered)
-              continue;
-            const x = other.x - sheep.x,
-              y = other.y - sheep.y;
-            const distance = Math.hypot(x, y);
-            if (distance < 54 && distance > 0.001) {
-              near++;
-              vx += x * 0.27 + other.vx * 0.1;
-              vy += y * 0.27 + other.vy * 0.1;
-              if (distance < 13) {
-                vx -= (x / distance) * (13 - distance) * 2.3;
-                vy -= (y / distance) * (13 - distance) * 2.3;
-              }
-            }
-          }
-          if (near > 3) {
-            vx *= 3 / near;
-            vy *= 3 / near;
-          }
-
-          if (sheep.sheltered) {
-            const paddock: Point = {
-              x: 254 + (index % 3) * 16,
-              y: 83 + Math.floor(index / 3) * 22,
-            };
-            vx += (paddock.x - sheep.x) * 0.9;
-            vy += (paddock.y - sheep.y) * 0.9;
-          } else {
-            if (gap < influence) {
-              const scattered = gap < 22 && moving > 73;
-              const force =
-                (1 - gap / influence) * (scattered || useBark ? 128 : 86);
-              const scatter = scattered ? Math.sin(sheep.phase * 4) * 18 : 0;
-              vx += (dx / gap) * force - (dy / gap) * scatter;
-              vy += (dy / gap) * force + (dx / gap) * scatter;
-              if (scattered) panic++;
-            }
-
-            // Close to the mouth they line up with the gap, rather than press into a fencepost.
-            if (sheep.x > 207 && sheep.x < 248) {
-              const linedUp = Math.abs(sheep.y - entrance.y) < 15;
-              vy += clamp((entrance.y - sheep.y) * 1.6, -42, 42);
-              if (linedUp) vx += 29;
-              else vx = Math.min(vx, 7);
-            }
-          }
-          const max = sheep.sheltered ? 17 : 61;
-          const norm = Math.max(1, Math.hypot(vx, vy) / max);
-          sheep.vx += (vx / norm - sheep.vx) * alpha * 0.57;
-          sheep.vy += (vy / norm - sheep.vy) * alpha * 0.57;
-          walk(sheep, dt);
-          if (
-            !sheep.sheltered &&
-            sheep.x > 249 &&
-            sheep.y > 68 &&
-            sheep.y < 145
-          ) {
-            sheep.sheltered = true;
-            home++;
-            fx.effect(sheep.x, sheep.y, p[3], "power");
-          }
-        }
-      },
-      draw(d, time) {
-        for (const [x, y] of grass) {
-          d.rect(x, y - 1, 1, 3, p[2]);
-          d.rect(x - 2, y, 1, 2, p[1]);
-          d.rect(x + 2, y + 1, 1, 1, p[2]);
-        }
-        d.rect(244, 65, 56, 83, p[1]);
-        d.rect(240, 87, 1, 38, p[3]);
-        d.text("PEN", 272, 54, p[3], 1, "center");
-        for (const post of fence) {
-          d.rect(post.x + 1, post.y + 2, post.w, post.h, "#10231a");
-          d.rect(post.x, post.y, post.w, post.h, "#9f8358");
-          d.rect(post.x, post.y, post.w, 1, "#cdb37f");
-        }
-        for (const sheep of flock) {
-          const step =
-            Math.hypot(sheep.vx, sheep.vy) > 6
-              ? Math.sign(Math.sin(time * 14 + sheep.phase))
-              : 0;
-          d.rect(sheep.x - 3, sheep.y + 3, 7, 2, "#10231a");
-          d.rect(sheep.x - 2, sheep.y + 2, 1, 2 + step, p[2]);
-          d.rect(sheep.x + 1, sheep.y + 2, 1, 2 - step, p[2]);
-          d.disk(sheep.x, sheep.y, 4, p[4]);
-          d.disk(sheep.x + Math.sign(sheep.vx || 1) * 4, sheep.y, 2, "#5b5547");
-        }
-        if (bark > 0.34) d.ring(dog.x, dog.y, 12 + (0.65 - bark) * 79, p[3]);
-        const ux = Math.cos(heading),
-          uy = Math.sin(heading);
-        d.line(
-          dog.x - ux * 3,
-          dog.y - uy * 3,
-          dog.x - ux * 8,
-          dog.y - uy * 8,
-          dogColor,
-        );
-        d.disk(dog.x, dog.y, 4, dogColor);
-        d.rect(dog.x - 2, dog.y - 1, 4, 2, "#644535");
-        d.disk(dog.x + ux * 4, dog.y + uy * 4, 2, "#f9dcac");
-        d.rect(dog.x + ux * 6, dog.y + uy * 6, 1, 1, "#251c1b");
-      },
-      hud: () =>
-        `IN PEN ${home}/${count}  ${panic ? "FLOCK SCATTERING" : "FLOCK CALM"}`,
-      score: () => Math.max(0, home * 200 - Math.min(80, barks * 5)),
-      win: () => home === count,
-    });
+  (fx)=>{
+    const world=createSheepdogWorld(fx);
+    return {
+      step:world.step,draw:d=>landscape(d,world.state),hud:world.hud,score:world.score,
+      outcome:()=>undefined,level:()=>Math.min(10,world.state.completed+1),
+      completedRounds:()=>world.state.completed,
+    };
   },
-  (d, t, p) => {
-    d.line(36, 8, 52, 8, "#cdb37f", 2);
-    d.line(52, 8, 52, 27, "#cdb37f", 2);
-    d.line(36, 27, 52, 27, "#cdb37f", 2);
-    const x = 25 + Math.sin(t * 3) * 6;
-    d.disk(x + 8, 14, 3, p[4]);
-    d.disk(x + 14, 20, 3, p[4]);
-    d.disk(x, 23, 3, p[4]);
-    d.disk(x - 10, 18, 3, dogColor);
+  (d,t)=>{
+    d.rect(0,0,60,32,"#77965f");
+    d.rect(42,8,15,19,"#9a9a69");
+    d.rect(43,6,10,7,"#8c5846");d.rect(44,5,8,1,"#b57b59");
+    for(const [x,y,w,h] of [[42,8,15,1],[42,26,15,1],[56,8,1,19],[42,8,1,5],[42,22,1,5]])
+      d.rect(x,y,w,h,"#e1c08d");
+    const x=20+Math.sin(t*1.6)*6;
+    sheepSprite(d,{x:x+9,y:12,heading:0,stride:t*4},t);
+    sheepSprite(d,{x:x+16,y:20,heading:0,stride:t*4},t);
+    sheepSprite(d,{x:x+2,y:21,heading:0,stride:t*4},t);
+    dogSprite(d,{dog:{x:x-10,y:15},heading:0,stride:t*6},t);
   },
 );
