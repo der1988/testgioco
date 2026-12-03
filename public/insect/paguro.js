@@ -1,7 +1,7 @@
 import { disk, line, rect } from "./art.js";
 
 const W = 320, H = 180;
-const sand = "#b5a374", ink = "#453a33";
+const ink = "#453a33";
 const shellTypes = {
   light: { r: 5, speed: 59, slip: 1, outer: "#f0c797", inner: "#b78765", gloss: "#ffe2b1" },
   heavy: { r: 9, speed: 43, slip: 0.19, outer: "#a78887", inner: "#6d5261", gloss: "#d7b4a1" },
@@ -74,40 +74,159 @@ function shell(g, x, y, type) {
   rect(g, x - 2, y - r + 1, r - 2, 1, s.gloss);
 }
 
-function draw(g, t, state, shells, preview = false) {
-  rect(g, 0, 0, W, H, sand);
-  // Bands with stair-stepped edges make the flooded channel readable even at menu size.
-  for (let y = 7; y < H - 7; y += 3) {
-    const x = 130 + Math.round(12 * Math.sin(y / 27) + 10 * Math.sin(y / 17));
-    const n = Math.round(13 * Math.cos(y / 31));
-    rect(g, x - 34 + n, y, 107 - n, 3, "#a9aa82");
-    rect(g, x - 22 + n, y, 85 - n, 3, "#87a095");
-    rect(g, x - 9, y, 64, 3, "#718d84");
+const wrap = (n, size) => ((n % size) + size) % size;
+
+function ellipse(g, x, y, rx, ry, color) {
+  for (let row = -Math.floor(ry); row <= Math.floor(ry); row++) {
+    const span = Math.floor(rx * Math.sqrt(1 - (row / ry) ** 2));
+    rect(g, x - span, y + row, span * 2 + 1, 1, color);
   }
-  for (let i = 0; i < 80; i++) {
-    const x = 11 + ((i * 73) % 298), y = 10 + ((i * 37) % 157);
-    if (x > 92 && x < 214) continue;
-    rect(g, x, y, 1 + i % 4, 1, i % 3 === 0 ? "#ccbb8b" : "#a18d6a");
-  }
-  for (let i = 0; i < 21; i++) {
-    const x = 117 + ((i * 17 + Math.floor(t * (14 + i % 3))) % 72);
-    const y = 12 + i * 7;
-    rect(g, x, y, 2 + i % 8, 1, i % 4 ? "#96afa0" : "#c2cfab");
-  }
-  for (const [x, y] of [[121, 127], [108, 48], [171, 148], [223, 148], [294, 72]]) {
-    for (let j = -2; j <= 2; j++) {
-      const sway = Math.round(Math.sin(t * 1.8 + x + j) * 2);
-      line(g, x, y, x + j * 2 + sway, y - 5 - (2 - Math.abs(j)) * 3, j % 2 ? "#526759" : "#6f7e52");
+}
+
+// The shoal is visibly shallow where the central rightward current acts.
+// The tide only laps a few pixels up the sand and does not change collisions.
+function shoreline(y, t) {
+  return Math.round(97 + 24 * Math.cos((y - 91) / 42) +
+    13 * Math.sin((y + 23) / 16) - 27 * Math.exp(-(((y - 88) / 31) ** 2)) +
+    2 * Math.sin(t * 0.6 + y / 22));
+}
+
+function lowerShelf(x) {
+  return 148 - 16 * Math.exp(-(((x - 269) / 42) ** 2)) +
+    5 * Math.sin(x / 14) + 2 * Math.sin(x / 6);
+}
+
+function exposed(x, y, t) {
+  return x < shoreline(y, t) || (x > 166 && y > lowerShelf(x));
+}
+
+function beach(g, t) {
+  rect(g, 0, 0, W, H, "#ab9270");
+  for (let y = 6; y < 175; y++) {
+    const shore = shoreline(y, t);
+    const slope = Math.round(2 * Math.sin(y / 5));
+    rect(g, 5, y, 56 + slope + Math.max(0, (shore - 97) * 0.5), 1, "#b8a17d");
+    rect(g, shore - 21, y, 27, 1, "#b09975");
+    rect(g, shore - 9, y, 14, 1, "#948d72");
+    rect(g, shore - 4, y, 13, 1, "#9b9e83");
+    rect(g, shore, y, W - shore - 5, 1, y < 46 ? "#56877f" : "#61918a");
+    const deep = 247 + Math.round(22 * Math.sin(y / 25) - 6 * Math.sin(y / 8));
+    rect(g, deep, y, W - deep - 5, 1, "#527d79");
+    if (y > 52 && y < 125) {
+      const current = Math.max(shore + 4, 101 + Math.round(7 * Math.cos(y / 13)));
+      const width = Math.max(4, 96 - (current - 99) + Math.round(8 * Math.sin(y / 22)));
+      rect(g, current, y, width, 1, y < 63 || y > 114 ? "#6d9a8d" : "#78a393");
+      if (y > 84 && y < 99)
+        rect(g, Math.max(current, 188), y, 45, 1, "#6a988d");
     }
   }
-  for (const {x, y, w, h} of rocks) {
-    rect(g, x, y, w, h, "#68675d");
-    rect(g, x + 2, y + 1, w - 4, h - 4, "#898477");
-    rect(g, x + 2, y, w - 4, 2, "#a59a80");
-    line(g, x + 4, y + h - 4, x + w - 4, y + h - 7, "#7b766a");
-    rect(g, x + w - 6, y + 3, 5, 3, "#778158");
-    rect(g, x + w - 9, y + 4, 4, 2, "#6b7851");
+
+  for (let x = 167; x < W - 5; x++) {
+    const y = Math.round(lowerShelf(x));
+    rect(g, x, y - 6, 1, H - y + 1, "#739385");
+    rect(g, x, y - 2, 1, H - y - 3, "#98977a");
+    rect(g, x, y + 2, 1, H - y - 7, "#b39b74");
+    rect(g, x, y + 7, 1, H - y - 12, "#beaa83");
   }
+
+  // Broken wrack lines, pebbles, and a few thin pools left on the sand.
+  for (let i = 0; i < 145; i++) {
+    const x = 9 + i * 73 % 300, y = 9 + i * 37 % 158;
+    if (!exposed(x, y, t)) continue;
+    rect(g, x, y, 1 + i % 4, 1, i % 5 < 3 ? "#c5ae85" : "#9c876b");
+    if (i % 5 === 0) rect(g, x + 1, y + 1, 2, 1, "#ad9371");
+  }
+  for (const [x, y, r] of [[29, 68, 10], [72, 152, 8], [228, 163, 9], [35, 122, 7], [113, 149, 6]]) {
+    ellipse(g, x + 2, y + 1, r + 2, 3, "#a89575");
+    ellipse(g, x, y, r, 2, "#8c9782");
+    rect(g, x - r * 0.6, y - 1, r - 2, 1, "#a6aa8e");
+  }
+
+  // Two visible rhythms: incoming short tidelets at the margin; a slower
+  // persistent drift along the navigable channel from left to right.
+  for (let y = 11; y < 169; y += 2) {
+    const shift = Math.round(3 * Math.sin(t * 1.24 + y / 11));
+    const shore = shoreline(y, t);
+    if ((y + Math.floor(t * 4)) % 13 < 7)
+      rect(g, shore + 2 + shift, y, 1 + y % 3, 1, "#b7c8a9");
+    if (shift > 1 && y % 7 < 2)
+      rect(g, shore + 5, y + 1, 2, 1, "#d5d8b3");
+  }
+  for (let i = 0; i < 24; i++) {
+    const x = 103 + wrap(i * 19 + t * (11 + i % 4 * 3), 91);
+    const y = 54 + i * 11 % 67 + Math.sin(t * 0.8 + i) * 2;
+    if (x < shoreline(y, t) + 5) continue;
+    rect(g, x, y, 2 + i % 7, 1, i % 4 === 0 ? "#aac2a9" : "#88ada0");
+  }
+  for (let i = 0; i < 37; i++) {
+    const x = 109 + i * 31 % 195, y = 9 + i * 37 % 137;
+    const wave = Math.sin(t * (0.65 + i % 4 * 0.2) + i * 0.9);
+    if (exposed(x, y, t) || (x > 100 && x < 198 && y > 48 && y < 127)) continue;
+    const px = x + wave * 4;
+    rect(g, px, y, 3 + i % 8, 1, wave > 0.47 ? "#8faca0" : "#6f9c91");
+    if (i % 4 === 0) rect(g, px + 6, y + 1, 3, 1, "#72998f");
+  }
+  for (let i = 0; i < 17; i++) {
+    const x = 178 + i * 23 % 130;
+    const y = lowerShelf(x) - 3 + Math.sin(t * 1.5 + i) * 2;
+    if (Math.sin(t * 1.38 + i * 0.91) > -0.08)
+      rect(g, x, y, 2 + i % 7, 1, "#a6bda3");
+  }
+}
+
+function weeds(g, t, x, y, h, underwater) {
+  const under = underwater ? "#4f7563" : "#777c55";
+  const tip = underwater ? "#749770" : "#9c9b65";
+  ellipse(g, x, y + 1, 8, 2, underwater ? "#558078" : "#9b8d6b");
+  for (let i = -2; i < 3; i++) {
+    const height = h - Math.abs(i) * 2;
+    let px = x + i, py = y;
+    for (let j = 1; j <= 4; j++) {
+      const q = j / 4;
+      const bend = Math.sin(t * 1.4 + i * 0.73 + x * 0.1 - q * 1.5) * 5 * q * q;
+      const xx = x + i + i * 4 * q + bend;
+      const yy = y - height * q;
+      line(g, px, py, xx, yy, j < 3 ? under : tip);
+      if (underwater && height > 14 && j > 1)
+        line(g, xx, yy, xx + (i % 2 ? 3 : -3), yy - 3, under);
+      px = xx; py = yy;
+    }
+  }
+}
+
+function rock(g, t, { x, y, w, h }) {
+  // The actual collision rectangles stay legible in the narrow passage.
+  rect(g, x + 1, y + 2, w, h, "#526b62");
+  rect(g, x, y + 1, w, h - 1, "#555d56");
+  rect(g, x + 1, y, w - 2, h - 2, "#777e70");
+  rect(g, x + 2, y + 1, w - 5, 3, "#929786");
+  rect(g, x + 4, y + 2, w - 9, 2, "#a4a28c");
+  line(g, x + 2, y + h * 0.61, x + w - 4, y + h * 0.43, "#8b8b77");
+  line(g, x + 2, y + h - 4, x + w - 1, y + h - 6, "#656e62");
+  line(g, x + w - 6, y + 3, x + w - 4, y + h - 7, "#646d61");
+  for (let i = 0; i < Math.floor(w * 0.45); i++) {
+    const bx = x + 3 + i * 13 % (w - 6), by = y + 4 + i * 7 % (h - 7);
+    if (i % 4 === 0) {
+      rect(g, bx, by, 2, 2, "#b9ad90");
+      rect(g, bx, by - 1, 2, 1, "#c8bea3");
+    } else rect(g, bx, by, 2 + i % 3, 1, i % 5 === 0 ? "#7d8d62" : "#777e69");
+  }
+  if (!exposed(x, y, t)) {
+    const flicker = Math.sin(t * 1.35 + x) * 3;
+    rect(g, x + 2 + flicker, y + h + 1, w * 0.33, 1, "#9cbaaa");
+    rect(g, x + w * 0.52 + flicker, y + h + 2, w * 0.28, 1, "#7ca497");
+  }
+}
+
+function draw(g, t, state, shells, preview = false) {
+  beach(g, t);
+  for (const [x, y, h, submerged] of [
+    [23, 35, 10, false], [39, 140, 11, false], [106, 55, 16, true],
+    [114, 132, 13, true], [164, 25, 16, true], [220, 30, 20, true],
+    [263, 57, 14, true], [287, 107, 17, true], [302, 151, 14, true],
+    [251, 151, 9, false], [204, 155, 11, false],
+  ]) weeds(g, t, x, y, h, submerged);
+  for (const terrain of rocks) rock(g, t, terrain);
   shells.forEach((s, i) => {
     shell(g, s.x, s.y, s.type);
     if (!preview && state.near === i)
@@ -146,5 +265,6 @@ function draw(g, t, state, shells, preview = false) {
 
 export function drawPaguroPreview(ctx, t) {
   draw(ctx, t, { x: 154 + 24 * Math.sin(t * 0.72), y: 94, facing: Math.cos(t * 0.72) >= 0 ? 1 : -1,
-    stride: t * 9, shell: "heavy", near: -1 }, [{ x: 126, y: 87, type: "light" }], true);
+    stride: t * 9, shell: "heavy", near: -1 },
+    [{ x: 82, y: 97, type: "heavy" }, { x: 237, y: 122, type: "light" }, { x: 245, y: 61, type: "heavy" }], true);
 }

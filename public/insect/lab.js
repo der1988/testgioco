@@ -286,16 +286,16 @@ function open(index) {
   $("touch-direction").hidden = k === 4 || (Boolean(critter) && !critter.dual && !critter.aim);
   leftPad.hidden = !analogMove;
   leftPad.textContent = critter?.dual ? "SX" : typeof critter?.movePad === "string" ? critter.movePad : "MUOVI";
-  leftPad.setAttribute("aria-label", critter?.dual ? "Levetta sinistra del lombrico" : "Levetta del movimento");
+  leftPad.setAttribute("aria-label", critter?.dual ? "Levetta sinistra" : "Levetta del movimento");
   $("touch-arrows").hidden = Boolean(analogMove || critter?.stationary);
   $("touch-up").hidden = Boolean(critter?.horizontal);
   $("touch-down").hidden = Boolean(critter?.horizontal);
   $("touch-direction").textContent = aimLabel;
-  $("touch-direction").setAttribute("aria-label", critter?.dual ? "Levetta destra del lombrico" : aimLabel);
+  $("touch-direction").setAttribute("aria-label", critter?.dual ? "Levetta destra" : aimLabel);
   $("jump").hidden = k !== 0 && k !== 10 && !critter?.fix;
   $("jump").textContent = critter?.fix ?? (k === 10 ? "TARGET" : "SALTO");
   $("spider-hud").hidden = k !== 0;
-  $("action").hidden = k === 5 || Boolean(critter?.dual || critter?.noAction || critter?.pressure);
+  $("action").hidden = k === 5 || Boolean((critter?.dual && !critter.action) || critter?.noAction || critter?.pressure);
   touchPads[0].hidden = !critter?.pressure;
   touchPads[1].hidden = !critter?.secondary;
   if (critter?.pressure) {
@@ -371,6 +371,7 @@ window.onkeydown = (e) => {
       return;
     }
     keys.add(e.code);
+    if (!e.repeat && e.code === "KeyX" && smallAnimals[id]?.tapAction) tapAction = true;
     if (!e.repeat && smallAnimals[id]?.fix) {
       if (e.code === "KeyA" || e.code === "KeyX") tapAction = true;
       if (e.code === "KeyS" || e.code === "KeyZ") tapFix = true;
@@ -482,6 +483,8 @@ function loop(ms) {
         input.pressure = pad?.buttons[7]?.value ?? Number(Boolean(pad?.buttons[7]?.pressed));
         input.fix = tapFix || held("KeyZ") || held("KeyS") || Boolean(pad?.buttons[5]?.pressed);
         animal.step(dt, input, event => audio.play(k, event === "bounce" ? "action" : event === "power" ? "fix" : event));
+      } else if (critter.shellAudio) {
+        animal.step(dt, input, event => audio.shellTap(event));
       } else {
         animal.step(dt, input);
       }

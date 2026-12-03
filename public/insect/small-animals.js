@@ -25,6 +25,12 @@ import { createMillepiedi, drawMillepiediPreview } from "./millepiedi.js";
 
 import { createReefAmbush, drawReefAmbushPreview } from "./reef-ambush.js";
 
+import { createRagnoPalombaro, drawRagnoPalombaroPreview } from "./ragno-palombaro.js";
+import { createGranchioDecoratore, drawGranchioDecoratorePreview } from "./granchio-decoratore.js";
+import { createPlanaria, drawPlanariaPreview } from "./planaria.js";
+import { createIdra, drawIdraPreview } from "./idra.js";
+import { createGamberoMantide, drawGamberoMantidePreview } from "./gambero-mantide.js";
+
 export const smallAnimals = {
   12: { create: createGerride, preview: drawGerridePreview, shade: "#437f7e", action: "REMATA" },
   13: { create: createPaguro, preview: drawPaguroPreview, shade: "#a77a57", action: "CAMBIA GUSCIO" },
@@ -49,6 +55,11 @@ export const smallAnimals = {
   33: { create: createVongola, preview: drawVongolaPreview, shade: "#af9680", pressure: "VALVE", stationary: true, view: "Vista laterale" },
   34: { create: createMillepiedi, preview: drawMillepiediPreview, shade: "#96705a", action: "PASSO LENTO", horizontal: true, movePad: true, view: "Vista laterale" },
   36: { create: createReefAmbush, preview: drawReefAmbushPreview, shade: "#527c79", aim: "BRACCIO", action: "AFFERRA", fix: "FISSA", movePad: "BASE", horizontal: true, tapAction: true, view: "Vista laterale" },
+  37: { create: createRagnoPalombaro, preview: drawRagnoPalombaroPreview, shade: "#4b8a83", pressure: "ARIA", movePad: true, view: "Vista laterale" },
+  38: { create: createGranchioDecoratore, preview: drawGranchioDecoratorePreview, shade: "#719778", action: "DECORA / POSA", tapAction: true, movePad: true },
+  39: { create: createPlanaria, preview: drawPlanariaPreview, shade: "#839c7b", dual: true, action: "DIVIDI / RIUNISCI", tapAction: true },
+  40: { create: createIdra, preview: drawIdraPreview, shade: "#71a685", action: "SCAMBIA PRESA", tapAction: true, movePad: true, view: "Vista laterale" },
+  41: { create: createGamberoMantide, preview: drawGamberoMantidePreview, shade: "#c27b68", pressure: "COLPETTO", secondary: "SPOSTA", movePad: true, shellAudio: true },
 };
 
 // Render at the habitat's native resolution before shrinking the catalog tile.

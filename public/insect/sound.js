@@ -85,6 +85,32 @@ export function labSound() {
   return {
     enable,
     play,
+    shellTap({ type, frequency, force, bed, ratio = 2.41, decay = .14 }) {
+      if (type !== "shell-tap" || muted || context?.state !== "running" ||
+          !Number.isFinite(frequency) || !Number.isFinite(force)) return;
+      const start = context.currentTime;
+      const pitch = Math.max(100, Math.min(1800, frequency));
+      const strength = Math.max(0, Math.min(1, force));
+      const hard = bed === "rock";
+      const ring = Math.max(.05, Math.min(.38, decay));
+      const overtone = Math.max(1.3, Math.min(3.5, ratio));
+      // Give each shell two resonant modes and a brief transient. Sand takes
+      // energy out of the higher mode and ring instead of just changing pitch.
+      for (const [ratio, duration, level] of [
+        [1, ring, .16], [overtone, ring * (hard ? .61 : .39), hard ? .07 : .022],
+        [.54, .032 + strength * .014, .11],
+      ]) {
+        const osc = context.createOscillator(), envelope = context.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(pitch * ratio, start);
+        envelope.gain.setValueAtTime(.001, start);
+        envelope.gain.exponentialRampToValueAtTime(level * (.22 + strength * .78), start + .005);
+        envelope.gain.exponentialRampToValueAtTime(.001, start + duration);
+        osc.connect(envelope); envelope.connect(output);
+        osc.start(start); osc.stop(start + duration);
+        osc.onended = () => { osc.disconnect(); envelope.disconnect(); };
+      }
+    },
     chase(active) {
       if (!context || !output) return;
       if (!chaseBus) { chaseBus = context.createGain(); chaseBus.gain.value = 0; chaseBus.connect(output); }

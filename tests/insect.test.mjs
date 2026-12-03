@@ -158,7 +158,7 @@ test("a fly caught by a strand scores and the next prey resets the clock", () =>
   assert(w.run.hunt.time > 19 && w.run.hunt.time <= 20);
 });
 
-test("the public Lab boots, draws twenty-nine nature terrariums, and handles input and reset", async () => {
+test("the public Lab boots, draws thirty-four nature terrariums, and handles input and reset", async () => {
   const context = new Proxy(
     {},
     {
@@ -207,19 +207,21 @@ test("the public Lab boots, draws twenty-nine nature terrariums, and handles inp
       for (let i = 0; i < frames; i++) callback((time += 16));
     };
     const grid = elements.get("grid");
-    assert.equal(grid.children.length, 29);
+    assert.equal(grid.children.length, 34);
     tick(10);
     const finalNames = [
       "Gerride", "Paguro", "Onisco", "Chiocciola", "Libellula", "Rana", "Geco", "Lombrico", "Polpo piccolo", "Farfalla", "Bruco",
       "Pipistrello", "Termite", "Medusa", "Mantide", "Stella marina", "Anemone", "Scorpione", "Girino",
       "Pesce arciere", "Vongola", "Millepiedi", "Reef Ambush",
+      "Ragno palombaro", "Granchio decoratore", "Planaria", "Idra", "Gambero mantide",
     ];
     const side = new Set(["Onisco", "Chiocciola", "Libellula", "Farfalla", "Bruco", "Pipistrello",
-       "Medusa", "Mantide", "Pesce arciere", "Vongola", "Millepiedi", "Reef Ambush"]);
-    const rightPad = new Set(["Lombrico", "Pipistrello", "Termite", "Stella marina", "Anemone", "Pesce arciere", "Reef Ambush"]);
-    const leftPad = new Set(["Lombrico", "Mantide", "Girino", "Millepiedi", "Reef Ambush"]);
+       "Medusa", "Mantide", "Pesce arciere", "Vongola", "Millepiedi", "Reef Ambush", "Ragno palombaro", "Idra"]);
+    const rightPad = new Set(["Lombrico", "Pipistrello", "Termite", "Stella marina", "Anemone", "Pesce arciere", "Reef Ambush", "Planaria"]);
+    const leftPad = new Set(["Lombrico", "Mantide", "Girino", "Millepiedi", "Reef Ambush",
+      "Ragno palombaro", "Granchio decoratore", "Planaria", "Idra", "Gambero mantide"]);
     const xOnly = new Set(["Onisco", "Chiocciola", "Bruco", "Mantide", "Girino", "Millepiedi", "Reef Ambush"]);
-    const analog = new Set(["Pipistrello", "Termite", "Medusa", "Anemone", "Scorpione", "Pesce arciere", "Vongola"]);
+    const analog = new Set(["Pipistrello", "Termite", "Medusa", "Anemone", "Scorpione", "Pesce arciere", "Vongola", "Ragno palombaro", "Gambero mantide"]);
     for (const [index, button] of grid.children.entries()) {
       button.onclick();
       const name = finalNames[index-6];
@@ -238,7 +240,7 @@ test("the public Lab boots, draws twenty-nine nature terrariums, and handles inp
         assert.equal(elements.get("touch-up").hidden, xOnly.has(name));
         assert.equal(elements.get("action").hidden, analog.has(name) || ["Lombrico", "Girino"].includes(name));
         assert.equal(elements.get("pressure-r").hidden, !analog.has(name));
-        assert.equal(elements.get("pressure-l").hidden, !["Termite","Scorpione"].includes(name));
+        assert.equal(elements.get("pressure-l").hidden, !["Termite","Scorpione","Gambero mantide"].includes(name));
         assert.equal(elements.get("jump").hidden, name !== "Reef Ambush");
       }
       for (const code of ["ArrowRight", "ArrowUp", "KeyX", "KeyZ"])

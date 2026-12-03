@@ -113,3 +113,12 @@ anche a riposo, con un fondale di piante e bolle animate.
 La Rasbora non ha più un comando di flip. Quando cambia lato passa per
 un profilo sottile e ruota lungo l’asse testa-coda: il dorso resta in alto,
 mentre l’orientamento della testa e lo spostamento rimangono indipendenti.
+
+## Cinque nuove creature e la pozza del paguro
+
+- **Ragno palombaro:** raccogli l’aria sul pelo dell’acqua. La bolla rende più faticoso scendere; la pressione su R2 regola quanta aria rilasci nella campana sotto la foglia.
+- **Granchio decoratore:** aggancia alghe o pietre al carapace. Le alghe mimetizzano, ma aumentano la deriva; le pietre stabilizzano in corrente e rallentano a terra.
+- **Planaria:** un gesto divide il corpo in due, controllati separatamente dalle due levette. È una scorciatoia di gioco, non una simulazione dei tempi di rigenerazione.
+- **Idra:** estendi il corpo e trasferisci la presa quando tocchi un appoggio. Ogni appiglio diventa il perno per una capriola.
+- **Gambero mantide:** regola e rilascia il colpo con R2; con L2 sposti le conchiglie. Il guscio cambia nota, la roccia la fa risuonare e la sabbia la smorza.
+- **Paguro:** ambiente della pozza di marea rinnovato in pixel art; i comandi e il cambio del guscio restano gli stessi.

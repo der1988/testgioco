@@ -118,6 +118,12 @@ export const specimens = [
     "Allunga il braccio fuori dalla tana e fissalo dove vuoi. Avvicinati a pesci e granchi, poi afferra: la creatura si ritira nella tana.",
     "Levetta sinistra / frecce orizzontali / touch: sposta la base. Levetta destra / I/J/K/O / Braccio: allunga e orienta. R1 / Z (o S) / Fissa: blocca i segmenti. R2 / X (o A) / Afferra: scatta.",
   ],
+
+  ["Ragno palombaro", "Sott’acqua usa una campana d’aria trattenuta dalla seta.", "Fai scorta d’aria in superficie: la bolla ti spinge verso l’alto. Dosala sotto la foglia per gonfiare la campana; altrove l’aria sale e si disperde.", "Stick sinistro / frecce / touch: nuota. Sfiora la superficie per caricare aria. Tieni R2 / X / Aria per dosare il rilascio."],
+  ["Granchio decoratore", "Porta sul carapace pezzi raccolti sul fondale.", "Prova a coprirti di alghe tra le fronde o ad attaccare un sassolino per resistere alla corrente. Il carico cambia come ti muovi.", "Stick sinistro / frecce / touch: spostati. R2 / X / Decora / Posa: attacca il pezzo vicino oppure posa l’ultimo."],
+  ["Planaria", "Un verme piatto che scivola tra sassi e sedimento.", "In questo esperimento la divisione è istantanea: scivola su due percorsi separati e riavvicina i due corpi per riunirli.", "Stick sinistro / frecce / SX: guida il primo corpo. Stick destro / WASD / DX: guida il secondo. R2 / X / Dividi / Riunisci."],
+  ["Idra", "Si sposta facendo capriole tra due punti di appoggio.", "Tieni un’estremità ancorata, allunga l’altra e aspetta che il punto di contatto si illumini. Poi scambia presa per passare sopra o sotto le superfici.", "Stick sinistro / frecce / touch: allunga l’estremità libera. R2 / X / Scambia presa quando trovi un appoggio."],
+  ["Gambero mantide", "Un fondale di conchiglie che rispondono ai colpi.", "Prova colpetti leggeri e forti. Sposta una conchiglia dalla sabbia alla roccia e ascolta come cambia la risonanza.", "Stick sinistro / frecce / touch: cammina. Carica e rilascia R2 / X / Colpetto. Tieni e rilascia L2 / C / Sposta per prendere e posare."],
 ];
 
-export const specimenKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31, 32, 33, 34, 36];
+export const specimenKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31, 32, 33, 34, 36, 37, 38, 39, 40, 41];
