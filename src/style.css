@@ -511,3 +511,69 @@ body[data-terrarium][data-touch] #playfield { width:100%; }
 }
 #catalog-screen[data-map-hidden] #map-pins { z-index:4; }
 #catalog-screen[data-map-manual] #map-mode { visibility:visible; }
+
+/* Original crooked laboratory set, over the playable miniature habitat map. */
+body[data-catalog] { background:#211c32; }
+#lab-set, #lab-scientist {
+  display:block; position:absolute; inset:0; width:100%; height:100%;
+  image-rendering:pixelated; pointer-events:none; object-fit:fill;
+}
+#lab-set { z-index:1; }
+#lab-scientist { z-index:2; }
+#map-pins { z-index:2; }
+#catalog-screen[data-map-hidden] #map-pins { z-index:4; }
+#menu-theme { display:none; }
+#catalog-screen .catalog-header h1 {
+  display:flex; align-items:center; gap:clamp(4px,.75vw,12px); letter-spacing:-.045em;
+  color:#fff1b1; filter:drop-shadow(2px 3px #332039);
+}
+#catalog-screen .catalog-header h1 .lab-wordmark {
+  color:#fff1b1; font-weight:900; text-shadow:1px 1px #704153;
+}
+.lab-flask {
+  display:block; width:clamp(14px,2.1vw,25px); height:auto; flex:none;
+  filter:drop-shadow(2px 2px #4e2944);
+}
+#catalog-screen .catalog-header h1 .lab-plate {
+  display:block; padding:.04em .23em .09em; margin-left:.1em;
+  background:#dcea9a; color:#272336; border:1px solid #fff3ae;
+  text-shadow:1px 1px #aaa574; box-shadow:2px 2px #714e62,-1px -1px #6b5266;
+  transform:rotate(-5deg); letter-spacing:.03em; font-weight:950;
+}
+.lab-display {
+  display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center;
+  gap:4px;
+}
+.lab-status {
+  background:#2b2034e8; border:1px solid #9b7972; padding:4px 6px;
+  color:#f0d9a1; font-size:clamp(8px,.88vw,11px); text-transform:uppercase;
+}
+.habitat-readout { background:#392b48e5; border-color:#af8d81; color:#f3eab3; }
+.catalog-list, #catalog-detail {
+  background:#221d31d4; color:#f8ecd0; border-color:#a17c80d4;
+  border-radius:3px; box-shadow:2px 3px #3d203e78, 4px 5px 16px #211a2d84;
+}
+.panel-heading { background:#57364a75; border-color:#b78c7a86; }
+#grid-scroll { background:#37223c42; scrollbar-color:#a8896d #362740; }
+.game-card { background:#33283fbf; border-color:#8d706b7a; }
+.game-card:not([data-selected]):hover { background:#614758b8; }
+.game-card[data-selected] { background:#e6eea0; border-color:#fff1b1; }
+#catalog-detail .detail-block { border-color:#ae897476; }
+#catalog-detail h2 { color:#fff4bb; }
+#catalog-detail #selected-preview { border-color:#9c806e; background:#1b172770; }
+.detail-label { color:#f5dc9e; }
+.catalog-bar > span, #map-mode { background:#30233eea; border-color:#9b7972; color:#fff0c1; }
+#catalog-play { background:#e0ea99; color:#38283f; border-color:#fbf0b5; box-shadow:2px 2px #5e3b51; }
+.map-pin { background:#2c293ecc; border-color:#dbcc92bd; }
+.map-pin[data-selected] {
+  border-color:#fff0ae; box-shadow:0 0 0 2px #e6de9dd4,0 0 12px #f4edadb8;
+}
+@media (orientation:portrait) and (max-width:680px) {
+  .lab-status { display:none; }
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .lab-status, .habitat-readout { padding:2px 4px; }
+}
+/* Keep the scientist's feet on the counter and most of the mascot below
+   the lowest map pins, without changing its native walk cycle. */
+#lab-scientist { transform:scale(.94,.82); transform-origin:50% 95.55%; }

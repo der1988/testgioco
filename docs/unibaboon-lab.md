@@ -191,3 +191,16 @@ Il tasto Mappa libera espone anche i punti dietro i pannelli.
 Le stanze e i quattro giochi nativi usano la stessa fascia bassa per i comandi.
 Non si mostrano punteggi, timer o regolazioni audio durante il gioco; i salvataggi
 e le preferenze sonore già memorizzate restano validi.
+
+## Moonybaboon LAB · The Great Experiment
+
+Il menu è un laboratorio originale in pixel art attorno alla mappa giocabile.
+Tubi, bobine e ampolle incorniciano gli habitat; sul banco entra in scena uno
+scienziato babbuino che saltella, atterra e osserva la fiaschetta. Le 45 icone
+e la navigazione con la freccia non cambiano. La preferenza di movimento ridotto
+ferma le animazioni di scena.
+
+Il brano fornito, **The Great Experiment**, usa le stesse tracce MP3 senza
+copertina né metadati incorporati. Suona in loop nel menu dopo una pressione
+o un tocco autorizzato dal browser. Si mette in pausa in partita o in una scheda
+nascosta, poi riprende dalla stessa posizione. Nessun nuovo controllo audio.

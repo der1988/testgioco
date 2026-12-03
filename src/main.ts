@@ -1,3 +1,6 @@
+import { renderLabSet } from "./lab-set";
+import { renderLabScientist } from "./lab-scientist";
+import { createMenuMusic } from "./menu-music";
 import {
   catalogDirection,
   catalogRepeat,
@@ -32,6 +35,11 @@ const gameGrid = document.querySelector<HTMLElement>("#game-grid")!;
 const gameStage = document.querySelector<HTMLElement>("#stage")!;
 const gridScroll = document.querySelector<HTMLElement>("#grid-scroll")!;
 const mapCanvas = document.querySelector<HTMLCanvasElement>("#lab-map")!;
+const roomLayer = document.querySelector<HTMLCanvasElement>("#lab-set")!;
+const scientistLayer = document.querySelector<HTMLCanvasElement>("#lab-scientist")!;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const menuMusic = createMenuMusic(document.querySelector<HTMLAudioElement>("#menu-theme")!);
+let lastScientistPaint = -Infinity;
 const mapHabitat = document.querySelector<HTMLElement>("#map-habitat")!;
 const previewCanvas = document.querySelector<HTMLCanvasElement>("#selected-preview")!;
 const previewPixels = new Pixels(previewCanvas.getContext("2d", {alpha:false})!);
@@ -92,15 +100,23 @@ const settings = read("moonybaboon.micro.audio", {
 audio.volume = Number.isFinite(settings.volume) ? clamp(settings.volume, 0, 1) : .65;
 audio.muted = !!settings.muted;
 audio.apply();
+menuMusic.setPreferences({volume:audio.volume,muted:audio.muted});
 window.addEventListener("storage", event=>{
   if(event.key!=="moonybaboon.micro.audio") return;
   const state=read("moonybaboon.micro.audio",{volume:.65,muted:false});
   audio.volume = Number.isFinite(state.volume) ? clamp(state.volume,0,1) : .65;
   audio.muted=Boolean(state.muted);
   audio.apply();
+  menuMusic.setPreferences({volume:audio.volume,muted:audio.muted});
 });
 
 let scene: Scene = "catalog";
+menuMusic.sync(true);
+const startThemeOnGesture = (event:Event) => {if(event.isTrusted && scene === "catalog") menuMusic.unlock();};
+window.addEventListener("pointerdown",startThemeOnGesture,{capture:true,passive:true});
+window.addEventListener("pointerup",startThemeOnGesture,{capture:true,passive:true});
+window.addEventListener("keydown",startThemeOnGesture,{capture:true});
+window.addEventListener("pagehide",event=>{ if (!event.persisted) menuMusic.dispose(); });
 let selection = 0,
   game: Game,
   record: Save;
@@ -422,12 +438,13 @@ function view(next: Scene) {
   audio.setScene(!document.hidden && (next === "play" || next === "result"));
   const returning = scene !== "catalog" && next === "catalog";
   scene = next;
+  menuMusic.sync(next === "catalog");
   pending.clear();
   held.clear();
   padHeld.clear();
   reveal = 0.16;
   canvas.hidden = next === "classic";
-  canvas.setAttribute("aria-label", currentEntry() ? titleOf(currentEntry()) : "Moonybaboon");
+  canvas.setAttribute("aria-label", currentEntry() ? titleOf(currentEntry()) : "Moonybaboon LAB");
   nativeControls.textContent = currentEntry() && !isTerrarium(currentEntry())
     ? guideOf(currentEntry()).pad + (next === "play" ? " Options / Esc: pausa." : "")
     : "";
@@ -1056,7 +1073,13 @@ function catalog(stamp:number) {
   const habitat = habitats[selection];
   if (habitat && stamp - lastMapPaint >= 90) {
     lastMapPaint = stamp;
-    renderLabMap(mapCanvas,habitat,stamp / 1000,selection,habitats,{markers:false});
+    const t = reduceMotion.matches ? 0 : stamp / 1000;
+    renderLabMap(mapCanvas,habitat,t,selection,habitats,{markers:false});
+    renderLabSet(roomLayer,t);
+  }
+  if (stamp - lastScientistPaint >= 31) {
+    lastScientistPaint = stamp;
+    renderLabScientist(scientistLayer,2.1 + stamp / 1000,reduceMotion.matches);
   }
 }
 

@@ -3,16 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d151a">
-<title>Moonybaboon — Micro Arcade</title>
+<meta name="theme-color" content="#211c32">
+<title>Moonybaboon LAB</title>
 <link rel="stylesheet" href="/src/style.css">
 <link rel="stylesheet" href="/play-controls.css">
 </head>
 <body>
 <main id="arcade">
-  <section id="catalog-screen" tabindex="-1" aria-label="Micro Arcade catalog">
+  <section id="catalog-screen" tabindex="-1" aria-label="Moonybaboon LAB, catalogo delle esperienze">
     <div id="map-world">
       <canvas id="lab-map" width="480" height="270" role="img"></canvas>
+      <canvas id="lab-set" width="480" height="270" aria-hidden="true"></canvas>
+      <canvas id="lab-scientist" width="480" height="270" aria-hidden="true"></canvas>
       <div id="map-pins" aria-label="Giochi sulla mappa"></div>
       <div id="map-pointer" aria-hidden="true" hidden>
         <canvas id="arrow-cursor" width="16" height="17"></canvas>
@@ -20,12 +22,17 @@
       </div>
     </div>
     <header class="catalog-header">
-      <h1>Moonybaboon <span>Micro Arcade</span></h1>
-      <span class="habitat-readout" id="map-habitat"></span>
+      <h1><svg aria-hidden="true" viewBox="0 0 18 21" class="lab-flask" shape-rendering="crispEdges">
+        <path fill="#342e45" d="M5 0h8v3h-1v5h1v2h1v2h2v3h2v4h-2v2H2v-2H0v-4h2v-3h2v-2h1V8h1V3H5z"/>
+        <path fill="#f3e5a9" d="M6 1h6v1h-1v7h1v2h2v3h2v4h-1v1H3v-1H2v-4h2v-3h2V9h1V2H6z"/>
+        <path fill="#86bc80" d="M3 15h3v-1h4v1h3v-1h1v2h1v2H3z"/>
+        <path fill="#709a83" d="M9 10h1v1H9zM6 16h1v1H6zM11 16h1v1h-1z"/>
+      </svg><span class="lab-wordmark">Moonybaboon</span> <span class="lab-plate">LAB</span></h1>
+      <div class="lab-display"><span class="lab-status" aria-hidden="true">Camera osservazione</span><span class="habitat-readout" id="map-habitat"></span></div>
     </header>
     <div class="catalog-panels">
       <section class="catalog-list" aria-label="Giochi in ordine alfabetico">
-        <div class="panel-heading"><h2>Esperienze</h2><p id="catalog-position"></p></div>
+        <div class="panel-heading"><h2>Archivio esperimenti</h2><p id="catalog-position"></p></div>
         <div id="grid-scroll"><div id="game-grid" role="group" aria-label="Titoli dei giochi"></div></div>
       </section>
       <aside id="catalog-detail" aria-live="polite">
@@ -46,7 +53,7 @@
   </section>
   <div id="stage" hidden>
     <div id="playfield">
-      <canvas id="screen" width="1920" height="1080" tabindex="0" aria-label="Moonybaboon Micro Arcade. Arrows navigate. A or Enter selects. Escape pauses or goes back."></canvas>
+      <canvas id="screen" width="1920" height="1080" tabindex="0" aria-label="Moonybaboon LAB"></canvas>
       <div id="classic" hidden>
         <iframe id="cabinet" title="Classic arcade cabinet"></iframe>
         <button id="back" type="button">○ · CATALOGO</button>
@@ -90,6 +97,7 @@
     </div>
   </nav>
 </main>
+<audio id="menu-theme" src="/audio/the-great-experiment.mp3" preload="metadata" loop aria-hidden="true"></audio>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
