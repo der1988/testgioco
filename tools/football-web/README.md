@@ -21,9 +21,11 @@ In **Freeposition** si piazzano da uno a cinque giocatori per lato; i portieri
 vengono aggiunti dal motore. I setup si trovano in `football_lab_scenarios.c`.
 
 In allenamento, `football_lab_history.c` salva a 30 Hz lo stato e la memoria
-della partita. Il menu di pausa ripristina gli snapshot a scatti di due secondi
-fino a dieci; quando riprendi, il futuro precedente viene scartato. Il tempo
-trascorso in pausa non entra nel conteggio. Per testare il buffer senza avviare
+della partita. Inclinando la levetta destra a sinistra si riavvolge sugli
+ultimi dieci secondi; durante il riavvolgimento, inclinandola a destra si
+torna verso il presente. Dopo un breve ritorno al centro, il gioco riprende
+dalla posizione scelta e il futuro precedente viene scartato. Il tempo in
+pausa non viene simulato. Per testare il buffer senza avviare
 il renderer:
 
 ```sh

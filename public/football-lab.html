@@ -79,6 +79,7 @@
           </label>
         </div>
         <p class="setup-note">Il conteggio non include i portieri: vengono aggiunti automaticamente.</p>
+        <p id="setup-scrub-note" class="setup-note">Muovi la levetta destra a sinistra per riavvolgere; a destra per tornare verso il presente. Lasciala al centro per ripartire. Da tastiera tieni <kbd>T</kbd> e usa ← / →.</p>
         <button id="setup-next" type="button" class="pixel-button prominent">ENTRA IN CAMPO</button>
         <p class="guide"><span><kbd>LS / ✚</kbd> Su/giù scegli, sinistra/destra modifica</span><span><kbd>×</kbd> Conferma</span><span><kbd>○</kbd> Indietro</span></p>
       </div>
@@ -111,14 +112,22 @@
           <div id="drill-outcome" class="outcome" role="status" hidden>
             <strong id="drill-result"></strong><button id="result-reset" type="button" class="pixel-button">RIPROVA</button>
           </div>
+          <button id="touch-scrub" type="button" class="pixel-button touch-scrub" hidden>↶ TEMPO</button>
           <button id="pause-open" type="button" class="pixel-button" hidden>Ⅱ PAUSA</button>
           <button id="drill-return" type="button" class="pixel-button back-link">← ESERCIZI</button>
         </div>
+        <div id="time-scrub" class="time-scrub" hidden>
+          <div class="scrub-heading"><span>ULTIMI 10 SECONDI</span><output id="time-offset" for="time-slider">Presente</output></div>
+          <input type="range" min="0" max="0" step="1" value="0" id="time-slider" aria-label="Posizione nel tempo">
+          <div class="scrub-foot">
+            <span id="scrub-hint">Levetta destra: ← indietro · → avanti. Lasciala al centro per ripartire.</span>
+            <button type="button" id="scrub-done" class="pixel-button" hidden>CONFERMA</button>
+          </div>
+        </div>
         <div id="pause-menu" class="pause-menu" aria-label="Menu pausa" hidden>
-          <div class="pause-title"><b>PAUSA</b><span id="rewind-status" role="status"></span></div>
+          <div class="pause-title"><b>PAUSA</b></div>
           <div class="pause-actions">
             <button id="pause-resume" type="button" class="pixel-button prominent">▶ RIPRENDI</button>
-            <button id="pause-rewind" type="button" class="pixel-button">↶ INDIETRO 2 S</button>
             <button id="pause-exit" type="button" class="pixel-button">← ESERCIZI</button>
           </div>
           <p class="guide"><span><kbd>LS / ✚</kbd> Scegli</span><span><kbd>×</kbd> Conferma</span><span><kbd>OPTIONS</kbd> Riprendi <small>Esc</small></span></p>

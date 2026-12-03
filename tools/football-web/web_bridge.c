@@ -119,7 +119,7 @@ EMSCRIPTEN_KEEPALIVE int football_lab_start(int mode, unsigned seed) {
 }
 
 EMSCRIPTEN_KEEPALIVE void football_lab_frame(void) {
-    if(!game) return;
+    if(!game || football_lab_history_viewing(game)) return;
     game_play_update(game);
 }
 
@@ -127,12 +127,16 @@ EMSCRIPTEN_KEEPALIVE int football_lab_outcome(void) {
     return game && scenario < 3 ? football_lab_result(game) : 0;
 }
 
-EMSCRIPTEN_KEEPALIVE int football_lab_rewind_available(void) {
-    return football_lab_history_steps(game);
+EMSCRIPTEN_KEEPALIVE int football_lab_scrub_begin(void) {
+    return football_lab_history_begin(game);
 }
 
-EMSCRIPTEN_KEEPALIVE int football_lab_rewind(void) {
-    return football_lab_history_back(game);
+EMSCRIPTEN_KEEPALIVE int football_lab_scrub_span(void) {
+    return football_lab_history_span(game);
+}
+
+EMSCRIPTEN_KEEPALIVE int football_lab_scrub(int delta_samples) {
+    return football_lab_history_seek(game, delta_samples);
 }
 
 EMSCRIPTEN_KEEPALIVE void football_lab_resume(void) {

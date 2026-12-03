@@ -36,6 +36,6 @@ emcc -Oz -g0 "${srcs[@]}" "$raylib/libraylib.a" --no-entry -std=gnu99 \
   -ffile-prefix-map="$build"=football-web -ffile-prefix-map="$recipe"=football-web \
   -sUSE_GLFW=3 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sENVIRONMENT=web \
   -sSTACK_SIZE=524288 -sINITIAL_MEMORY=33554432 -sALLOW_MEMORY_GROWTH=1 \
-  -sEXPORTED_FUNCTIONS=_football_lab_start,_football_lab_frame,_football_lab_input,_football_lab_outcome,_football_lab_configure,_football_lab_set_position,_football_lab_rewind_available,_football_lab_rewind,_football_lab_resume \
+  -sEXPORTED_FUNCTIONS=_football_lab_start,_football_lab_frame,_football_lab_input,_football_lab_outcome,_football_lab_configure,_football_lab_set_position,_football_lab_scrub_begin,_football_lab_scrub_span,_football_lab_scrub,_football_lab_resume \
   --preload-file "$build/res@res" -o "$output/football-engine.js"
 chmod 644 "$output"/football-engine.{js,wasm,data}
