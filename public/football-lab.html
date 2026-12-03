@@ -20,11 +20,29 @@
 
     <section id="drill-list" aria-labelledby="drill-list-title">
       <div class="description">
-        <h2 id="drill-list-title">Tre situazioni di calcio</h2>
-        <p>Parti vicino all’azione: trova l’angolo, usa il compagno o riconquista palla.</p>
+        <h2 id="drill-list-title">Il tuo campo di prova</h2>
+        <p>Allena un gesto, costruisci un’azione o gioca una situazione già pronta.</p>
       </div>
+      <div id="free-grid" class="cards open-cards">
+        <button type="button" class="drill-card is-current" data-mode="3" tabindex="0">
+          <canvas width="108" height="60" aria-hidden="true"></canvas>
+          <span class="card-copy"><span class="kicker">01 · SESSIONE APERTA</span><strong>Allenamento libero</strong><span>Decidi quanti giocatori schierare e quanto sono forti gli avversari. Puoi riavvolgere l’azione.</span></span>
+          <span class="card-enter" aria-hidden="true">▶</span>
+        </button>
+        <button type="button" class="drill-card" data-mode="4" tabindex="-1">
+          <canvas width="108" height="60" aria-hidden="true"></canvas>
+          <span class="card-copy"><span class="kicker">02 · LAVAGNA TATTICA</span><strong>Freeposition</strong><span>Posiziona rossi e blu sul campo e gioca la situazione che hai costruito.</span></span>
+          <span class="card-enter" aria-hidden="true">▶</span>
+        </button>
+      </div>
+      <h2 class="section-label">Situazioni rapide</h2>
       <div id="drill-grid" class="cards">
-        <button type="button" class="drill-card is-current" data-mode="0" tabindex="0">
+        <button type="button" class="drill-card" data-mode="2" tabindex="-1">
+          <canvas width="108" height="60" aria-hidden="true"></canvas>
+          <span class="card-copy"><span class="kicker">03 · RECUPERO</span><strong>Recupero</strong><span>Il difensore ha il pallone. Riconquistalo e vai al tiro.</span></span>
+          <span class="card-enter" aria-hidden="true">▶</span>
+        </button>
+        <button type="button" class="drill-card" data-mode="0" tabindex="-1">
           <canvas width="108" height="60" aria-hidden="true"></canvas>
           <span class="card-copy"><span class="kicker">01 · TIRO</span><strong>Tiro al bersaglio</strong><span>Sei al limite dell’area. Scegli l’angolo e batti il portiere.</span></span>
           <span class="card-enter" aria-hidden="true">▶</span>
@@ -34,17 +52,52 @@
           <span class="card-copy"><span class="kicker">02 · PASSAGGIO</span><strong>Uno-due</strong><span>Con il compagno in appoggio, cerca lo scambio e chiudi l’azione.</span></span>
           <span class="card-enter" aria-hidden="true">▶</span>
         </button>
-        <button type="button" class="drill-card" data-mode="2" tabindex="-1">
-          <canvas width="108" height="60" aria-hidden="true"></canvas>
-          <span class="card-copy"><span class="kicker">03 · RECUPERO</span><strong>Recupero</strong><span>Il difensore ha il pallone. Riconquistalo e vai al tiro.</span></span>
-          <span class="card-enter" aria-hidden="true">▶</span>
-        </button>
       </div>
       <footer class="guide menu-guide" aria-label="Comandi del menu">
         <span><kbd>LS / ✚</kbd> Seleziona <small>Frecce</small></span>
         <span><kbd>×</kbd> Inizia <small>Invio</small></span>
         <span><kbd>L2 / R2</kbd> Mappa <small>Esc</small></span>
       </footer>
+    </section>
+
+    <section id="drill-setup" aria-labelledby="setup-title" hidden>
+      <div class="setup-heading">
+        <div><p class="kicker">CONFIGURAZIONE DEL CAMPO</p><h2 id="setup-title"></h2></div>
+        <button id="setup-return" type="button" class="pixel-button">← ESERCIZI</button>
+      </div>
+      <div id="setup-settings" class="setup-panel">
+        <div class="setup-rows">
+          <label class="setup-row" id="row-home" for="setup-home">
+            <span><b class="team-chip home"></b> Giocatori rossi</span><select id="setup-home"></select>
+          </label>
+          <label class="setup-row" id="row-away" for="setup-away">
+            <span><b class="team-chip away"></b> Giocatori blu</span><select id="setup-away"></select>
+          </label>
+          <label class="setup-row" id="row-difficulty" for="setup-difficulty">
+            <span>Difficoltà avversari</span>
+            <select id="setup-difficulty"><option value="0">Facile</option><option value="1">Normale</option><option value="2">Difficile</option></select>
+          </label>
+        </div>
+        <p class="setup-note">Il conteggio non include i portieri: vengono aggiunti automaticamente.</p>
+        <button id="setup-next" type="button" class="pixel-button prominent">ENTRA IN CAMPO</button>
+        <p class="guide"><span><kbd>LS / ✚</kbd> Su/giù scegli, sinistra/destra modifica</span><span><kbd>×</kbd> Conferma</span><span><kbd>○</kbd> Indietro</span></p>
+      </div>
+      <div id="position-editor" hidden>
+        <div class="editor-toolbar">
+          <p id="editor-status" aria-live="polite"></p>
+          <button id="editor-defaults" type="button" class="pixel-button">RICOMPONI</button>
+        </div>
+        <div id="editor-pitch" class="editor-pitch" tabindex="0" role="group" aria-label="Lavagna tattica. Tab per scegliere un giocatore, Invio per prenderlo o posarlo, frecce per muoverlo.">
+          <canvas width="280" height="350" aria-hidden="true"></canvas>
+          <span class="keeper away" aria-hidden="true">P</span><span class="keeper home" aria-hidden="true">P</span>
+          <div id="editor-markers"></div>
+        </div>
+        <div class="editor-footer">
+          <button id="editor-back" type="button" class="pixel-button">← SQUADRE</button>
+          <button id="editor-start" type="button" class="pixel-button prominent">▶ GIOCA LA SITUAZIONE</button>
+        </div>
+        <p class="guide"><span>Trascina un giocatore o scegli e tocca il campo</span><span><kbd>L1 / R1</kbd> Scegli <small>Tab</small></span><span><kbd>×</kbd> Prendi / posa <small>Invio</small></span><span><kbd>LS</kbd> Muovi <small>Frecce</small></span><span><kbd>OPTIONS</kbd> Gioca <small>Spazio</small></span></p>
+      </div>
     </section>
 
     <section id="drill-play" aria-label="Campo di gioco" hidden>
@@ -58,7 +111,17 @@
           <div id="drill-outcome" class="outcome" role="status" hidden>
             <strong id="drill-result"></strong><button id="result-reset" type="button" class="pixel-button">RIPROVA</button>
           </div>
+          <button id="pause-open" type="button" class="pixel-button" hidden>Ⅱ PAUSA</button>
           <button id="drill-return" type="button" class="pixel-button back-link">← ESERCIZI</button>
+        </div>
+        <div id="pause-menu" class="pause-menu" aria-label="Menu pausa" hidden>
+          <div class="pause-title"><b>PAUSA</b><span id="rewind-status" role="status"></span></div>
+          <div class="pause-actions">
+            <button id="pause-resume" type="button" class="pixel-button prominent">▶ RIPRENDI</button>
+            <button id="pause-rewind" type="button" class="pixel-button">↶ INDIETRO 2 S</button>
+            <button id="pause-exit" type="button" class="pixel-button">← ESERCIZI</button>
+          </div>
+          <p class="guide"><span><kbd>LS / ✚</kbd> Scegli</span><span><kbd>×</kbd> Conferma</span><span><kbd>OPTIONS</kbd> Riprendi <small>Esc</small></span></p>
         </div>
         <div id="touch-controls" class="touch-controls" aria-label="Comandi touch">
           <div id="touch-move" class="touch-move" aria-label="Tocca e trascina per muovere" role="group">
@@ -80,7 +143,7 @@
           <span><kbd>△</kbd> Passaggio manuale <small>C</small></span>
           <span><kbd>○</kbd> Lungo / scivolata <small>V</small></span>
           <span><kbd>L1 / R1</kbd> Cambia / ferma <small>Q / E</small></span>
-          <span><kbd>OPTIONS</kbd> Esercizi <small>Esc</small></span>
+          <span><kbd>OPTIONS</kbd> <b id="option-label">Esercizi</b> <small>Esc</small></span>
           <button type="button" id="drill-reset" class="guide-reset">R · RESET</button>
         </div>
       </footer>

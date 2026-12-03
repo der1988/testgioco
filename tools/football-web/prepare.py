@@ -19,6 +19,14 @@ g=g.replace('.show_radar = true','.show_radar = false')
 g=g.replace('game_state->vars.is_debug_log_shown = true;', 'game_state->vars.is_debug_log_shown = false;')
 g=g.replace('game_state->virtual_camera, true);','game_state->virtual_camera, false);')
 g=g.replace('\t\t\tPollInputEvents();\n\t\t\tquit |= WindowShouldClose();\n','')
+# Attach rewind recording to the original physics tick, not to browser frames.
+tick = "\t\t\tgame_state->physics_updates++;"
+if g.count(tick) != 1:
+    raise RuntimeError("Football Game fixed-step loop changed; review rewind integration")
+g = '#include "football_lab_history.h"\n' + g.replace(
+    tick, tick + "\n\t\t\tfootball_lab_record_tick(game_state);"
+)
+g += "\nvoid football_lab_draw(struct game_state *game_state) { draw(game_state); }\n"
 (out/'game_play.c').write_text(g)
 res=out/'res'
 for path in ('pitch.png','spritesheets/sprites.png','spritesheets/sprites.json','animations/animations.json','shaders/base.vert','shaders/palette.frag'):

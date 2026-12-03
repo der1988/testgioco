@@ -1,10 +1,13 @@
 #include "game.h"
+#include "football_lab_history.h"
+#include "football_lab_scenarios.h"
 #include "asset_manager.h"
 #include "layer.h"
 #include "platform.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include <emscripten/emscripten.h>
 
 static struct assets loaded_assets;
@@ -13,9 +16,30 @@ static memory_arena_handle_t *pool, *scene;
 static int scenario, input_buttons;
 static float axis_x, axis_y;
 
-#ifdef FOOTBALL_LAB_SCENARIOS
-#include "football_lab_scenarios.h"
-#endif
+static struct {
+    int home, away, difficulty;
+    float positions[2][10][2];
+    unsigned masks[2];
+} setup = {.home=3,.away=3,.difficulty=1};
+
+static int bounded(int n, int lo, int hi) {
+    return n < lo ? lo : n > hi ? hi : n;
+}
+
+EMSCRIPTEN_KEEPALIVE void football_lab_configure(int home, int away, int difficulty) {
+    setup.home = bounded(home, 1, 10);
+    setup.away = bounded(away, 0, 10);
+    setup.difficulty = bounded(difficulty, 0, 2);
+    setup.masks[0] = setup.masks[1] = 0;
+}
+
+EMSCRIPTEN_KEEPALIVE int football_lab_set_position(int team, int slot, float x, float y) {
+    if (team < 0 || team > 1 || slot < 0 || slot >= 10 || !isfinite(x) || !isfinite(y)) return 0;
+    setup.positions[team][slot][0] = fmaxf(0, fminf(1, x));
+    setup.positions[team][slot][1] = fmaxf(0, fminf(1, y));
+    setup.masks[team] |= 1u << slot;
+    return 1;
+}
 
 EMSCRIPTEN_KEEPALIVE void football_lab_input(float x, float y, int buttons) {
     axis_x=isfinite(x)?fmaxf(-1,fminf(1,x)):0;
@@ -57,7 +81,7 @@ void layer_debug_queue_draw_text(layer_debug_t *handle, const char *text) { (voi
 void layer_debug_draw(layer_debug_t *handle) { (void)handle; }
 
 EMSCRIPTEN_KEEPALIVE int football_lab_start(int mode, unsigned seed) {
-    if(mode<0 || mode>2) return 0;
+    if(mode<0 || mode>4) return 0;
     if(!pool) {
         SetTraceLogLevel(LOG_WARNING);
         SetExitKey(KEY_NULL);
@@ -81,11 +105,16 @@ EMSCRIPTEN_KEEPALIVE int football_lab_start(int mode, unsigned seed) {
         .gameplay_mode=GPM_SANDBOX
     },loaded_assets,scene);
     if(!game) return 0;
-#ifdef FOOTBALL_LAB_SCENARIOS
-    football_lab_setup(game,scenario,seed);
-#else
-    (void)seed;
-#endif
+    if (mode < 3) {
+        football_lab_setup(game,scenario,seed);
+    } else {
+        int n_home = mode == 4 ? bounded(setup.home, 1, 5) : setup.home;
+        int n_away = mode == 4 ? bounded(setup.away, 1, 5) : setup.away;
+        football_lab_free_setup(game, mode, n_home, n_away, setup.difficulty,
+                                setup.positions, setup.masks[0], setup.masks[1], seed);
+    }
+    football_lab_history_reset(game, mode == 3);
+    game->current_time = GetTime();
     return 1;
 }
 
@@ -95,8 +124,27 @@ EMSCRIPTEN_KEEPALIVE void football_lab_frame(void) {
 }
 
 EMSCRIPTEN_KEEPALIVE int football_lab_outcome(void) {
-#ifdef FOOTBALL_LAB_SCENARIOS
-    if(game) return football_lab_result(game);
-#endif
-    return 0;
+    return game && scenario < 3 ? football_lab_result(game) : 0;
+}
+
+EMSCRIPTEN_KEEPALIVE int football_lab_rewind_available(void) {
+    return football_lab_history_steps(game);
+}
+
+EMSCRIPTEN_KEEPALIVE int football_lab_rewind(void) {
+    return football_lab_history_back(game);
+}
+
+EMSCRIPTEN_KEEPALIVE void football_lab_resume(void) {
+    if (!game) return;
+    football_lab_history_branch(game);
+    // The branch starts from this frame, not the time spent in the pause menu.
+    game->current_time = GetTime();
+    game->accumulator = 0;
+    football_lab_input(0, 0, 0);
+    for (unsigned i = 0; i < MAX_GAME_CONTROLLERS; ++i) {
+        struct game_controller *controller = &game->input_manager->game_controllers[i];
+        memset(&controller->state, 0, sizeof controller->state);
+        memset(&controller->charge_lock, 0, sizeof controller->charge_lock);
+    }
 }

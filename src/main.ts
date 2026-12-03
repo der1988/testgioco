@@ -1,11 +1,11 @@
 import { renderLabSet } from "./lab-set";
+import { groupLabCatalog, moveLabSection, type LabCatalogSection } from "./lab-catalog";
 import { drawLabStadium, footballStadium, footballTriggerEdge, stadiumMapTarget } from "./lab-stadium";
 import { renderLabScientist } from "./lab-scientist";
 import { createMenuMusic } from "./menu-music";
 import {
   catalogDirection,
   catalogRepeat,
-  moveSelection,
 } from "./catalog-navigation";
 import { controlGuide } from "./control-guide";
 import { labMapPoints, renderLabMap, type HabitatKey } from "./lab-map";
@@ -139,6 +139,11 @@ type Terrarium = Pick<Entry, "name" | "goal" | "palette" | "preview"> & {
 type CatalogEntry = Entry | Terrarium;
 let entries: CatalogEntry[] = [];
 let habitats: HabitatKey[] = [];
+let catalogSections:LabCatalogSection[]=[];
+let catalogOrder:number[]=[];
+const stadiumSelection=()=>entries.length;
+const stadiumSaveKey="lab:stadium";
+const stadiumName="Stadio";
 let markerPoints: ReadonlyArray<{x:number;y:number}> = [];
 let pinButtons: HTMLButtonElement[] = [];
 let mapCursor = {x:240,y:135};
@@ -180,11 +185,12 @@ function setMapMode(active:boolean) {
   if (active) paintMapPointer();
 }
 function pointAt(index:number) {
-  const pos = markerPoints[index];
+  const stadium=index===stadiumSelection();
+  const pos = stadium ? footballStadium : markerPoints[index];
   if (!pos) return;
-  mapCursor = {...pos};
-  mapHot = index;
-  stadiumHot = false;
+  mapCursor = {x:pos.x,y:pos.y};
+  mapHot = stadium ? -1 : index;
+  stadiumHot = stadium;
   paintMapPointer();
   syncMapChrome();
 }
@@ -616,8 +622,12 @@ async function startCatalog() {
   entries = [...terrariums, ...fullCatalog.filter(entry=>Object.hasOwn(fieldGames,entry.name))]
     .sort((a,b)=>collator.compare(titleOf(a),titleOf(b)));
   habitats = entries.map(entry=>isTerrarium(entry)?habitatOf(entry.terrarium):fieldGames[entry.name].habitat);
-  selection = Math.max(0, entries.findIndex(entry=>entry.name === read("moonybaboon.micro.selection.v1", "")));
   markerPoints = labMapPoints(habitats);
+  catalogSections=groupLabCatalog(entries.map((entry,i)=>({title:titleOf(entry),habitat:habitats[i]})),habitatLabels);
+  catalogOrder=catalogSections.flatMap(section=>section.indices);
+  const savedName=read<string>("moonybaboon.micro.selection.v1","");
+  const savedIndex=savedName===stadiumSaveKey?stadiumSelection():entries.findIndex(entry=>entry.name===savedName);
+  selection=savedIndex>=0?savedIndex:catalogOrder[0]??stadiumSelection();
   pointAt(selection);
   const oldLink = new URL(location.href);
   if (oldLink.searchParams.has("sezione")) {
@@ -637,7 +647,9 @@ function openFootball() {
 window.addEventListener("pageshow",()=> {footballOpening=false; stadiumTriggers=undefined;});
 
 function launchSelected() {
-  if (!entries.length || scene !== "catalog") return;
+  if (scene !== "catalog") return;
+  if (selection===stadiumSelection()) {openFootball(); return;}
+  if (!currentEntry()) return;
   audio.unlock();
   launch(true);
 }
@@ -654,14 +666,14 @@ function menuInput(key: string) {
     if (back && mapMode) {setMapMode(false); selectCard(selection,true); return;}
     if (key === "home" || key === "end") {
       setMapMode(false);
-      selectCard(key === "home" ? 0 : entries.length - 1, true);
+      selectCard((key === "home" ? catalogOrder[0] : catalogOrder.at(-1)) ?? selection, true);
       return;
     }
     if (key === "left" || key === "right" || key === "up" || key === "down") {
-      if (entries.length) {
+      if (catalogOrder.length) {
         setMapMode(false);
         const cols = Number(getComputedStyle(gameGrid).getPropertyValue("--tile-columns")) || 4;
-        selectCard(moveSelection(selection,key,entries.length,cols),true);
+        selectCard(moveLabSection(selection,key,catalogSections.map(section=>section.indices),cols),true);
       }
       return;
     }
@@ -669,7 +681,7 @@ function menuInput(key: string) {
       openFootball();
       return;
     }
-    if (accept && entries.length && (!mapMode || mapHot>=0)) launchSelected();
+    if (accept && catalogOrder.length && (!mapMode || mapHot>=0)) launchSelected();
   } else if (scene === "ready") {
     if (back) view("catalog");
     else if (accept) view("play");
@@ -996,7 +1008,8 @@ function update(dt: number) {
 }
 function selectCard(index: number, focus = false, viaMap = false) {
   const entry = entries[index];
-  if (!entry) return;
+  const stadium=index===stadiumSelection();
+  if (!entry && !stadium) return;
   const changed = selection !== index;
   selection = index;
   for (const [j, card] of cards.entries()) {
@@ -1011,8 +1024,29 @@ function selectCard(index: number, focus = false, viaMap = false) {
     else pin.removeAttribute("aria-current");
   }
   if (!viaMap && (changed || focus)) pointAt(index);
-  positionText.textContent = `${index + 1} / ${entries.length}`;
-  if (currentPlate !== entry.name) {
+  positionText.textContent = `${catalogOrder.indexOf(index) + 1} / ${catalogOrder.length}`;
+  stadiumLink.toggleAttribute("data-selected",stadium);
+  if (stadium && currentPlate!==stadiumSaveKey) {
+    currentPlate=stadiumSaveKey;
+    selectionName.textContent=stadiumName;
+    selectionGoal.textContent="Allenamento libero, Freeposition e gli esercizi del laboratorio di calcio: scegli una prova e ripeti il gesto in campo.";
+    selectionBio.textContent="Un campo in miniatura per isolare un gesto alla volta.";
+    selectionControls.textContent="✕ per entrare. Dal catalogo puoi usare anche L2 o R2.";
+    selectionAlternate.textContent="Invio o F per entrare. Su touch, tocca lo stadio sulla mappa o il tasto Calcio.";
+    alternateGuide.hidden=false;
+    alternateGuide.open=false;
+    mapHabitat.textContent="Calcio";
+    mapCanvas.setAttribute("aria-label","Mappa del laboratorio. Stadio degli esperimenti di calcio.");
+    mapCanvas.dataset.entry=stadiumName;
+    mapCanvas.dataset.habitat="calcio";
+    lastMapPaint=-Infinity;
+    previewCanvas.setAttribute("aria-label","Anteprima dello stadio");
+    previewCanvas.dataset.entry=stadiumName;
+    previewPixels.rect(0,0,320,180,"#263d35");
+    previewPixels.c.imageSmoothingEnabled=false;
+    previewPixels.c.drawImage(stadiumLink.querySelector<HTMLCanvasElement>("canvas")!,52,18,216,144);
+    document.querySelector("#catalog-detail")?.scrollTo({top:0});
+  } else if (entry && currentPlate !== entry.name) {
     currentPlate = entry.name;
     const title = titleOf(entry), guide = guideOf(entry), habitat = habitats[index];
     selectionName.textContent = title;
@@ -1035,7 +1069,7 @@ function selectCard(index: number, focus = false, viaMap = false) {
     document.querySelector("#catalog-detail")?.scrollTo({top:0});
   }
   selectionRecord.hidden = true;
-  if (changed) store("moonybaboon.micro.selection.v1",entry.name);
+  if (changed) store("moonybaboon.micro.selection.v1",stadium ? stadiumSaveKey : entry.name);
   if (focus) {
     cards[index]?.focus({ preventScroll: true });
   }
@@ -1069,7 +1103,30 @@ function catalog(stamp:number) {
       card.addEventListener("dblclick", launchSelected);
       return card;
     });
-    gameGrid.replaceChildren(...cards);
+    const stadiumCard=document.createElement("button"), stadiumTitle=document.createElement("strong"), stadiumIcon=document.createElement("canvas");
+    stadiumCard.type="button";
+    stadiumCard.className="game-card";
+    stadiumCard.dataset.stadium="";
+    stadiumTitle.textContent=stadiumName;
+    stadiumIcon.setAttribute("aria-hidden","true");
+    drawLabStadium(stadiumIcon);
+    stadiumCard.append(stadiumIcon,stadiumTitle);
+    stadiumCard.addEventListener("focus",()=>selectCard(stadiumSelection()));
+    stadiumCard.addEventListener("click",()=>{setMapMode(false);selectCard(stadiumSelection(),true);});
+    stadiumCard.addEventListener("dblclick",launchSelected);
+    cards.push(stadiumCard);
+    gameGrid.replaceChildren(...catalogSections.map(({key,label,indices})=>{
+      const section=document.createElement("section"),heading=document.createElement("h3"),grid=document.createElement("div");
+      section.className="catalog-section";
+      section.setAttribute("aria-labelledby","catalog-section-"+key);
+      heading.className="catalog-section-title";
+      heading.id="catalog-section-"+key;
+      heading.textContent=label;
+      grid.className="catalog-section-grid";
+      grid.append(...indices.map(index=>cards[index]));
+      section.append(heading,grid);
+      return section;
+    }));
     if (!pinButtons.length) {
       pinButtons = entries.map((entry,index)=>{
         const pos = markerPoints[index], title = titleOf(entry);
@@ -1103,7 +1160,7 @@ function catalog(stamp:number) {
     selectCard(selection);
     if (!storedScroll && selection) selectCard(selection,true);
   }
-  const habitat = habitats[selection];
+  const habitat = habitats[selection] ?? (selection===stadiumSelection() ? "prato" : undefined);
   if (habitat && stamp - lastMapPaint >= 90) {
     lastMapPaint = stamp;
     const t = reduceMotion.matches ? 0 : stamp / 1000;

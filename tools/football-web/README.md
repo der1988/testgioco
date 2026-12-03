@@ -14,10 +14,26 @@ bash tools/football-web/build.sh /path/to/footballgame /path/to/raylib
 npm run build
 ```
 
-Gli scenari riusano il sandbox del gioco e configurano le posizioni iniziali:
-**Tiro al bersaglio** (portiere), **Uno-due** (ricezione prima del gol) e
-**Recupero** (riconquista prima del gol). Per cambiarli, modifica
-`football_lab_scenarios.c`. L’adattamento web esclude il debugger, il server di
-sviluppo, l’esportazione video e la cronologia di replay del gioco originale.
-`prepare.py` lavora in una cartella temporanea: i sorgenti e le risorse originali
-non vengono modificati. I file eseguibili del Lab finiscono in `public/football`.
+Le situazioni riusano il sandbox del gioco originale. **Tiro al bersaglio**,
+**Uno-due** e **Recupero** partono da azioni già impostate. **Allenamento libero**
+accetta squadre asimmetriche e modifica la difficoltà della sola squadra blu.
+In **Freeposition** si piazzano da uno a cinque giocatori per lato; i portieri
+vengono aggiunti dal motore. I setup si trovano in `football_lab_scenarios.c`.
+
+In allenamento, `football_lab_history.c` salva a 30 Hz lo stato e la memoria
+della partita. Il menu di pausa ripristina gli snapshot a scatti di due secondi
+fino a dieci; quando riprendi, il futuro precedente viene scartato. Il tempo
+trascorso in pausa non entra nel conteggio. Per testare il buffer senza avviare
+il renderer:
+
+```sh
+cc -std=gnu99 -Itools/football-web -I/path/to/footballgame/src \
+  -I/path/to/raylib/src tools/football-web/tests/rewind.c \
+  tools/football-web/football_lab_history.c -o /tmp/lab-rewind-test
+/tmp/lab-rewind-test
+```
+
+L’adattamento web esclude il debugger, il server di sviluppo, l’esportazione
+video e il replay di debug a piena frequenza. `prepare.py` lavora in una
+cartella temporanea: i sorgenti e le risorse originali non vengono modificati.
+I file eseguibili del Lab finiscono in `public/football`.

@@ -646,3 +646,22 @@ body[data-touch]:not([data-catalog]) .touch-actions button:not([data-active]) {
   color:#fff0c1;background:#30233eea;border:1px solid #9b7972;border-radius:3px;text-decoration:none;
 }
 #football-entry:is(:hover,:focus-visible) {background:#5b425d;border-color:#fff0b0;}
+
+/* Each archive section owns its own four-column grid and starts a fresh row. */
+#game-grid { display:block; }
+.catalog-section { margin:0 0 7px; }
+.catalog-section:last-child { margin-bottom:0; }
+.catalog-section-title {
+  color:#f7e3ae; background:#4d334bea; border-block:1px solid #986d75a3;
+  font-size:clamp(9px,.86vw,12px); letter-spacing:.03em; line-height:1.15;
+  padding:4px 5px 3px; margin:0 0 3px;
+}
+.catalog-section-grid { display:grid; grid-template-columns:repeat(var(--tile-columns),minmax(0,1fr)); gap:4px; }
+#football-stadium[data-selected] { filter:drop-shadow(0 0 4px #f4edabd9); }
+#football-stadium[data-selected] span { background:#eddda2; color:#393041; }
+.game-card[data-stadium] canvas { width:clamp(23px,3.8vw,48px); aspect-ratio:3/2; }
+@media (orientation:landscape) and (max-height:540px) {
+  .catalog-section { margin-bottom:4px; }
+  .catalog-section-grid { gap:3px; }
+  .catalog-section-title { padding:2px 4px; margin-bottom:2px; }
+}
