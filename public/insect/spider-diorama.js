@@ -21,58 +21,78 @@ function stroke(ctx, points, color, width = 1) {
 
 function paintRoom(ctx) {
   const shade = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
-  shade.addColorStop(0, "#272f2b");
-  shade.addColorStop(.58, "#76634a");
-  shade.addColorStop(1, "#3b3230");
+  shade.addColorStop(0, "#20313c");
+  shade.addColorStop(.58, "#50646c");
+  shade.addColorStop(1, "#304450");
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  const light = ctx.createRadialGradient(253, 35, 5, 245, 76, 195);
-  light.addColorStop(0, "rgba(255,218,156,.65)");
-  light.addColorStop(.63, "rgba(235,166,100,.18)");
-  light.addColorStop(1, "rgba(235,166,100,0)");
+  const light = ctx.createRadialGradient(239, 29, 4, 223, 72, 152);
+  light.addColorStop(0, "rgba(255,221,162,.55)");
+  light.addColorStop(.52, "rgba(242,200,147,.18)");
+  light.addColorStop(1, "rgba(242,200,147,0)");
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  // A soft, off-screen window gives the case depth without adding false ledges.
-  ctx.fillStyle = "rgba(53,38,32,.16)";
+  ctx.save();
+  ctx.filter = "blur(3px)";
+  const beam = ctx.createLinearGradient(270, 7, 115, HEIGHT);
+  beam.addColorStop(0, "rgba(255,219,152,.20)");
+  beam.addColorStop(1, "rgba(255,219,152,.015)");
+  ctx.fillStyle = beam;
   ctx.beginPath();
-  ctx.moveTo(314, 7); ctx.lineTo(329, 7); ctx.lineTo(149, 197); ctx.lineTo(95, 197);
+  ctx.moveTo(238, 6); ctx.lineTo(288, 6); ctx.lineTo(180, 193); ctx.lineTo(105, 193);
   ctx.closePath(); ctx.fill();
-  for (let i = 0; i < 980; i++) {
-    const x = (i * 73.31) % WIDTH, y = (i * 37.39) % HEIGHT;
-    ctx.fillStyle = i % 3 ? "rgba(255,235,192,.042)" : "rgba(10,11,8,.07)";
-    ctx.fillRect(x, y, 0.3 + i % 4 * .2, .4);
-  }
+  ctx.restore();
   for (const { x, y, w, h } of platforms) {
-    ctx.fillStyle = "rgba(30,18,14,.30)";
-    ctx.fillRect(x + 2, y + 3, w + 3, h + 3);
-    const wood = ctx.createLinearGradient(x, y, x + Math.min(w, 18), y + h);
-    wood.addColorStop(0, "#604333");
-    wood.addColorStop(.42, "#ab7a50");
-    wood.addColorStop(1, "#3b2b26");
+    const shadow = ctx.createLinearGradient(0, y + h, 0, y + h + 13);
+    shadow.addColorStop(0, "rgba(14,22,32,.51)");
+    shadow.addColorStop(1, "rgba(14,22,32,0)");
+    ctx.fillStyle = shadow;
+    ctx.fillRect(x + 2, y + h, w + 4, 13);
+    const colorAt = (px) => {
+      const along = Math.hypot((px - (253 - y * .53)) / 66, (y - 22) / 154);
+      return Math.max(.03, 1 - along);
+    };
+    const heat = (px, base, gain) => {
+      const v = colorAt(px);
+      return "rgb(" + base.map((c, i) => Math.round(c + v * gain[i])).join(",") + ")";
+    };
+    const wood = ctx.createLinearGradient(x, y, x + w, y);
+    const rim = ctx.createLinearGradient(x, y, x + w, y);
+    for (const f of [0, .25, .5, .75, 1]) {
+      wood.addColorStop(f, heat(x + w * f, [46, 45, 46], [81, 35, 18]));
+      rim.addColorStop(f, heat(x + w * f, [101, 105, 102], [125, 68, 20]));
+    }
     ctx.fillStyle = wood;
     ctx.fillRect(x, y, w, h);
-    stroke(ctx, [[x, y + .5], [x + w, y + .5]], "#ce9c69", .65);
+    ctx.fillStyle = rim;
+    ctx.fillRect(x, y, w, .68);
+    ctx.fillStyle = "rgba(18,16,19,.4)";
+    ctx.fillRect(x, y + h - .8, w, .8);
     for (let i = 2; i < w - 4; i += 5) {
       const row = y + 2 + i % Math.max(1, h - 4);
       stroke(ctx, [[x + i, row], [x + Math.min(w - 1, i + 2 + i % 10), row + .12]],
-        i % 2 ? "#704a37" : "#b6835a", .28);
+        i % 2 ? "rgba(16,18,23,.40)" : "rgba(222,177,132,.36)", .24);
     }
   }
   const shadeEdge = ctx.createRadialGradient(185, 92, 80, 185, 92, 224);
-  shadeEdge.addColorStop(0, "rgba(18,15,12,0)");
-  shadeEdge.addColorStop(1, "rgba(18,15,12,.54)");
+  shadeEdge.addColorStop(0, "rgba(16,22,28,0)");
+  shadeEdge.addColorStop(1, "rgba(16,22,28,.58)");
   ctx.fillStyle = shadeEdge;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 }
 
 function room(ctx) {
-  // Create the static textures once, at 2x logical resolution.
+  // Cache the static scene at the canvas' output resolution, not at a
+  // smaller size that would be resampled on every frame.
+  const width = ctx.canvas?.width || WIDTH * 2;
+  const height = ctx.canvas?.height || HEIGHT * 2;
   let img = cache.get(ctx);
-  if (!img && typeof OffscreenCanvas === "function") {
-    img = new OffscreenCanvas(WIDTH * 2, HEIGHT * 2);
+  if (typeof OffscreenCanvas === "function" &&
+    (!img || img.width !== width || img.height !== height)) {
+    img = new OffscreenCanvas(width, height);
     const layer = img.getContext("2d");
     if (layer) {
-      layer.scale(2, 2);
+      layer.scale(width / WIDTH, height / HEIGHT);
       paintRoom(layer);
       cache.set(ctx, img);
     } else img = undefined;
@@ -86,7 +106,8 @@ function drawAnimal(ctx, spider, time) {
   ctx.translate(spider.x, spider.y);
   const sling = spider.rope ? Math.atan2(spider.y - spider.rope.y, spider.x - spider.rope.x) - Math.PI / 2 : 0;
   ctx.rotate(rotations[spider.support] ?? sling);
-  ctx.scale(spider.facing, 1);
+  ctx.translate(0, .45);
+  ctx.scale(.91 * spider.facing, .91);
   const speed = Math.hypot(spider.vx, spider.vy);
   const walk = spider.grounded ? Math.min(1, speed / 35) : 0;
   const airborne = spider.grounded ? 0 : (spider.rope ? .55 : 1);
@@ -108,16 +129,26 @@ function drawAnimal(ctx, spider, time) {
       (far ? 4.2 : 6) - lift - airborne * (1.7 + leg * .23) - explore,
     ];
     const toe = [ankle[0] + (leg < 2 ? -.6 : .6), ankle[1] + .3];
-    stroke(ctx, [joint, knee, ankle, toe], far ? "#2a2420" : "#211b17", far ? .59 : .86);
-    stroke(ctx, [knee, ankle], far ? "#8f7357" : "#ad8261", .29);
+    stroke(ctx, [joint, knee, ankle, toe], far ? "#37383a" : "#292828", far ? .51 : .71);
+    stroke(ctx, [knee, ankle], far ? "#a09887" : "#a3876c", .25);
   }
   ctx.translate(0, Math.sin(time * 2.15) * (1 - walk) * .16);
-  oval(ctx, -2.6, -.65, 4.6, 3.34, "#201b19", .09);
-  oval(ctx, -3.4, -1.55, 3.2, 1.7, "#5e4837", .12);
-  oval(ctx, -3.9, -1.9, 1.6, .68, "#997554", .12);
-  oval(ctx, 2.9, -.19, 2.8, 2.3, "#31241e");
-  oval(ctx, 4, -1.05, 1.2, .62, "#69473a");
-  oval(ctx, 5, -.8, .3, .3, "#e5bd80");
+  const body = ctx.createRadialGradient(-4, -2, .16, -2.5, -.8, 4.65);
+  body.addColorStop(0, "#87705b");
+  body.addColorStop(.55, "#54463f");
+  body.addColorStop(1, "#262229");
+  oval(ctx, -2.9, -.68, 4.5, 3.2, body, -.11);
+  oval(ctx, 3.1, -.06, 2.45, 1.94, "#322a2b", -.08);
+  oval(ctx, 2.74, -.72, 1.44, .75, "#5e4d44", -.16);
+  for (let i = 0; i < 44; i++) {
+    const th = i * 2.399963;
+    const ring = i % 4 === 0 ? .98 : .42 + (i % 7) * .081;
+    const fx = -2.9 + Math.cos(th) * 4.32 * ring;
+    const fy = -.68 + Math.sin(th) * 2.98 * ring;
+    const reach = i % 4 === 0 ? .53 : .32;
+    stroke(ctx, [[fx, fy], [fx + Math.cos(th) * reach, fy + Math.sin(th) * reach]],
+      i % 3 ? "rgba(217,180,139,.42)" : "rgba(13,16,22,.53)", .14);
+  }
   ctx.restore();
 }
 
@@ -138,19 +169,20 @@ function drawFly(ctx, hunt) {
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(cocoon ? flutter * .26 : Math.atan2(v.y, v.x));
-  oval(ctx, -.25, -1.27, 1.95, .53 + Math.abs(flutter) * .28, "rgba(246,227,188,.73)", .35);
-  oval(ctx, -.25, 1.27, 1.95, .53 + Math.abs(flutter) * .28, "rgba(246,227,188,.63)", -.35);
-  oval(ctx, 0, 0, 2, .92, "#26211e");
+  oval(ctx, -.25, -1.27, 1.95, .53 + Math.abs(flutter) * .28, "rgba(250,239,214,.96)", .35);
+  oval(ctx, -.25, 1.27, 1.95, .53 + Math.abs(flutter) * .28, "rgba(231,239,214,.82)", -.35);
+  oval(ctx, 0, 0, 2.02, .94, "#101a23");
+  oval(ctx, .4, -.26, 1.1, .34, "#b0c9bd");
   ctx.restore();
 }
 
 export function renderSpiderDiorama(ctx, hunt, spider, aim) {
   room(ctx);
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 7; i++) {
     const x = 26 + (i * 23.2 + hunt.clock * (1 + i % 3) * .36) % 310;
     const y = 12 + (i * 37.62) % 176 + Math.sin(hunt.clock * .33 + i) * 4;
     if (x + y * .44 > 115 && x + y * .44 < 326)
-      oval(ctx, x, y, .38 + i % 3 * .13, .39, "rgba(255,228,175,.32)");
+      oval(ctx, x, y, .38 + i % 3 * .13, .39, "rgba(255,228,175,.24)");
   }
   for (const strand of hunt.strands) {
     const pulse = Math.max(0, strand.shakeUntil - hunt.clock);
