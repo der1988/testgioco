@@ -292,8 +292,8 @@ function open(index) {
   $("touch-down").hidden = Boolean(critter?.horizontal);
   $("touch-direction").textContent = aimLabel;
   $("touch-direction").setAttribute("aria-label", critter?.dual ? "Levetta destra del lombrico" : aimLabel);
-  $("jump").hidden = k !== 0 && k !== 11 && k !== 10 && !critter?.fix;
-  $("jump").textContent = critter?.fix ?? (k === 10 ? "TARGET" : k === 11 ? "FLIP" : "SALTO");
+  $("jump").hidden = k !== 0 && k !== 10 && !critter?.fix;
+  $("jump").textContent = critter?.fix ?? (k === 10 ? "TARGET" : "SALTO");
   $("spider-hud").hidden = k !== 0;
   $("action").hidden = k === 5 || Boolean(critter?.dual || critter?.noAction || critter?.pressure);
   touchPads[0].hidden = !critter?.pressure;
@@ -573,7 +573,6 @@ function loop(ms) {
     {
       ...flyInput,
       action: fire,
-      flip: Boolean(pad?.buttons[5]?.pressed) || held("KeyZ"),
     },
     (event) => audio.play(k, event),
   );

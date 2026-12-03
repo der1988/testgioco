@@ -220,17 +220,14 @@ export function aquarium() {
   }));
   let time = 0,
     eaten = 0;
-  let flipHeld = false;
   return {
     state,
     food,
     get eaten() {
       return eaten;
     },
-    step(dt, { x, y, action, aim, flip }, sound) {
+    step(dt, { x, y, action, aim }, sound) {
       time += dt;
-      if (flip && !flipHeld) state.angle = Math.PI - state.angle;
-      flipHeld = Boolean(flip);
       const norm = Math.max(1, Math.hypot(x, y));
       const rate = 1 - Math.exp(-dt * 3);
       const speed = action ? 92 : 58;

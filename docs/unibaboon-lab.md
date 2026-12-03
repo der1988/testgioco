@@ -109,3 +109,7 @@ Mosca conserva la separazione fra ombra a terra e altezza.
 La Rasbora prende come riferimento i piccoli pesci di Reef Ambush:
 codina a forcella, ondulazione crescente dalla testa alla coda e movimento
 anche a riposo, con un fondale di piante e bolle animate.
+
+La Rasbora non ha più un comando di flip. Quando cambia lato passa per
+un profilo sottile e ruota lungo l’asse testa-coda: il dorso resta in alto,
+mentre l’orientamento della testa e lo spostamento rimangono indipendenti.

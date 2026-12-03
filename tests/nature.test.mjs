@@ -60,11 +60,14 @@ test("beetles must touch the opposing ball while detached to disrupt it", () => 
   assert(world.enemy.ball.displaced > 0);
 });
 
-test("Rasbora horizontal flip happens once per press",()=>{
- const fish=aquarium();
- fish.state.angle=.3;
- fish.step(.01,{x:0,y:0,flip:true});
- assert(Math.abs(fish.state.angle-(Math.PI-.3))<1e-8);
- fish.step(.01,{x:0,y:0,flip:true});
- assert(Math.abs(fish.state.angle-(Math.PI-.3))<1e-8);
+test("the old flip input cannot alter aim or trajectory while turning left", () => {
+  const withOldInput = aquarium(), clean = aquarium();
+  for (let i=0;i<100;i++) {
+    const input={x:1,y:.3,aim:{x:-1,y:0}};
+    withOldInput.step(1/60,{...input,flip:(i%5===0)});
+    clean.step(1/60,input);
+    assert.deepEqual(withOldInput.state,clean.state);
+  }
+  assert(Math.cos(clean.state.angle)<-.99);
+  assert(clean.state.vx>0 && clean.state.vy>0);
 });

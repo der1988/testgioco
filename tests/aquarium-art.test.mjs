@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { drawRasbora, drawAquariumRoomPreview } from "../public/insect/aquarium-art.js";
+import { drawRasbora, drawAquariumRoomPreview, rasboraRollProjection } from "../public/insect/aquarium-art.js";
 import { aquarium } from "../public/insect/nature.js";
 
 const ink = () => ({
@@ -29,7 +29,30 @@ test("Rasbora rotates its pixel silhouette with aim; the aquarium preview is pix
   drawRasbora(g,{x:30,y:30,angle:0,stride:.3});
   drawRasbora(reversed,{x:30,y:30,angle:Math.PI,stride:.3,mouth:.2});
   assert.equal(g.pixels.get("35,29"),"#283f43");
-  assert.equal(reversed.pixels.get("25,31"),"#283f43");
+  assert.equal(reversed.pixels.get("25,29"),"#283f43");
   assert.equal(reversed.pixels.get("22,30"),"#eee5c3");
   drawAquariumRoomPreview(ink(),2);
+});
+
+
+test("automatic axial roll is continuous through both vertical directions and keeps the dorsal projection above the axis", () => {
+  for (let i=0;i<720;i++) {
+    const angle=i*Math.PI/360;
+    const c=rasboraRollProjection(angle);
+    assert(c*Math.cos(angle)>=-1e-10);
+    assert(Math.abs(c-rasboraRollProjection(angle+.001))<.004);
+  }
+  assert.equal(rasboraRollProjection(0),1);
+  assert.equal(rasboraRollProjection(Math.PI),-1);
+  assert(Math.abs(rasboraRollProjection(Math.PI/2))<1e-10);
+  assert(Math.abs(rasboraRollProjection(-Math.PI/2))<1e-10);
+});
+
+test("roll cannot change where the fish points, even when diving vertically", () => {
+  for (const angle of [0, Math.PI/2, Math.PI, -Math.PI/2, 1.94]) {
+    const g=ink();
+    drawRasbora(g,{x:40,y:40,angle,stride:.1,mouth:.2});
+    const head=[Math.round(40+8*Math.cos(angle)),Math.round(40+8*Math.sin(angle))];
+    assert.equal(g.pixels.get(head.join(",")),"#eee5c3");
+  }
 });

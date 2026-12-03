@@ -7,19 +7,29 @@ const tones = {
   finRay: "#a7bba1", eye: "#283f43", gleam: "#eee5c3",
 };
 
+// A roll around the head-to-tail axis affects only the projected dorsal depth.
+// The belly is never drawn above the back on either side of a vertical turn.
+export function rasboraRollProjection(angle) {
+  const view = Math.cos(angle);
+  const x = Math.max(-1, Math.min(1, view / 0.43));
+  return x * (1.5 - 0.5 * x * x);
+}
+
 export function drawRasbora(g, fish) {
   // The head is anchored to the simulated pose. The travelling wave only
   // bends the soft rear of the body and grows into the forked tail.
   const phase = (fish.stride ?? 0) * 2.85;
   const speed = Math.min(1, Math.hypot(fish.vx ?? 0, fish.vy ?? 0) / 80);
   const a = Math.cos(fish.angle), b = Math.sin(fish.angle);
+  const roll = rasboraRollProjection(fish.angle);
   const pixels = new Map();
   const local = {
     fillStyle: tones.outline,
     fillRect(x, y, w, h) {
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-        const xx = Math.round(fish.x + (x + i) * a - (y + j) * b);
-        const yy = Math.round(fish.y + (x + i) * b + (y + j) * a);
+        const dorsal = (y + j) * roll;
+        const xx = Math.round(fish.x + (x + i) * a - dorsal * b);
+        const yy = Math.round(fish.y + (x + i) * b + dorsal * a);
         pixels.set(xx + "," + yy, [xx, yy, this.fillStyle]);
       }
     },

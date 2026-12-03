@@ -230,6 +230,7 @@ test("the public Lab boots, draws twenty-nine nature terrariums, and handles inp
           : name === "Geco" ? "Vista frontale" : "Vista dall’alto",
       );
       assert.equal(elements.get("stage").hidden, false);
+      if (index === 5) assert.equal(elements.get("jump").hidden, true);
       if (index >= 6) {
         assert.equal(elements.get("name").textContent, name);
         assert.equal(elements.get("touch-direction").hidden, !rightPad.has(name));
