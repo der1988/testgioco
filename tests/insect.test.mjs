@@ -158,7 +158,7 @@ test("a fly caught by a strand scores and the next prey resets the clock", () =>
   assert(w.run.hunt.time > 19 && w.run.hunt.time <= 20);
 });
 
-test("the public Lab boots, draws nine nature terrariums, and handles input and reset", async () => {
+test("the public Lab boots, draws fifteen nature terrariums, and handles input and reset", async () => {
   const context = new Proxy(
     {},
     {
@@ -207,20 +207,25 @@ test("the public Lab boots, draws nine nature terrariums, and handles input and 
       for (let i = 0; i < frames; i++) callback((time += 16));
     };
     const grid = elements.get("grid");
-    assert.equal(grid.children.length, 9);
+    assert.equal(grid.children.length, 15);
     tick(10);
     for (const [index, button] of grid.children.entries()) {
       button.onclick();
       assert.equal(
         elements.get("view").textContent,
-        index < 2 || index === 5 || index === 8 ? "Vista laterale" : "Vista dall’alto",
+        [0, 1, 5, 8, 9, 10].includes(index) ? "Vista laterale"
+          : index === 11 ? "Vista in prospettiva"
+          : index === 12 ? "Vista frontale" : "Vista dall’alto",
       );
       assert.equal(elements.get("stage").hidden, false);
       if (index >= 6) {
-        assert.equal(elements.get("name").textContent, ["Gerride", "Paguro", "Onisco"][index - 6]);
-        assert.equal(elements.get("touch-direction").hidden, true);
-        assert.equal(elements.get("touch-up").hidden, index === 8);
-        assert.equal(elements.get("action").hidden, false);
+        assert.equal(elements.get("name").textContent, [
+          "Gerride", "Paguro", "Onisco", "Chiocciola", "Libellula", "Rana", "Geco", "Lombrico", "Polpo piccolo",
+        ][index - 6]);
+        assert.equal(elements.get("touch-direction").hidden, index !== 13);
+        assert.equal(elements.get("touch-left-specimen").hidden, index !== 13);
+        assert.equal(elements.get("touch-up").hidden, index === 8 || index === 9);
+        assert.equal(elements.get("action").hidden, index === 13);
       }
       for (const code of ["ArrowRight", "ArrowUp", "KeyX", "KeyZ"])
         window.onkeydown({ code, preventDefault() {} });

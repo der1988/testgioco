@@ -43,3 +43,17 @@ grafica originale e correggono problemi osservati durante il gioco.
 
 Tre stanze separate in Natura, nella stessa pixel art del Lab. Tastiera,
 gamepad e touch; nessun punto, conto alla rovescia o passaggio obbligatorio.
+
+## Sei nuovi gesti
+
+- **Chiocciola:** fa presa con il piede sul bordo opposto di una fessura,
+  poi trascina il guscio.
+- **Libellula:** passa dal volo stazionario a uno scatto e lascia una scia
+  quando passa radente all’acqua.
+- **Rana:** salto caricato nella prospettiva finta 3D della mosca:
+  l'ombra resta a terra, la rana sale e atterra tra ninfee e schizzi.
+- **Geco:** si appoggia con zampe sfalsate e recupera presa se scivola sulla condensa.
+- **Lombrico:** le due levette controllano due estremità indipendenti;
+  equivalenti con frecce e WASD oppure due controlli touch simultanei.
+- **Polpo piccolo:** sonda la fessura con un braccio, poi la attraversa
+  stringendo il corpo o si ritira lungo lo stesso passaggio.

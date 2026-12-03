@@ -118,15 +118,24 @@ let hopStride = 0;
 let spiderPaused = false;
 let optionsHeld = false;
 let touchDirection,
+  touchLeft,
+  leftPointer,
   aimPointer,
   spiderShoulders,
   padState = {};
 const aimPad = $("touch-direction");
-function aimTouch(event) {
-  const box = aimPad.getBoundingClientRect();
+const leftPad = $("touch-left-specimen");
+function pointerVector(pad, event, normalized = true) {
+  const box = pad.getBoundingClientRect();
   const x = ((event.clientX - box.left) / box.width) * 2 - 1;
   const y = ((event.clientY - box.top) / box.height) * 2 - 1;
-  if (Math.hypot(x, y) > 0.18) touchDirection = { x, y };
+  const length = Math.hypot(x, y);
+  const scale = normalized ? Math.max(1, length) : 1;
+  return length > 0.18 ? { x: x / scale, y: y / scale } : undefined;
+}
+function aimTouch(event) {
+  const vector = pointerVector(aimPad, event, Boolean(smallAnimals[id]?.dual));
+  if (vector || smallAnimals[id]?.dual) touchDirection = vector;
 }
 aimPad.onpointerdown = (event) => {
   event.preventDefault();
@@ -137,13 +146,29 @@ aimPad.onpointerdown = (event) => {
 aimPad.onpointermove = (event) => {
   if (event.pointerId === aimPointer) aimTouch(event);
 };
-for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+leftPad.onpointerdown = (event) => {
+  event.preventDefault();
+  leftPointer = event.pointerId;
+  leftPad.setPointerCapture(leftPointer);
+  touchLeft = pointerVector(leftPad, event);
+};
+leftPad.onpointermove = (event) => {
+  if (event.pointerId === leftPointer) touchLeft = pointerVector(leftPad, event);
+};
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
   aimPad.addEventListener?.(type, (event) => {
     if (event.pointerId === aimPointer) {
       aimPointer = undefined;
-      if (id === 1 || id === 5 || id === 10) touchDirection = undefined;
+      if (id === 1 || id === 5 || id === 10 || smallAnimals[id]?.dual) touchDirection = undefined;
     }
   });
+  leftPad.addEventListener?.(type, (event) => {
+    if (event.pointerId === leftPointer) {
+      leftPointer = undefined;
+      touchLeft = undefined;
+    }
+  });
+}
 $("sound").onclick = () => {
   audio.enable();
   $("sound").textContent = audio.toggle() ? "SUONO OFF" : "SUONO ON";
@@ -187,6 +212,8 @@ function reset() {
             : undefined);
   touchDirection = undefined;
   aimPointer = undefined;
+  touchLeft = undefined;
+  leftPointer = undefined;
   hopStride = 0;
 }
 function open(index) {
@@ -204,17 +231,20 @@ function open(index) {
   );
   g.imageSmoothingEnabled = false;
   audio.enable();
+  const critter = smallAnimals[k];
   const aimLabel =
-    k === 1 ? "TIRA / RILASCIA" : k === 5 || k === 11 ? "ORIENTA" : k === 10 ? "QUOTA" : "MIRA";
-  $("touch-direction").hidden = k === 4 || Boolean(smallAnimals[k]);
-  $("touch-up").hidden = k === 14;
-  $("touch-down").hidden = k === 14;
+    critter?.dual ? "DX" : k === 1 ? "TIRA / RILASCIA" : k === 5 || k === 11 ? "ORIENTA" : k === 10 ? "QUOTA" : "MIRA";
+  $("touch-direction").hidden = k === 4 || (Boolean(critter) && !critter.dual);
+  $("touch-left-specimen").hidden = !critter?.dual;
+  $("touch-arrows").hidden = Boolean(critter?.dual);
+  $("touch-up").hidden = Boolean(critter?.horizontal);
+  $("touch-down").hidden = Boolean(critter?.horizontal);
   $("touch-direction").textContent = aimLabel;
-  $("touch-direction").setAttribute("aria-label", aimLabel);
+  $("touch-direction").setAttribute("aria-label", critter?.dual ? "Levetta destra del lombrico" : aimLabel);
   $("jump").hidden = k !== 0 && k !== 11 && k !== 10;
   $("jump").textContent = k === 10 ? "TARGET" : k === 11 ? "FLIP" : "SALTO";
   $("spider-hud").hidden = k !== 0;
-  $("action").hidden = k === 5;
+  $("action").hidden = k === 5 || Boolean(critter?.dual);
   $("action").textContent = smallAnimals[k]?.action ?? (
     k === 0
       ? "FILO"
@@ -229,7 +259,7 @@ function open(index) {
   grid.hidden = true;
   stage.hidden = false;
   $("name").textContent = specimens[index][0];
-  $("view").textContent = isSideView(k) ? "Vista laterale" : "Vista dall’alto";
+  $("view").textContent = critter?.view ?? (isSideView(k) ? "Vista laterale" : "Vista dall’alto");
   $("controls").textContent = specimens[index][3];
   $("bio").textContent = "BIOLOGIA — " + specimens[index][1];
   $("mechanic").textContent = "ESPERIMENTO — " + specimens[index][2];
@@ -289,6 +319,8 @@ window.onblur = () => {
   keys.clear();
   touchKeys.clear();
   touchDirection = undefined;
+  touchLeft = undefined;
+  aimPointer = leftPointer = undefined;
 };
 function loop(ms) {
   requestAnimationFrame(loop);
@@ -353,13 +385,6 @@ function loop(ms) {
   }
   let t = ms / 1000,
     k = id;
-  if (smallAnimals[k]) {
-    if (!document.hidden) animal.step(dt, { x, y, action: fire });
-    animal.draw(g, t);
-    return;
-  }
-  if (k !== 0) habitat(g, 320, 180, k, t);
-  audio.play(k, "ambient");
   const padAim = { x: pad?.axes[2] || 0, y: pad?.axes[3] || 0 };
   const keyAim = {
     x: +held("KeyD") - +held("KeyA"),
@@ -371,6 +396,14 @@ function loop(ms) {
       : keyAim.x || keyAim.y
         ? keyAim
         : touchDirection;
+  if (smallAnimals[k]) {
+    if (!document.hidden)
+      animal.step(dt, { x: touchLeft?.x ?? x, y: touchLeft?.y ?? y, aim, action: fire });
+    animal.draw(g, t);
+    return;
+  }
+  if (k !== 0) habitat(g, 320, 180, k, t);
+  audio.play(k, "ambient");
   if (k <= 1) {
     if (k === 1) {
       const { left, right, ceiling, floor } = hopperBounds;

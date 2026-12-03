@@ -140,7 +140,7 @@
       margin-inline: 8px;
       color: #e8e6cb;
     }
-    #touch-direction {
+    #touch-direction, #touch-left-specimen {
       min-width: 68px;
       min-height: 68px;
     }
@@ -148,7 +148,7 @@
       body:has(#stage:not([hidden])) {
         padding: 8px;
       }
-      #touch-direction {
+      #touch-direction, #touch-left-specimen {
         min-height: 48px;
       }
       body:has(#stage:not([hidden])) > :is(a, h1, p, #sound) {
@@ -190,7 +190,8 @@
     <small id="spider-hud" hidden></small>
     <canvas id="screen" width="320" height="180"></canvas>
     <div id="touch" aria-label="Comandi touch">
-      <div>
+      <button id="touch-left-specimen" type="button" aria-label="Levetta sinistra del lombrico" hidden>SX</button>
+      <div id="touch-arrows">
         <button data-key="ArrowLeft">←</button
         ><button id="touch-up" data-key="ArrowUp">↑</button
         ><button id="touch-down" data-key="ArrowDown">↓</button

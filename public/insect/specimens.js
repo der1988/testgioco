@@ -53,6 +53,42 @@ export const specimens = [
     "Cammina sotto un vaso rovesciato. Chiuditi sul pendio di corteccia e prova a sfruttare lo slancio.",
     "Levetta sinistra in orizzontale / frecce orizzontali / touch: muoviti. Tieni R2 / X / Appallottolati per chiuderti e rotolare, rilascia per camminare.",
   ],
+  [
+    "Chiocciola",
+    "Si sposta con il piede muscolare e si ancora alla superficie.",
+    "In un muretto umido, allunga la testa fino all’altro bordo. Quando fa presa, trascina il guscio oltre la fessura.",
+    "Levetta sinistra in orizzontale / frecce orizzontali / touch: cammina. Vicino al bordo tieni R2 / X / Allunga. Quando la testa si schiarisce, rilascia per tirare il guscio.",
+  ],
+  [
+    "Libellula",
+    "Due paia di ali le permettono di fermarsi in aria e cambiare direzione.",
+    "Resta sospesa sopra le canne, scatta di lato e rallenta prima di sfiorare l’acqua.",
+    "Levetta sinistra / frecce / touch: vola. Rilascia per restare sospesa. Premi R2 / X / Scatto per uno scatto nella direzione di volo.",
+  ],
+  [
+    "Rana",
+    "Si dà la spinta con le zampe posteriori.",
+    "Salta tra le foglie galleggianti. L’ombra resta sulla superficie, mentre la rana sale e poi ricade.",
+    "Levetta sinistra / frecce / touch: muoviti e scegli la direzione. Tieni R2 / X / Carica salto, poi rilascia per saltare.",
+  ],
+  [
+    "Geco",
+    "Le dita aderiscono alle superfici e si staccano durante ogni passo.",
+    "Attraversa il vetro e osserva le zampe che si posano una alla volta. Se scivoli sulla condensa, aggrappati.",
+    "Levetta sinistra / frecce / touch: cammina. Tieni R2 / X / Presa per piantare tutte e quattro le zampe e recuperare aderenza.",
+  ],
+  [
+    "Lombrico",
+    "Avanza contraendo e allungando i segmenti del corpo.",
+    "Sotto terra, prova a tenere ferma un’estremità mentre allunghi l’altra, poi inverti. Puoi muovere anche entrambe insieme.",
+    "Levetta sinistra / frecce / touch SX: estremità chiara. Levetta destra / WASD / touch DX: estremità verde. Ogni comando muove solo il proprio lato.",
+  ],
+  [
+    "Polpo piccolo",
+    "Il corpo morbido gli permette di passare attraverso aperture strette.",
+    "Esplora una tana tra le rocce. Un braccio entra per primo nella fessura, poi lo segue il corpo.",
+    "Levetta sinistra / frecce / touch: nuota. Vicino alla fessura tieni R2 / X / Infilati e muoviti verso l’apertura.",
+  ],
 ];
 
-export const specimenKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14];
+export const specimenKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
