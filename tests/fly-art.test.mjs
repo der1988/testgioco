@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { drawFlyAnimal, drawFlyRoom, drawFlyRoomPreview } from "../public/insect/fly-art.js";
+
+function recorder() {
+  const calls = [];
+  return {
+    calls, save() {}, restore() {},
+    fillRect(...p) {
+      assert.ok(p.every(Number.isInteger));
+      calls.push([this.fillStyle, ...p]);
+    },
+  };
+}
+
+test("fly altitude lifts the animal, never its ground shadow", () => {
+  const ctx = recorder();
+  drawFlyAnimal(ctx, { x: 83, y: 120, z: 40, angle: 0, wings: true }, 0.3);
+  assert.deepEqual(ctx.calls[0], ["#a5ac82", 80, 120, 7, 1]);
+  assert.ok(ctx.calls.slice(1).every(([, , y]) => y >= 72 && y <= 88));
+});
+
+test("folded wings, flapping, walking, and grooming remain visibly distinct", () => {
+  const state = { x: 72, y: 118, z: 0, angle: 0, vx: 0, vy: 0 };
+  const draws = [
+    state, { ...state, wings: true }, { ...state, vx: 25 }, { ...state, grooming: true },
+  ].map((s) => {
+    const ctx = recorder();
+    drawFlyAnimal(ctx, s, 0.29);
+    return JSON.stringify(ctx.calls);
+  });
+  assert.equal(new Set(draws).size, 4);
+});
+
+test("fly room light changes across frames but the floor and framing stay fixed", () => {
+  const a = recorder(), b = recorder(), preview = recorder();
+  drawFlyRoom(a, 0);
+  drawFlyRoom(b, 1.7);
+  drawFlyRoomPreview(preview, 1.7);
+  assert.deepEqual(a.calls.slice(0, 100), b.calls.slice(0, 100));
+  assert.notDeepEqual(a.calls, b.calls);
+  assert.deepEqual(preview.calls.slice(0, b.calls.length), b.calls);
+  assert.ok(preview.calls.length > b.calls.length);
+});

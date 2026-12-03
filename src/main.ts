@@ -488,12 +488,13 @@ async function startCatalog() {
     import(/* @vite-ignore */ new URL(path, document.baseURI).href);
   playButton.disabled = true;
   try {
-    const [data, art, web, reference, animals] = await Promise.all([
+    const [data, art, web, reference, animals, classicArt] = await Promise.all([
       localModule("insect/specimens.js"),
       localModule("insect/art.js"),
       localModule("insect/web.js"),
       localModule("insect/spider-vs-fly/hunt-render.js"),
       localModule("insect/small-animals.js"),
+      localModule("insect/classic-habitat-art.js"),
     ]);
     const origin = web.spiderWorld(42).run;
     const source = document.createElement("canvas");
@@ -510,7 +511,7 @@ async function startCatalog() {
     terrariums = (data.specimens as string[][]).map(
       ([name, , goal, controls], index) => {
         const kind = data.specimenKinds[index];
-        const animal = animals.smallAnimals[kind];
+        const animal = animals.smallAnimals[kind] ?? classicArt.classicHabitatPreviews[kind];
         const shade = animal?.shade ?? art.pigments[kind][1];
         return {
           name,
@@ -532,8 +533,6 @@ async function startCatalog() {
                   { x: 29, y: 22, z: 5, wings: true, angle: 0 },
                   time,
                 );
-              else if (kind === 11)
-                art.drawFish(d.c, { x: 29, y: 18, angle: 0, stride: time });
               else art.bug(d.c, 29, 18, kind, time);
             }
           },

@@ -96,3 +96,16 @@ dei terrari, per un totale di 29 stanze: stesso formato, pixel art e
 comandi touch di Natura, senza schermate o punteggi arcade. Restano la
 base orizzontale, il braccio estendibile con appigli fissabili, la pinza
 e il ciclo di cattura e ritorno alla tana.
+
+## La stessa cura per le prime sei stanze
+
+Le cinque stanze terrestri originali e l’acquario adottano la stessa
+pixel art ambientale dei terrari successivi. La fisica, gli appoggi, gli
+ostacoli e i comandi restano quelli esistenti. Nel Ragno cambiano travi,
+luce e dettagli visivi di seta e zampe, non il ciclo del bozzolo.
+Nella Cavalletta le piattaforme ricalcano gli stessi bordi di contatto.
+Scarabeo e Insetto stecco distinguono meglio appoggi, zampe e superfici;
+Mosca conserva la separazione fra ombra a terra e altezza.
+La Rasbora prende come riferimento i piccoli pesci di Reef Ambush:
+codina a forcella, ondulazione crescente dalla testa alla coda e movimento
+anche a riposo, con un fondale di piante e bolle animate.

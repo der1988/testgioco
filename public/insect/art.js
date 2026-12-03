@@ -290,61 +290,6 @@ export function drawBird(g, bird, time) {
   line(g, x, y + 1, x - facing * 11, y + 2, ink);
 }
 
-export function drawFish(g, fish) {
-  const x = 0,
-    y = 0,
-    facing = 1;
-  const pixels = new Map();
-  const context = g;
-  const cosine = Math.cos(fish.angle),
-    sine = Math.sin(fish.angle);
-  g = {
-    set fillStyle(value) {
-      this.color = value;
-    },
-    fillRect(px, py, w, h) {
-      for (let j = 0; j < h; j++)
-        for (let i = 0; i < w; i++) {
-          const a = px + i,
-            b = py + j;
-          const xx = Math.round(fish.x + a * cosine - b * sine),
-            yy = Math.round(fish.y + a * sine + b * cosine);
-          pixels.set(xx + "," + yy, { x: xx, y: yy, color: this.color });
-        }
-    },
-  };
-  const wag = Math.round(Math.sin(fish.stride * 5) * 2);
-  const ink = "#304b45",
-    flesh = "#d5aa80";
-  line(g, x - 9 * facing, y, x - 13 * facing, y - 4 + wag, flesh);
-  line(g, x - 9 * facing, y, x - 13 * facing, y + 4 + wag, flesh);
-  line(g, x - 13 * facing, y - 4 + wag, x - 13 * facing, y + 4 + wag, ink);
-  for (let row = -3; row <= 3; row++)
-    rect(
-      g,
-      x - 8 + Math.abs(row),
-      y + row,
-      16 - Math.abs(row) * 2,
-      1,
-      row === -3 ? ink : flesh,
-    );
-  for (let row = -2; row <= 2; row++)
-    line(
-      g,
-      x - 6 * facing,
-      y + row,
-      x + (2 - Math.abs(row) * 3) * facing,
-      y + row,
-      ink,
-    );
-  rect(g, x + 5 * facing, y - 1, 1, 1, ink);
-  rect(g, x + 4 * facing, y - 2, 1, 1, "#f5efd0");
-  line(g, x - 1, y - 3, x - 3 * facing, y - 6, "#b48765");
-  if (fish.mouth) rect(g, x + 8 * facing, y, 2, 1, "#f5efd0");
-  for (const pixel of pixels.values())
-    rect(context, pixel.x, pixel.y, 1, 1, pixel.color);
-}
-
 export function drawMeadow(g, time, foreground = false) {
   for (const [a, b] of grassPatches) {
     for (let x = a; x <= b; x += 3) {
