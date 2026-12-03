@@ -131,11 +131,11 @@ mentre l’orientamento della testa e lo spostamento rimangono indipendenti.
 ## Sei fusioni indipendenti
 
 Le fusioni sono nuove schede; non sostituiscono né cambiano i prototipi di partenza.
-Il catalogo presenta 37 terrari in Natura e sette giochi in Basic.
+Dopo la revisione, il menu mostra 34 terrari in Natura e cinque giochi in Basic. Moth Lens, Crossline, Il ponte vivo, Un corpo, due strade e Seta e aria sono stati tolti dal menu, ma i loro sorgenti sono conservati.
 
 - **Il ponte vivo** (Bruco + Millepiedi): la metà posteriore resta aggrappata mentre si guida quella libera, poi il morso modifica il peso o la tenuta della foglia.
 - **Un corpo, due strade** (Lombrico + Planaria): le estremità separate si infilano in passaggi stretti; il corpo intero si ancora per fare leva e aprire il passaggio.
 - **La pozza delle maree** (Paguro + Granchio decoratore): il guscio stretto passa nel varco e la zavorra tiene in corrente. Per tornare attraverso il varco va lasciata giù.
 - **Seta e aria** (Ragno + Ragno palombaro): la seta permette di scendere con la bolla piena e alimentare la campana sommersa.
 - **La stanza al buio** (Pipistrello + Mosca): nella stessa soffitta la cattura cambia il personaggio controllato. In volo la mosca è esposta; chiudendo le ali può cadere fuori dal cono del sonar.
-- **Orbita di luce** (Gravity + Moth Lens, sezione Basic): i grilletti agiscono sulla lampada, non sulla falena; la luce in movimento guida il volo tra gli ostacoli.
+- **Orbita di luce** (Gravity + Moth Lens, sezione Basic): i grilletti agiscono sulla lampada, non sulla falena; la luce in movimento guida il volo tra gli ostacoli. Dopo il rilascio, la lampada conserva più a lungo lo slancio.

@@ -12,7 +12,7 @@ const special: Record<string, string> = {
   "AMBER PRESS":
     "Hold A to build pressure, release A to press. Move left/right.",
   "ORBITA DI LUCE":
-    "Levetta sinistra / frecce: muovi il nucleo. Premi R2 / A per attirare la lampada, L2 / S per respingerla. La falena segue la luce. Su touch, più in alto premi il comando, più è forte il campo.",
+    "Levetta sinistra / frecce: muovi il nucleo. Premi R2 / A per attirare la lampada, L2 / S per respingerla. Muovi il nucleo con R2 premuto, poi rilascialo mentre la lampada è in movimento per farla scivolare. La falena segue la luce. Su touch, più in alto premi il comando, più è forte il campo.",
   GRAVITY:
     "Left stick moves. Right stick aims. Squeeze R2 to attract, L2 to repel: trigger pressure controls force. Equal pressure cancels the forces. Release R2 to launch unless L2 is active. Keyboard arrows, I/J/K/O aim, hold A to attract / S to repel. Touch Move, Aim, Attract and Repel.",
   SPRING:

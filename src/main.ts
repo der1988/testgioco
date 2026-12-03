@@ -113,9 +113,7 @@ type CatalogEntry = Entry | Terrarium;
 let terrariums: Terrarium[] = [];
 const selectedBasic = new Set([
   "GRAVITY",
-  "MOTH LENS",
   "PARITY OAR",
-  "CROSSLINE",
   "SHEEPDOG",
   "MOTH POST",
   "ORBITA DI LUCE",

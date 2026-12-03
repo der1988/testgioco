@@ -30,6 +30,22 @@ test("analog gravity acts on the inertial lamp, not on the moth or field source"
   assert(pull.state.lamp.x<x && pull.state.lamp.vx>vx,"lamp retains inertial motion while settling");
 });
 
+test("the lamp carries a real gust of momentum past the core after release",()=>{
+  const g=createOrbitaLuce();
+  tick(g,77,{x:1,y:.3});
+  tick(g,40,{rightTrigger:1});
+  const launch={...g.state.lamp};
+  const speed=Math.hypot(launch.vx,launch.vy);
+  assert(speed>75);
+  tick(g,90,{});
+  const travelled=dist(launch,g.state.lamp);
+  const oldDragDistance=speed*(1-Math.exp(-2.15*.75))/2.15;
+  assert.equal(g.state.net,0);
+  assert(travelled>oldDragDistance*1.6,"releasing preserves substantially more travel");
+  assert(g.state.lamp.x>g.state.core.x+17,"the lamp coasts past the attraction point without an added shove");
+  assert(Math.hypot(g.state.lamp.vx,g.state.lamp.vy)<speed,"release adds no velocity");
+});
+
 test("walls stop real movement; a lamp hitting one remains retrievable",()=>{
   const g=createOrbitaLuce();
   Object.assign(g.state.core,{x:58,y:73});

@@ -129,7 +129,10 @@ export function createOrbitaLuce(fx: Services = noop) {
     const f = -state.net * 850 * soft / ((1+distance/180) * lampMass);
     lamp.vx += away.x*f*dt;
     lamp.vy += away.y*f*dt;
-    const damping=Math.exp(-dt*(2.15+Math.max(0,state.net)*1.3));
+    // Keep the lamp controlled while the field acts. Let momentum carry it
+    // when the triggers are released (or their forces cancel each other).
+    const fieldGrip=clamp(Math.abs(state.net)*6,0,1);
+    const damping=Math.exp(-dt*work(fieldGrip,.56,2.15+Math.max(0,state.net)*1.3));
     lamp.vx*=damping;
     lamp.vy*=damping;
     const lampSpeed=Math.hypot(lamp.vx,lamp.vy);
