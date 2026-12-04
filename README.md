@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Use the arrow keys to highlight a game and press **A** or **Enter** to play. Each card shows its controls before play. **Escape** pauses during a run. **S** returns to the catalog from the pause or results screen. **L** opens the live tuning lab during a microgame, and the Lab button also works in Classics. The two classic games retain their keyboard and controller mappings.
+Tastiera in tutto il Lab: **WASD** = levetta sinistra, **frecce** = destra, **Q/E** = L2/R2, **Z/C** = L1/R1, **Y/G/H/J** = △/□/✕/○. Nel catalogo WASD sceglie, le frecce muovono il puntatore e H o Invio avviano. Esc mette in pausa o torna indietro.
 
 On phones, turn the screen sideways, tap a card and use **Avvia**. The left pad and right action buttons appear as needed and can be used together. **Shorebird** has a second stick for the camera and **Rise** and **Dive** buttons. **Crossline** has a second stick for the arms and a **Grab** button.
 
@@ -49,7 +49,7 @@ TypeScript. `web.js` adatta il tempo e gli input del Lab al motore; i comandi to
 
 In the unified catalog, use the left stick or D-pad to select and **A / Cross** to play. Hold a direction to move faster. **B / Circle** returns to the selected card. For games that use **B** as an action, press **Start** to pause first. The catalog also supports arrow keys, Home/End, **Enter**, and touch.
 
-In Insect Lab use **A** to enter a terrarium, **B** to go back, and **X** to reset. For the grasshopper, aim with the right stick and hold then release **R2** to charge and jump. On keyboard the equivalent is **WASD** and **X**. Touch players can drag on **Mira** while holding **Salto**. The boxed target predicts the first contact with a surface. A browser may require a keyboard or touch gesture before enabling Web Audio.
+In Insect Lab use **H** to enter a terrarium, **J** to go back, and **G** to reset. For the grasshopper, pull and release the right stick to jump; holding **R2** halves the force. On keyboard use the arrows and **E**. Touch players can drag on **Mira** while holding **Salto**. The boxed target predicts the first contact with a surface. A browser may require a keyboard or touch gesture before enabling Web Audio.
 
 
 The grasshopper faces a simplified bird predator with a line-of-sight check against the platforms. The beetle simulation uses contact, ground drag and a size-based mass for the ball. Stick insects blend with branches when stationary and aligned. The fly uses a simplified vertical thrust model with horizontal inertia and gravity when its wings are off.
@@ -59,13 +59,13 @@ Natura now includes a rasbora aquarium alongside the five approved animals. R1 h
 
 Natura interactions now extend the original Spider vs Fly rules with held R1 lift, a strand fixed on release and Up to climb a nearby strand. The aquarium, prey respawns, beetle opponent and height/depth collectibles are simplified sandbox models. Grasshopper prey capture is an arcade rule. Competition, shedding, mound hops and pit resistance model readable gameplay rather than measured biology.
 
-Hammer now consumes one drop action per attempt and shows its shortened course in a fixed wide view. Chain is an open-ended mechanical arm sandbox: left stick moves the base, right stick steers the tip, R2 extends/retracts, and R1 fixes the current configuration. Keyboard I/J/K/O aims and A/S operate it. Parity Oar uses the left and right sticks for the corresponding oars. Pull down to row forwards, push up to row backwards; larger strokes give more thrust. Recover to centre before repeating. Unequal or opposite strokes turn the boat. Keyboard Up/Down and I/K, or two touch sticks, provide the same actions. The canvas backing resolution is 360 × 204 while simulation coordinates retain the existing scale. The models use simplified angular impact response, iterative arm constraints, differential rowing impulses and planar animal locomotion.
+Hammer now consumes one drop action per attempt and shows its shortened course in a fixed wide view. Chain is an open-ended mechanical arm sandbox: left stick moves the base, right stick steers the tip, R2 extends/retracts, and R1 fixes the current configuration. Keyboard arrows aim, and E/C operate it. Parity Oar uses the left and right sticks for the corresponding oars. Pull down to row forwards, push up to row backwards; larger strokes give more thrust. Recover to centre before repeating. Unequal or opposite strokes turn the boat. Keyboard W/S and the Up/Down arrows, or two touch sticks, provide the same actions. The canvas backing resolution is 360 × 204 while simulation coordinates retain the existing scale. The models use simplified angular impact response, iterative arm constraints, differential rowing impulses and planar animal locomotion.
 
 The canvas now renders at 1920 × 1080 with smooth arcade primitives. Natura retains its authored sprite silhouettes. Gravity combines magnetic gathering and gravitational concentration: hold analog R2 to concentrate matter, aim with the right stick, then release R2 to launch. Chain adds reach only while its tip is steered. Rasbora rolls automatically along its long axis to stay upright while aiming left or right, without changing its direction of travel. Hammer and the separate Magnet cartridge are excluded from Basic.
 
 
 ### Reef Ambush and habitat refinement
-Reef Ambush is a native Natura terrarium with its own underwater pixel habitat. Move the base with the left stick or horizontal arrows; guide the arm with the right stick or I/J/K/O. R1 (Z or S) fixes the joints; R2 (X or A) strikes, then the creature retreats and re-arms. Touch uses Base, Braccio, Fissa and Afferra. The terrarium shows no arcade score or timer.
+Reef Ambush is a native Natura terrarium with its own underwater pixel habitat. Move the base with the left stick or A/D; guide the arm with the right stick or the arrows. R1 (C) fixes the joints; R2 (E) strikes, then the creature retreats and re-arms. Touch uses Base, Braccio, Fissa and Afferra. The terrarium shows no arcade score or timer.
 
 Gravity now uses randomly distributed tiny black particles with varied radii and attraction response on a light background. The fly buzz is quieter, lower and smoother. Grasshopper feet are aligned to support surfaces; ground-level tall-grass patches actually break the bird's line of sight. Automated checks cover cover detection, predator disengagement and the ambush recovery state cycle; a physical gamepad and subjective audio/visual review remain manual checks.
 
@@ -73,9 +73,9 @@ Reef Ambush now restores Chain's segmented tip steering (same sensitivity curve 
 
 Reef extension now grows each terminal link continuously from zero length, with eased stick response and no autonomous idle motion. A two-finger articulated claw follows the tip and closes during capture/return. The extension regression test checks frame-to-frame tip continuity as new links appear.
 
-Fly targeting: hold R1 (keyboard Z / touch Target) for 22% simulation speed and move the reticle with the right stick (WASD / touch altitude pad). Release near a gnat to lock; a neutral press/release clears it. A small red triangle marks the target. Locked gnats evade faster and vary altitude; modest planar/altitude assistance preserves manual steering and wings still require R2. Capturing the target clears the lock. A quiet 150 BPM minor pursuit ostinato plays only while locked, respecting the existing audio output/mute. Automated tests cover hold/release, cancellation, capture reset, manual override and faster target evasion; physical controller and listening checks remain manual.
+Fly targeting: hold R1 (keyboard C / touch Target) for 22% simulation speed and move the reticle with the right stick (arrows / touch altitude pad). Release near a gnat to lock; a neutral press/release clears it. A small red triangle marks the target. Locked gnats evade faster and vary altitude; modest planar/altitude assistance preserves manual steering and wings toggle with L2. Capturing the target clears the lock. A quiet 150 BPM minor pursuit ostinato plays only while locked, respecting the existing audio output/mute. Automated tests cover hold/release, cancellation, capture reset, manual override and faster target evasion; physical controller and listening checks remain manual.
 
-Grasshopper jump now uses a right-stick slingshot in the playable terrarium: pull opposite the intended launch direction and return to neutral to jump. Peak stick displacement sets power immediately, rather than hold duration. Leg compression shows charge; trajectory and reticle are removed. WASD hold/release and the touch pull pad follow the same gesture. Tests cover inverse direction, proportional force, hold-duration independence, neutral deadzone and prevention of airborne re-launches.
+Grasshopper jump now uses a right-stick slingshot in the playable terrarium: pull opposite the intended launch direction and return to neutral to jump. Peak stick displacement sets power immediately, rather than hold duration. Leg compression shows charge; trajectory and reticle are removed. Arrow-key hold/release and the touch pull pad follow the same gesture. Tests cover inverse direction, proportional force, hold-duration independence, neutral deadzone and prevention of airborne re-launches.
 
 ## Circuito
 
@@ -86,7 +86,7 @@ parcheggio; aggiunge sterrato, guadi e dossi fisici. Il giro conta solo dopo i
 checkpoint in ordine. Il footer mostra il giro e la posizione.
 
 Su controller: levetta sinistra, R2 per il gas, L2 per frenare o fare retro,
-R1 per il freno a mano. Su tastiera: frecce e Spazio. □/R riavvia l'esperimento,
+R1 per il freno a mano. Su tastiera: A/D per sterzare, Q/E per freno e gas, C per il freno a mano. □/G riavvia l'esperimento,
 ○/Esc torna al menu.
 
 ### Stadio Atletica
@@ -95,7 +95,7 @@ Dal catalogo, **Atletica → Stadio Atletica** apre un padiglione indipendente d
 
 Skate: LS per sterzare, tasti frontali per spingere e gesti con RS per i trick, ispirati al [Flick-It di Skate](https://www.ea.com/games/skate/skate/news/get-control). Grafica e simulazioni sono originali.
 
-I comandi sono nel footer. Alternativa tastiera: frecce / WASD, Q / E, Z / X. Su touch, levette e grilletti a schermo. Start / Esc torna al padiglione e □ / R azzera la prova.
+I comandi sono nel footer: WASD e frecce per le levette, Q/E per i grilletti, H/J per croce e cerchio. Su touch, levette e grilletti a schermo. Start / Esc torna al padiglione e □ / G azzera la prova.
 
 Il banco del Lab separa le cartucce in **Animali e organismi**, **Calcio**, **Atletica**, **Motori** e **Altro**. **Bici da fermo**, **Burattino**, **Ceramista**, **Giocoliere** e **Pattinatore da ufficio** sono in Altro. Gli esperimenti archiviati restano nel codice, fuori dal catalogo navigabile.
 
@@ -103,7 +103,7 @@ Nel catalogo Natura, **Idra** usa R1 per cambiare presa e R2 per aspirare; **Mil
 
 Parcheggio e Rally condividono la stessa fisica: l’aderenza laterale delle ruote cambia con il trasferimento di peso, la coppia e il terreno. Il freno a mano libera soprattutto il retrotreno; gas dosato e controsterzo aiutano a recuperare la derapata. Le auto mantengono pesi, trazione, danni e risposte distinte.
 
-Il **Circuito** comprende anche tre prove libere con simulazioni distinte: **Moto**, **Elicottero** e **Motoscafo**. Non servono giri o traguardi per giocare.
+Il **Circuito** comprende anche **Moto** e **Motoscafo**. Al largo il motoscafo beccheggia e rolla sul moto ondoso, può perdere presa in cresta e lascia una scia a V. Non servono giri o traguardi per giocare.
 
 In **Calcio** rimangono **Allenamento libero** e **Attack**. L'allenamento propone cinque giocatori di movimento contro due, un portiere per squadra e difficoltà Facile. Con **L1 + Triangolo** chi passa scatta verso la porta avversaria, mentre il controllo passa al destinatario.
 

@@ -306,7 +306,7 @@ const noPress = () => false;
 let previewClock = 0;
 export const flock: Cartridge = {
   name: "FLOCK",
-  controls: "STICK SX / FRECCE GUIDA  ·  STICK DX ↑↓ / I K PROFONDITÀ  ·  ✕ / A RADUNA O LIBERA",
+  controls: "STICK SX / WASD GUIDA  ·  STICK DX ↑↓ PROFONDITÀ  ·  ✕ / H RADUNA O LIBERA",
   goal: "Attraversa le nuvole sul mare, raduna lo stormo e lascialo tornare al vento.",
   palette,
   preview(d, time) {

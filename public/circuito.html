@@ -14,7 +14,7 @@
       <header class="circuit-heading">
         <a href="./" id="map-return">← LAB</a>
         <div><p>MOONYBABOON LAB / MOTORI</p><h1>CIRCUITO</h1></div>
-        <span class="bay">BANCHI 01 / 05</span>
+        <span class="bay">BANCHI 01 / 04</span>
       </header>
       <div class="cartridges">
         <button id="drive-start" type="button" class="cartridge">
@@ -44,26 +44,17 @@
             <span class="launch">▶ IN PISTA</span>
           </span>
         </button>
-        <button id="elicottero-start" type="button" class="cartridge">
-          <canvas id="elicottero-preview" width="384" height="216" aria-hidden="true"></canvas>
-          <span class="cartridge-copy">
-            <span class="kicker">ELICOTTERO · VOLO LIBERO</span>
-            <strong>Elicottero</strong>
-            <span>Decolla da una piazzola, dosa la salita e usa il ciclico per prendere velocità. Poi prova a rimetterti giù.</span>
-            <span class="launch">▶ AI COMANDI</span>
-          </span>
-        </button>
         <button id="motoscafo-start" type="button" class="cartridge">
           <canvas id="motoscafo-preview" width="384" height="216" aria-hidden="true"></canvas>
           <span class="cartridge-copy">
             <span class="kicker">MOTOSCAFO · LAGUNA</span>
             <strong>Motoscafo</strong>
-            <span>Naviga tra le isole. In planata lo scafo scivola in curva e lascia una scia che si apre sull’acqua.</span>
+            <span>Tra le isole il mare è riparato. Al largo affronti onde alte, puoi perdere presa sulla cresta e lasci dietro una scia a V.</span>
             <span class="launch">▶ IN ACQUA</span>
           </span>
         </button>
       </div>
-      <p class="menu-guide"><kbd>LS / ← →</kbd> Scegli <span>·</span><kbd>✕</kbd> Inizia <span>Invio</span> <kbd>○</kbd> Lab <span>Esc</span></p>
+      <p class="menu-guide"><kbd>LS / WASD</kbd> Scegli <span>·</span><kbd>✕</kbd> Inizia <span>H / Invio</span> <kbd>○</kbd> Lab <span>J / Esc</span></p>
     </section>
     <section id="circuit-play" aria-label="Parcheggio giocabile" hidden>
       <div class="drive-view">
@@ -79,13 +70,13 @@
         </div>
       </div>
       <footer class="play-controls" aria-label="Comandi di guida">
-        <p class="play-controls-copy" id="car-controls"><span><kbd>LS</kbd> Sterza ←/→</span> · <span><kbd>R2</kbd> Gas ↑</span> · <span><kbd>L2</kbd> Frena / retro ↓</span> · <span><kbd>R1</kbd> Mano Spazio</span> · <span><kbd>△</kbd> Scendi E</span></p>
-        <p class="play-controls-copy" id="rally-controls" hidden><span><kbd>LS</kbd> Sterza ←/→</span> · <span><kbd>R2</kbd> Gas ↑</span> · <span><kbd>L2</kbd> Freno / retro ↓</span> · <span><kbd>R1</kbd> Mano Spazio</span></p>
+        <p class="play-controls-copy" id="car-controls"><span><kbd>LS</kbd> Sterza A/D</span> · <span><kbd>R2</kbd> Gas E</span> · <span><kbd>L2</kbd> Frena / retro Q</span> · <span><kbd>R1</kbd> Mano C</span> · <span><kbd>△</kbd> Scendi Y</span></p>
+        <p class="play-controls-copy" id="rally-controls" hidden><span><kbd>LS</kbd> Sterza A/D</span> · <span><kbd>R2</kbd> Gas E</span> · <span><kbd>L2</kbd> Freno / retro ↓</span> · <span><kbd>R1</kbd> Mano C</span></p>
         <p class="play-controls-copy" id="vehicle-controls" hidden></p>
-        <p class="play-controls-copy" id="foot-controls" hidden><span><kbd>LS</kbd> Cammina Frecce</span> · <span><kbd>△</kbd> Sali E</span></p>
+        <p class="play-controls-copy" id="foot-controls" hidden><span><kbd>LS</kbd> Cammina WASD</span> · <span><kbd>△</kbd> Sali Y</span></p>
         <output id="parking-status" aria-live="polite"></output>
         <div class="play-controls-actions">
-          <button type="button" id="repair">□ / R Riparti</button>
+          <button type="button" id="repair">□ / G Riparti</button>
           <button type="button" id="drive-back">○ / Esc Circuito</button>
         </div>
       </footer>

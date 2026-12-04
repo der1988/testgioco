@@ -450,8 +450,8 @@ const alberi=world(()=>({x:81,y:105,anchor:0,coil:0,span:0,swing:0,next:-1}), (s
   for(const v of [-1,1])rect(g,...p(s,2,v*2),1,1,"#e3ce94");
 },(w,t)=>{w.state.x=120+Math.sin(t)*15;w.state.y=83;w.state.coil=.78;});
 
-const move="Levetta sinistra / frecce / touch";
-const pair="L2 / C (sinistra), R2 / X (destra); su touch usa i due grilletti.";
+const move="Levetta sinistra / WASD / touch";
+const pair="L2 / Q (sinistra), R2 / E (destra); su touch usa i due grilletti.";
 const entriesRaw=[
   [drago,["Drago volante","Lucertola che plana usando una membrana ai lati del corpo.",
     "Tendi entrambe le metà per frenare la caduta; chiudine una per metterti di taglio vicino a un ramo.",
@@ -459,15 +459,15 @@ const entriesRaw=[
     {shade:"#9f8c64",secondary:"MEMBRANA SX",pressure:"MEMBRANA DX",movePad:true,view:"Vista laterale"}],
   [sabbie,["Serpente delle sabbie","Striscia lasciando contatti alternati nella sabbia.",
     "Solleva un tratto alla volta. Se stacchi entrambi, manca un punto d’appoggio e scivoli.",
-    move+" per spostare il corpo. L2 / C solleva la coda, R2 / X solleva la parte anteriore; su touch usa i due grilletti."],
+    move+" per spostare il corpo. L2 / Q solleva la coda, R2 / E solleva la parte anteriore; su touch usa i due grilletti."],
     {shade:"#ae936a",secondary:"SOLLEVA CODA",pressure:"SOLLEVA TESTA",movePad:true}],
   [scatola,["Tartaruga scatola","Il carapace ha sezioni che in questo gioco puoi chiudere separatamente.",
     "Entra sotto il ramoscello e blocca il guscio dietro mentre spingi col davanti. Chiudendo tutto invece ti fermi.",
-    move+" in orizzontale. L2 / C chiude dietro per fare leva; R2 / X chiude davanti. Su touch usa i due grilletti."],
+    move+" in orizzontale. L2 / Q chiude dietro per fare leva; R2 / E chiude davanti. Su touch usa i due grilletti."],
     {shade:"#869260",secondary:"DIETRO",pressure:"DAVANTI",horizontal:true,view:"Vista laterale"}],
   [scinco,["Scinco","Può staccare la coda, che continua a muoversi per un po’.",
     "Lascia la coda tra le pietre. Il corpo alleggerito cambia ritmo e gira più stretto.",
-    move+" per correre. R2 / X / Stacca coda la lascia sul terreno."],
+    move+" per correre. R2 / E / Stacca coda la lascia sul terreno."],
     {shade:"#8b7b76",action:"STACCA CODA",tapAction:true,movePad:true}],
   [basilisco,["Basilisco","Attraversa l’acqua con rapide battute alternate delle zampe.",
     "Corri tra due sponde. Sull’acqua alterna i piedi: un colpo tenuto a lungo diventa una remata che affonda.",
@@ -479,19 +479,19 @@ const entriesRaw=[
     {shade:"#ac8d61",secondary:"SCUOTI SX",pressure:"SCUOTI DX",movePad:true}],
   [foglia,["Geco dalla coda a foglia","La coda piatta spezza il contorno del corpo tra foglie e rametti.",
     "Allinea la coda con la venatura interrotta. Quando ti fermi, segui la foglia mentre ondeggia.",
-    move+" per muoverti. Levetta destra / WASD / Coda touch gira la coda indipendentemente."],
+    move+" per muoverti. Levetta destra / frecce / Coda touch gira la coda indipendentemente."],
     {shade:"#829466",aim:"CODA",noAction:true,movePad:true}],
   [chama,["Camaleonte nano","Estende rapidamente la lingua per raggiungere piccole prede o gocce.",
     "Muoviti per leggere la profondità dai diversi spostamenti di rami e gocce. Dosa la lunghezza della lingua.",
-    move+" in orizzontale. Levetta destra / WASD / Mira seleziona la goccia. R2 / X / Lingua: dosa e rilascia."],
+    move+" in orizzontale. Levetta destra / frecce / Mira seleziona la goccia. R2 / E / Lingua: dosa e rilascia."],
     {shade:"#879460",aim:"MIRA",pressure:"LINGUA",horizontal:true,view:"Vista in prospettiva"}],
   [iguana,["Iguana marina","Si tiene alla roccia mentre il moto dell’acqua cambia direzione.",
     "Aggrappati sul fondo, poi sfrutta l’onda di ritorno per raggiungere un’altra roccia.",
-    move+" per nuotare. R2 / X / Presa tiene la roccia; levetta destra / WASD / Coda orienta la coda."],
+    move+" per nuotare. R2 / E / Presa tiene la roccia; levetta destra / frecce / Coda orienta la coda."],
     {shade:"#718f85",pressure:"PRESA",aim:"CODA",movePad:true}],
   [alberi,["Serpente arboricolo","Fa leva con una spira avvolta saldamente mentre estende la parte anteriore.",
     "Stringi la spira su un ramo e allunga la testa verso il prossimo. Vicino a un appoggio la spira si trasferisce.",
-    "Levetta sinistra / frecce / SX guida la testa. Inclina la destra / WASD / DX per stringere la spira orientandola."],
+    "Levetta sinistra / WASD / SX guida la testa. Inclina la destra / frecce / DX per stringere la spira orientandola."],
     {shade:"#8a9b70",dual:true,noAction:true,view:"Vista laterale"}],
 ];
 export const entries=entriesRaw.map(([sim,specimen,options],i)=>({

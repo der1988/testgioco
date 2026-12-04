@@ -38,15 +38,16 @@ export function createVehicleAudio(){
   function target(p,n,rate=.07){p?.setTargetAtTime(n,c.currentTime,rate);}
   function update(g){
     if(c?.state!=="running"||!master||!wash)return;
-    const s=g.state, speed=Math.hypot(s.vx,s.vy), load=Math.abs(s.power), heli=g.mode.key==="elicottero", boat=g.mode.key==="motoscafo";
-    const flap=heli?(.81+.19*Math.sin(c.currentTime*25)):1;
+    const s=g.state, speed=Math.hypot(s.vx,s.vy),load=Math.abs(s.power),boat=g.mode.key==="motoscafo";
+    const strike=boat?s.splash:0;
     target(master.gain,.69);
-    target(low.frequency,heli?23*s.rotor:boat?33+42*load+speed*.16:29+speed*.45+36*load);
-    target(pulse.frequency,heli?49*s.rotor:boat?56+speed*.46+31*load:61+speed+53*load);
-    target(engine,heli?.049*flap:.028+.025*load);
-    target(exhaust,heli?(.038+.029*load)*flap:.022+.044*load);
-    target(surf.frequency,heli?455+s.z*1.6:boat?560+2.6*speed:s.surface==="asfalto"?470+speed*3.1:326+speed*2.7);
-    target(wash,heli?.064*flap+speed/2400:boat?speed*.00108:speed*(s.surface==="asfalto"?.00041:.0009)+s.slip*.049);
+    target(low.frequency,boat?33+42*load+speed*.16:29+speed*.45+36*load);
+    target(pulse.frequency,boat?56+speed*.46+31*load:61+speed+53*load);
+    target(engine,.028+.025*load);
+    target(exhaust,.022+.044*load);
+    target(surf.frequency,boat?500+2.6*speed+strike*430:s.surface==="asfalto"?470+speed*3.1:326+speed*2.7);
+    target(wash,boat?Math.min(.22,.024+speed*.00098+strike*.12):speed*(s.surface==="asfalto"?.00041:.0009)+s.slip*.049);
+
   }
   function silence(){if(master)target(master.gain,0,.026);}
   function dispose(){silence();closed=true;c?.close()?.catch(()=>{});}

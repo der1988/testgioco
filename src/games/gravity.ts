@@ -342,7 +342,7 @@ function drawSea(d: Pixels,s: Scene) {
 }
 export const gravity: Cartridge = {
   name: "GRAVITY",
-  controls: "LS / FRECCE MUOVI   RS / IJKO MIRA   R2 / A ATTIRA E RILASCIA   L2 / S RESPINGI",
+  controls: "LS / WASD MUOVI   RS / FRECCE MIRA   R2 / E ATTIRA E RILASCIA   L2 / Q RESPINGI",
   goal: "FAI ORBITARE I FRAMMENTI LUMINOSI E LANCIALI SOPRA L’ACQUA",
   palette: p,
   preview(d,t) {

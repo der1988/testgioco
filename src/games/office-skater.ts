@@ -157,7 +157,7 @@ export function createOfficeSkater(fx:Services=quiet){
 }
 export const officeSkater:Cartridge={
   name:"OFFICE SKATER",
-  controls:"LS / FRECCE ORIENTA LA SPINTA · L2 / S SCARPA SX · R2 / A SCARPA DX",
+  controls:"LS / WASD ORIENTA LA SPINTA · L2 / Q SCARPA SX · R2 / E SCARPA DX",
   goal:"Dai un colpo di scarpa e rialzala per scivolare. Una scarpa trascinata sul pavimento fa girare la sedia; entrambe la frenano.",
   palette,
   preview(d,time){

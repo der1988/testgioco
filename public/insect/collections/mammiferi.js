@@ -687,13 +687,13 @@ function drawSkunk(g,t,s){
   trim(g,"#717454","#a8a679");
 }
 
-const moveText = "Frecce / stick sinistro / pad touch";
-const rightText = "R2 / X / touch";
-const leftText = "L2 / C / touch";
+const moveText = "WASD / stick sinistro / pad touch";
+const rightText = "R2 / E / touch";
+const leftText = "L2 / Q / touch";
 export const entries = [
   entry(100,["Criceto","Trasporta il cibo nelle tasche guanciali.",
     "Deposita i semi dove vuoi: alleggerire una guancia può bastare per attraversare il varco se ti allinei.",
-    `${moveText}: cammina. ${leftText}: svuota la guancia sinistra; ${rightText}: svuota la destra. R1 / Z / Raccogli: prendi un seme da un mucchietto.`],
+    `${moveText}: cammina. ${leftText}: svuota la guancia sinistra; ${rightText}: svuota la destra. R1 / C / Raccogli: prendi un seme da un mucchietto.`],
     hamster,drawHamster,(s,t)=>({...s,x:84+Math.sin(t)*16,seeds:[{x:78,y:108},{x:74,y:111}],pouch:[4,0],stride:t*3}),
     {shade:"#ae936a",movePad:true,pressure:"GUANCIA DX",secondary:"GUANCIA SX",fix:"RACCOGLI"}),
   entry(101,["Talpa","Usa le zampe anteriori per aprire gallerie.",
@@ -715,7 +715,7 @@ export const entries = [
     {shade:"#797c60",horizontal:true,movePad:true,action:"PRESA",view:"Vista laterale"}),
   entry(104,["Scoiattolo volante","La membrana tra le zampe sostiene la planata.",
     "Apri metà membrana per inclinare la traiettoria o entrambe per scendere più lentamente fra i tronchi.",
-    `${leftText}: membrana sinistra. ${rightText}: destra. ${moveText}: accompagna la direzione. R1 / Z / Riparti: torna al ramo.`],
+    `${leftText}: membrana sinistra. ${rightText}: destra. ${moveText}: accompagna la direzione. R1 / C / Riparti: torna al ramo.`],
     squirrel,drawSquirrel,(s,t)=>({...s,x:133+Math.sin(t)*40,y:91+Math.cos(t*1.2)*15,mem:[.4+Math.sin(t)*.33,.79]}),
     {shade:"#648177",horizontal:true,movePad:true,pressure:"ALA DX",secondary:"ALA SX",fix:"RIPARTI",view:"Vista laterale"}),
   entry(105,["Gerboa","Ha zampe posteriori lunghe adatte al balzo.",
@@ -725,7 +725,7 @@ export const entries = [
     {shade:"#b29979",horizontal:true,movePad:true,pressure:"ZAMPA DX",secondary:"ZAMPA SX",view:"Vista laterale"}),
   entry(106,["Ochotona","Trasporta fieno per accumularlo al riparo.",
     "Porta il fascio attraverso il valico: di taglio prende meno vento e passa tra le rocce.",
-    `${moveText}: cammina. Stick destro / WASD / Orienta: ruota il fascio; in orizzontale passa nella fessura ed è meno esposto al vento.`],
+    `${moveText}: cammina. Stick destro / frecce / Orienta: ruota il fascio; in orizzontale passa nella fessura ed è meno esposto al vento.`],
     pika,drawPika,(s,t)=>({...s,x:124+Math.sin(t)*27,angle:Math.sin(t*1.05)*1.1,stride:t*4}),
     {shade:"#8a9b87",movePad:true,aim:"ORIENTA"}),
   entry(107,["Suricato","Si alza in vedetta per scrutare oltre il terreno.",
@@ -740,7 +740,7 @@ export const entries = [
     {shade:"#6d8d78",movePad:true,pressure:"IMMERGI"}),
   entry(109,["Puzzola","Ha una difesa odorosa; qui il getto è una nuvoletta da cartone animato.",
     "Dosa uno sbuffo e osserva il vento: le piccole presenze si scostano solo quando la nuvola le raggiunge.",
-    `${moveText}: cammina e orienta. Stick destro / WASD / Mira: orienta senza muoverti. Tieni ${rightText} e rilascia per uno sbuffo nella direzione scelta.`],
+    `${moveText}: cammina e orienta. Stick destro / frecce / Mira: orienta senza muoverti. Tieni ${rightText} e rilascia per uno sbuffo nella direzione scelta.`],
     skunk,drawSkunk,(s,t)=>({...s,x:105,y:95,charge:.27,puffs:[
       {x:142+Math.sin(t)*12,y:94,age:.74,r:14},{x:174+Math.sin(t)*8,y:87,age:1.75,r:20},
     ]}),{shade:"#959a70",movePad:true,aim:"MIRA",pressure:"SBUFFA"}),

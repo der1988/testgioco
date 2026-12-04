@@ -270,7 +270,7 @@ const titleOf = (entry:CatalogEntry) => isTerrarium(entry) ? entry.name : (other
 const guideOf = (entry:CatalogEntry) => {
   if (isTerrarium(entry)) return {
     goal:entry.terrarium===0 ? "Arrampicati e tendi un filo. Raggiungi il bozzolo e torna a tessere quando arriva un altro moscerino." : entry.goal, bio:entry.bio, pad:habitatPadGuide(entry.terrarium, entry.controls),
-    alternate:entry.controls,
+    alternate:"WASD: levetta sinistra · Frecce: levetta destra · Q/E: L2/R2 · Z/C: L1/R1 · G: □ Riavvia · J: ○ Indietro.",
   };
   return otherGuides.get(entry) ?? fieldGames[entry.name] ?? {goal:entry.goal,bio:"",pad:controlGuide(entry),alternate:""};
 };
@@ -460,25 +460,11 @@ const particles: {
   size: number;
 }[] = [];
 const keyMap: Record<string, string> = {
-  ArrowLeft: "left",
-  ArrowRight: "right",
-  ArrowUp: "up",
-  ArrowDown: "down",
-  KeyA: "a",
-  KeyS: "s",
-  KeyD: "d",
-  Home: "home",
-  End: "end",
-  KeyL: "lab",
-  KeyF: "football",
-  KeyG: "circuit",
-  KeyI: "aimUp",
-  KeyJ: "aimLeft",
-  KeyK: "aimDown",
-  KeyO: "aimRight",
-  Enter: "enter",
-  Escape: "esc",
-  Backspace: "back",
+  KeyA: "left", KeyD: "right", KeyW: "up", KeyS: "down",
+  ArrowLeft: "aimLeft", ArrowRight: "aimRight", ArrowUp: "aimUp", ArrowDown: "aimDown",
+  KeyH: "a", KeyJ: "s", KeyG: "d", KeyY: "triangle",
+  KeyQ: "l2", KeyE: "r2", KeyZ: "l1", KeyC: "r1",
+  Home: "home", End: "end", Enter: "enter", Escape: "esc", Backspace: "back",
 };
 
 function effect(x: number, y: number, color: string, kind: Tone, weight = 1) {
@@ -787,6 +773,7 @@ function menuInput(key: string) {
 }
 function keyDown(key: string) {
   if ((key === "football" || key === "circuit") && scene !== "catalog") return;
+  if (scene === "catalog" && (key === "l2" || key === "r2")) {openFootball(); return;}
   if (key === "lab" && scene !== "lab") {
     openLab();
     return;
@@ -796,16 +783,12 @@ function keyDown(key: string) {
     held.add(key);
     return;
   }
-  if (scene === "play" && key === "back") { view("catalog"); return; }
-  if (
-    scene === "play" &&
-    key === "s" &&
-    !/\bS\b/.test(currentCart().controls)
-  ) {
-    view("catalog");
-  } else if (scene === "play" && key !== "esc") {
+  if (scene === "play" && (key === "back" || key === "s")) { view("catalog"); return; }
+  if (scene === "play" && key !== "esc") {
     held.add(key);
     pending.add(key);
+    if (key === "r2" && ["CHAIN","REEF AMBUSH"].includes(currentCart().name)) pending.add("a");
+    if (key === "r1" && ["CHAIN","REEF AMBUSH"].includes(currentCart().name)) pending.add("s");
   } else menuInput(key);
 }
 primary.addEventListener("click", () => {
@@ -819,6 +802,7 @@ secondary.addEventListener("click", () => {
   else menuInput("d");
 });
 window.addEventListener("keydown", (event) => {
+  if (event.altKey || event.metaKey || event.ctrlKey) return;
   if (
     scene === "classic" ||
     (event.target instanceof HTMLElement &&
@@ -826,10 +810,9 @@ window.addEventListener("keydown", (event) => {
         (event.target.closest("button") &&
           !event.target.closest("#game-grid") &&
           !(
-            scene === "catalog" &&
+            (scene === "play" || (scene === "catalog" &&
             (event.code.startsWith("Arrow") ||
-              event.code === "Home" ||
-              event.code === "End" || event.code === "Escape" || /^Key[FGIJKO]$/.test(event.code))
+              event.code === "Home" || event.code === "End" || event.code === "Escape" || /^Key[WASDHJQE]$/.test(event.code))))
           ))))
   )
     return;
@@ -840,7 +823,7 @@ window.addEventListener("keydown", (event) => {
     !event.repeat ||
     (scene === "catalog" &&
       keyMap[event.code] &&
-      event.code.startsWith("Arrow"))
+      /^Key[WASD]$/.test(event.code))
   ) {
     audio.unlock();
     keyDown(key);
@@ -997,7 +980,9 @@ function update(dt: number) {
   }
   shake = Math.max(0, shake - dt * 20);
   evolutionFlash = Math.max(0, evolutionFlash - dt);
-  const direct = (key: string) => held.has(key) || touch.held.has(key);
+  const legacyShoulders = ["CHAIN","REEF AMBUSH"].includes(currentCart().name);
+  const direct = (key: string) => held.has(key) || touch.held.has(key) ||
+    (legacyShoulders && (key === "a" && held.has("r2") || key === "s" && held.has("r1")));
   const isHeld = (key: string) => direct(key) || padHeld.has(key);
   const direction = (positive: string, negative: string, axis = 0) => {
     const digital = Number(isHeld(positive)) - Number(isHeld(negative));
@@ -1030,12 +1015,11 @@ function update(dt: number) {
       touch.state.aim.y ||
       rightAxis(padAxes.ry) ||
       Number(held.has("aimDown")) - Number(held.has("aimUp")),
-    leftTrigger: workshopToy || lightOrbit || microcosm || marionette
-      ? Math.max(padAxes.left, touch.pressure.b, Number(held.has("s")))
-      : Math.max(padAxes.left, Number(isHeld("a"))),
-    rightTrigger:
-      workshopToy || lightOrbit || microcosm || blackbird || marionette ? Math.max(padAxes.right, touch.pressure.a, Number(held.has("a")))
-      : Math.max(padAxes.right, Number(isHeld("s"))),
+    leftTrigger: Math.max(padAxes.left, Number(held.has("l2")),
+      workshopToy || lightOrbit || microcosm || marionette ? touch.pressure.b : 0),
+    rightTrigger: Math.max(padAxes.right, Number(held.has("r2")),
+      workshopToy || lightOrbit || microcosm || blackbird || marionette
+        ? touch.pressure.a : Number(touch.held.has("s"))),
   };
   game.step(dt, input);
   if (currentCart().name === "SHEEPDOG" && !mixedRun && game.score() > 0) {
@@ -1108,7 +1092,7 @@ function selectCard(index: number, focus = false) {
     selectionGoal.textContent="Allenamento libero e Attack: scegli come tornare in campo.";
     selectionBio.textContent="Un campo in miniatura per isolare un gesto alla volta.";
     selectionControls.textContent="✕ per entrare. Dal catalogo puoi usare anche L2 o R2.";
-    selectionAlternate.textContent="Invio o F per entrare. Su touch, seleziona la cartuccia Stadio e premi Avvia.";
+    selectionAlternate.textContent="H / Invio (oppure Q o E) per entrare. Su touch, seleziona la cartuccia Stadio e premi Avvia.";
     alternateGuide.hidden=false;
     alternateGuide.open=false;
     previewCanvas.setAttribute("aria-label","Anteprima dello stadio");
@@ -1120,10 +1104,10 @@ function selectCard(index: number, focus = false) {
   } else if (circuit && currentPlate!==circuitSaveKey) {
     currentPlate=circuitSaveKey;
     selectionName.textContent=miniReadout.textContent=circuitName;
-    selectionGoal.textContent="Parcheggio, Rally, Moto, Elicottero e Motoscafo.";
-    selectionBio.textContent="Un banco prova per sentire peso, inerzia e aderenza su strada, in aria e in acqua.";
+    selectionGoal.textContent="Parcheggio, Rally, Moto e Motoscafo.";
+    selectionBio.textContent="Un banco prova per sentire peso, inerzia e aderenza su strada e in acqua.";
     selectionControls.textContent="✕ per entrare nella sezione Motori.";
-    selectionAlternate.textContent="Invio o G per entrare. Su touch, seleziona la cartuccia Circuito e premi Avvia.";
+    selectionAlternate.textContent="H / Invio per entrare. Su touch, seleziona la cartuccia Circuito e premi Avvia.";
     alternateGuide.hidden=false;
     alternateGuide.open=false;
     previewCanvas.setAttribute("aria-label","Anteprima del circuito");

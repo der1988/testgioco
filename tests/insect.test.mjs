@@ -404,8 +404,8 @@ test("Natura room chrome is only a shared control strip below canvas and optiona
   assert.ok(room.indexOf('id="screen"') < room.indexOf('id="touch"'));
   assert.ok(room.indexOf('id="touch"') < room.indexOf('class="play-controls"'));
   assert.match(room, /class="play-controls-copy" id="controls"/);
-  assert.match(room, /id="back"[^>]+>○ \/ Esc Indietro/);
-  assert.match(room, /id="reset"[^>]+>□ \/ R Riavvia/);
+  assert.match(room, /id="back"[^>]+>○ \/ J Indietro/);
+  assert.match(room, /id="reset"[^>]+>□ \/ G Riavvia/);
   assert.doesNotMatch(page, /id="(?:sound|spider-hud|bio|mechanic|view)"/);
   assert.doesNotMatch(script, /\.fillText\(|\.strokeText\(|\$\("sound"\)/);
   assert.match(script, /g\.fillText = g\.strokeText = \(\) => \{\}/);

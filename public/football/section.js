@@ -1,3 +1,4 @@
+import { keyboard as K, directions, movement, navigation } from "../keyboard-layout.js";
 import { createSectionMenuMusic } from "../section-menu-music.js";
 
 const menuMusic = createSectionMenuMusic();
@@ -24,11 +25,9 @@ let preferences={home:5,away:2,difficulty:0};
 let triggerReady = false, crossReady = false, previousPad = {cross:false,circle:false,options:false}, nextDirection = 0;
 const held = new Set(), touchButtons = new Map(), touchLatches = new Set();
 const touch = {id:null,x:0,y:0};
-const keyBits = {KeyZ:1,KeyX:2,KeyC:4,KeyV:8,KeyQ:16,KeyE:32};
-const playKeys = new Set([...Object.keys(keyBits),"ArrowLeft","ArrowRight","ArrowUp","ArrowDown",
-  "KeyA","KeyD","KeyW","KeyS","Escape","KeyR","Enter","Space","KeyT"]);
-const menuKeys = new Set(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","KeyA","KeyD","KeyW","KeyS",
-  "Escape","Enter","Space","KeyX","KeyZ"]);
+const keyBits = {[K.square]:1,[K.cross]:2,[K.triangle]:4,[K.circle]:8,[K.l1]:16,[K.r1]:32};
+const playKeys = new Set([...Object.keys(keyBits),...movement,"Escape"]);
+const menuKeys = new Set([...movement,"Escape","Enter",K.cross,K.circle,K.l2,K.r2]);
 
 function menuSelect(n,focus=false) {
   current=(n+cards.length)%cards.length;
@@ -182,8 +181,7 @@ function physical(pad){
 }
 function keyboard() {
   return {
-    x:+(held.has("ArrowRight")||held.has("KeyD"))-+(held.has("ArrowLeft")||held.has("KeyA")),
-    y:+(held.has("ArrowDown")||held.has("KeyS"))-+(held.has("ArrowUp")||held.has("KeyW")),
+    ...directions(key=>held.has(key)),
   };
 }
 function feed(pad){
@@ -255,25 +253,21 @@ function frame(now) {
     const neutral=Math.abs(rewindAxis)<.20;
     if(neutral)padScrubReady=true;
     if(!scrub){
-      if(timeKeys.has("KeyT"))beginScrub("keyboard");
+      if(timeKeys.has(K.aimLeft))beginScrub("keyboard");
       else if(padScrubReady&&rewindAxis<-.24)beginScrub("stick");
     }
     if(scrub){
       if(edges.options&&!paused)openPause();
       if(scrub.kind==="touch")return;
-      if(scrub.kind==="keyboard"){
-        if(timeKeys.has("KeyT")){
-          driveScrub(elapsed,Number(timeKeys.has("ArrowRight"))-Number(timeKeys.has("ArrowLeft")));
-          return;
-        }
-      } else if(!neutral){
+      const keyboardAxis=Number(timeKeys.has(K.aimRight))-Number(timeKeys.has(K.aimLeft));
+      const axis=scrub.kind==="keyboard"?keyboardAxis:rewindAxis;
+      if(Math.abs(axis)>=.20){
         scrub.neutralAt=null;
-        driveScrub(elapsed,rewindAxis);
+        driveScrub(elapsed,axis);
         return;
-      } else {
-        scrub.neutralAt??=now;
-        if(now-scrub.neutralAt<400)return;
       }
+      scrub.neutralAt??=now;
+      if(now-scrub.neutralAt<400)return;
       endScrub(true);
     }
   }
@@ -336,25 +330,25 @@ for(const [i,item] of pauseChoices.entries())item.addEventListener("focus",()=>{
 window.addEventListener("keydown",event=>{
   const {code}=event;
   const onButton=event.target.closest?.("button,a");
-  if(mode===3&&started&&(code==="ArrowLeft"||code==="ArrowRight"))timeKeys.add(code);
   if(inSetup){
-    if(code==="Escape"){event.preventDefault();closeSetup();return;}
-    if(event.target.tagName!=="SELECT"&&["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(code)){
+    if(code==="Escape"||code===K.circle){event.preventDefault();closeSetup();return;}
+    if(code===K.cross){event.preventDefault();if(!event.repeat)$("#setup-next").click();return;}
+    const direction=navigation[code];
+    if(direction){
       event.preventDefault();
-      if(code==="ArrowUp"||code==="ArrowDown")focusSetting(settingIndex+(code==="ArrowDown"?1:-1));
-      else changeSetting(code==="ArrowRight"?1:-1);
+      if(direction==="up"||direction==="down")focusSetting(settingIndex+(direction==="down"?1:-1));
+      else changeSetting(direction==="right"?1:-1);
     }
     return;
   }
   if(mode===null){
     if(!menuKeys.has(code))return;
-    if((code==="Enter"||code==="Space")&&onButton)return;
+    if(code==="Enter"&&onButton)return;
     event.preventDefault();
-    if(code==="Escape"){mapExit();return;}
-    if(["Enter","Space","KeyX","KeyZ"].includes(code)){if(!event.repeat)openCard(current);return;}
-    menuSelect(current+(["ArrowRight","ArrowDown","KeyD","KeyS"].includes(code)?1:-1),true);
-  }else if(mode===3&&started&&(code==="KeyT"||
-    (["ArrowLeft","ArrowRight"].includes(code)&&(timeKeys.has("KeyT")||scrub&&scrub.kind!=="touch")))){
+    if(["Escape",K.circle,K.l2,K.r2].includes(code)){mapExit();return;}
+    if(code==="Enter"||code===K.cross){if(!event.repeat)openCard(current);return;}
+    menuSelect(current+([K.right,K.down].includes(code)?1:-1),true);
+  }else if(!paused&&mode===3&&started&&[K.aimLeft,K.aimRight].includes(code)&&scrub?.kind!=="touch"){
     event.preventDefault();timeKeys.add(code);return;
   }else if(scrub){
     if(code==="Escape"){
@@ -364,17 +358,16 @@ window.addEventListener("keydown",event=>{
     }
     return;
   }else if(paused){
-    if(code==="Escape"){event.preventDefault();resumePlay();return;}
-    if(code.startsWith("Arrow")){
+    if(code==="Escape"||code===K.circle){event.preventDefault();resumePlay();return;}
+    if(code===K.cross){event.preventDefault();if(!event.repeat)pauseChoices[pauseIndex].click();return;}
+    if(movement.includes(code)){
       event.preventDefault();
-      selectPause(pauseIndex+(["ArrowRight","ArrowDown"].includes(code)?1:-1));
+      selectPause(pauseIndex+([K.right,K.down].includes(code)?1:-1));
     }
   }else if(playKeys.has(code)){
-    if((code==="Enter"||code==="Space")&&onButton)return;
-    if((code==="Enter"||code==="Space")&&!previousOutcome)return;
     event.preventDefault();
     if(code==="Escape"){if(mode===3&&started)openPause();else menu();return;}
-    if(code==="KeyR"||code==="Enter"||code==="Space"){if(!event.repeat)startDrill();return;}
+    if(previousOutcome&&code===K.cross){if(!event.repeat)startDrill();return;}
     held.add(code);
   }
 });
@@ -500,7 +493,7 @@ function beginScrub(kind){
   timeline.hidden=false;timeline.toggleAttribute("data-touch",touch);scrubDone.hidden=!touch;
   document.body.dataset.scrubbing="";
   $("#scrub-hint").textContent=touch?"Scorri la linea, poi conferma il punto da cui ripartire.":
-    kind==="keyboard"?"← / → per scorrere. Rilascia T per ripartire.":
+    kind==="keyboard"?"← / → per scorrere. Rilascia le frecce per ripartire.":
     "Levetta destra: ← indietro · → avanti. Lasciala al centro per ripartire.";
   paintScrub();
   return true;

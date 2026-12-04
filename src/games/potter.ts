@@ -211,7 +211,7 @@ export function createPotter(fx:Services=quiet){
 }
 export const potter:Cartridge={
   name:"POTTER",
-  controls:"LS / FRECCE MANO SX · RS / IJKO MANO DX · R2 / A TORNIO · L2 / S INUMIDISCI · QUADRATO / D RICOMINCIA",
+  controls:"LS / WASD MANO SX · RS / FRECCE MANO DX · R2 / E TORNIO · L2 / Q INUMIDISCI · QUADRATO / G RICOMINCIA",
   goal:"Fai girare il tornio e avvicina le mani da entrambi i lati. Stringi piano e risali per dare altezza all’argilla; troppa acqua o velocità fanno cedere le pareti.",
   palette,
   preview(d,time){

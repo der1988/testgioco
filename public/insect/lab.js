@@ -1,3 +1,4 @@
+import { keyboard as K, directions, movement } from "../keyboard-layout.js";
 import { flyTargeting } from "./targeting.js";
 import { aquarium, beetleRace, gnats, stickHunter } from "./nature.js";
 import { samplePlayStation } from "./spider-vs-fly/pad-controls.js";
@@ -253,7 +254,10 @@ for (const button of document.querySelectorAll("[data-key]")) {
       if (code === "KeyX") touchKeys.delete("KeyC");
     });
 }
-const held = (code) => keys.has(code) || touchKeys.has(code);
+const key = (code) => keys.has(code);
+const actionHeld = () => key(K.r2) || touchKeys.has("KeyX");
+const fixHeld = () => key(K.r1) || touchKeys.has("KeyZ");
+const flightHeld = () => key(K.l2) || touchKeys.has("KeyC");
 function reset() {
   roomStatus.textContent = "";
   roomStatus.hidden = true;
@@ -348,7 +352,7 @@ function open(index) {
   stage.hidden = false;
   document.body.classList.add("playing");
   c.setAttribute("aria-label", specimens[index][0]);
-  $("controls").textContent = habitatPadGuide(k, specimens[index][3]);
+  $("controls").textContent = habitatPadGuide(k, specimens[index][3]) + " Tastiera: WASD = LS · frecce = RS · Q/E = L2/R2 · Z/C = L1/R1.";
 }
 function back() {
   audio.habitat(-1,0);
@@ -368,52 +372,35 @@ function back() {
 }
 $("back").onclick = back;
 $("reset").onclick = reset;
+const gameKeys=new Set(Object.values(K));
 window.onkeydown = (e) => {
-  // Leave native button activation alone when the lower actions have focus.
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.code === "Enter" && (e.target === $("back") || e.target === $("reset"))) return;
-  if (
-    [
-      "ArrowLeft",
-      "ArrowRight",
-      "ArrowUp",
-      "ArrowDown",
-      "KeyX",
-      "KeyC",
-      "KeyZ",
-      "KeyR",
-      "KeyP",
-      "Escape",
-      "Enter",
-    ].includes(e.code) ||
-    (id >= 0 && id !== 4 && /^Key[WASD]$/.test(e.code)) ||
-    (smallAnimals[id]?.reefControls && /^Key[IJKO]$/.test(e.code))
-  ) {
+  const code=e.code;
+  if(id<0){
+    if(![...movement,K.cross,K.circle,"Enter","Escape"].includes(code))return;
     e.preventDefault();
+    if(e.repeat)return;
     audio.enable();
-    if (id < 0 && !e.repeat) {
-      if (e.code === "Enter" || e.code === "KeyZ") open(selected);
-      else if (e.code.startsWith("Arrow"))
-        navigate(
-          Number(e.code === "ArrowRight") - Number(e.code === "ArrowLeft"),
-          Number(e.code === "ArrowDown") - Number(e.code === "ArrowUp"),
-        );
-      else if (e.code === "Escape" && window.location)
-        window.location.href = "./";
-      return;
+    if(code==="Enter"||code===K.cross)open(selected);
+    else if(code==="Escape"||code===K.circle)window.location.href="./";
+    else {
+      const {x,y}=directions(k=>k===code);
+      navigate(x,y);
     }
-    keys.add(e.code);
-    if (!e.repeat && id === 10 && e.code === "KeyC") tapFlight = true;
-    if (!e.repeat && e.code === "KeyX" && smallAnimals[id]?.tapAction) tapAction = true;
-    if (!e.repeat && smallAnimals[id]?.fix) {
-      const reef = smallAnimals[id].reefControls;
-      if (reef && (e.code === "KeyA" || e.code === "KeyX")) tapAction = true;
-      if (e.code === "KeyZ" || (reef && e.code === "KeyS")) tapFix = true;
-    }
-    if (e.code === "KeyR" && !e.repeat && id >= 0) reset();
-    if (e.code === "KeyP" && !e.repeat && id === 0)
-      spiderPaused = !spiderPaused;
-    if (e.code === "Escape") back();
+    return;
   }
+  if(!gameKeys.has(code)&&code!=="Escape")return;
+  e.preventDefault();
+  keys.add(code);
+  if(e.repeat)return;
+  audio.enable();
+  if(code===K.l2&&id===10)tapFlight=true;
+  if(code===K.r2&&smallAnimals[id]?.tapAction)tapAction=true;
+  if(code===K.r1&&smallAnimals[id]?.fix)tapFix=true;
+  if(code===K.square)reset();
+  if(code==="Escape"&&id===0)spiderPaused=!spiderPaused;
+  else if(code==="Escape"||code===K.circle)back();
 };
 window.onkeyup = (e) => keys.delete(e.code);
 window.onblur = () => {
@@ -458,17 +445,17 @@ function loop(ms) {
     }
   }
   let x =
-      +(held("ArrowRight") || pad?.buttons[15]?.pressed === true) -
-      +(held("ArrowLeft") || pad?.buttons[14]?.pressed === true) +
+      +((key(K.right)||touchKeys.has("ArrowRight")) || pad?.buttons[15]?.pressed === true) -
+      +((key(K.left)||touchKeys.has("ArrowLeft")) || pad?.buttons[14]?.pressed === true) +
       (Math.abs(pad?.axes[0] || 0) > 0.15 ? pad.axes[0] : 0),
     y =
-      +(held("ArrowDown") || pad?.buttons[13]?.pressed === true) -
-      +(held("ArrowUp") || pad?.buttons[12]?.pressed === true) +
+      +((key(K.down)||touchKeys.has("ArrowDown")) || pad?.buttons[13]?.pressed === true) -
+      +((key(K.up)||touchKeys.has("ArrowUp")) || pad?.buttons[12]?.pressed === true) +
       (Math.abs(pad?.axes[1] || 0) > 0.15 ? pad.axes[1] : 0);
   x = clamp(x, -1, 1);
   y = clamp(y, -1, 1);
   const fire =
-    held("KeyX") ||
+    actionHeld() ||
     Boolean(pad?.buttons[7]?.pressed) ||
     (pad?.buttons[7]?.value ?? 0) > 0.12;
   if (id < 0) {
@@ -492,9 +479,7 @@ function loop(ms) {
   let t = ms / 1000,
     k = id;
   const padAim = { x: pad?.axes[2] || 0, y: pad?.axes[3] || 0 };
-  const keyAim = smallAnimals[k]?.reefControls
-    ? { x: +held("KeyO") - +held("KeyJ"), y: +held("KeyK") - +held("KeyI") }
-    : { x: +held("KeyD") - +held("KeyA"), y: +held("KeyS") - +held("KeyW") };
+  const keyAim = { x:+key(K.aimRight)-+key(K.aimLeft), y:+key(K.aimDown)-+key(K.aimUp) };
   const aim =
     Math.hypot(padAim.x, padAim.y) >= (smallAnimals[k]?.reefControls ? 0.12 : 0.22)
       ? padAim
@@ -509,19 +494,19 @@ function loop(ms) {
       if (critter.pressure || critter.secondary) {
         pressures = readPressures(pad, touchTriggers[0].value || touchTriggers[0].pending,
           touchTriggers[1].value || touchTriggers[1].pending,
-          { right: held("KeyX"), left: held("KeyC") }, dt, pressures);
+          { right: actionHeld(), left: flightHeld() }, dt, pressures);
         input.pressure = pressures.right;
         input.secondary = pressures.left;
         input.action ||= pressures.right > .12;
         touchTriggers.forEach(trigger => { trigger.pending = 0; });
       }
       if (critter.fix)
-        input.fix = tapFix || held("KeyZ") || Boolean(pad?.buttons[5]?.pressed);
+        input.fix = tapFix || fixHeld() || Boolean(pad?.buttons[5]?.pressed);
       audio.habitat(k,dt,{moving:Math.hypot(input.x,input.y),action:input.action,pressure:input.pressure,secondary:input.secondary,fix:input.fix});
       if (critter.reefControls) {
-        input.action = held("KeyA") || held("KeyX") || tapAction;
-        input.pressure = pad?.buttons[7]?.value ?? Number(Boolean(pad?.buttons[7]?.pressed));
-        input.fix ||= held("KeyS");
+        input.action = actionHeld() || tapAction || fire;
+        input.pressure = Math.max(Number(actionHeld()), pad?.buttons[7]?.value ?? Number(Boolean(pad?.buttons[7]?.pressed)));
+
         animal.step(dt, input, event => audio.play(k, event === "bounce" ? "action" : event === "power" ? "fix" : event));
       } else if (critter.shellAudio) {
         animal.step(dt, input, event => audio.shellTap(event));
@@ -534,7 +519,7 @@ function loop(ms) {
     animal.draw(g, t);
     return;
   }
-  audio.habitat(k,dt,{moving:Math.hypot(x,y),action:fire,fix:held("KeyZ"),paused:k===0&&spiderPaused});
+  audio.habitat(k,dt,{moving:Math.hypot(x,y),action:fire,fix:fixHeld(),paused:k===0&&spiderPaused});
   if (k <= 1) {
     if (k === 1) {
       drawMeadowRoom(g, t);
@@ -576,15 +561,15 @@ function loop(ms) {
     }
     const originPad = pad ? samplePlayStation(pad, spiderShoulders) : undefined;
     spiderShoulders = originPad?.shoulders;
-    const dx = +held("ArrowRight") - +held("ArrowLeft");
-    const dy = +held("ArrowDown") - +held("ArrowUp");
+    const dx = +(key(K.right)||touchKeys.has("ArrowRight")) - +(key(K.left)||touchKeys.has("ArrowLeft"));
+    const dy = +(key(K.down)||touchKeys.has("ArrowDown")) - +(key(K.up)||touchKeys.has("ArrowUp"));
     if (!spiderPaused && !document.hidden)
       web.step(dt, {
         x: dx || originPad?.movement.x || 0,
         y: dy || originPad?.movement.y || 0,
         aim: originPad?.aim ?? aim,
-        action: held("KeyX"),
-        jump: held("KeyZ"),
+        action: key(K.r1) || touchKeys.has("KeyX"),
+        jump: key(K.l1) || touchKeys.has("KeyZ"),
         firePressed: originPad?.fire,
         jumpPressed: originPad?.jump,
       });
@@ -597,14 +582,14 @@ function loop(ms) {
   const before = { x: state.x, y: state.y };
   let flyInput = { x, y, aim };
   if (k === 10) {
-    const scale = targeting.step(dt, Boolean(pad?.buttons[5]?.pressed) || held("KeyZ"), aim,
+    const scale = targeting.step(dt, Boolean(pad?.buttons[5]?.pressed) || fixHeld(), aim,
       state, swarm.motes);
     dt *= scale;
     flyInput = targeting.assist(x, y, targeting.state.selecting ? { x: 0, y: 0 } : aim, state);
     pressures = readPressures(pad, touchTriggers[0].value || touchTriggers[0].pending, 0,
-      { right: held("KeyX"), left: false }, dt, pressures);
+      { right: actionHeld(), left: false }, dt, pressures);
     touchTriggers[0].pending = 0;
-    flyInput.flight = held("KeyC") || tapFlight || Boolean(pad?.buttons[6]?.pressed) ||
+    flyInput.flight = flightHeld() || tapFlight || Boolean(pad?.buttons[6]?.pressed) ||
       (pad?.buttons[6]?.value ?? 0) > .12;
     flyInput.pressure = pressures.right;
     tapFlight = false;

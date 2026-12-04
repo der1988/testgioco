@@ -234,7 +234,7 @@ function draw(g:Pixels,{body:b,bar,cables,prop,time}:Scene){
 }
 export const marionette:Cartridge={
   name:"MARIONETTE",
-  controls:"LS / FRECCE BILANCINO · RS / IJKO GINOCCHIA E BUSTO · L2 / S E R2 / A POLSI",
+  controls:"LS / WASD BILANCINO · RS / FRECCE GINOCCHIA E BUSTO · L2 / Q E R2 / E POLSI",
   goal:"Muovi il bilancino, alterna i fili delle ginocchia e prova a far salutare la marionetta.",
   palette,
   preview(d,time){

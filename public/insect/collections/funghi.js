@@ -650,10 +650,10 @@ const mensola = room(
   (t)=>({extent:.76+.17*Math.sin(t*.85),base:.66,sag:14+Math.sin(t)*6,pebble:.56,way:.44,connected:true})
 );
 
-const move = "Levetta sinistra / frecce / touch";
-const second = "levetta destra / WASD / secondo pad touch";
-const right = "R2 / X / comando destro touch";
-const left = "L2 / C / comando sinistro touch";
+const move = "Levetta sinistra / WASD / touch";
+const second = "levetta destra / frecce / secondo pad touch";
+const right = "R2 / E / comando destro touch";
+const left = "L2 / Q / comando sinistro touch";
 const entry = (id,name,bio,what,controls,engine,meta) => ({
   id, specimen:[name,bio,what,controls],
   animal:{...engine,view:"Vista in sezione",...meta},

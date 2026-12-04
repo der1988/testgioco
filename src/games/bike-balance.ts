@@ -148,7 +148,7 @@ export function createBikeBalance(fx:Services=quiet){
 }
 export const bikeBalance:Cartridge={
   name:"BIKE BALANCE",
-  controls:"LS / FRECCE STERZO · RS / IJKO BACINO · R2 / A PEDALA · L2 / S FRENA",
+  controls:"LS / WASD STERZO · RS / FRECCE BACINO · R2 / E PEDALA · L2 / Q FRENA",
   goal:"Fai piccoli colpi di pedale e trattienili col freno. Sposta il bacino per tenere la bici in equilibrio, anche quasi da fermo.",
   palette,
   preview(d,time){

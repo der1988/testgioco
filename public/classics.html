@@ -191,8 +191,8 @@ function nearestView() {
 
 function updateCamera(dt) {
   const [x, y] = readStick(activePad, 2);
-  const yaw = x + touch.aim.x + Number(cameraKeys.has('KeyL')) - Number(cameraKeys.has('KeyJ'));
-  const pitch = -y - touch.aim.y + Number(cameraKeys.has('KeyI')) - Number(cameraKeys.has('KeyK'));
+  const yaw = x + touch.aim.x + Number(cameraKeys.has('ArrowRight')) - Number(cameraKeys.has('ArrowLeft'));
+  const pitch = -y - touch.aim.y + Number(cameraKeys.has('ArrowUp')) - Number(cameraKeys.has('ArrowDown'));
   const ease = 1 - Math.exp(-11 * dt);
   if (yaw || pitch) {
     camera.yaw = angleDelta(0, camera.yaw + clamp(yaw, -1, 1) * 2.65 * dt);
@@ -260,19 +260,19 @@ function confirmSelection() {
 
 window.addEventListener('keydown', event => {
   const {code} = event;
-  const arrow = code.startsWith('Arrow');
-  if (arrow || code === 'Enter') event.preventDefault();
-  if (state === 'flight' && (arrow || code === 'KeyQ' || code === 'KeyE')) flightKeys.add(code);
-  if (state === 'flight' && ['KeyI', 'KeyJ', 'KeyK', 'KeyL'].includes(code)) cameraKeys.add(code);
-  if (state === 'crowd' && (arrow || ['KeyI', 'KeyJ', 'KeyK', 'KeyL', 'Space'].includes(code))) {
+  const move=['KeyW','KeyA','KeyS','KeyD'].includes(code), aim=code.startsWith('Arrow');
+  if (move || aim || code==='KeyH' || code==='KeyJ' || code==='Enter') event.preventDefault();
+  if (state==='flight' && (move || code==='KeyC' || code==='KeyE')) flightKeys.add(code);
+  if (state==='flight' && aim) cameraKeys.add(code);
+  if (state==='crowd' && (move || aim || code==='KeyE')) {
     event.preventDefault();
     flightKeys.add(code);
   }
   if (event.repeat) return;
-  if (code === 'Escape') goBack(true);
-  if (code === 'ArrowLeft' || code === 'ArrowUp') moveSelection(-1);
-  if (code === 'ArrowRight' || code === 'ArrowDown') moveSelection(1);
-  if (code === 'Enter') confirmSelection();
+  if (code==='Escape' || code==='KeyJ') goBack(true);
+  if (code==='KeyA' || code==='KeyW') moveSelection(-1);
+  if (code==='KeyD' || code==='KeyS') moveSelection(1);
+  if (code==='Enter' || code==='KeyH') confirmSelection();
 });
 
 window.addEventListener('keyup', event => {
@@ -361,17 +361,17 @@ function updateCrowd(dt) {
   if (crowd.outcome) return;
   const [moveX, moveY] = readStick(activePad, 0);
   const [rightX, rightY] = readStick(activePad, 2);
-  const my = -clamp(moveX + touch.move.x + Number(flightKeys.has('ArrowRight')) - Number(flightKeys.has('ArrowLeft')), -1, 1);
-  const mx = clamp(moveY + touch.move.y + Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp')), -1, 1);
-  const ay = -rightX - touch.aim.x - Number(flightKeys.has('KeyL')) + Number(flightKeys.has('KeyJ'));
-  const ax = rightY + touch.aim.y + Number(flightKeys.has('KeyK')) - Number(flightKeys.has('KeyI'));
+  const my = -clamp(moveX + touch.move.x + Number(flightKeys.has('KeyD')) - Number(flightKeys.has('KeyA')), -1, 1);
+  const mx = clamp(moveY + touch.move.y + Number(flightKeys.has('KeyS')) - Number(flightKeys.has('KeyW')), -1, 1);
+  const ay = -rightX - touch.aim.x - Number(flightKeys.has('ArrowRight')) + Number(flightKeys.has('ArrowLeft'));
+  const ax = rightY + touch.aim.y + Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp'));
   const armLength = Math.hypot(ax, ay);
   if (armLength > 0) {
     crowd.armX = ax * 19 * labSettings.power / armLength;
     crowd.armY = ay * 19 * labSettings.power / armLength;
   }
   const player = crowd.selected;
-  const holding = touch.a || activePad?.buttons[7]?.pressed || activePad?.buttons[7]?.value > 0.35 || flightKeys.has('Space');
+  const holding = touch.a || activePad?.buttons[7]?.pressed || activePad?.buttons[7]?.value > 0.35 || flightKeys.has('KeyE');
   if (!holding) {
     crowd.grabbed = null;
     crowd.latched = false;
@@ -569,7 +569,7 @@ function drawCrowd() {
   label('CROSSLINE', 16, 5, field.pale);
   label('CROSSED ' + crowd.escaped, 304, 5, field.active, 1, 'right');
   label(touchMode ? 'MOVE   AIM ARMS   HOLD GRAB' : activePad ? 'LS MOVE   RS ARMS   R2 GRAB'
-    : 'ARROWS MOVE   IJKL ARMS   SPACE GRAB', 160, 170, field.pale, 1, 'center');
+    : 'WASD MOVE   ARROWS ARMS   E GRAB', 160, 170, field.pale, 1, 'center');
   if (crowd.outcome) {
     box(45, 64, 230, 61, field.ink);
     label(crowd.outcome, 160, 75, crowd.outcome === 'LINE CROSSED' ? field.active : field.hazard, 3, 'center');
@@ -644,10 +644,10 @@ function updateWater(dt, beat) {
 
 function drift(dt, beat) {
   const [stickX, stickY] = readStick(activePad, 0);
-  const dx = clamp(stickX + touch.move.x + Number(flightKeys.has('ArrowRight')) - Number(flightKeys.has('ArrowLeft')), -1, 1);
-  const dy = clamp(stickY + touch.move.y + Number(flightKeys.has('ArrowDown')) - Number(flightKeys.has('ArrowUp')), -1, 1);
+  const dx = clamp(stickX + touch.move.x + Number(flightKeys.has('KeyD')) - Number(flightKeys.has('KeyA')), -1, 1);
+  const dy = clamp(stickY + touch.move.y + Number(flightKeys.has('KeyS')) - Number(flightKeys.has('KeyW')), -1, 1);
   const sinYaw = Math.sin(camera.yaw), cosYaw = Math.cos(camera.yaw);
-  const climb = touch.a || activePad?.buttons[5]?.pressed || flightKeys.has('KeyQ');
+  const climb = touch.a || activePad?.buttons[5]?.pressed || flightKeys.has('KeyC');
   const trigger = activePad?.buttons[7];
   const descend = touch.b || flightKeys.has('KeyE') ? 1 : (trigger?.value ?? Number(Boolean(trigger?.pressed)));
   const altitude = Number(Boolean(climb)) - descend;
@@ -1008,7 +1008,7 @@ function draw(now, beat) {
     label(camera.lock?.name || 'FREE CAM', 311, 5, 7, 1, 'right');
     label(skimming ? 'AFLOAT' : 'IN FLIGHT', 113, 5, 7);
     if (flightTime < 4) {
-      label(touchMode ? 'MOVE   ORBIT   RISE   DIVE' : activePad ? 'LS STEER   RS CAMERA   R1 UP   R2 DOWN' : 'ARROWS STEER   IJKL CAMERA   Q UP   E DOWN', 160, 165, 6, 1, 'center');
+      label(touchMode ? 'MOVE   ORBIT   RISE   DIVE' : activePad ? 'LS STEER   RS CAMERA   R1 UP   R2 DOWN' : 'WASD STEER   ARROWS CAMERA   C UP   E DOWN', 160, 165, 6, 1, 'center');
     }
   }
   if (state === 'complete') {

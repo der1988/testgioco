@@ -1,3 +1,4 @@
+import { keyboard as K, navigation } from "../keyboard-layout.js";
 import { climb } from "./climb.js";
 import { ice } from "./ice.js";
 import { jump } from "./jump.js";
@@ -27,7 +28,7 @@ const held = new Set(), taps = new Set();
 const axes = {left:[0,0],right:[0,0]};
 const buttons = {l2:0,r2:0,a:0,b:0};
 const pointers = new Map();
-const keyCodes = new Set(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","KeyA","KeyD","KeyW","KeyS","KeyQ","KeyE","KeyZ","KeyX","Space","Enter","Escape","KeyR"]);
+const keyCodes = new Set([...Object.values(K),"Enter","Escape"]);
 const clamp = (x,lo,hi) => Math.min(hi,Math.max(lo,x));
 function select(index, focus=false) {
   chosen = clamp(index, 0, cards.length-1);
@@ -147,22 +148,22 @@ function navigate(dir) {
   });
   if(best>=0) select(best,true);
 }
-const directions={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down"};
+const directions=navigation;
 window.addEventListener("keydown",event=>{
   if(!keyCodes.has(event.code) || event.altKey || event.metaKey || event.ctrlKey) return;
   if (!game) {
     if(directions[event.code]) {event.preventDefault(); navigate(directions[event.code]);}
-    else if(event.code==="Escape" && !event.repeat) location.assign("./");
-    else if(event.code==="Enter" && !event.repeat && !event.target.closest?.("button,a")) {event.preventDefault();cards[chosen]?.click();}
+    else if((event.code==="Escape"||event.code===K.circle) && !event.repeat) location.assign("./");
+    else if((event.code==="Enter"||event.code===K.cross) && !event.repeat && (event.code===K.cross || !event.target.closest?.("button,a"))) {event.preventDefault();cards[chosen]?.click();}
     return;
   }
   if(event.target.closest?.("button") && ["Enter","Space"].includes(event.code)) return;
   event.preventDefault();
   if(!event.repeat && event.code==="Escape") {back();return;}
-  if(!event.repeat && event.code==="KeyR") {reset();return;}
+  if(!event.repeat && event.code===K.square) {reset();return;}
   held.add(event.code);
-  if(!event.repeat && ["KeyZ","Space"].includes(event.code)) taps.add("a");
-  if(!event.repeat && event.code==="KeyX") taps.add("b");
+  if(!event.repeat && event.code===K.cross) taps.add("a");
+  if(!event.repeat && event.code===K.circle) taps.add("b");
 });
 window.addEventListener("keyup",event=>held.delete(event.code));
 window.addEventListener("blur",()=>{held.clear();clearTouch()});
@@ -226,14 +227,14 @@ function frame(stamp) {
       const keyAxis=(p,n)=>Number(held.has(p))-Number(held.has(n));
       const combine=(v,i,k)=>clamp(v+axis(i)+k,-1,1);
       const input={
-        x:combine(axes.left[0],0,keyAxis("ArrowRight","ArrowLeft")),
-        y:combine(axes.left[1],1,keyAxis("ArrowDown","ArrowUp")),
-        rx:combine(axes.right[0],2,keyAxis("KeyD","KeyA")),
-        ry:combine(axes.right[1],3,keyAxis("KeyS","KeyW")),
-        l2:Math.max(buttons.l2,button(6),Number(held.has("KeyQ"))),
-        r2:Math.max(buttons.r2,button(7),Number(held.has("KeyE"))),
-        a:now.a||!!buttons.a||held.has("KeyZ")||held.has("Space"),
-        b:now.b||!!buttons.b||held.has("KeyX"),
+        x:combine(axes.left[0],0,keyAxis(K.right,K.left)),
+        y:combine(axes.left[1],1,keyAxis(K.down,K.up)),
+        rx:combine(axes.right[0],2,keyAxis(K.aimRight,K.aimLeft)),
+        ry:combine(axes.right[1],3,keyAxis(K.aimDown,K.aimUp)),
+        l2:Math.max(buttons.l2,button(6),Number(held.has(K.l2))),
+        r2:Math.max(buttons.r2,button(7),Number(held.has(K.r2))),
+        a:now.a||!!buttons.a||held.has(K.cross),
+        b:now.b||!!buttons.b||held.has(K.circle),
         ap:taps.has("a"),bp:taps.has("b"),
       };
       accumulator+=dt;

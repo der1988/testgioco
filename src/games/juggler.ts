@@ -217,7 +217,7 @@ export function createJuggler(fx:Services=quiet){
 
 export const juggler:Cartridge={
   name:"JUGGLER",
-  controls:"LS / FRECCE MANO SX · RS / IJKO MANO DX · ABBASSA E SOLLEVA PER LANCIARE · A AGGIUNGI PALLINA",
+  controls:"LS / WASD MANO SX · RS / FRECCE MANO DX · ABBASSA E SOLLEVA PER LANCIARE · H AGGIUNGI PALLINA",
   goal:"Abbassa una mano e risali con un gesto fluido: la velocità della mano decide l’arco. Accogli la pallina mentre scende; aggiungine altre quando vuoi.",
   palette,
   preview(d,time){

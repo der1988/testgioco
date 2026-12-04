@@ -444,7 +444,7 @@ function drawScene(g:Pixels,state:Scene) {
 }
 export const blackbird: Cartridge = {
   name: "BLACKBIRD",
-  controls: "LS / FRECCE SALTELLI   R2 / A CORRI   RS / IJKO VOLA",
+  controls: "LS / WASD SALTELLI   R2 / E CORRI   RS / FRECCE VOLA",
   goal: "UN MERLO SU UNA STRADA DI QUARTIERE: SALTELLA, CORRI, CERCA BRICIOLE E APPOGGIATI AI RAMI",
   palette,
   create(fx) {

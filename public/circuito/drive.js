@@ -1,3 +1,4 @@
+import { keyboard as K, movement } from "../keyboard-layout.js";
 import { layout } from "./lot.js";
 import { createParking } from "./physics.js";
 import { drawParking } from "./render.js";
@@ -30,7 +31,7 @@ const camera = {x:layout.spawn.x,y:layout.spawn.y}, coverCamera = {x:293,y:234};
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const held = new Set(), padBefore = new Set();
 const touch = {steer:0,walkY:0,throttle:0,brake:0,handbrake:0};
-const controlCodes = new Set(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","KeyA","KeyD","KeyW","KeyS","Space"]);
+const controlCodes = new Set([...movement,K.l2,K.r2,K.r1]);
 let driving = false, racing = false, selection = 0, navBefore = 0;
 let previous = 0, lastPreview = -Infinity;
 function selectEntry(index,focus=false) {
@@ -51,8 +52,7 @@ function refreshMode() {
     document.body.removeAttribute("data-on-foot");
     const {state:s,mode}=vehicle;
     const speed=Math.hypot(s.vx,s.vy);
-    const line=mode.key==="elicottero"?`${s.surface || "in piazzola"} · Quota ${Math.round(s.z*.42)} m`:
-      mode.key==="moto"?`${Math.round(speed*.83)} km/h · ${s.surface || "asfalto"}`:
+    const line=mode.key==="moto"?`${Math.round(speed*.83)} km/h · ${s.surface || "asfalto"}`:
       `${Math.round(speed*.31)} kn · ${s.surface || "in acqua"}`;
     const target=$("#parking-status");
     if(target.textContent!==line)target.textContent=line;
@@ -105,8 +105,7 @@ function setCamera(dt, snap = false) {
   const track=vehicle?.mode??(racing?rallyLayout:layout);
   const subject=vehicle?.state??(racing?rally.state.car:(occupancy.state.player??parking.state.car));
   const {vx,vy}=subject;
-  const x=subject.x-(vehicle?.mode.key==="elicottero"?subject.z*.12:0);
-  const y=subject.y-(vehicle?.mode.key==="elicottero"?subject.z*.40:0);
+  const {x,y}=subject;
   const halfW = canvas.width / 2, halfH = canvas.height / 2;
   const tx = clamp(x + clamp(vx*.26,-29,29),halfW,track.width-halfW);
   const ty = clamp(y + clamp(vy*.26,-23,23),halfH,track.height-halfH);
@@ -152,7 +151,6 @@ function start(mode=selection) {
   $("#vehicle-controls").textContent=vehicle?.mode.controls??"";
   canvas.setAttribute("aria-label",vehicle?vehicle.mode.title+" visto dall’alto":racing?"Gara sterrata vista dall’alto":"Auto e parcheggio visti dall’alto");
   play.setAttribute("aria-label",vehicle?vehicle.mode.title:racing?"Rally sterrato giocabile":"Parcheggio giocabile");
-  $("#touch-steer").setAttribute("aria-label",type==="elicottero"?"Imbardata e ciclico":"Sterza verso sinistra o destra");
   for(const [j,id] of ["#touch-brake","#touch-throttle","#touch-handbrake"].entries()){
     const b=$(id),label=vehicle?.mode.pedals[j]??["FRENO","GAS","MANO"][j];
     b.textContent=label;
@@ -192,26 +190,25 @@ function getPad() {
   catch { return undefined; }
 }
 const padLevel = (pad,n) => clamp(pad?.buttons?.[n]?.value ?? Number(Boolean(pad?.buttons?.[n]?.pressed)),0,1);
-function input(pad,airspeed=false) {
+function input(pad) {
   const key = (...codes)=>Number(codes.some(code=>held.has(code)));
   let stick = pad?.axes?.[0] ?? 0;
   stick = Math.sign(stick)*Math.max(0,Math.abs(stick)-.12)/.88;
-  const keys = key("ArrowRight","KeyD")-key("ArrowLeft","KeyA");
+  const keys = key(K.right)-key(K.left);
   const arrows = padLevel(pad,15)-padLevel(pad,14);
   const steer = [stick,keys,arrows,touch.steer].reduce((a,b)=>Math.abs(a)>=Math.abs(b)?a:b,0);
   return {
     steer:clamp(steer,-1,1),
-    throttle:Math.max(padLevel(pad,7),airspeed?key("ArrowUp"):key("ArrowUp","KeyW"),touch.throttle),
-    brake:Math.max(padLevel(pad,6),airspeed?key("ArrowDown"):key("ArrowDown","KeyS"),touch.brake),
-    pitch:airspeed?(key("KeyW")-key("KeyS"))||-touch.walkY||-(pad?.axes?.[1]??0)*Number(Math.abs(pad?.axes?.[1]??0)>.12):0,
-    handbrake:Math.max(padLevel(pad,5),key("Space"),touch.handbrake),
+    throttle:Math.max(padLevel(pad,7),key(K.r2),touch.throttle),
+    brake:Math.max(padLevel(pad,6),key(K.l2),touch.brake),
+    handbrake:Math.max(padLevel(pad,5),key(K.r1),touch.handbrake),
   };
 }
 function walkingInput(pad) {
   const key=(...codes)=>Number(codes.some(code=>held.has(code)));
   const digital={
-    x:key("ArrowRight","KeyD")-key("ArrowLeft","KeyA")+padLevel(pad,15)-padLevel(pad,14),
-    y:key("ArrowDown","KeyS")-key("ArrowUp","KeyW")+padLevel(pad,13)-padLevel(pad,12),
+    x:key(K.right)-key(K.left)+padLevel(pad,15)-padLevel(pad,14),
+    y:key(K.down)-key(K.up)+padLevel(pad,13)-padLevel(pad,12),
   };
   const x=pad?.axes?.[0]??0,y=pad?.axes?.[1]??0, m=Math.hypot(x,y);
   const scaled=m>.12?clamp((m-.12)/.88,0,1)/m:0;
@@ -232,7 +229,7 @@ function frame(now) {
       else if(pressed(3))toggleVehicle();
       if(driving){
         if(vehicle){
-          vehicle.step(dt,input(p,vehicle.mode.key==="elicottero"));
+          vehicle.step(dt,input(p));
           refreshMode();
           setCamera(dt);
           drawScene();
@@ -297,19 +294,18 @@ window.addEventListener("keydown",event=>{
   const {code}=event;
   const onButton=event.target instanceof HTMLElement&&Boolean(event.target.closest("button,a"));
   if(!driving){
-    if(code==="Escape"){event.preventDefault();backToMap();}
-    else if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(code)){
+    if(code==="Escape"||code===K.circle){event.preventDefault();backToMap();}
+    else if(movement.includes(code)){
       event.preventDefault();
-      if(!event.repeat)selectEntry(selection+(code==="ArrowRight"||code==="ArrowDown"?1:-1),true);
+      if(!event.repeat)selectEntry(selection+(code===K.right||code===K.down?1:-1),true);
     }
-    else if(!onButton && (code==="Enter"||code==="Space")&&!event.repeat){event.preventDefault();start();}
+    else if((code===K.cross||(!onButton&&code==="Enter"))&&!event.repeat){event.preventDefault();start();}
     return;
   }
-  if(code==="Escape"){event.preventDefault();if(!event.repeat)finish();return;}
-  if(code==="KeyR"){event.preventDefault();if(!event.repeat)newCar();return;}
-  if(code==="KeyE"){event.preventDefault();if(!event.repeat)toggleVehicle();return;}
+  if(code==="Escape"||code===K.circle){event.preventDefault();if(!event.repeat)finish();return;}
+  if(code===K.square){event.preventDefault();if(!event.repeat)newCar();return;}
+  if(code===K.triangle){event.preventDefault();if(!event.repeat)toggleVehicle();return;}
   if(controlCodes.has(code)){
-    if(code==="Space"&&onButton)return;
     event.preventDefault();
     held.add(code);
   }
@@ -329,7 +325,7 @@ function touchControl(id,key,point) {
     touch[key]=point(r,e);
     el.setAttribute("data-pressed","");
     if(key==="steer"){
-      const directional=vehicle?.mode.key==="elicottero"||(!vehicle&&!racing&&Boolean(occupancy.state.player));
+      const directional=!vehicle&&!racing&&Boolean(occupancy.state.player);
       touch.walkY=directional?clamp((e.clientY-r.top-r.height/2)/Math.max(1,r.height*.37),-1,1):0;
       el.style.setProperty("--steer-x",Math.round(touch.steer*(directional?19:29))+"px");
       el.style.setProperty("--steer-y",Math.round(touch.walkY*19)+"px");

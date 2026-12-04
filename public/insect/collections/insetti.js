@@ -168,7 +168,7 @@ const cicada = define({
   id: 110, name: "Cicala", shade: "#8d795f", meta: { pressure: "VIBRA DX", secondary: "VIBRA SX", view: side },
   bio: "La cicala produce un richiamo ritmico che fa vibrare l’aria intorno al ramo.",
   experiment: "Trova la cadenza dei piccoli colpi del ramo. Due impulsi al ritmo giusto fanno rispondere le punte lontane.",
-  controls: "Stick sinistro / frecce / touch: cammina sul ramo. L2/C e R2/X: impulsi sinistri e destri; dosa e alterna, lasciando quasi mezzo secondo fra due colpi.",
+  controls: "Stick sinistro / WASD / touch: cammina sul ramo. L2/Q e R2/E: impulsi sinistri e destri; dosa e alterna, lasciando quasi mezzo secondo fra due colpi.",
   init: () => ({ x: 154, y: 112, angle: -0.07, last: -10, beat: 0, matched: 0, waves: [] }),
   demo: (t) => ({ pressure: Math.floor(t * 1.8) % 2 ? .72 : 0, secondary: Math.floor(t * 1.8) % 2 ? 0 : .69 }),
   step(s, dt, u) {
@@ -217,7 +217,7 @@ const ladybug = define({
   id: 111, name: "Coccinella", shade: "#a27665", meta: { pressure: "BATTI", secondary: "ELITRE", view: side },
   bio: "Le elitre rigide proteggono le ali ripiegate.",
   experiment: "Apri le elitre prima di battere le ali. Segui una foglia fino al bordo, lasciati cadere e riprendi quota.",
-  controls: "Stick sinistro / frecce / touch: cammina o vola. Tieni L2/C per aprire le elitre, dosa R2/X per battere le ali; il volo si interrompe al rilascio.",
+  controls: "Stick sinistro / WASD / touch: cammina o vola. Tieni L2/Q per aprire le elitre, dosa R2/E per battere le ali; il volo si interrompe al rilascio.",
   init: () => ({ x: 104, y: 92, angle: 0, vx: 0, vy: 0, elytra: 0, beat: 0, perched: true }),
   demo: (t) => ({ x: 1, secondary: t > .7 && t < 2.8 ? .9 : 0, pressure: t > 1.05 && t < 2.8 ? .85 : 0 }),
   step(s, dt, u) {
@@ -273,7 +273,7 @@ const scorpionfly = define({
   id: 112, name: "Mosca scorpione", shade: "#9b8861", meta: { action: "CAMBIA PRESA", tapAction: true, view: side },
   bio: "La mosca scorpione vive fra foglie e steli; qui il suo peso flette il sostegno.",
   experiment: "Carica lo stelo piegandolo verso il prossimo appiglio. Cambia presa solo quando i due steli sono abbastanza vicini.",
-  controls: "Stick sinistro / frecce / touch: sposta il peso a sinistra/destra e risali o scendi. Premi R2/X per agganciarti allo stelo vicino nella direzione del peso.",
+  controls: "Stick sinistro / WASD / touch: sposta il peso a sinistra/destra e risali o scendi. Premi R2/E per agganciarti allo stelo vicino nella direzione del peso.",
   init: () => ({ x: 81, y: 78, angle: 0, grip: 0, bend: [0, 0, 0, 0], load: 0, height: 0, gripFlash: 0 }),
   demo: (t) => ({ x: Math.sin(t) > 0 ? 1 : -1, action: t > .9 && t < 1.1 || t > 2.2 && t < 2.4 }),
   step(s, dt, u) {
@@ -315,7 +315,7 @@ const clayWasp = define({
   id: 113, name: "Vespa vasaia", shade: "#ac8b67", meta: { pressure: "MODELLA" },
   bio: "La vespa vasaia costruisce piccoli nidi con fango modellato.",
   experiment: "Cammina intorno alla coppa e dosa la pressione sul bordo. A pressione media il bordo sale; se schiacci troppo, l’argilla cede.",
-  controls: "Stick sinistro / frecce / touch: ruota intorno alla coppa. R2/X: premi sul tratto davanti a te, dolcemente per costruire, forte per schiacciare.",
+  controls: "Stick sinistro / WASD / touch: ruota intorno alla coppa. R2/E: premi sul tratto davanti a te, dolcemente per costruire, forte per schiacciare.",
   init: () => ({ x: 205, y: 121, angle: 0, orbit: .38, rim: Array(34).fill(.26), wet: Array(34).fill(0), touched: 0 }),
   demo: (t) => ({ x: .66, pressure: t < 2 ? .57 : .91 }),
   step(s, dt, u) {
@@ -361,7 +361,7 @@ const bumblebee = define({
   id: 114, name: "Bombo", shade: "#ac9367", meta: { pressure: "VIBRA", secondary: "AFFERRA", view: side },
   bio: "Il bombo può far vibrare un fiore sul quale è aggrappato.",
   experiment: "Agganciati a un fiore e cerca la sua frequenza. Corolle diverse liberano polline a intensità diverse.",
-  controls: "Stick sinistro / frecce / touch: vola. Tieni L2/C vicino a un fiore per aggrapparti; dosa R2/X finché il polline si solleva.",
+  controls: "Stick sinistro / WASD / touch: vola. Tieni L2/Q vicino a un fiore per aggrapparti; dosa R2/E finché il polline si solleva.",
   init: () => ({ x: 87, y: 100, angle: .13, grip: -1, buzz: 0, energy: 0, pollen: [], responses: [0, 0, 0] }),
   demo: (t) => ({ secondary: .9, pressure: Math.min(.95, t * .26) }),
   step(s, dt, u) {
@@ -415,7 +415,7 @@ const divingBeetle = define({
   id: 115, name: "Ditisco", shade: "#658978", meta: { pressure: "BOLLA", view: side },
   bio: "Il ditisco porta con sé una riserva d’aria quando si tuffa.",
   experiment: "Scegli quanta aria portare e guarda che cosa succede senza muoverti. Una bolla grande risale; una piccola ti lascia andare a fondo.",
-  controls: "Stick sinistro / frecce / touch: nuota. Dosa R2/X per scegliere la bolla; tieni una pressione leggera per ridurla, più forte per ingrandirla.",
+  controls: "Stick sinistro / WASD / touch: nuota. Dosa R2/E per scegliere la bolla; tieni una pressione leggera per ridurla, più forte per ingrandirla.",
   init: () => ({ x: 100, y: 87, angle: .27, vx: 0, vy: 0, air: .31, bubbles: [] }),
   demo: (t) => ({ x: .45, pressure: t < 2.2 ? .82 : .2 }),
   step(s, dt, u) {
@@ -465,7 +465,7 @@ const lacewing = define({
   id: 116, name: "Crisopa", shade: "#87996f", meta: { aim: "STELO", pressure: "LUNGHEZZA", view: side },
   bio: "La crisopa lascia le uova sulla punta di sottili filamenti.",
   experiment: "Inclina il filamento, scegli quanto farlo lungo e posalo. Gli steli più alti oscillano di più al vento.",
-  controls: "Stick sinistro / frecce / touch: cammina sul ramo. Stick destro/WASD: orienta. Tieni e dosa R2/X, rilascia per deporre.",
+  controls: "Stick sinistro / WASD / touch: cammina sul ramo. Stick destro/frecce: orienta. Tieni e dosa R2/E, rilascia per deporre.",
   init: () => ({ x: 92, y: 123, angle: 0, heading: -Math.PI / 2, length: 0, eggs: [] }),
   demo: (t) => ({ x: .38, aim: { x: Math.sin(t * 2), y: -1 }, pressure: t % .71 < .46 ? .2 + (t % 2) * .34 : 0 }),
   step(s, dt, u) {
@@ -509,7 +509,7 @@ const caddis = define({
   id: 117, name: "Larva di tricottero", shade: "#7c8e78", meta: { aim: "LATO", action: "FISSA", tapAction: true },
   bio: "La larva fissa materiali del fondale per costruire un astuccio.",
   experiment: "Raccogli i sassolini sul fondo e fissali su uno dei due lati. La corrente gira l’astuccio dalla parte più pesante.",
-  controls: "Stick sinistro / frecce / touch: avvicinati ai sassi per raccoglierli. Stick destro/WASD sceglie il lato, R2/X fissa il sasso.",
+  controls: "Stick sinistro / WASD / touch: avvicinati ai sassi per raccoglierli. Stick destro/frecce sceglie il lato, R2/E fissa il sasso.",
   init: () => ({ x: 87, y: 95, angle: .12, helm: 0, carry: null, flank: [[], []], stones: gravel.map(([x, y, mass]) => ({ x, y, mass, taken: 0 })), yaw: 0, aim: { x: 0, y: -1 } }),
   demo: (t) => ({ x: .7, y: Math.sin(t) * .48, aim: { x: 0, y: -1 }, action: Math.floor(t * 5) % 2 === 0 }),
   step(s, dt, u) {
@@ -616,7 +616,7 @@ const mosquito = define({
   id: 118, name: "Zanzara", shade: "#839480", meta: { pressure: "PIEGA LE ZAMPE", view: side },
   bio: "Sei piccola abbastanza da sentire galleggiare una foglia sotto le zampe.",
   experiment: "Scendi spedita con le zampe raccolte; distendile appena prima della foglia per frenare. Un tocco leggero quasi non la muove, un urto fa partire increspature e gocce.",
-  controls: "Stick sinistro / frecce / touch: vola. Dosa R2/X per raccogliere le zampe; alleggerisci o rilascia prima del contatto per riaprirle e frenare. Da posata, premi in su per ripartire.",
+  controls: "Stick sinistro / WASD / touch: vola. Dosa R2/E per raccogliere le zampe; alleggerisci o rilascia prima del contatto per riaprirle e frenare. Da posata, premi in su per ripartire.",
   init: () => ({
     x: 138, y: 62, angle: 0, facing: 1, vx: 0, vy: 0, tuck: 0, feet: footLength(0),
     leafX: 161, leafY: 117, heave: 0, wobble: 0, tilt: 0, tiltSpeed: 0,
@@ -789,7 +789,7 @@ const plume = define({
   id: 119, name: "Falena piumata", shade: "#7d896f", meta: { dual: true, action: "ALTRA FOGLIA", tapAction: true, view: "Vista frontale" },
   bio: "Le ali strette e frangiate possono confondersi fra foglie e rametti quando la falena è ferma.",
   experiment: "Sistema le due ali separatamente finché le punte coincidono con la sagoma. Non cambia colore: cambia solo il profilo.",
-  controls: "Stick sinistro / frecce piega l’ala sinistra; stick destro/WASD piega l’ala destra. Premi R2/X per provare un’altra foglia.",
+  controls: "Stick sinistro / WASD piega l’ala sinistra; stick destro/frecce piega l’ala destra. Premi R2/E per provare un’altra foglia.",
   init: () => ({ x: 160, y: 103, shape: 0, left: .5, right: .5, match: 0 }),
   demo: (t) => ({ y: Math.sin(t * 1.2), aim: { x: 0, y: Math.cos(t * 1.4) }, action: t > 2.5 && t < 2.6 }),
   step(s, dt, u) {
