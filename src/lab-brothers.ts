@@ -119,6 +119,87 @@ function marcoHead(p:Pen,x:number,y:number,f:number,speaks:boolean,bob:number){
   d(-7,1,"#eacbaa");d(-2,4,speaks&&f%4<2?"#432f3d":"#bd907b",2,speaks&&f%4<2?2:1);
   d(-1,4,speaks&&f%4===0?"#ae7c6f":"#bc917c");
 }
+/**
+ * Atelier portraits. Same alcove and sight lines, but with separate local
+ * palettes: lavender fabric and dark waves for Simone; sage and chestnut
+ * for Marco. Highlights face the tools rather than the window behind them.
+ */
+function atelierPortrait(p:Pen,identity:LabBrother,x:number,y:number,f:number,speaks:boolean,bob:number){
+  const sim=identity==="simone",dir=sim?1:-1;
+  const Q:Pen=(u,v,c,w=1,h=1)=>p(x+dir*u-(sim?0:w-1),y+v+bob,c,w,h);
+  const W=(c:string,vs:readonly Pt[])=>poly(Q,c,vs);
+  const hair=sim?"#302435":"#563940",warmHair=sim?"#5c3a45":"#855544";
+  const rim=sim?"#a47471":"#c48356";
+  const skin=sim?"#ffd8b1":"#f5c99f";
+  const light=sim?"#ffeac9":"#ffe0b0";
+  const clay=sim?"#d79683":"#d39576";
+  const cut=sim?"#854e54":"#975d52";
+  const cloth=sim?"#605673":"#53655f",fold=sim?"#9886ab":"#849687";
+  const trim=sim?"#b9a2c9":"#a8b699";
+  const ink="#292233";
+  const wing=sim?9:12;
+
+  // Shoulders and collar are a separate volume under the neck.
+  W(ink,[[-wing,17],[-wing,13],[-wing+2,10],[-5,8],[4,8],[8,10],[11,14],[11,18],[8,20],[-wing,20]]);
+  W(cloth,[[-wing+1,19],[-wing+1,13],[-5,9],[3,9],[8,11],[10,14],[10,19]]);
+  W(fold,[[-wing+1,14],[-wing+2,12],[-5,9],[-3,11],[-5,13],[-8,14],[-7,18],[-8,19]]);
+  ln(Q,trim,[-wing+2,12],[-5,10]);
+  ln(Q,ink,[7,13],[6,17]);
+  ln(Q,fold,[8,15],[9,17]);
+  ln(Q,fold,[-4,16],[0,17]);
+  W(cut,[[-4,3],[3,4],[4,10],[0,13],[-3,11]]);
+  W(clay,[[-2,5],[2,5],[3,10],[0,11],[-2,10]]);
+  Q(0,8,skin,3);
+  ln(Q,ink,[-4,10],[-1,13]);
+  ln(Q,ink,[4,10],[1,13]);
+  Q(-1,13,trim,3);
+  if(!sim){Q(0,14,ink);Q(0,16,trim);Q(-7,15,"#5e716b",3,2);}
+  else {ln(Q,ink,[-4,14],[-4,18]);Q(-3,15,trim);}
+
+  if(sim){
+    W(ink,[[-9,-4],[-8,-9],[-5,-12],[2,-13],[6,-11],[8,-8],[8,-5],[7,-3],[9,0],[9,2],[7,4],[6,7],[3,10],[-2,9],[-6,6],[-8,2]]);
+    W(clay,[[-7,-6],[-2,-10],[4,-9],[7,-6],[6,-3],[8,0],[8,1],[6,2],[6,6],[3,8],[-1,8],[-5,5],[-7,2]]);
+    W(skin,[[-4,-7],[0,-9],[4,-8],[6,-6],[6,-3],[8,0],[6,1],[5,4],[6,5],[3,7],[0,7],[-2,5],[-4,1]]);
+    W(hair,[[-8,-4],[-8,-8],[-6,-11],[-4,-11],[-2,-13],[0,-12],[3,-13],[6,-11],[8,-8],[7,-5],[5,-5],[3,-8],[1,-6],[-2,-5],[-4,-6],[-5,-3],[-6,0],[-8,0]]);
+    ln(Q,warmHair,[-7,-6],[-4,-10],2);
+    ln(Q,warmHair,[-3,-9],[0,-11],2);
+    ln(Q,warmHair,[2,-11],[5,-9],2);
+    ln(Q,rim,[-4,-10],[-2,-11]);
+    Q(3,-11,rim,2);
+    Q(-7,-3,"#4c3545");
+    W(clay,[[-7,-1],[-5,-2],[-4,0],[-4,2],[-6,3],[-7,1]]);
+    Q(-6,0,skin);Q(-6,1,cut);Q(-5,2,"#b97970");
+    Q(1,2,"#eeb29b",3);Q(3,6,light,2);
+  }else{
+    W(ink,[[-9,-4],[-8,-8],[-4,-10],[-4,-13],[-2,-16],[2,-16],[4,-14],[4,-12],[2,-10],[6,-8],[8,-5],[8,-3],[7,-1],[9,1],[8,3],[7,5],[4,8],[0,9],[-6,8],[-9,5],[-10,1]]);
+    W(clay,[[-8,-4],[-6,-7],[-2,-9],[4,-8],[7,-4],[7,0],[8,1],[6,4],[4,6],[-3,7],[-7,5]]);
+    W(skin,[[-5,-5],[-3,-8],[3,-8],[6,-5],[6,-2],[8,1],[6,2],[5,5],[1,6],[-3,5],[-5,2]]);
+    W(hair,[[-8,-4],[-7,-8],[-4,-9],[-1,-10],[0,-11],[-3,-12],[-3,-14],[-1,-15],[2,-15],[3,-13],[2,-12],[1,-10],[4,-9],[6,-7],[6,-5],[3,-7],[-1,-7],[-4,-5],[-5,-2],[-7,-2]]);
+    ln(Q,warmHair,[-6,-7],[-2,-9],2);
+    Q(-2,-14,rim,3);Q(-3,-13,warmHair,5);Q(-1,-11,"#b48e67",2);
+    Q(-7,-4,"#9f7360",2);Q(-7,-3,"#a47765",2);
+    W(clay,[[-9,-1],[-7,-2],[-6,0],[-6,2],[-8,3],[-9,1]]);
+    Q(-8,0,skin);Q(-8,1,cut);Q(-7,2,light);
+    W(hair,[[-6,1],[-4,4],[-2,4],[1,2],[3,2],[5,3],[7,2],[6,5],[4,7],[1,8],[-4,7],[-7,5]]);
+    ln(Q,warmHair,[-6,3],[-4,6],2);ln(Q,warmHair,[-3,6],[1,7]);
+    ln(Q,rim,[4,6],[5,5]);Q(2,3,"#a8755a",3);
+    Q(-2,6,"#a77862");Q(1,6,"#a77862");
+  }
+
+  // Squint towards the lit work surface; dialogue changes mouth and brow,
+  // not the direction of their gaze.
+  const blink=(f+(sim?6:23))%(sim?41:47)===0;
+  const open=speaks&&(f%4===0||f%4===1);
+  ln(Q,sim?"#63434a":"#71484a",[0,-3],[2,-3+(open?-1:0)]);
+  Q(5,-3,cut,2);
+  if(blink)Q(1,-1,cut,3);
+  else{Q(1,-1,"#fff4d7",3);Q(3,-1,ink);Q(6,-1,ink);}
+  Q(5,0,light,3);Q(6,1,clay,2);
+  Q(2,1,sim?"#e9b09b":"#e6a783",2);
+  if(open){Q(3,4,ink,3);Q(4,5,cut,2);Q(4,4,"#f1cbac");}
+  else {Q(3,4,sim?cut:"#d79a81",3);Q(5,4,sim?"#ba7c70":"#e1a98a");}
+}
+
 function toolsAndHands(p:Pen,f:number,reduced:boolean){
   // Drawing tablet and a half-finished teal key frame; keyboard and stacked disks.
   poly(p,"#25293b",[[205,225],[220,226],[229,231],[210,231]]);
@@ -171,32 +252,30 @@ export function renderLabBrothers(canvas:HTMLCanvasElement,timeSeconds:number,sp
     // Larger independent portraits behind the painted desk. Do not stretch
     // the whole old scene: that would move the right monitor off the canvas.
     const desk=108;
-    const warm:Record<string,string>={
-      "#e0bfa4":"#ffd8b1","#ae8d82":"#c9937b","#ebceb0":"#ffe3bd",
-      "#d4b09a":"#edbd93","#debaa0":"#f5c99f","#b99582":"#ce9c7d",
-      "#8c7c97":"#a59ab8","#8b9690":"#aab8a0","#eacbaa":"#ffdeb4",
+    const clipped:Pen=(x,y,c,n=1,m=1)=>{
+      if(y<desk)pixel(x,y,c,n,Math.min(m,desk-y));
     };
-    const actor=(originalX:number,x:number):Pen=>(u,y,c,n=1,m=1)=>{
-      const xx=Math.round(x+(u-originalX)*1.13),yy=Math.round(87+(y-215)*1.06);
-      if(yy>=desk)return;
-      pixel(xx,yy,warm[c]??c,Math.max(1,Math.round(n*1.13)),Math.min(desk-yy,Math.max(1,Math.round(m*1.06))));
-    };
-    const sp=actor(194,383),mp=actor(285,429);
-    backTorso(sp,194,213,false,sa);backTorso(mp,285,213,true,ma);
-    simoneHead(sp,194,215,f,speaker==="simone"&&!reducedMotion,sa);
-    marcoHead(mp,285,215,f,speaker==="marco"&&!reducedMotion,ma);
+    atelierPortrait(clipped,"simone",383,86,f,speaker==="simone"&&!reducedMotion,sa);
+    atelierPortrait(clipped,"marco",429,87,f,speaker==="marco"&&!reducedMotion,ma);
     // Keep the hands and tools in the lit foreground, below both faces.
     poly(pixel,"#293349",[[390,101],[401,102],[407,107],[392,107]]);
     ln(pixel,"#81b5a8",[393,102],[401,104]);
     poly(pixel,"#353240",[[432,103],[450,103],[454,107],[432,107]]);
     for(let i=0;i<8;i++)pixel(434+2*i,105,i===(f>>1)%8?"#edd4a7":"#aaa0a4");
     const pen=reducedMotion?0:Math.round(Math.sin(f*.54)*1.5);
-    ln(pixel,"#9194ab",[386,99],[394+pen,104],2);
-    pixel(394+pen,103,"#f1bf99",3,2);
-    ln(pixel,"#ddd1a9",[395+pen,104],[399+pen,105]);
+    ln(pixel,"#302b42",[385,98],[393,103],4);
+    ln(pixel,"#827695",[386,99],[394+pen,104],3);
+    ln(pixel,"#b3a0c2",[387,99],[392,102]);
+    pixel(394+pen,103,"#b6796c",4,3);
+    pixel(394+pen,103,"#ffdab1",3,1);
+    ln(pixel,"#243644",[396+pen,104],[401+pen,106]);
+    ln(pixel,"#c0ccb8",[398+pen,104],[400+pen,105]);
     const finger=reducedMotion?0:f%3;
-    ln(pixel,"#83948c",[428,99],[436+finger,103],2);
-    pixel(436+finger,103,"#eab393",3,2);
+    ln(pixel,"#2f383b",[428,98],[436,102],4);
+    ln(pixel,"#859485",[429,99],[436+finger,103],2);
+    pixel(436+finger,103,"#b67e68",4,2);
+    pixel(437+finger,103,"#f2c298",3);
+    pixel(439+finger,104,"#deb291");
     return;
   }
   legs(pixel,194,246,false);legs(pixel,285,246,true);tableStructure(pixel);

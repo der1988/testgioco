@@ -65,6 +65,55 @@ export const exchanges = [
     ["simone", "What happens if I skip it?"],
     ["marco", "You can skip it. The car can’t."],
   ],
+  [
+    ["simone", "The blackbird needs a good reason to cross the road."],
+    ["marco", "I can put a breadcrumb on the other side."],
+    ["simone", "Great. Delete the cutscene."],
+  ],
+  [
+    ["marco", "The defenders keep arguing about whose man that is."],
+    ["simone", "Is that a bug?"],
+    ["marco", "No, that’s the first thing they’ve done as a team."],
+  ],
+  [
+    ["simone", "Can we make a driving game where you only parallel park?"],
+    ["marco", "Where’s the difficulty curve?"],
+    ["simone", "Your dad’s in the passenger seat."],
+  ],
+  [
+    ["marco", "The clay has twenty thousand polygons."],
+    ["simone", "Does it look like a bowl?"],
+    ["marco", "It looks expensive to drop."],
+  ],
+  [
+    ["simone", "What if the analog stick controls one eyebrow?"],
+    ["marco", "What does the other stick do?"],
+    ["simone", "Controls how much you regret raising it."],
+  ],
+  [
+    ["marco", "The AI has finished our game."],
+    ["simone", "Already? What’s the catch?"],
+    ["marco", "It thinks the terms and conditions are level one."],
+  ],
+  [
+    ["simone", "Can we keep the match going until I score?"],
+    ["marco", "Sure. I’ll add seasons."],
+  ],
+  [
+    ["marco", "The flock looks better when nobody touches the controller."],
+    ["simone", "Can we put that in the tutorial?"],
+    ["marco", "I thought we could put it on the controller."],
+  ],
+  [
+    ["simone", "I drew sixteen frames for the parking attendant’s walk."],
+    ["marco", "You gave him sixteen frames to walk?"],
+    ["simone", "No, eighteen. Two are for judging your parking."],
+  ],
+  [
+    ["marco", "The AI added seven bosses to the pottery game."],
+    ["simone", "Are we fighting the pots?"],
+    ["marco", "No. They’re fighting over the kiln temperature."],
+  ],
 ] as const satisfies readonly (readonly BanterLine[])[];
 
 type Cue = { start:number; end:number; line:BanterLine; exchange:number };

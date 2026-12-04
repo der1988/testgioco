@@ -6,6 +6,7 @@ import { groupLabCatalog, groupLabRows, moveLabRail, type LabCatalogSection, typ
 import { drawLabAthletics, labAthletics } from "./lab-athletics";
 import { drawLabCover, labCover } from "./lab-cover";
 import { drawLabStadium, footballStadium, footballTriggerEdge } from "./lab-stadium";
+import { mountLabWire } from "./lab-wire";
 import { createBanter } from "./lab-banter";
 import { renderLabBrothers } from "./lab-brothers";
 import { renderLabScientist } from "./lab-scientist";
@@ -50,6 +51,7 @@ const banterAt=createBanter(Math.random,read<number|null>(banterOpeningKey,null)
 let savedBanter:ReturnType<typeof banterAt>;
 let savedOpening=false;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const tickLabWire = mountLabWire(document.querySelector<HTMLElement>("#lab-wire")!, reduceMotion);
 const canHover = matchMedia("(hover: hover)");
 const menuMusic = createMenuMusic(document.querySelector<HTMLAudioElement>("#menu-theme")!);
 let lastScientistPaint = -Infinity;
@@ -1403,7 +1405,7 @@ function frame(stamp: number) {
     update(1 / 120);
     accumulator -= 1 / 120;
   }
-  if (scene === "catalog") catalog(stamp);
+  if (scene === "catalog") { tickLabWire(dt*1000); catalog(stamp); }
   else if (scene === "lab") drawLab();
   else if (scene !== "classic") drawGame();
   if (reveal > 0 && !["catalog", "classic"].includes(scene)) {

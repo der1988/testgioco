@@ -13,11 +13,11 @@ function cycle(at,index=0){
   return [...found];
 }
 test("a shuffled round plays every exchange once, preserving line order and timing",()=>{
-  assert.equal(exchanges.length,12);
+  assert.equal(exchanges.length,22);
   const at=createBanter(()=>.42);
   assert(!at(0));
   const result=cycle(at);
-  assert.equal(result.length,12);
+  assert.equal(result.length,exchanges.length);
   for(const [i,[id,{start,lines}]] of result.entries()){
     const next=result[i+1]?.[1].start??banterCycleMs;
     assert(next-start>=10000&&next-start<=15000);
@@ -39,7 +39,7 @@ test("each new round changes its opener and never repeats across its boundary",(
   let prev=cycle(at);
   for(let n=1;n<5;n++){
     const current=cycle(at,n);
-    assert.equal(current.length,12);
+    assert.equal(current.length,exchanges.length);
     assert.notEqual(current[0][0],prev[0][0]);
     assert.notEqual(current[0][0],prev.at(-1)[0]);
     prev=current;
