@@ -1,8 +1,7 @@
 import { keyboard as K, navigation } from "../keyboard-layout.js";
 import { climb } from "./climb.js";
 import { ice } from "./ice.js?v=postura1";
-import { jump } from "./jump.js";
-import { skate } from "./skate.js";
+import { jump } from "./jump.js?v=sci3";
 import { volley } from "./volley.js";
 import { createSportSound } from "./sport-sound.js";
 import { createSectionMenuMusic } from "../section-menu-music.js";
@@ -10,7 +9,6 @@ import { createSectionMenuMusic } from "../section-menu-music.js";
 const areas = [
   ["winter", "Neve e ghiaccio", [jump,ice]],
   ["beach", "Spiaggia", volley],
-  ["park", "Skatepark", [skate]],
   ["rock", "Roccia", [climb]],
 ];
 const $ = id => document.getElementById(id);

@@ -1146,7 +1146,7 @@ function selectCard(index: number, focus = false) {
   } else if (athletics && currentPlate!==athleticsSaveKey) {
     currentPlate=athleticsSaveKey;
     selectionName.textContent=labAthletics.name;
-    selectionGoal.textContent="Trampolino, pattinaggio libero, beach volley, skate libero e arrampicata.";
+    selectionGoal.textContent="Trampolino, pattinaggio libero, beach volley e arrampicata.";
     selectionBio.textContent="Un padiglione separato dal calcio, tra neve, ghiaccio, mare, cemento e roccia.";
     selectionControls.textContent="✕ per entrare nello Stadio Atletica.";
     selectionAlternate.textContent="Invio o Avvia. I controlli della disciplina sono sempre in basso.";
