@@ -200,6 +200,13 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_selected(void){
     return game && scenario==LAB_MATCH ? lab_match_selected(game) : -1;
 }
 
+EMSCRIPTEN_KEEPALIVE int football_lab_match_radar(int i) {
+    return game && scenario==LAB_MATCH ? lab_match_radar(game,i) : -1;
+}
+EMSCRIPTEN_KEEPALIVE int football_lab_match_selected_slot(void) {
+    return game && scenario==LAB_MATCH ? lab_match_selected_slot(game) : -1;
+}
+
 #ifdef LAB_MATCH_QA
 void lab_match_qa(struct game_state *, int);
 EMSCRIPTEN_KEEPALIVE void football_lab_match_qa(int code) {

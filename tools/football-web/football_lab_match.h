@@ -6,6 +6,8 @@
 
 void lab_match_begin(struct game_state *g);
 int lab_match_frame(struct game_state *g, float dt, float x, float y, int buttons);
+int lab_match_radar(struct game_state *g,int i);
+int lab_match_selected_slot(struct game_state *g);
 int lab_match_selected(struct game_state *g);
 void lab_match_tick(struct game_state *g);
 int lab_match_event(struct game_state *g, enum event_type event);

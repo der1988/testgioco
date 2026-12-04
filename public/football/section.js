@@ -11,7 +11,8 @@ const names = new Map(cards.map(card=>[Number(card.dataset.mode),card.querySelec
 const list = $("#drill-list"), play = $("#drill-play"), setup = $("#drill-setup");
 const pausePanel=$("#pause-menu");
 const home=$("#setup-home"), away=$("#setup-away"), difficulty=$("#setup-difficulty");
-const pauseChoices=[$("#pause-resume"),$("#pause-exit")];
+const pauseFormation=$("#pause-formation");
+const pauseChoices=()=>[$("#pause-resume"),pauseFormation,$("#pause-exit")].filter(b=>!b.hidden);
 const timeline=$("#time-scrub"), timeSlider=$("#time-slider"), scrubDone=$("#scrub-done");
 const canvas = $("#football-canvas");
 const status = $("#engine-status"), outcome = $("#drill-outcome"), result = $("#drill-result");
@@ -123,7 +124,7 @@ function loadEngine() {
     const timeout=setTimeout(()=>finish(new Error("Tempo di caricamento superato")),30000);
     window.Module={
       canvas,
-      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=partita1":name,dir).href,
+      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=partita2":name,dir).href,
       onRuntimeInitialized(){
         const module=window.Module;
         if(!["_football_lab_start","_football_lab_input","_football_lab_frame","_football_lab_outcome"]
@@ -140,7 +141,7 @@ function loadEngine() {
       },
     };
     const script=document.createElement("script"); script.async=true;
-    script.src=new URL("football-engine.js?v=partita1",dir).href;
+    script.src=new URL("football-engine.js?v=partita2",dir).href;
     script.addEventListener("error",()=>finish(new Error("Impossibile caricare il motore")));
     document.head.append(script);
   });
@@ -234,7 +235,8 @@ function frame(now) {
   const edges=Object.fromEntries(Object.keys(currentPad).map(key=>[key,currentPad[key]&&!previousPad[key]]));
   previousPad=currentPad;
   if(matchUI.isOpen){
-    if(edges.circle){closeMatchSetup();return;}
+    matchUI.pointer.move(axis(pad?.axes?.[2]),axis(pad?.axes?.[3]),elapsed);
+    if(edges.circle){if(!matchUI.pointer.dismiss())closeMatchSetup();return;}
     const direction=menuDirection(now,moving);
     if(direction)matchUI.navigate(direction,Math.abs(moving.x)>Math.abs(moving.y));
     if(edges.options)$("#match-start").click();
@@ -291,7 +293,7 @@ function frame(now) {
     if(edges.options||edges.circle){resumePlay();return;}
     const jump=menuDirection(now,moving);
     if(jump)selectPause(pauseIndex+jump);
-    if(edges.cross)pauseChoices[pauseIndex].click();
+    if(edges.cross)pauseChoices()[pauseIndex].click();
     return;
   }
   if(edges.options){
@@ -326,13 +328,17 @@ function menuDirection(now,{x,y}){
   return Math.sign(axis);
 }
 function closeMatchSetup(){
+  if(matchUI.editing){matchUI.close(false);selectPause(1);return;}
   matchUI.close();list.hidden=false;menuSelect(current,true);
 }
 function reopenMatchSetup(){
   menu();openCard(cards.findIndex(c=>c.dataset.mode==="6"));
 }
 $("#match-back").addEventListener("click",closeMatchSetup);
-$("#match-start").addEventListener("click",()=>{matchUI.audio.init();matchUI.close();void launch(6);});
+$("#match-start").addEventListener("click",()=>{
+  if(matchUI.editing){matchUI.close(true);resumePlay();return;}
+  matchUI.audio.init();matchUI.close();void launch(6);
+});
 $("#match-replay").addEventListener("click",reopenMatchSetup);
 $("#match-exit").addEventListener("click",menu);
 document.addEventListener("visibilitychange",()=>{
@@ -353,8 +359,9 @@ $("#drill-return").addEventListener("click",menu);
 $("#drill-reset").addEventListener("click",startDrill);
 $("#result-reset").addEventListener("click",startDrill);
 $("#pause-open").addEventListener("click",openPause);
-pauseChoices[0].addEventListener("click",resumePlay);
-pauseChoices[1].addEventListener("click",menu);
+$("#pause-resume").addEventListener("click",resumePlay);
+$("#pause-exit").addEventListener("click",menu);
+pauseFormation.addEventListener("click",()=>{if(mode===6&&paused){clearInputs();matchUI.open(true);}});
 $("#touch-scrub").addEventListener("click",()=>{
   if(beginScrub("touch"))timeSlider.focus({preventScroll:true});
 });
@@ -362,12 +369,12 @@ timeSlider.addEventListener("input",()=>{
   if(scrub)setScrub(Number(timeSlider.value)-scrub.offset);
 });
 scrubDone.addEventListener("click",()=>endScrub(true));
-for(const [i,item] of pauseChoices.entries())item.addEventListener("focus",()=>{pauseIndex=i;paintPause();});
+for(const item of document.querySelectorAll(".pause-actions button"))item.addEventListener("focus",()=>{pauseIndex=pauseChoices().indexOf(item);paintPause();});
 window.addEventListener("keydown",event=>{
   const {code}=event;
   const onButton=event.target.closest?.("button,a");
   if(matchUI.isOpen){
-    if(code==="Escape"){event.preventDefault();closeMatchSetup();return;}
+    if(code==="Escape"){event.preventDefault();if(!matchUI.pointer.dismiss())closeMatchSetup();return;}
     if(code===K.cross){event.preventDefault();if(!event.repeat)matchUI.accept();return;}
     const dir=navigation[code];
     if(dir){event.preventDefault();matchUI.navigate(dir==="up"||dir==="left"?-1:1,dir==="left"||dir==="right");}
@@ -405,7 +412,7 @@ window.addEventListener("keydown",event=>{
     return;
   }else if(paused){
     if(code==="Escape"||code===K.circle){event.preventDefault();resumePlay();return;}
-    if(code===K.cross){event.preventDefault();if(!event.repeat)pauseChoices[pauseIndex].click();return;}
+    if(code===K.cross){event.preventDefault();if(!event.repeat)pauseChoices()[pauseIndex].click();return;}
     if(movement.includes(code)){
       event.preventDefault();
       selectPause(pauseIndex+([K.right,K.down].includes(code)?1:-1));
@@ -510,7 +517,7 @@ function openPause(){
   if(paused||(mode!==3&&mode!==6)||mode===6&&matchUI.finished())return;
   if(mode===6)matchUI.pause(true);
   if(!started){menu();return;}
-  paused=true;pausePanel.hidden=false;
+  paused=true;pausePanel.hidden=false;pauseFormation.hidden=mode!==6;
   document.body.dataset.paused="";
   engine._football_lab_input(0,0,0);clearInputs();
   selectPause(0);
@@ -525,11 +532,12 @@ function resumePlay(){
   closePause();clearInputs();crossReady=false;canvas.focus({preventScroll:true});
 }
 function paintPause(){
-  pauseChoices.forEach((b,i)=>b.classList.toggle("is-current",pauseIndex===i));
+  pauseChoices().forEach((b,i)=>b.classList.toggle("is-current",pauseIndex===i));
 }
 function selectPause(i){
-  pauseIndex=(i+pauseChoices.length)%pauseChoices.length;paintPause();
-  pauseChoices[pauseIndex].focus({preventScroll:true});
+  const count=pauseChoices().length;
+  pauseIndex=(i+count)%count;paintPause();
+  pauseChoices()[pauseIndex].focus({preventScroll:true});
 }
 
 function beginScrub(kind){

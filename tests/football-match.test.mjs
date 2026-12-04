@@ -27,7 +27,7 @@ test("production WASM exports the football match interface but not the QA hook",
   const wasm=await WebAssembly.compile(await readFile(new URL("../public/football/football-engine.wasm",import.meta.url)));
   assert(WebAssembly.Module.exports(wasm).length>20);
   const glue=await readFile(new URL("../public/football/football-engine.js",import.meta.url),"utf8");
-  for(const name of ["config","player","get","selected"])
+  for(const name of ["config","player","get","selected","selected_slot","radar","queue","clear_queue"])
     assert(glue.includes("_football_lab_match_"+name));
   assert(!glue.includes("_football_lab_match_qa"));
 });

@@ -65,3 +65,23 @@
   .match-shirt span{min-width:25px;height:20px;line-height:20px}
   .match-call{top:48px}
 }
+.match-pointer-hint{display:block;color:#a8b7ae;font-size:.67rem;margin-top:3px}
+#match-pointer{position:fixed;left:0;top:0;width:24px;height:30px;pointer-events:none;z-index:102;filter:drop-shadow(1px 2px 0 #111)}
+.match-pointer-options{position:fixed;z-index:101;display:grid;max-height:min(234px,46vh);overflow-y:auto;min-width:145px;max-width:min(420px,95vw);background:#172427;border:1px solid #d5b17c;padding:3px;box-shadow:0 6px 12px #080f13af}
+.match-pointer-options button{background:#1b282b;color:#fceacf;border:1px solid transparent;padding:8px;font:inherit;font-size:.75rem;text-align:left;cursor:pointer}
+.match-pointer-options button[aria-current=true],.match-pointer-options button.is-pointer-over,.match-pointer-options button:focus-visible{background:#453c34;color:#ffe4aa;border-color:#bc955e}
+.match-club.is-pointer-over,.match-shirt.is-pointer-over,.match-selects select.is-pointer-over,.match-roster-label select.is-pointer-over,.match-prep-footer button.is-pointer-over,.match-intro button.is-pointer-over{outline:2px solid #ffe2a6;outline-offset:1px}
+body[data-match-edit] .masthead,body[data-match-edit] #drill-play{display:none!important}
+body[data-match-edit] .shell{height:auto;max-width:1120px;padding:12px max(9px,env(safe-area-inset-right)) 12px max(9px,env(safe-area-inset-left))}
+body[data-match-edit] .match-clubs{grid-template-columns:1fr}
+.match-shirt em{display:block;position:relative;width:24px;height:3px;margin:1px auto;background:#171c29;box-shadow:0 0 0 1px #1119}
+.match-shirt em i{display:block;height:100%;background:#a9d194}
+.match-shirt[data-tired=true] em i{background:#ecad70}
+.match-shirt[data-pending=true] em i{background:#e8c978}
+.match-stamina{display:flex;align-items:center;gap:4px;color:#cdd7b9;font-size:clamp(7px,1.3vw,10px);white-space:nowrap;line-height:1}
+.match-stamina meter{width:clamp(32px,8vw,95px);height:8px;border-radius:0}
+.match-stamina output{min-width:22px;text-align:right;font-variant-numeric:tabular-nums}
+.match-live-player{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#match-pitch-radar{position:absolute;z-index:2;bottom:7px;right:max(7px,calc((100cqw - 177.777cqh)/2 + 7px));width:clamp(58px,10.5cqh,98px);height:auto;box-shadow:0 2px 0 #141b23a8;border:1px solid #d1d6b581;pointer-events:none}
+.match-change-call{position:absolute;z-index:3;bottom:9px;left:50%;transform:translateX(-50%);background:#172231ef;color:#f0dcad;border:1px solid #aa976f;padding:5px 9px;width:max-content;max-width:67%;font-size:clamp(8px,2vw,12px);text-align:center;pointer-events:none}
+@media(max-width:580px){.match-stamina>span{display:none}.match-pointer-hint{font-size:.52rem}.match-shift{gap:4px}body[data-match-edit] .shell{padding-top:5px}}

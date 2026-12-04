@@ -13,7 +13,7 @@
 #include <string.h>
 
 // The browser-side scout sheet configures the very same players the C engine moves.
-enum { RUN, ENTRY, KICKOFF, GOAL, THROW, CORNER, GOALKICK, FREEKICK, PENALTY, HALF, FULL, OFFSIDE };
+enum { RUN, ENTRY, KICKOFF, GOAL, THROW, CORNER, GOALKICK, FREEKICK, PENALTY, HALF, FULL };
 enum { WHISTLE, KICK, POST, CHEER };
 enum { SLOTS=11, MAX_GOALS=64 };
 #ifndef LAB_MATCH_HALF_SECONDS
@@ -29,10 +29,12 @@ static struct match_session {
     int half, phase, side, score[2], previous, count, audio[4], responsible, scorer, goal_side;
     struct goal_record { int side, id, second, own; } goals[MAX_GOALS];
     float clock, hold, stride, foul_cooldown;
-    double last_kick, offside_play, offside_touch;
-    entity_id_t offside_kicker;
-    unsigned offside_players;
-    int offside_team, clock_live, exempt_restart;
+    double last_kick;
+    int clock_live, substitutions, last_in, last_out;
+    unsigned queued, used;
+    float stamina[2][SLOTS], sensor[2][SLOTS];
+    struct player_constants base[2][SLOTS];
+    struct match_profile bench[SLOTS];
     float release_at, throw_x, throw_y;
     struct entity *foul_offender, *foul_victim;
     int foul_slide;
@@ -52,11 +54,27 @@ EMSCRIPTEN_KEEPALIVE void football_lab_match_config(int home, int away, int plan
     formation[1]=away>=0&&away<4?away:2;
     tactic=Clamp(plan,0,2);
 }
-EMSCRIPTEN_KEEPALIVE void football_lab_match_player(int team,int i,int id,int pace,int strength,int shot,int defense,int technique,int iq,int skin,int hair,int style) {
-    if(team<0||team>1||i<0||i>=SLOTS)return;
-    profile[team][i]=(struct match_profile){id,(int)Clamp(pace,1,99),(int)Clamp(strength,1,99),
+static struct match_profile rated(int id,int pace,int strength,int shot,int defense,int technique,int iq,int skin,int hair,int style){
+    return (struct match_profile){id,(int)Clamp(pace,1,99),(int)Clamp(strength,1,99),
         (int)Clamp(shot,1,99),(int)Clamp(defense,1,99),(int)Clamp(technique,1,99),(int)Clamp(iq,1,99),
         (int)Clamp(skin,0,5),(int)Clamp(hair,0,5),(int)Clamp(style,0,5)};
+}
+EMSCRIPTEN_KEEPALIVE void football_lab_match_player(int team,int i,int id,int pace,int strength,int shot,int defense,int technique,int iq,int skin,int hair,int style) {
+    if(team<0||team>1||i<0||i>=SLOTS)return;
+    profile[team][i]=rated(id,pace,strength,shot,defense,technique,iq,skin,hair,style);
+}
+EMSCRIPTEN_KEEPALIVE void football_lab_match_clear_queue(void){m.queued=0;}
+EMSCRIPTEN_KEEPALIVE int football_lab_match_queue(int i,int id,int pace,int strength,int shot,int defense,int technique,int iq,int skin,int hair,int style){
+    if(i<0||i>=SLOTS||id<0||id>=32||m.phase==FULL||(m.used&(1u<<id)))return 0;
+    int count=m.substitutions;
+    for(int j=0;j<SLOTS;j++)if(j!=i&&(m.queued&(1u<<j))){
+        if(m.bench[j].id==id)return 0;
+        count++;
+    }
+    if(count>=5)return 0;
+    m.bench[i]=rated(id,pace,strength,shot,defense,technique,iq,skin,hair,style);
+    m.queued|=1u<<i;
+    return 1;
 }
 static int rating(int n){return (int)Clamp((n-45)/11+1,1,5);}
 static v2 world(struct game_state *g, int team, float x, float y) {
@@ -97,7 +115,7 @@ int lab_match_position(struct game_state *g, struct entity *p, v2 *target) {
 float lab_match_shot(struct game_state *g, entity_id_t id){
     if(!active(g))return 1;
     struct entity *p=find(g,id);
-    return p ? .70f+profile[p->player.team_side][slot(p)].shot*.0041f : 1;
+    return p ? (.70f+profile[p->player.team_side][slot(p)].shot*.0041f)*(.92f+.08f*m.stamina[p->player.team_side][slot(p)]) : 1;
 }
 static void set_pos(struct entity *e,v2 p) {
     e->transform.position=p;
@@ -149,6 +167,47 @@ static void separate_restart(struct game_state *g, float radius) {
         set_pos(p,(v2){Clamp(d.x,f.x+9,f.x+f.width-9),Clamp(d.y,f.y+9,f.y+f.height-9)});
     }
 }
+static void match_condition(int t,int i){
+    struct entity *p=m.players[t][i];
+    const struct player_constants *base=&m.base[t][i];
+    const float energy=m.stamina[t][i], tired=1-energy;
+    p->player.constants.run_max_velocity=base->run_max_velocity*(1-tired*.24f);
+    p->player.constants.control_max_velocity=base->control_max_velocity*(1-tired*.20f);
+    p->player.constants.movement_force=base->movement_force*(1-tired*.18f);
+    p->player.constants.accel_ramp_up=base->accel_ramp_up*(1-tired*.22f);
+    p->player.constants.control_radius=base->control_radius*(1-tired*.08f);
+    p->player.constants.reaction_time=base->reaction_time*(1+tired*.36f);
+}
+static void apply_profile(struct game_state *g,int t,int i){
+    struct entity *p=m.players[t][i];
+    const struct match_profile *c=&profile[t][i];
+    p->player.characteristics=(struct player_characteristics){rating(c->pace),
+        rating((c->pace+c->technique)/2),rating(c->strength),rating(c->strength)};
+    entity_player_recompute_constants(p,g);
+    p->player.constants.control_radius*=.76f+c->technique*.0035f;
+    p->player.constants.reaction_time*=1.28f-c->iq*.006f;
+    p->player.constants.goalie_reaction_time*=1.28f-c->defense*.006f;
+    p->collider.colliders[PCT_TACKLE_SENSOR].props.circle.radius=m.sensor[t][i]*(.86f+c->defense*.0024f);
+    m.base[t][i]=p->player.constants;
+    m.stamina[t][i]=1;
+}
+static void apply_substitutions(struct game_state *g){
+    for(int i=0;i<SLOTS;i++)if(m.queued&(1u<<i)){
+        struct entity *p=m.players[TS_HOME][i];
+        m.last_out=profile[TS_HOME][i].id;
+        profile[TS_HOME][i]=m.bench[i];
+        m.last_in=profile[TS_HOME][i].id;
+        m.used|=1u<<m.last_in;
+        m.substitutions++;
+        apply_profile(g,TS_HOME,i);
+        set_pos(p,p->transform.position);
+        if(!entity_player_is_goalie(p)){
+            p->player.state_machine.current_state=PS_NORMAL;
+            memset(&p->player.state_machine.state_data,0,sizeof p->player.state_machine.state_data);
+        }
+    }
+    m.queued=0;
+}
 static void restart(struct game_state *g,int kind,int side,v2 pos) {
     m.phase=kind; m.side=side; m.spot=pos; m.hold=0;
     m.release_at=0;
@@ -158,10 +217,7 @@ static void restart(struct game_state *g,int kind,int side,v2 pos) {
         g->vars.camera_entity->transform.position=g->vars.pitch.midfield_spot;
         g->vars.camera_entity->physics.velocity=(v2){0};
     }
-    m.offside_players=0;
-    m.offside_kicker=EID_NOT_VALID;
-    m.offside_play=m.offside_touch=-1;
-    m.exempt_restart=0;
+    apply_substitutions(g);
     m.taker=kind==GOALKICK?m.players[side][0]:(kind==KICKOFF?m.players[side][10]:closest(side,pos,0));
     const b32 down=g->vars.teams[side].play_context.pitch_side==PSI_NORTH;
     v2 delta={0,down?-10:10};
@@ -180,22 +236,17 @@ static void restart(struct game_state *g,int kind,int side,v2 pos) {
 }
 void lab_match_begin(struct game_state *g) {
     memset(&m,0,sizeof m);
-    m.last_kick=m.offside_play=m.offside_touch=-1;
+    m.last_kick=-1;
+    m.last_in=m.last_out=-1;
     m.responsible=m.scorer=-1;
     m.referee=Vector2Add(g->vars.pitch.midfield_spot,(v2){-90,22});
     FOR_EACH_ENTITY(p,g->entity_repository){
         if(!p->header.alive||p->header.type!=ET_PLAYER)continue;
         int t=p->player.team_side, i=slot(p);
         m.players[t][i]=p;
-        const struct match_profile *c=&profile[t][i];
-        p->player.characteristics=(struct player_characteristics){rating(c->pace),
-            rating((c->pace+c->technique)/2),rating(c->strength),rating(c->strength)};
-        entity_player_recompute_constants(p,g);
-        p->player.constants.control_radius*=.76f+c->technique*.0035f;
-        p->player.constants.reaction_time*=1.28f-c->iq*.006f;
-        p->player.constants.goalie_reaction_time*=1.28f-c->defense*.006f;
-        p->collider.colliders[PCT_TACKLE_SENSOR].props.circle.radius*=.86f+c->defense*.0024f;
-
+        m.sensor[t][i]=p->collider.colliders[PCT_TACKLE_SENSOR].props.circle.radius;
+        apply_profile(g,t,i);
+        if(t==TS_HOME&&profile[t][i].id>=0&&profile[t][i].id<32)m.used|=1u<<profile[t][i].id;
     }
     line_up(g);
     m.phase=ENTRY;
@@ -237,44 +288,17 @@ static void judge_foul(struct game_state *g){
     m.taker=NULL; m.hold=0;
     m.foul_cooldown=1.1f;
 }
-static float depth(struct entity *e,int north){return e->transform.position.y*(north?-1:1);}
 void lab_match_tick(struct game_state *g){
     if(!active(g))return;
     judge_foul(g);
     if(m.phase!=RUN)return;
-    const struct entity *ball=g->vars.ball.entity;
-    const struct component_ball *b=&ball->ball;
-    struct entity *touched=find(g,b->last_touch_entity_id);
-    if(touched&&b->last_touch_time>m.offside_touch){
-        m.offside_touch=b->last_touch_time;
-        if(touched->player.team_side!=m.offside_team){
-            // Deliberate play by the defender resets the snapshot, a deflection doesn't.
-            if(b->last_play_entity_id==touched->header.id&&b->last_play_time>=m.offside_play)
-                m.offside_players=0;
-        }else if(touched->header.id!=m.offside_kicker && m.offside_players&(1u<<slot(touched))){
-            m.phase=OFFSIDE;m.side=1-m.offside_team;m.spot=touched->transform.position;
-            m.taker=NULL;m.responsible=-1;
-            return;
-        }
-    }
-    if(b->last_play_type==BPT_NONE||b->last_play_time<=m.offside_play)return;
-    struct entity *by=find(g,b->last_play_entity_id);
-    if(!by)return;
-    const int team=by->player.team_side;
-    int north=g->vars.teams[team].play_context.pitch_side==PSI_SOUTH;
-    m.offside_play=b->last_play_time;m.offside_kicker=by->header.id;m.offside_team=team;
-    m.offside_players=0;
-    if(m.exempt_restart){m.exempt_restart=0;return;}
-    float first=-1e9f,second=-1e9f;
-    for(int i=0;i<SLOTS;i++){
-        float y=depth(m.players[1-team][i],north);
-        if(y>first){second=first;first=y;}else if(y>second)second=y;
-    }
-    const float limit=fmaxf(second,fmaxf(ball->transform.position.y*(north?-1:1),
-                                        g->vars.pitch.midfield_spot.y*(north?-1:1)))+5;
-    for(int i=1;i<SLOTS;i++){
-        struct entity *p=m.players[team][i];
-        if(p!=by&&depth(p,north)>limit)m.offside_players|=1u<<i;
+    for(int t=0;t<2;t++)for(int i=0;i<SLOTS;i++){
+        struct entity *p=m.players[t][i];
+        float ratio=timed(Vector2Length(p->physics.velocity)/m.base[t][i].run_max_velocity);
+        float rate=.0038f*ratio*ratio*ratio+.00058f*ratio;
+        if(ratio<.22f)rate-=.00053f;
+        m.stamina[t][i]=Clamp(m.stamina[t][i]-rate*g->dt,.19f,1);
+        match_condition(t,i);
     }
 }
 void lab_match_collider(struct game_state *g,struct entity *p){
@@ -365,7 +389,6 @@ static void put_in_play(struct game_state *g,int buttons,float x,float y) {
     struct entity *receiver=closest(team,target,0);
     if(team==TS_HOME&&!shot&&receiver!=m.taker)
         g->human_players[0].controlled_player.entity_id=receiver->header.id;
-    m.exempt_restart=kind==THROW||kind==CORNER||kind==GOALKICK;
     m.clock_live=1;
     m.phase=RUN; m.hold=0; m.taker=NULL; m.foul_cooldown=.24f;
     m.last_kick=g->time; ++m.audio[KICK];
@@ -423,15 +446,19 @@ int lab_match_frame(struct game_state *g,float dt,float x,float y,int buttons) {
     m.stride=0;
     m.hold+=dt;
     if(m.phase==ENTRY){
-        g->virtual_camera.zoom=.46f+.22f*timed((m.hold-1.6f)/2.8f);
+        g->virtual_camera.zoom=.46f+.54f*timed((m.hold-1.6f)/2.8f);
         walkout(g);
         if(m.hold>=4.5f||(m.hold>1.3f&&(edge&2))){
-            g->virtual_camera.zoom=.68f;
+            g->virtual_camera.zoom=1.0f;
             restart(g,KICKOFF,0,g->vars.pitch.midfield_spot);
         }
     }else if(m.phase==HALF){
         if(m.hold>3.7f||(m.hold>.85f&&(edge&2))){
             m.half=2;
+            for(int t=0;t<2;t++)for(int i=0;i<SLOTS;i++){
+                m.stamina[t][i]=fminf(m.stamina[t][i]+.095f,1);
+                match_condition(t,i);
+            }
             g->vars.teams[0].play_context.pitch_side=PSI_SOUTH;
             g->vars.teams[1].play_context.pitch_side=PSI_NORTH;
             restart(g,KICKOFF,1,g->vars.pitch.midfield_spot);
@@ -441,6 +468,7 @@ int lab_match_frame(struct game_state *g,float dt,float x,float y,int buttons) {
         else return 1; // keep the original net physics and celebration
     }else if(m.phase!=FULL){
         if(!m.taker)restart(g,m.phase,m.side,m.spot);
+        else if(m.queued)apply_substitutions(g);
         const int call=m.hold>.28f&&((m.side==TS_HOME&&(edge&15))||m.hold>(m.side==TS_HOME?14:1.55f));
         if(m.phase==THROW){
             if(call&&m.release_at==0){
@@ -474,6 +502,13 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_get(int k,int i){
     if(k==10)return (int)(m.stride*100);
     if(k==11)return m.responsible;
     if(k==12)return m.scorer;
+    if(k==14&&i>=0&&i<2*SLOTS)return (int)roundf(m.stamina[i/SLOTS][i%SLOTS]*100);
+    if(k==15&&i>=0&&i<SLOTS)return m.queued&(1u<<i)?m.bench[i].id:-1;
+    if(k==16&&i>=0&&i<2*SLOTS)return profile[i/SLOTS][i%SLOTS].id;
+    if(k==17)return m.substitutions;
+    if(k==18&&i>=0&&i<32)return !!(m.used&(1u<<i));
+    if(k==19)return m.last_in;
+    if(k==20)return m.last_out;
 
     return -1;
 }
@@ -483,6 +518,22 @@ int lab_match_selected(struct game_state *g){
     return p?profile[p->player.team_side][slot(p)].id:-1;
 }
 
+int lab_match_radar(struct game_state *g,int i){
+    if(!active(g))return -1;
+    const Rectangle f=g->vars.pitch.field;
+    struct entity *e=i==22?g->vars.ball.entity:i==23?g->vars.camera_entity:
+        i>=0&&i<22?m.players[i/SLOTS][i%SLOTS]:NULL;
+    if(!e)return -1;
+    v2 p=e->transform.position;
+    int x=(int)roundf(timed((p.x-f.x)/f.width)*1023);
+    int y=(int)roundf(timed((p.y-f.y)/f.height)*1023);
+    return x|(y<<10);
+}
+int lab_match_selected_slot(struct game_state *g){
+    if(!active(g))return -1;
+    struct entity *p=find(g,g->human_players[0].controlled_player.entity_id);
+    return p?p->player.team_side*SLOTS+slot(p):-1;
+}
 static void swatch(u32 *p, int index, int r,int g,int b) {
     p[index*4]=r; p[index*4+1]=g; p[index*4+2]=b;
 }
@@ -526,7 +577,7 @@ void lab_match_draw(struct game_state *g,int foreground){
     const Color dark={29,36,46,255}, stone={75,77,88,255}, rail={143,144,147,255};
     if(foreground){
         v2 r=m.referee;
-        const int paused=(m.phase>=THROW&&m.phase<=PENALTY)||m.phase==OFFSIDE;
+        const int paused=m.phase>=THROW&&m.phase<=PENALTY;
         if(paused)r=Vector2Add(m.spot,(v2){28,-25});
         const int moving=!paused&&m.phase==RUN&&Vector2LengthSqr(m.ref_dir)>110;
         const char *dir=sprite_orientation_to_string[sprite_calculate_orientation(moving?m.ref_dir:(v2){0,1})];
@@ -628,7 +679,7 @@ void lab_match_qa(struct game_state *g, int code){
         b->ball.last_touch_entity_id=b->ball.last_play_entity_id=p->header.id;
         b->ball.last_touch_time=b->ball.last_play_time=g->time-.02;
         b->ball.last_play_type=BPT_SHOT;
-        m.phase=RUN;m.clock_live=1;m.taker=NULL;m.offside_players=0;
+        m.phase=RUN;m.clock_live=1;m.taker=NULL;
     }else if(code==5||code==6){
         struct entity *p=m.players[TS_HOME][10],*o=m.players[TS_AWAY][3];
         const enum pitch_side defended=g->vars.teams[TS_AWAY].play_context.pitch_side;
@@ -650,11 +701,16 @@ void lab_match_qa(struct game_state *g, int code){
         set_pos(o,Vector2Add(mid,(v2){0,direction*225}));
         ball_at(g,mid,4);
         m.phase=RUN;
-        m.offside_play=m.offside_touch=-1;m.offside_players=0;
         b->ball.last_play_time=g->time;b->ball.last_play_entity_id=p->header.id;b->ball.last_play_type=BPT_PASS;
         lab_match_tick(g);
         b->ball.last_touch_time=g->time+.01;b->ball.last_touch_entity_id=o->header.id;
         lab_match_tick(g);
+    }else if(code==9){
+        struct entity *p=m.players[TS_HOME][10];
+        for(int i=0,n=(int)ceilf(165/g->dt);i<n;i++){
+            p->physics.velocity=(v2){m.base[0][10].run_max_velocity,0};
+            lab_match_tick(g);
+        }
     }
 }
 #endif

@@ -29,9 +29,15 @@ Lo Stadio riusa il motore del gioco originale:
   I valori sono di gioco: agiscono sull'inerzia, sulle capacità di corsa,
   di contrasto, di controllo e sulla risposta dei singoli calciatori.
   `football_lab_match.c` aggiunge ingresso in campo, cronometro, arbitro,
-  cambi di campo, riprese, rilevamento del fuorigioco e tabellino. Il motore
+  cambi di campo, riprese senza fuorigioco e tabellino. Il motore
   originale risolve i contatti, le parate e il superamento della linea.
   Quando si gioca la ripresa, × passa, □ tira e ○ alza la palla.
+  Il radar mostra tutti i giocatori, il pallone e la zona inquadrata.
+  La stamina riduce progressivamente velocità e reattività; chi sta fermo
+  recupera lentamente e tutti riposano all'intervallo. Con Start/Options
+  si apre Formazione e si possono accodare fino a cinque cambi del Milan.
+  Il cambio si applica alla prima interruzione, senza riavviare la partita.
+  Nello spogliatoio e nella formazione, RS muove la freccia e × fa click.
 In tutte le modalità, L1 + Triangolo (Z + Y) serve un compagno e gli
 passa subito il controllo, mentre chi ha passato scatta verso la porta.
 La palla continua a usare la fisica originale, quindi il passaggio è

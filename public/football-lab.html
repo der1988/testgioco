@@ -50,7 +50,7 @@
 
     <section id="match-setup" aria-labelledby="match-setup-title" hidden>
       <div class="match-intro">
-        <div><p class="kicker">SAN SIRO · DERBY DELLE EPOCHE</p><h2 id="match-setup-title">Spogliatoio</h2></div>
+        <div><p class="kicker" id="match-setup-kicker">SAN SIRO · DERBY DELLE EPOCHE</p><h2 id="match-setup-title">Spogliatoio</h2></div>
         <button id="match-back" class="pixel-button" type="button">← STADIO</button>
       </div>
       <div id="match-team-toggle" class="match-clubs" aria-label="Squadra da schierare"></div>
@@ -64,14 +64,18 @@
         </div>
         <div class="match-dossier">
           <div id="match-scout"></div>
-          <label class="match-roster-label">Cambia giocatore <select id="match-roster"></select></label>
+          <label class="match-roster-label"><span id="match-roster-label">Cambia giocatore</span> <select id="match-roster"></select></label>
           <small class="match-ratings-note">Valori di gioco del Lab, non statistiche ufficiali.</small>
         </div>
       </div>
       <footer class="match-prep-footer">
-        <p>Controlli il <b>Milan</b>. Puoi scegliere l’undici di entrambe le squadre. Due tempi da 3 minuti.</p>
+        <div><p id="match-setup-hint"></p><small class="match-pointer-hint">Controller: levetta destra sposta la freccia · × clicca</small></div>
         <button id="match-start" class="pixel-button prominent" type="button">▶ ENTRA IN CAMPO</button>
       </footer>
+      <svg id="match-pointer" viewBox="0 0 24 30" aria-hidden="true" hidden>
+        <path d="M2 2l18 13-9 1-3 10z" fill="#ffe2a6" stroke="#181923" stroke-width="2.4" stroke-linejoin="round"/>
+      </svg>
+      <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
     </section>
 
     <section id="drill-setup" aria-labelledby="setup-title" hidden>
@@ -107,6 +111,8 @@
           <span class="match-time"><output id="match-clock">0:00</output><small id="match-period">1° TEMPO</small></span>
           <span class="match-side match-score-away"><strong id="match-away-score">0</strong><b>INT</b><img src="./football/match/inter.svg" alt=""></span>
         </div>
+        <canvas id="match-pitch-radar" width="120" height="144" role="img" aria-label="Radar: posizione dei giocatori e del pallone in tutto il campo" hidden></canvas>
+        <div id="match-change-call" class="match-change-call" role="status" hidden></div>
         <div id="match-call" class="match-call" role="status" hidden><strong id="match-call-title"></strong><small id="match-call-note"></small></div>
         <section id="match-fulltime" class="match-fulltime" aria-labelledby="match-full-title" hidden>
           <p class="kicker" id="match-full-title">FISCHIO FINALE · SAN SIRO</p>
@@ -119,6 +125,7 @@
       <footer class="game-footer">
         <div class="field-heading">
           <h2 id="drill-name"></h2><span id="match-live-player" class="match-live-player"></span>
+          <label id="match-stamina" class="match-stamina" hidden><span>STAMINA</span><meter id="match-stamina-meter" min="0" max="100" low="38" high="68" optimum="100" value="100" aria-label="Stamina del giocatore controllato"></meter><output id="match-stamina-value">100%</output></label>
           <div id="drill-outcome" class="outcome" role="status" hidden>
             <strong id="drill-result"></strong><button id="result-reset" type="button" class="pixel-button">RIPROVA</button>
           </div>
@@ -142,6 +149,7 @@
           <div class="pause-title"><b>PAUSA</b></div>
           <div class="pause-actions">
             <button id="pause-resume" type="button" class="pixel-button prominent">▶ RIPRENDI</button>
+            <button id="pause-formation" type="button" class="pixel-button" hidden>FORMAZIONE</button>
             <button id="pause-exit" type="button" class="pixel-button">← ESERCIZI</button>
           </div>
           <p class="guide"><span><kbd>LS / ✚</kbd> Scegli</span><span><kbd>×</kbd> Conferma</span><span><kbd>OPTIONS</kbd> Riprendi <small>Esc</small></span></p>
