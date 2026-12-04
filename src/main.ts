@@ -1,7 +1,8 @@
-import { renderLabSet } from "./lab-set";
-import { circuitLandmark, circuitMapTarget, drawLabCircuit } from "./lab-circuito";
-import { groupLabCatalog, moveLabSection, type LabCatalogSection } from "./lab-catalog";
-import { drawLabStadium, footballStadium, footballTriggerEdge, stadiumMapTarget } from "./lab-stadium";
+import { renderWorkshop, workshopStations } from "./lab-workshop";
+import { drawLabCurio, labCurios } from "./lab-curios";
+import { circuitLandmark, drawLabCircuit } from "./lab-circuito";
+import { groupLabCatalog, type LabCatalogSection } from "./lab-catalog";
+import { drawLabStadium, footballStadium, footballTriggerEdge } from "./lab-stadium";
 import { renderLabScientist } from "./lab-scientist";
 import { createMenuMusic } from "./menu-music";
 import {
@@ -9,10 +10,10 @@ import {
   catalogRepeat,
 } from "./catalog-navigation";
 import { controlGuide } from "./control-guide";
-import { labMapPoints, renderLabMap, type HabitatKey } from "./lab-map";
+import type { HabitatKey } from "./lab-map";
 import { fieldGames, habitatOf, habitatLabels } from "./lab-guide";
 import { drawLabIcon } from "./lab-icons";
-import { advanceMapCursor, drawMapCursor, mapChromeHidden, mapStickActive, mapTarget } from "./lab-pointer";
+import { advanceMapCursor, drawMapCursor, mapStickActive } from "./lab-pointer";
 import { Pixels } from "./pixels";
 import { Audio } from "./audio";
 import {
@@ -35,34 +36,39 @@ d.c.setTransform(1920 / 320, 0, 0, 1080 / 180, 0, 0);
 const catalogScreen = document.querySelector<HTMLElement>("#catalog-screen")!;
 const gameGrid = document.querySelector<HTMLElement>("#game-grid")!;
 const gameStage = document.querySelector<HTMLElement>("#stage")!;
-const gridScroll = document.querySelector<HTMLElement>("#grid-scroll")!;
-const mapCanvas = document.querySelector<HTMLCanvasElement>("#lab-map")!;
-const roomLayer = document.querySelector<HTMLCanvasElement>("#lab-set")!;
+const roomLayer = document.querySelector<HTMLCanvasElement>("#workshop-art")!;
 const scientistLayer = document.querySelector<HTMLCanvasElement>("#lab-scientist")!;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const menuMusic = createMenuMusic(document.querySelector<HTMLAudioElement>("#menu-theme")!);
 let lastScientistPaint = -Infinity;
-const mapHabitat = document.querySelector<HTMLElement>("#map-habitat")!;
+const channelLabel = document.querySelector<HTMLElement>("#lab-channel")!;
+const monitor = document.querySelector<HTMLElement>("#catalog-detail")!;
+const monitorCopy = document.querySelector<HTMLElement>(".monitor-copy")!;
+const miniReadout = document.querySelector<HTMLElement>("#mini-readout")!;
+const expandMonitor = document.querySelector<HTMLButtonElement>("#monitor-expand")!;
+function setMonitorExpanded(expanded:boolean) {
+  monitor.toggleAttribute("data-expanded",expanded);
+  expandMonitor.setAttribute("aria-expanded",String(expanded));
+  expandMonitor.textContent=expanded?"Riduci scheda":"Scheda intera";
+}
+expandMonitor.addEventListener("click",()=>{
+  setMonitorExpanded(!monitor.hasAttribute("data-expanded"));
+  bringMonitorIntoView();
+});
 const previewCanvas = document.querySelector<HTMLCanvasElement>("#selected-preview")!;
 const previewPixels = new Pixels(previewCanvas.getContext("2d", {alpha:false})!);
 const selectionBio = document.querySelector<HTMLElement>("#selected-inspiration")!;
 const alternateGuide = document.querySelector<HTMLDetailsElement>("#alternate-guide")!;
 const selectionAlternate = document.querySelector<HTMLElement>("#selected-alternate")!;
-const mapPins = document.querySelector<HTMLElement>("#map-pins")!;
-const stadiumLink = document.querySelector<HTMLAnchorElement>("#football-stadium")!;
-const circuitLink=document.querySelector<HTMLAnchorElement>("#driving-circuit")!;
-for(const [link,landmark] of [[stadiumLink,footballStadium],[circuitLink,circuitLandmark]] as const) {
-  link.style.left=`${landmark.x*100/480}%`;
-  link.style.top=`${landmark.y*100/270}%`;
-  link.style.width=`${landmark.width*100/480}%`;
-  link.style.height=`${landmark.height*100/270}%`;
-}
-drawLabStadium(stadiumLink.querySelector<HTMLCanvasElement>("canvas")!);
-drawLabCircuit(circuitLink.querySelector<HTMLCanvasElement>("canvas")!);
-const mapPointer = document.querySelector<HTMLElement>("#map-pointer")!;
-const mapPointerName = document.querySelector<HTMLElement>("#map-pointer-name")!;
-const mapModeButton = document.querySelector<HTMLButtonElement>("#map-mode")!;
-const mapModeButtonLabel = document.querySelector<HTMLElement>("#map-mode-label")!;
+const stationList = document.querySelector<HTMLElement>("#workshop-stations")!;
+const curioList = document.querySelector<HTMLElement>("#workshop-curios")!;
+const pointerElement = document.querySelector<HTMLElement>("#workshop-pointer")!;
+const pointerName = document.querySelector<HTMLElement>("#workshop-pointer-name")!;
+const closeCurio = document.querySelector<HTMLButtonElement>("#close-curio")!;
+const stadiumIcon = document.createElement("canvas");
+const circuitIcon = document.createElement("canvas");
+drawLabStadium(stadiumIcon);
+drawLabCircuit(circuitIcon);
 const nativeControls = document.querySelector<HTMLElement>("#native-controls-copy")!;
 const nativeResume = document.querySelector<HTMLButtonElement>("#native-resume")!;
 const positionText = document.querySelector<HTMLElement>("#catalog-position")!;
@@ -152,94 +158,93 @@ const stadiumName="Stadio";
 const circuitSelection=()=>entries.length+1;
 const circuitSaveKey="lab:circuit";
 const circuitName="Circuito";
-let markerPoints: ReadonlyArray<{x:number;y:number}> = [];
-let pinButtons: HTMLButtonElement[] = [];
-let mapCursor = {x:240,y:135};
-let mapMode = false;
-let mapMoving = false;
-let manualMap = false;
-let mapHot = -1;
-let stadiumHot=false;
-let circuitHot=false;
+type StationKey = keyof typeof workshopStations;
+type Curio = (typeof labCurios)[number];
+type BenchBox = {x:number;y:number;width:number;height:number};
+const curioSpots:readonly BenchBox[] = [30,79,127,353,403,450].map(x=>({x,y:218,width:28,height:24}));
+type BenchTarget = {box:BenchBox;label:string;el:HTMLButtonElement;station?:StationKey;curio?:Curio};
+const benchTargets:BenchTarget[]=[];
+let pointer = {x:240,y:178};
+let benchMode = false;
+let benchHot:BenchTarget|undefined;
+let activeCurio:Curio|undefined;
 let landmarkOpening=false;
-let lastMapMove = 0;
+let lastBenchMove = 0;
 let habitatPadGuide = (_id:number, fallback:string) => fallback;
 
-function syncMapChrome() {
-  const hidden = mapChromeHidden(mapMode,mapMoving,mapHot,manualMap);
-  catalogScreen.toggleAttribute("data-map-hidden",hidden);
-  catalogScreen.toggleAttribute("data-map-manual",mapMode && manualMap);
-  mapModeButton.setAttribute("aria-pressed",String(mapMode && hidden));
-  mapModeButtonLabel.textContent = hidden && manualMap ? "Torna al menu" : "Mappa libera";
-  const target = entries[mapHot];
-  mapPointerName.hidden = !(target || stadiumHot || circuitHot) || !hidden;
-  mapPointerName.textContent = stadiumHot ? "Stadio · Calcio" : circuitHot ? "Circuito · Motori" : target ? titleOf(target) : "";
-  stadiumLink.toggleAttribute("data-hot", stadiumHot);
-  circuitLink.toggleAttribute("data-hot",circuitHot);
+function placeBenchElement(el:HTMLElement,box:BenchBox) {
+  el.style.left = `${box.x/4.8}%`;
+  el.style.top = `${box.y/2.7}%`;
+  el.style.width = `${box.width/4.8}%`;
+  el.style.height = `${box.height/2.7}%`;
 }
-function paintMapPointer() {
-  mapPointer.style.left = `${mapCursor.x * 100 / 480}%`;
-  mapPointer.style.top = `${mapCursor.y * 100 / 270}%`;
-  mapPointer.dataset.edge=mapCursor.x<70?"left":mapCursor.x>410?"right":"center";
+function paintBenchPointer() {
+  pointerElement.style.left=`${pointer.x/4.8}%`;
+  pointerElement.style.top=`${pointer.y/2.7}%`;
+  pointerElement.dataset.side=pointer.x>390?"right":"left";
+  for(const target of benchTargets)target.el.toggleAttribute("data-hot",target===benchHot);
+  pointerName.textContent=benchHot?.label??"";
+  pointerName.hidden=!benchHot;
 }
-function setMapMode(active:boolean) {
-  mapMode = active;
-  if (!active) {
-    mapMoving = false;
-    manualMap = false;
-    stadiumHot = false;
-    circuitHot = false;
-  }
-  catalogScreen.toggleAttribute("data-map-mode",active);
-  mapPointer.hidden = !active;
-  syncMapChrome();
-  if (active) paintMapPointer();
+function setBenchMode(active:boolean) {
+  benchMode=active;
+  pointerElement.hidden=!active;
+  if(!active)benchHot=undefined;
+  paintBenchPointer();
 }
-function pointAt(index:number) {
-  const stadium=index===stadiumSelection(), circuit=index===circuitSelection();
-  const pos = stadium ? footballStadium : circuit ? circuitLandmark : markerPoints[index];
-  if (!pos) return;
-  mapCursor = {x:pos.x,y:pos.y};
-  mapHot = stadium || circuit ? -1 : index;
-  stadiumHot = stadium;
-  circuitHot = circuit;
-  paintMapPointer();
-  syncMapChrome();
+function moveBenchCursor(now:number,rx:number,ry:number) {
+  const dt=lastBenchMove?Math.min((now-lastBenchMove)/1000,.045):1/60;
+  lastBenchMove=now;
+  if(!mapStickActive(rx,ry))return;
+  pointer=advanceMapCursor(pointer,rx,ry,dt);
+  benchHot=benchTargets.find(({box})=>Math.abs(pointer.x-box.x)<=box.width/2&&Math.abs(pointer.y-box.y)<=box.height/2);
+  if(!benchMode)setBenchMode(true);
+  else paintBenchPointer();
 }
-function moveMapCursor(now:number, rx:number, ry:number) {
-  const dt = lastMapMove ? Math.min((now-lastMapMove)/1000,.045) : 1/60;
-  lastMapMove = now;
-  const active = mapStickActive(rx,ry);
-  if (!active) {
-    if (mapMoving) {
-      mapMoving = false;
-      syncMapChrome();
-    }
-    return;
-  }
-  manualMap = false;
-  mapMoving = true;
-  mapCursor = advanceMapCursor(mapCursor,rx,ry,dt);
-  mapHot = mapTarget(mapCursor,markerPoints);
-  stadiumHot = mapHot < 0 && stadiumMapTarget(mapCursor);
-  circuitHot = mapHot < 0 && !stadiumHot && circuitMapTarget(mapCursor);
-  if (!mapMode) setMapMode(true);
-  if (mapHot >= 0 && mapHot !== selection) selectCard(mapHot,false,true);
-  paintMapPointer();
-  syncMapChrome();
+function sectionOf(index:number) {
+  return catalogSections.find(section=>section.indices.includes(index));
 }
-mapModeButton.addEventListener("click",()=>{
-  if (mapMode && catalogScreen.hasAttribute("data-map-hidden")) setMapMode(false);
-  else {
-    manualMap = true;
-    setMapMode(true);
-    pointAt(selection);
-  }
-  catalogScreen.focus({preventScroll:true});
-});
+function bringMonitorIntoView() {
+  const box=monitor.getBoundingClientRect();
+  if(box.top<0||box.bottom>innerHeight)monitor.scrollIntoView({block:"nearest"});
+}
+function chooseCard(index:number) {
+  setBenchMode(false);
+  selectCard(index,false);
+  bringMonitorIntoView();
+}
+function selectStation(key:StationKey) {
+  setBenchMode(false);
+  const section=catalogSections.find(current=>current.key===key);
+  if(!section)return;
+  chooseCard(section.indices.includes(selection)?selection:section.indices[0]);
+}
+function showCurio(curio:Curio) {
+  setBenchMode(false);
+  activeCurio=curio;
+  monitor.dataset.curio=curio.id;
+  currentPlate="";
+  channelLabel.textContent="Reperto del laboratorio";
+  selectionName.textContent=miniReadout.textContent=curio.label;
+  selectionGoal.textContent=curio.lines.join(" ");
+  selectionBio.textContent="";
+  selectionControls.textContent="";
+  alternateGuide.hidden=true;
+  previewCanvas.setAttribute("aria-label",curio.label);
+  previewPixels.rect(0,0,320,180,"#1e322f");
+  const sample=document.createElement("canvas");
+  drawLabCurio(sample,curio.id);
+  previewPixels.c.imageSmoothingEnabled=false;
+  previewPixels.c.drawImage(sample,94,30,132,120);
+  monitorCopy.scrollTop=0;
+  playButton.hidden=true;
+  closeCurio.hidden=false;
+  bringMonitorIntoView();
+}
+closeCurio.addEventListener("click",()=>chooseCard(selection));
 drawMapCursor(document.querySelector<HTMLCanvasElement>("#arrow-cursor")!);
 let currentPlate = "";
-let lastMapPaint = -Infinity;
+let lastWorkshopPaint = -Infinity;
 const collator = new Intl.Collator("it", {sensitivity:"base"});
 const titleOf = (entry:CatalogEntry) => isTerrarium(entry) ? entry.name : fieldGames[entry.name]?.title ?? entry.name;
 const guideOf = (entry:CatalogEntry) => {
@@ -249,9 +254,6 @@ const guideOf = (entry:CatalogEntry) => {
   };
   return fieldGames[entry.name] ?? {goal:entry.goal,bio:"",pad:controlGuide(entry),alternate:""};
 };
-function sectionLabel(index:number) {
-  return catalogSections.find(section=>section.indices.includes(index))?.label??habitatLabels[habitats[index]];
-}
 function isTerrarium(entry: CatalogEntry): entry is Terrarium {
   return "terrarium" in entry;
 }
@@ -471,7 +473,10 @@ function effect(x: number, y: number, color: string, kind: Tone, weight = 1) {
 }
 
 function view(next: Scene) {
-  if (scene === "catalog" && next !== "catalog") storedScroll = gridScroll.scrollTop;
+  if (scene === "catalog" && next !== "catalog") {
+    storedScroll=catalogScreen.scrollTop;
+    setMonitorExpanded(false);
+  }
   audio.setScene(!document.hidden && (next === "play" || next === "result"));
   const returning = scene !== "catalog" && next === "catalog";
   scene = next;
@@ -487,7 +492,7 @@ function view(next: Scene) {
     : "";
   nativeResume.hidden = !["ready","paused","result"].includes(next);
   nativeResume.textContent = next === "result" ? "✕ Riprova" : next === "ready" ? "✕ Inizia" : "✕ Riprendi";
-  if (next === "catalog" && returning) {setMapMode(false);pointAt(selection);}
+  if (next === "catalog" && returning) {setBenchMode(false);}
 
   catalogScreen.hidden = next !== "catalog";
   gameStage.hidden = next === "catalog";
@@ -634,18 +639,16 @@ async function startCatalog() {
     const link = document.createElement("a");
     link.href = "./insect-lab.html";
     link.textContent = "Apri Insect Lab";
-    catalogScreen.querySelector("header")?.append(link);
+    stationList.append(link);
   }
   entries = [...terrariums, ...fullCatalog.filter(entry=>Object.hasOwn(fieldGames,entry.name))]
     .sort((a,b)=>collator.compare(titleOf(a),titleOf(b)));
   habitats = entries.map(entry=>isTerrarium(entry)?habitatOf(entry.terrarium):fieldGames[entry.name].habitat);
-  markerPoints = labMapPoints(habitats);
   catalogSections=groupLabCatalog(entries.map((entry,i)=>({title:titleOf(entry),habitat:habitats[i]})),habitatLabels);
   catalogOrder=catalogSections.flatMap(section=>section.indices);
   const savedName=read<string>("moonybaboon.micro.selection.v1","");
   const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection():entries.findIndex(entry=>entry.name===savedName);
   selection=savedIndex>=0?savedIndex:catalogOrder[0]??stadiumSelection();
-  pointAt(selection);
   const oldLink = new URL(location.href);
   if (oldLink.searchParams.has("sezione")) {
     oldLink.searchParams.delete("sezione");
@@ -666,7 +669,7 @@ const openCircuit=()=>openLandmark(circuitLandmark.url);
 window.addEventListener("pageshow",()=> {landmarkOpening=false; stadiumTriggers=undefined;});
 
 function launchSelected() {
-  if (scene !== "catalog") return;
+  if (scene !== "catalog" || activeCurio) return;
   if (selection===stadiumSelection()) {openFootball(); return;}
   if (selection===circuitSelection()) {openCircuit();return;}
   if (!currentEntry()) return;
@@ -683,29 +686,30 @@ function menuInput(key: string) {
   const accept = key === "enter" || key === "a";
   const back = key === "esc" || key === "s" || key === "back";
   if (scene === "catalog") {
-    if (back && mapMode) {setMapMode(false); selectCard(selection,true); return;}
+    if (back && monitor.hasAttribute("data-expanded")) {setMonitorExpanded(false); return;}
+    if (back && (benchMode || activeCurio)) {setBenchMode(false); selectCard(selection,true); return;}
     if (key === "home" || key === "end") {
-      setMapMode(false);
+      setBenchMode(false);
       selectCard((key === "home" ? catalogOrder[0] : catalogOrder.at(-1)) ?? selection, true);
       return;
     }
     if (key === "left" || key === "right" || key === "up" || key === "down") {
       if (catalogOrder.length) {
-        setMapMode(false);
-        const cols = Number(getComputedStyle(gameGrid).getPropertyValue("--tile-columns")) || 4;
-        selectCard(moveLabSection(selection,key,catalogSections.map(section=>section.indices),cols),true);
+        setBenchMode(false);
+        selectCard(moveRailCard(key),true);
       }
       return;
     }
-    if (key === "football" || (accept && mapMode && stadiumHot)) {
+    if (key === "football") {
       openFootball();
       return;
     }
-    if (key === "circuit" || (accept && mapMode && circuitHot)) {
+    if (key === "circuit") {
       openCircuit();
       return;
     }
-    if (accept && catalogOrder.length && (!mapMode || mapHot>=0)) launchSelected();
+    if (accept && benchMode) { benchHot?.el.click(); return; }
+    if (accept && catalogOrder.length) launchSelected();
   } else if (scene === "ready") {
     if (back) view("catalog");
     else if (accept) view("play");
@@ -784,7 +788,7 @@ window.addEventListener("keydown", (event) => {
             scene === "catalog" &&
             (event.code.startsWith("Arrow") ||
               event.code === "Home" ||
-              event.code === "End" || /^Key[FGIJKO]$/.test(event.code))
+              event.code === "End" || event.code === "Escape" || /^Key[FGIJKO]$/.test(event.code))
           ))))
   )
     return;
@@ -910,7 +914,7 @@ function gamepad(now: number) {
   if (scene === "catalog") {
     const rx = padAxes.rx || Number(held.has("aimRight")) - Number(held.has("aimLeft"));
     const ry = padAxes.ry || Number(held.has("aimDown")) - Number(held.has("aimUp"));
-    moveMapCursor(now,rx,ry);
+    moveBenchCursor(now,rx,ry);
   }
   const axis = (value: number) =>
     (Math.sign(value) * Math.max(0, Math.abs(value) - 0.18)) / 0.82;
@@ -1030,7 +1034,7 @@ function update(dt: number) {
     view("result");
   }
 }
-function selectCard(index: number, focus = false, viaMap = false) {
+function selectCard(index: number, focus = false) {
   const entry = entries[index];
   const stadium=index===stadiumSelection(), circuit=index===circuitSelection();
   if (!entry && !stadium && !circuit) return;
@@ -1042,90 +1046,106 @@ function selectCard(index: number, focus = false, viaMap = false) {
     if (j === index) card.setAttribute("aria-current","true");
     else card.removeAttribute("aria-current");
   }
-  for (const [j, pin] of pinButtons.entries()) {
-    pin.toggleAttribute("data-selected",j === index);
-    if (j === index) pin.setAttribute("aria-current","true");
-    else pin.removeAttribute("aria-current");
+  if(activeCurio) {
+    activeCurio=undefined; delete monitor.dataset.curio;
+    playButton.hidden=false; closeCurio.hidden=true;
   }
-  if (!viaMap && (changed || focus)) pointAt(index);
+  const section=sectionOf(index);
+  for(const target of benchTargets)target.el.toggleAttribute("data-selected",target.station===section?.key);
+  channelLabel.textContent=section?.label??"Esperimenti";
   positionText.textContent = `${catalogOrder.indexOf(index) + 1} / ${catalogOrder.length}`;
-  stadiumLink.toggleAttribute("data-selected",stadium);
-  circuitLink.toggleAttribute("data-selected",circuit);
   if (stadium && currentPlate!==stadiumSaveKey) {
     currentPlate=stadiumSaveKey;
-    selectionName.textContent=stadiumName;
+    selectionName.textContent=miniReadout.textContent=stadiumName;
     selectionGoal.textContent="Allenamento libero, Set Pieces, Attack e altre situazioni: scegli la prova e torna in campo.";
     selectionBio.textContent="Un campo in miniatura per isolare un gesto alla volta.";
     selectionControls.textContent="✕ per entrare. Dal catalogo puoi usare anche L2 o R2.";
-    selectionAlternate.textContent="Invio o F per entrare. Su touch, tocca lo stadio sulla mappa o il tasto Calcio.";
+    selectionAlternate.textContent="Invio o F per entrare. Su touch, seleziona la cartuccia Stadio e premi Avvia.";
     alternateGuide.hidden=false;
     alternateGuide.open=false;
-    mapHabitat.textContent="Calcio";
-    mapCanvas.setAttribute("aria-label","Mappa del laboratorio. Stadio degli esperimenti di calcio.");
-    mapCanvas.dataset.entry=stadiumName;
-    mapCanvas.dataset.habitat="calcio";
-    lastMapPaint=-Infinity;
     previewCanvas.setAttribute("aria-label","Anteprima dello stadio");
     previewCanvas.dataset.entry=stadiumName;
     previewPixels.rect(0,0,320,180,"#263d35");
     previewPixels.c.imageSmoothingEnabled=false;
-    previewPixels.c.drawImage(stadiumLink.querySelector<HTMLCanvasElement>("canvas")!,52,18,216,144);
-    document.querySelector("#catalog-detail")?.scrollTo({top:0});
+    previewPixels.c.drawImage(stadiumIcon,52,18,216,144);
+    monitorCopy.scrollTop=0;
   } else if (circuit && currentPlate!==circuitSaveKey) {
     currentPlate=circuitSaveKey;
-    selectionName.textContent=circuitName;
-    selectionGoal.textContent="Entra negli esperimenti di guida del Lab. In Parcheggio prova le manovre tra spazi stretti.";
-    selectionBio.textContent="Una per volta, le sensazioni della guida e il controllo a bassa velocità.";
+    selectionName.textContent=miniReadout.textContent=circuitName;
+    selectionGoal.textContent="Scalda il motore nel Parcheggio o affronta i tre giri del Rally sterrato.";
+    selectionBio.textContent="Un banco prova per sentire peso, inerzia e aderenza delle auto.";
     selectionControls.textContent="✕ per entrare nella sezione Motori.";
-    selectionAlternate.textContent="Invio o G per entrare. Su touch, tocca il Circuito sulla mappa oppure seleziona la tessera e premi Avvia.";
+    selectionAlternate.textContent="Invio o G per entrare. Su touch, seleziona la cartuccia Circuito e premi Avvia.";
     alternateGuide.hidden=false;
     alternateGuide.open=false;
-    mapHabitat.textContent="Motori";
-    mapCanvas.setAttribute("aria-label","Mappa del laboratorio. Circuito degli esperimenti di guida.");
-    mapCanvas.dataset.entry=circuitName;
-    mapCanvas.dataset.habitat="motori";
-    lastMapPaint=-Infinity;
     previewCanvas.setAttribute("aria-label","Anteprima del circuito");
     previewCanvas.dataset.entry=circuitName;
     previewPixels.rect(0,0,320,180,"#3d4641");
     previewPixels.c.imageSmoothingEnabled=false;
-    previewPixels.c.drawImage(circuitLink.querySelector<HTMLCanvasElement>("canvas")!,52,22,216,136);
-    document.querySelector("#catalog-detail")?.scrollTo({top:0});
+    previewPixels.c.drawImage(circuitIcon,52,22,216,136);
+    monitorCopy.scrollTop=0;
   } else if (entry && currentPlate !== entry.name) {
     currentPlate = entry.name;
-    const title = titleOf(entry), guide = guideOf(entry), habitat = habitats[index];
-    selectionName.textContent = title;
+    const title = titleOf(entry), guide = guideOf(entry);
+    selectionName.textContent = miniReadout.textContent = title;
     selectionGoal.textContent = guide.goal;
     selectionBio.textContent = guide.bio;
     selectionControls.textContent = guide.pad;
     selectionAlternate.textContent = guide.alternate;
     alternateGuide.hidden = !guide.alternate;
     alternateGuide.open = false;
-    mapHabitat.textContent = sectionLabel(index);
-    mapCanvas.setAttribute("aria-label", `Mappa del laboratorio. ${title}: ${sectionLabel(index)}.`);
-    mapCanvas.dataset.entry = entry.name;
-    mapCanvas.dataset.habitat = habitat;
-    lastMapPaint = -Infinity;
     previewCanvas.setAttribute("aria-label", `Anteprima giocabile: ${title}`);
     previewCanvas.dataset.entry = entry.name;
     previewPixels.rect(0,0,320,180,entry.palette[0]);
     if (entry.cart) entry.cart.create({effect(){},sound(){}}).draw(previewPixels);
     else entry.preview(previewPixels, .7);
-    document.querySelector("#catalog-detail")?.scrollTo({top:0});
+    monitorCopy.scrollTop=0;
   }
   selectionRecord.hidden = true;
   if (changed) store("moonybaboon.micro.selection.v1",stadium ? stadiumSaveKey : circuit ? circuitSaveKey : entry.name);
   if (focus) {
     cards[index]?.focus({ preventScroll: true });
   }
-  if (focus || viaMap) {
-    const card = cards[index];
-    if (card) {
-      const rect = card.getBoundingClientRect();
-      const bounds = gridScroll.getBoundingClientRect();
-      if (rect.top < bounds.top || rect.height > bounds.height) gridScroll.scrollTop -= bounds.top - rect.top + 3;
-      else if (rect.bottom > bounds.bottom) gridScroll.scrollTop += rect.bottom - bounds.bottom + 3;
-    }
+  if(focus)cards[index]?.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+function moveRailCard(direction:"left"|"right"|"up"|"down") {
+  const i=catalogOrder.indexOf(selection);
+  const origin=cards[selection]?.getBoundingClientRect();
+  if(!origin || i<0)return catalogOrder[0]??selection;
+  if(direction==="left"||direction==="right") {
+    return catalogOrder[i+(direction==="left"?-1:1)]??selection;
+  }
+  const sign=direction==="up"?-1:1, x=origin.x+origin.width/2,y=origin.y+origin.height/2;
+  const candidates=catalogOrder.flatMap(index=>{
+    const rect=cards[index].getBoundingClientRect();
+    const dy=(rect.y+rect.height/2-y)*sign;
+    return dy>origin.height/2?[{index,dy,dx:Math.abs(rect.x+rect.width/2-x)}]:[];
+  });
+  const closest=Math.min(...candidates.map(c=>c.dy));
+  return candidates.filter(c=>c.dy<=closest+10).sort((a,b)=>a.dx-b.dx||a.dy-b.dy)[0]?.index??selection;
+}
+function mountBench() {
+  if(benchTargets.length)return;
+  for(const {key,label} of catalogSections) {
+    const station=key as StationKey, box=workshopStations[station];
+    if(!box)continue;
+    const el=document.createElement("button"), name=document.createElement("span");
+    el.type="button"; el.className="workshop-station"; el.dataset.station=station;
+    el.setAttribute("aria-label",`Macchinario: ${label}`);
+    name.textContent=label; el.append(name);
+    placeBenchElement(el,box);
+    el.addEventListener("click",()=>selectStation(station));
+    stationList.append(el); benchTargets.push({box,label,el,station});
+  }
+  for(const [index,curio] of labCurios.entries()) {
+    const box=curioSpots[index]; if(!box)continue;
+    const el=document.createElement("button"),icon=document.createElement("canvas");
+    el.type="button"; el.className="workshop-curio"; el.dataset.curio=curio.id;
+    el.setAttribute("aria-label",curio.label); el.title=curio.label;
+    icon.setAttribute("aria-hidden","true"); drawLabCurio(icon,curio.id);
+    placeBenchElement(el,box); el.append(icon);
+    el.addEventListener("click",()=>showCurio(curio));
+    curioList.append(el); benchTargets.push({box,label:curio.label,el,curio});
   }
 }
 
@@ -1144,7 +1164,7 @@ function catalog(stamp:number) {
       drawLabIcon(icon,isTerrarium(entry)?entry.terrarium:entry.name);
       card.append(icon,heading);
       card.addEventListener("focus", () => selectCard(index));
-      card.addEventListener("click", () => {setMapMode(false);selectCard(index,true);});
+      card.addEventListener("click", () => chooseCard(index));
       card.addEventListener("dblclick", launchSelected);
       return card;
     });
@@ -1161,13 +1181,15 @@ function catalog(stamp:number) {
       landmark.draw(icon);
       card.append(icon,title);
       card.addEventListener("focus",()=>selectCard(landmark.index()));
-      card.addEventListener("click",()=>{setMapMode(false);selectCard(landmark.index(),true);});
+      card.addEventListener("click",()=>chooseCard(landmark.index()));
       card.addEventListener("dblclick",launchSelected);
       cards.push(card);
     }
     gameGrid.replaceChildren(...catalogSections.map(({key,label,indices})=>{
       const section=document.createElement("section"),heading=document.createElement("h3"),grid=document.createElement("div");
       section.className="catalog-section";
+      section.dataset.channel=key;
+      grid.style.setProperty("--bank-cols",String(Math.min(key==="terra"?5:4,indices.length)));
       section.setAttribute("aria-labelledby","catalog-section-"+key);
       heading.className="catalog-section-title";
       heading.id="catalog-section-"+key;
@@ -1177,46 +1199,22 @@ function catalog(stamp:number) {
       section.append(heading,grid);
       return section;
     }));
-    if (!pinButtons.length) {
-      pinButtons = entries.map((entry,index)=>{
-        const pos = markerPoints[index], title = titleOf(entry);
-        const pin = document.createElement("button"), icon = document.createElement("canvas");
-        pin.type = "button";
-        pin.className = "map-pin";
-        pin.tabIndex = -1;
-        pin.setAttribute("aria-label",title);
-        pin.dataset.name = title;
-        pin.toggleAttribute("data-terra",sectionLabel(index)==="Terra");
-        pin.style.left = `${pos.x * 100 / 480}%`;
-        pin.style.top = `${pos.y * 100 / 270}%`;
-        drawLabIcon(icon,isTerrarium(entry)?entry.terrarium:entry.name);
-        icon.setAttribute("aria-hidden","true");
-        pin.append(icon);
-        pin.addEventListener("click",()=>{
-          manualMap = false;
-          pointAt(index);
-          selectCard(index,false,true);
-          catalogScreen.focus({preventScroll:true});
-        });
-        pin.addEventListener("dblclick",launchSelected);
-        return pin;
-      });
-      mapPins.replaceChildren(...pinButtons);
-    }
+    mountBench();
     if (restoreScroll) {
       restoreScroll = false;
       cards[selection]?.focus({ preventScroll: true });
-      gridScroll.scrollTop = storedScroll;
+      catalogScreen.scrollTop = storedScroll;
     }
     selectCard(selection);
-    if (!storedScroll && selection) selectCard(selection,true);
+    playButton.disabled=false;
   }
-  const habitat = habitats[selection] ?? (selection===stadiumSelection() ? "prato" : selection===circuitSelection() ? "montagna" : undefined);
-  if (habitat && stamp - lastMapPaint >= 90) {
-    lastMapPaint = stamp;
-    const t = reduceMotion.matches ? 0 : stamp / 1000;
-    renderLabMap(mapCanvas,habitat,t,selection,habitats,{markers:false});
-    renderLabSet(roomLayer,t);
+  if (stamp - lastWorkshopPaint >= 90) {
+    lastWorkshopPaint=stamp;
+    const t=reduceMotion.matches?0:stamp/1000;
+    renderWorkshop(roomLayer,t,sectionOf(selection)?.key as StationKey|undefined);
+    if(!reduceMotion.matches)for(const {curio,el} of benchTargets){
+      if(curio)drawLabCurio(el.querySelector("canvas")!,curio.id,t);
+    }
   }
   if (stamp - lastScientistPaint >= 31) {
     lastScientistPaint = stamp;
