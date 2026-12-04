@@ -1,3 +1,4 @@
+import { ice } from "./ice.js?v=postura1";
 const W=384,H=216, TAU=2*Math.PI;
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 const ease=(v,w,k,t)=>w+(v-w)*Math.exp(-k*t);
@@ -334,55 +335,6 @@ function speedSkating(){
     if(s.v>55) for(let j=0;j<6;j++)rect(c,'#e7eff0',107-noise(j+s.time)*24,181+j%3,2,1);
   }};
 }
-function freeSkating(){
-  const s={x:192,y:160,theta:.4,v:0,angle:0,spin:0,z:0,vz:0,time:0,arms:1,crouch:0,tracks:[]};
-  return {state:s,step(dt,i){
-    s.time+=dt;
-    const len=Math.hypot(i.x,i.y),onIce=s.z<.01;
-    const aim=len>.08?Math.atan2(i.y,i.x):s.theta;
-    const turn=Math.atan2(Math.sin(aim-s.theta),Math.cos(aim-s.theta));
-    const armTarget=1-.87*(i.l2+i.r2)/2;
-    s.arms=ease(s.arms,armTarget,9,dt);
-    s.crouch=ease(s.crouch,i.a?.75:0,8,dt);
-    if(onIce){
-      s.theta+=clamp(turn,-2.4,2.4)*dt*(1.9-.83*clamp(s.v/100,0,1));
-      s.v=ease(s.v,88*clamp(len,0,1)*(1-.28*Math.abs(turn)/Math.PI),len>.08?2.44:.64,dt);
-      const torque=i.rx*(s.v*.019+1.62)+(i.r2-i.l2)*.73;
-      s.spin=ease(s.spin,torque,3.5,dt);
-      if(i.ap){s.vz=65+s.v*.3;s.z=.1;}
-    }
-    s.angle=mod(s.angle+s.spin/(.35+s.arms*.75)*dt,TAU);
-    if(s.z>0){
-      s.z+=s.vz*dt;s.vz-=175*dt;
-      if(s.z<0){s.z=0;s.vz=0;s.v*=.87;}
-    }
-    const localTurn=onIce?i.rx*.18:0;
-    s.x+=Math.cos(s.theta+localTurn)*s.v*dt;
-    s.y+=Math.sin(s.theta+localTurn)*s.v*.47*dt;
-    const px=clamp(s.x,14,W-14),py=clamp(s.y,104,201);
-    if(px!==s.x||py!==s.y){s.v*=.87;s.x=px;s.y=py;}
-    const old=s.tracks.at(-1);
-    if(onIce&&(!old||Math.hypot(s.x-old.x,s.y-old.y)>2.1)){
-      s.tracks.push({x:s.x,y:s.y,t:s.time});
-      if(s.tracks.length>190)s.tracks.shift();
-    }
-  },draw(c){
-    rink(c,0,true);
-    const rinkMark=(color,x,y,rx,ry)=>{
-      c.strokeStyle=color;c.lineWidth=1;c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.stroke();
-    };
-    rinkMark('#a0c6d8',192,151,50,24);rinkMark('#aecbd7',77,120,28,11);rinkMark('#aecbd7',307,120,28,11);
-    line(c,'#dfbfc8',1,183,86,201,216);
-    for(let n=1;n<s.tracks.length;n++){
-      const a=s.tracks[n-1],b=s.tracks[n];
-      if(s.time-a.t>7||b.t-a.t>.16)continue;
-      line(c,'#a4c4d2',1,a.x,a.y,b.x,b.y);
-    }
-    dot(c,'#8caebe',s.x,s.y+2,9);
-    const spinFactor=clamp(Math.abs(s.spin)*2,0,1);
-    bladeSkater(c,s.x,s.y,{cycle:s.time*5*(1-spinFactor),lean:.08+s.crouch*.46,arms:s.arms,turn:s.theta*(1-spinFactor)+s.angle*spinFactor,spin:s.angle,lift:s.z,coat:'#af518d'});
-  }};
-}
 const xcGround=x=>151+19*Math.sin(x/72)+8*Math.sin(x/32);
 function woodland(){
   const s={x:20,v:0,time:0,over:[false,false],droops:[0,0],phase:0,imprints:[],cadence:0};
@@ -435,6 +387,6 @@ export const winter=[
   {id:'gobbe',title:'Freestyle sulle gobbe',description:'Scendi in un pendio ondulato. Le due ginocchia fanno la differenza tra rimbalzo e presa.',controls:'LS Sposta il peso · L2 Ginocchio sinistro · R2 Ginocchio destro',create:moguls},
   {id:'bob',title:'Bob',description:'Entra nella curva con la slitta, cerca un appoggio alto e lasciati riportare in basso.',controls:'LS Sposta il peso / inclina',create:bobsled},
   {id:'pattinaggio-velocita',title:'Pattinaggio di velocità',description:'Spingi e lascia scorrere una lama sola. Colpi alternati e glissate lunghe danno velocità.',controls:'L2/R2 Spinte alternate · LS Trasferisci peso · ✕ Riprova',create:speedSkating},
-  {id:'pattinaggio-libero',title:'Pattinaggio libero',description:'Una pista vuota per tirare linee sul ghiaccio. Braccia chiuse per stringere il giro; aperte per smorzarlo.',controls:'LS Lama · RS Rotazione · L2/R2 Stringi le braccia · ✕ Salta',create:freeSkating},
+  ice,
   {id:'fondo',title:'Fondo nel bosco',description:'Alterna i bastoncini nella salita, poi spingi insieme in discesa e lascia correre gli sci.',controls:'L2/R2 Bastoncini · LS x Passo · LS ↑ Frena',create:woodland}
 ];

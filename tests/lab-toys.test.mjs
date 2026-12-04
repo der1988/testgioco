@@ -57,6 +57,22 @@ test("two active workshop toys and the archived bicycle remain untimed sandboxes
       step(g,1,{pressed:key=>key==="d"});
       assert(Math.abs(g.state.height-height)<.001);assert.equal(sum(),volume);
     });
+    await t.test("potter responds progressively to feather touches and draws ten distinct fingernails",()=>{
+      const untouched=createPotter(), feather=createPotter(), gentle=createPotter();
+      step(untouched,230,{rightTrigger:.61,x:.12,y:-.04});
+      step(feather,230,{rightTrigger:.61,x:.19,y:-.04});
+      step(gentle,230,{rightTrigger:.61,x:.23,y:-.04});
+      assert(feather.state.rings[8].radius<untouched.state.rings[8].radius-.10);
+      assert(gentle.state.rings[8].radius<feather.state.rings[8].radius-.12);
+      assert(Math.abs(gentle.state.rings[0].radius-untouched.state.rings[0].radius)<.01);
+      assert.equal(feather.state.rings.reduce((n,r)=>n+r.area,0),feather.state.volume);
+      const nails=[];
+      gentle.draw(new Proxy({},{
+        get(_,k){return (...args)=>{if(k==="rect"&&args[4]==="#edc2a5")nails.push(args);};},
+      }));
+      assert.equal(nails.length,10);
+      assert.equal(new Set(nails.map(([x,y])=>Math.round(x)+":"+Math.round(y))).size,10);
+    });
     await t.test("valid render geometry in motion and no scoring UI",()=>{
       const output=[];
       const pix=new Proxy({},{

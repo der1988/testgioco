@@ -48,11 +48,11 @@ test('bob gains speed downstream and responds to steering',()=>{
 test('alternating skating pushes outweigh holding both pedals',()=>{
   assert(fixture(3,1200,rhythm).state.d>fixture(3,1200,()=>({l2:1,r2:1})).state.d+110);
 });
-test('drawing in the arms speeds up a figure skating spin',()=>{
-  const open=fixture(4,140,()=>({rx:.4})).state;
-  const closed=fixture(4,140,()=>({rx:.4,l2:1,r2:1})).state;
-  assert(closed.arms<open.arms*.4);
-  assert(closed.angle>open.angle+.5);
+test('winter catalogue uses the same analog free skating as the stadium',()=>{
+  const left=fixture(4,140,()=>({l2:1})).state;
+  const right=fixture(4,140,()=>({r2:1})).state;
+  assert(left.spin<-6&&right.spin>6);
+  assert.match(winter[4].controls,/RS .*L2 \/ R2 Ruota/);
 });
 test('cross country travel gains momentum from alternating poles',()=>{
   assert(fixture(5,1200,rhythm).state.x>fixture(5,1200,()=>({})).state.x+55);

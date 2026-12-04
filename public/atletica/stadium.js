@@ -1,6 +1,6 @@
 import { keyboard as K, navigation } from "../keyboard-layout.js";
 import { climb } from "./climb.js";
-import { ice } from "./ice.js";
+import { ice } from "./ice.js?v=postura1";
 import { jump } from "./jump.js";
 import { skate } from "./skate.js";
 import { volley } from "./volley.js";
@@ -60,6 +60,9 @@ function start(entry) {
   document.body.dataset.playing = entry.id;
   canvas.setAttribute("aria-label",entry.title);
   $("ath-title").textContent=entry.title;
+  $("ath-key-guide").textContent=entry===ice
+    ?"LS: WASD · RS: ↓/↑, piega e distendi · L2: Q, ruota a sinistra · R2: E, ruota a destra · □: G, riparti"
+    :"LS: WASD · RS: frecce · L2: Q · R2: E · ✕: H · ○: J · □: G";
   $("ath-controls").textContent=entry.controls;
   $("ath-key-guide").hidden=true;
   $("ath-keys").setAttribute("aria-expanded","false");

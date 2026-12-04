@@ -6,6 +6,41 @@ const palette=["#403936","#665346","#997558","#bd8f6e","#ebc69a"] as const;
 const tau=Math.PI*2;
 const X=161,Y=134;
 type Ring={area:number;radius:number;center:number;phase:number;wobble:number;groove:number};
+type Hand={x:number;y:number;vx:number;vy:number;force:number};
+function drawHand(d:Pixels,hand:Hand,side:number){
+  const turn=clamp(hand.vy*.022,-1.7,1.7);
+  const x=(u:number)=>hand.x+side*u,y=(v:number,u=0)=>hand.y+v+turn*(1-u/17);
+  const point=([u,v]:number[])=>({x:x(u),y:y(v,u)});
+  const edge="#70463f",skin="#c78e6e",light="#e6b38c",low="#ae705a",nail="#edc2a5";
+  const segment=(u:number,v:number,U:number,V:number,color:string,width:number)=>
+    d.line(x(u),y(v,u),x(U),y(V,U),color,width);
+  // Palm tapers into the joint; the fingertips and thumb articulate around it.
+  shape(d,edge,[[4,-6],[10,-7],[17,-3],[18,4],[12,7],[6,7],[3,4]].map(point));
+  shape(d,skin,[[5,-5],[10,-6],[16,-2],[17,3],[12,6],[6,6],[4,3]].map(point));
+  shape(d,low,[[4,2],[9,4],[14,3],[15,5],[11,7],[5,6]].map(point));
+  segment(8,-4,14,-2,light,2);
+  segment(9,1,13,3,"#a76756",1);
+  // Four individual knuckles and nails, with a dampened curl against the wall.
+  const fingers=[[-4,1.2],[-1,0],[2,1.2],[5,3.8]];
+  for(let i=3;i>=0;i--){
+    const [v,rest]=fingers[i];
+    const tip=rest+(i===1?0:hand.force*(i+1)*.52);
+    const bend=v+hand.force*(i===0?1.2:-.25);
+    segment(8.7,v,tip+3.1,v-.75,edge,3.6);
+    segment(tip+3.1,v-.75,tip+.4,bend,edge,3.4);
+    segment(8.1,v-.45,tip+3.1,v-1,skin,2.1);
+    segment(tip+3.1,v-1,tip+.7,bend-.4,i%2?light:skin,2.0);
+    d.rect(x(tip+1.6)-.72,y(bend-1,tip+1.6),1.45,1,nail);
+    if(hand.force>.09) d.rect(x(tip+.2)-.7,y(bend+.45,tip),1.5,1,"#b2765e");
+  }
+  // Opposable thumb above the palm leaves a small cleft by the index finger.
+  const thumbY=-9.2+hand.force*3.1;
+  segment(13,-3,10,thumbY,edge,5);
+  segment(10,thumbY,6.1,thumbY+.7,edge,4);
+  segment(13,-3.6,10,thumbY-.35,skin,3);
+  segment(10,thumbY-.35,6.3,thumbY+.4,light,2.3);
+  d.rect(x(6.7)-.8,y(thumbY,6.7),1.7,1,nail);
+}
 export function createPotter(fx:Services=quiet){
   const freshRings=():Ring[]=>Array.from({length:15},(_,j)=>{
     const tip=j/14, radius=18+3.1*Math.sin(tip*2.7)-tip**12*5.7;
@@ -43,13 +78,13 @@ export function createPotter(fx:Services=quiet){
       const nx=[unit(input.x),unit(input.rx)],ny=[unit(input.y),unit(input.ry)];
       const slots:number[]=[];
       const pressures:number[]=[];
-      const speedGain=clamp(state.spin/4.2,0,1.35);
+      const speedGain=clamp(state.spin/3.6,0,1.35);
       for(let j=0;j<2;j++){
         const hand=state.hands[j], side=j===0?-1:1;
-        const aimX=clamp(X+side*32+nx[j]*42,X+(j===0?-65:3),X+(j===0?-3:65));
+        const aimX=clamp(X+side*32+nx[j]*46,X+(j===0?-65:3),X+(j===0?-3:65));
         const aimY=clamp(110+ny[j]*51,57,Y+4);
         const oldX=hand.x,oldY=hand.y;
-        const candidateY=smooth(aimY,hand.y,9,h);
+        const candidateY=smooth(hand.y,aimY,17,h);
         let nearest=-1;let mismatch=999;
         for(let k=0;k<cents.length;k++){
           const diff=Math.abs(cents[k]-(Y-candidateY));
@@ -59,19 +94,22 @@ export function createPotter(fx:Services=quiet){
         const rim=rings[nearest].radius;
         const wall=X+lane(nearest)+side*rim;
         const indentation=touching?side*(wall-aimX):0;
-        const grip=touching?clamp((indentation+.25)/12,0,1):0;
+        const contact=touching?clamp((side*(wall-hand.x)+3.6)/3.6,0,1):0;
+        // A feather touch leaves a trace instead of waiting for a full squeeze.
+        // Close to the wall, a small inward movement ramps smoothly to pressure.
+        const grip=contact*clamp((indentation+.65)/8.5,0,1)**.78;
         const stopX=touching?(j===0?Math.min(aimX,wall+2.6):Math.max(aimX,wall-2.6)):aimX;
-        hand.x=smooth(hand.x,stopX,17,h);
-        hand.y=smooth(hand.y,aimY,9,h);
+        hand.x=smooth(hand.x,stopX,23,h);
+        hand.y=candidateY;
         hand.vx=smooth(hand.vx,(hand.x-oldX)/h,15,h);
         hand.vy=smooth(hand.vy,(hand.y-oldY)/h,15,h);
-        hand.force=smooth(hand.force,grip,11,h);
+        hand.force=smooth(hand.force,grip,18,h);
         slots.push(nearest);pressures.push(grip);
       }
       const close=Math.abs(state.hands[0].y-state.hands[1].y);
       const squeeze=Math.min(...pressures)*clamp(1-close/13,0,1);
       const lift=clamp(-(state.hands[0].vy+state.hands[1].vy)/30,0,1);
-      const contacts=rings.map((_,j)=>pressures.map((p,i)=>p*Math.max(0,1-Math.abs(cents[j]-cents[slots[i]])/12)));
+      const contacts=rings.map((_,j)=>pressures.map((p,i)=>p*Math.max(0,1-Math.abs(cents[j]-cents[slots[i]])/9.7)));
       for(let j=0;j<rings.length;j++){
         const r=rings[j], lowered=rings[Math.max(0,j-1)], upper=rings[Math.min(rings.length-1,j+1)];
         const [p,q]=contacts[j];
@@ -80,14 +118,14 @@ export function createPotter(fx:Services=quiet){
         const wetGain=.40+state.wet*.9;
         // Wet clay deforms locally. Each ring keeps its material; narrowing
         // trades radius for height rather than conjuring extra clay.
-        const straining=(p+q)*.85+counter*1.7+squeeze*lift*Math.min(p,q)*7.4;
+        const straining=(p+q)*1.12+counter*1.7+squeeze*lift*Math.min(p,q)*7.4;
         const oldRadius=r.radius;
         const relax=(lowered.radius+upper.radius-2*r.radius)*(.35+state.wet*.45);
         r.radius=clamp(r.radius+(-straining*speedGain*wetGain+relax)*h,j===0?14.0:11.0,28.5);
-        if(counter>.14){
+        if(counter>.095){
           r.center=smooth(r.center,0,counter*speedGain*4.8,h);
           r.wobble=smooth(r.wobble,.10,counter*speedGain*3.6,h);
-        }else if(Math.abs(one)>.11){
+        }else if(Math.abs(one)>.072){
           r.center+=one*Math.cos(state.radians+r.phase)*speedGain*1.7*h;
           r.wobble=clamp(r.wobble+(Math.abs(one)*(.5+state.spin*.05)*h),.04,5.6);
         }else {
@@ -196,11 +234,11 @@ export function createPotter(fx:Services=quiet){
       d.line(from.x,from.y-4,elbow.x,elbow.y-5,"#8b8b78",7);
       d.line(elbow.x,elbow.y,wrist.x+side*8,wrist.y+3,"#514854",15);
       d.line(elbow.x,elbow.y-1,wrist.x+side*8,wrist.y+2,"#737b72",12);
-      d.line(wrist.x+side*7,wrist.y+2,hand.x,hand.y,"#925e52",9);
-      d.line(wrist.x+side*6,wrist.y+1,hand.x,hand.y-1,"#ce9674",7);
-      d.line(wrist.x+side*6,wrist.y-1,hand.x,hand.y-3,"#e1ae88",2);
-      for(let j=0;j<3;j++)d.line(hand.x+side*4,hand.y-3+j*2,hand.x+side*(1-j*.5),hand.y-2+j*2,"#dfad8d",1.3);
-      if(hand.force>.15)d.rect(hand.x-1,hand.y,2,2,"#ac6b55");
+      d.line(wrist.x+side*8,wrist.y+3,hand.x+side*9,hand.y+2,"#70463f",11);
+      d.line(wrist.x+side*8,wrist.y+2,hand.x+side*9,hand.y+1,"#c78e6e",8);
+      d.line(wrist.x+side*8,wrist.y-1,hand.x+side*10,hand.y-2,"#deaa85",2);
+      d.line(wrist.x+side*10,wrist.y+6,wrist.x+side*7,wrist.y-3,"#a2a08a",2);
+      drawHand(d,hand,side);
     }
     for(let i=0;i<4;i++)if(state.slip>i*.18){
       const theta=radians+i*1.9;

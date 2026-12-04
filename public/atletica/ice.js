@@ -88,27 +88,27 @@ function performance(s) {
   const scale=.8+.30*clamp((s.y-101)/102,0,1),theta=s.facing;
   const forward=[Math.cos(theta),Math.sin(theta)*.53],right=[-Math.sin(theta),Math.cos(theta)*.53];
   const bite=s.bite, lean=s.edge*(4+6*bite)*clamp(s.speed/43,.16,1),stride=Math.sin(s.stride);
-  const reach=clamp(s.speed/54,0,1)*(1-clamp(Math.abs(s.spin)*.24,0,.78));
+  const reach=clamp(s.speed/54,0,1)*(1-clamp(Math.abs(s.spin)*.14,0,.78));
   function point(a,b,h){return [(forward[0]*a+right[0]*b)*scale,(forward[1]*a+right[1]*b-h)*scale];}
   const out=[],ground=[];
   const airborne=s.z>.05,crouch=s.crouch;
-  const hips=point(reach*1.6,lean*.40,17-crouch*6);
-  const shoulders=point(reach*3.1,lean,29-crouch*7);
-  const head=point(reach*3.2,lean*1.20,36-crouch*7);
+  const hips=point(reach*1.6-crouch*1.5,lean*.40,17-crouch*9);
+  const shoulders=point(reach*3.1+crouch*4,lean,29-crouch*11);
+  const head=point(reach*3.2+crouch*5.2,lean*1.20,36-crouch*12);
   for(let j=0;j<2;j++){
     const side=j===0?-1:1, swing=stride*side;
     const slide=reach*swing, trail=airborne?-1.5:slide*7;
     const cut=!airborne&&side===Math.sign(s.edge)&&bite>.37;
     const footHeight=airborne?(side===1?4:1):cut?0:Math.max(0,swing)*reach*2;
     const ankle=point(trail,side*(3.25+reach*Math.max(0,swing)*6.5+(cut?2*bite:0)),footHeight);
-    const knee=point(2+trail*.29+crouch*3,side*3.2+lean*.4,9-crouch*1.5);
+    const knee=point(2+trail*.29+crouch*5,side*3.2+lean*.4,9-crouch*3);
     const bootDir=point(3,0,0);
     const bladeA=[ankle[0]-bootDir[0],ankle[1]-bootDir[1]+1],bladeB=[ankle[0]+bootDir[0]+1,ankle[1]+bootDir[1]+1];
     out.push({kind:"leg",j,depth:ankle[1],ankle,knee,bladeA,bladeB,cut});
     ground[j]={x:s.x+ankle[0],y:s.y+ankle[1]+1,on:!airborne&&footHeight<.8,cut};
     const arm=s.arms[j]; // 1 extended, 0 pulled to chest
-    const elbow=point(2+(1-arm)*2,lean+side*(4+arm*5),27-arm*1.5-crouch*6);
-    const hand=point((1-arm)*8.5+arm*2,lean+side*(1.9+arm*14),29+arm-crouch*6);
+    const elbow=point(2+(1-arm)*2,lean+side*(4+arm*5),27-arm*1.5-crouch*10);
+    const hand=point((1-arm)*8.5+arm*2,lean+side*(1.9+arm*14),29+arm-crouch*10);
     out.push({kind:"arm",j,depth:point(1,side*8,0)[1],elbow,hand});
   }
   return {scale,hips,shoulders,head,out,ground,back:Math.sin(theta)<-.24,front:Math.sin(theta)>.24,looking:Math.cos(theta)>=0?1:-1};
@@ -149,8 +149,9 @@ function skater(c,p){
 export function createIce(){
   const s={
     x:192,y:160,xv:0,yv:0,z:0,zv:0,
-    theta:0,facing:.25,speed:0,spin:0,momentum:0,
+    theta:0,facing:.25,speed:0,spin:0,
     edge:0,bite:0,sideSlip:0,arms:[1,1],crouch:0,bend:0,stride:0,
+    spring:0,extendUntil:0,
     time:0,marks:[[],[]],previous:[null,null],dust:[],feet:[null,null],
   };
   function spray(count,speed){
@@ -165,43 +166,56 @@ export function createIce(){
     const len=clamp(Math.hypot(i.x,i.y),0,1), grounded=s.z<=.01;
     const aim=len>.07?Math.atan2(i.y,i.x):s.theta;
     const aiming=delta(s.theta,aim);
-    const carve=clamp(i.ry,-1,1);
-    const desired=clamp(aiming*.76+carve*.54,-1,1);
+    const posture=clamp(i.ry,-1,1);
+    const down=Math.max(0,posture), up=Math.max(0,-posture);
+    // Down compresses the knees; the upward stroke must follow before the load is lost.
+    // The short grace interval also makes separate keyboard presses and touch gestures work.
+    if(grounded&&down>.20){
+      s.spring=ease(s.spring,down,21,dt);
+      s.extendUntil=s.time+.26;
+    }else if(!grounded||s.time>s.extendUntil){
+      s.spring=0;
+    }
+    const lift=grounded&&up>.26&&s.spring>.145;
+    const compression=lift?0:clamp(down*.94-up*.16+s.bend*.56,-.11,1);
+    s.crouch=ease(s.crouch,compression,lift||up>.25?22:14,dt);
+    s.bend=ease(s.bend,0,7,dt);
+
+    const desired=clamp(aiming*.92,-1,1);
     s.edge=ease(s.edge,desired,grounded?7:2,dt);
     const grip=clamp((Math.abs(s.edge)-.18)/.47,0,1);
     s.bite=ease(s.bite,grounded?grip:0,grounded?12:22,dt);
-    s.arms[0]=ease(s.arms[0],1-clamp(i.l2,0,1)*.92,10,dt);
-    s.arms[1]=ease(s.arms[1],1-clamp(i.r2,0,1)*.92,10,dt);
-    s.crouch=ease(s.crouch,(i.a?.53:0)+s.bend*.48,9,dt);
-    s.bend=ease(s.bend,0,7,dt);
-    const polarMoment=.50+.56*(s.arms[0]**2+s.arms[1]**2);
-    const spinInput=Math.abs(i.rx)>.09?i.rx:0;
+
+    const torque=clamp(i.r2,0,1)-clamp(i.l2,0,1);
+    const stopSpin=Math.abs(torque)<.035;
+    const rpm=torque*(grounded?6.6-1.6*clamp(s.speed/85,0,1):10.1);
+    s.spin=ease(s.spin,stopSpin?0:rpm,stopSpin?(grounded?4.7:.72):(grounded?12:15),dt);
+    const tuck=clamp(Math.abs(s.spin)/6.7,0,1);
+    for(let j=0;j<2;j++)s.arms[j]=ease(s.arms[j],1-.84*tuck,13,dt);
     if(grounded){
-      const bladeTurn=clamp(aiming,-2.05,2.05)*(s.speed<12?4:1.23+s.bite*.59-s.speed*.006);
-      s.theta+=dt*(bladeTurn+carve*clamp(s.speed/26,0,1)*(.36+s.bite*1.33));
+      const bladeTurn=clamp(aiming,-2.05,2.05)*(s.speed<12?4:1.78+s.bite*.59-s.speed*.006);
+      s.theta+=dt*bladeTurn;
       const ca=Math.cos(s.theta),sa=Math.sin(s.theta);
       const fore=s.xv*ca+s.yv*sa, lateral=-s.xv*sa+s.yv*ca;
-      const friction=.41+.79*s.bite+.06*clamp(Math.abs(spinInput)*s.speed/8,0,4);
+      const friction=.41+.79*s.bite+.15*tuck;
       const thrust=68*len*clamp(.65+.35*Math.cos(aiming),.33,1);
       const f=clamp(fore*Math.exp(-dt*friction)+thrust*dt,-48,85);
       const l=lateral*Math.exp(-dt*(1.55+12*s.bite));
       s.sideSlip=Math.abs(l);
       s.xv=f*ca-l*sa;s.yv=f*sa+l*ca;
-      const target=spinInput*(2.08-1.10*clamp(s.speed/64,0,1));
-      s.momentum=ease(s.momentum,target,spinInput?4.1:(.49+.58*polarMoment),dt);
-      if(i.ap){
-        s.z=.1;s.zv=63+s.speed*.20;s.bend=.60;
+      if(lift){
+        s.z=.1;
+        s.zv=35+48*s.spring+9*up+s.speed*.14;
+        s.spring=0;s.extendUntil=0;s.bend=0;
         s.previous=[null,null];
         spray(4,s.speed);
       }else if(s.speed>17&&s.bite>.52&&Math.floor((s.time-dt)*17)!==Math.floor(s.time*17)){
         spray(1,s.speed);
       }
     }else{
-      s.momentum*=Math.exp(-dt*.19);
       s.xv*=Math.exp(-dt*.13);s.yv*=Math.exp(-dt*.13);
     }
-    s.spin=s.momentum/polarMoment;
-    const spinning=clamp(Math.abs(s.spin)*2.8+Math.abs(spinInput)*1.5,0,1);
+    const spinning=clamp(Math.abs(s.spin)*.74+Math.abs(torque)*1.45,0,1);
     s.facing+=dt*((1-spinning)*delta(s.facing,s.theta)*5+s.spin);
     const previousZ=s.z;
     if(s.z>0){
@@ -275,7 +289,7 @@ export function createIce(){
 
 export const ice={
   id:"pattinaggio-libero",title:"Pattinaggio libero",
-  description:"La pista è vuota. Guida il filo della lama e stringi le braccia per accelerare il giro; sul ghiaccio restano i tuoi segni.",
-  controls:"LS Lama · RS ↔ Rotazione / ↕ Filo · L2 / R2 Braccia · ✕ Salto",
+  description:"Piega le ginocchia e distendile per staccarti dal ghiaccio. Gira a sinistra o a destra, a terra e in volo.",
+  controls:"LS Guida · RS ↓ Piega / ↑ Distendi · ↓ poi ↑ Salta · L2 / R2 Ruota",
   create:createIce,
 };
