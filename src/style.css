@@ -773,3 +773,106 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
     bottom:9%; right:2%; max-width:37%;
   }
 }
+
+/* The selection lives inside the painted television. Real controls remain
+   available without printing labels over the game image. */
+#catalog-screen #catalog-detail {
+  position:absolute; inset:auto; left:var(--crt-left); top:var(--crt-top);
+  width:var(--crt-width); height:var(--crt-height); margin:0; min-height:0;
+  grid-template-rows:minmax(0,1fr) auto; padding:0;
+  border:0; border-radius:9% / 10%; background:transparent;
+}
+#catalog-screen #catalog-detail .monitor-content {
+  height:100%; min-height:0; max-height:none; align-items:stretch;
+  grid-template: auto minmax(0,1fr) / minmax(0,1fr);
+  gap:clamp(2px,.55cqw,8px); padding:0;
+}
+#catalog-screen #catalog-detail h2 {
+  margin:0; grid-column:1/-1; text-align:center;
+  padding:0 2px; color:#fff1b7; font:850 clamp(8px,1.52cqw,24px)/1.08 ui-monospace,monospace;
+  text-shadow:0 2px #17291d;
+}
+.monitor-picture {
+  position:relative; min-width:0; min-height:0; display:grid;
+  place-items:stretch; align-self:stretch;
+}
+#catalog-screen #selected-preview {
+  width:100%; height:100%; min-height:0; max-height:none;
+  object-fit:contain; object-position:50% 50%;
+  border:0; background:transparent;
+}
+#catalog-screen #catalog-play {
+  position:absolute; inset:0; display:block; min-height:0; min-width:0;
+  padding:0; border:0; border-radius:5px; background:transparent; color:inherit;
+  outline-offset:-2px; cursor:pointer;
+}
+#catalog-screen #catalog-detail:not([data-expanded]):not([data-curio]) .monitor-copy { display:none; }
+#catalog-screen #catalog-detail:is([data-expanded],[data-curio]) .monitor-content {
+  grid-template: auto minmax(0,1fr) / minmax(0,1.2fr) minmax(0,1fr);
+}
+#catalog-screen #catalog-detail[data-expanded] {
+  left:15%; width:70%; top:13%; height:74%; padding:2% 2%;
+  border-radius:5px; border:2px solid #aa8064; background:#173828;
+  box-shadow:0 0 0 5px #392936,0 13px 28px #100c17dd;
+}
+#catalog-screen #catalog-detail[data-expanded] .monitor-copy { font-size:clamp(9px,1.32cqw,16px); }
+#catalog-screen #catalog-detail[data-curio] .monitor-copy { font-size:clamp(8px,1.05cqw,14px); }
+#catalog-screen #curio-return { padding:2px; }
+#catalog-screen #close-curio { min-height:16px; }
+
+.workshop-rail {
+  --slot:clamp(52px,7.6dvh,76px);
+  --rail-gap:5px;
+  padding-bottom:max(5px,env(safe-area-inset-bottom));
+}
+.rail-heading { gap:8px; }
+.rail-heading #monitor-expand {
+  flex:none; padding:3px 8px; background:#362a33; color:#ffe7b0;
+  border:1px solid #aa7a58; border-radius:2px; box-shadow:0 2px #251925;
+  font:inherit; font-weight:750; cursor:pointer;
+}
+#game-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:3px; }
+.catalog-row {
+  display:grid; grid-template-columns:clamp(70px,12.5%,145px) minmax(0,1fr);
+  align-items:center; min-width:0; background:#281d27e8; border:1px solid #86614f;
+}
+.catalog-row-title {
+  color:#ffe6b5; margin:0; padding:4px 8px;
+  font:800 clamp(9px,.92vw,13px)/1.14 ui-monospace,monospace;
+  overflow-wrap:anywhere; text-wrap:balance;
+}
+.catalog-row-track {
+  display:flex; flex-wrap:nowrap; align-items:center; gap:var(--rail-gap);
+  width:100%; min-width:0; overflow-x:auto; overflow-y:hidden;
+  padding:3px max(5px,var(--rail-gap));
+  overscroll-behavior-x:contain; scrollbar-width:thin;
+  scrollbar-color:#a1775d #362734;
+}
+.catalog-row-track .game-card {
+  position:relative; flex:none; display:grid; grid-template-rows:1fr;
+  width:var(--slot); height:var(--slot); min-height:0;
+  padding:0; border-radius:3px; gap:0;
+}
+.catalog-row-track .game-card canvas {
+  width:80%; height:80%; max-width:none; max-height:none; aspect-ratio:auto;
+  object-fit:contain;
+}
+.catalog-row-track .game-card[data-selected] {
+  color:#262d29; outline:none; box-shadow:inset 0 0 0 2px #fff0b0,inset 0 -3px #9c7d4d;
+}
+@media (orientation:portrait) and (max-width:680px) {
+  #catalog-screen #catalog-detail[data-expanded] { left:7%; width:86%; top:9%; height:84%; }
+  .catalog-row { grid-template-columns:clamp(64px,23%,110px) minmax(0,1fr); }
+  .catalog-row-title { padding-inline:4px; }
+  .rail-heading #monitor-expand { margin-left:auto; }
+  .rail-help { order:3; flex-basis:100%; margin-left:0!important; }
+}
+@media (orientation:landscape) and (max-height:465px) {
+  #catalog-screen { --workshop-width:min(100%,clamp(445px,calc((100dvh - 163px)*2.22),770px)); }
+  .workshop-rail { --slot:clamp(40px,11dvh,50px); --rail-gap:4px; }
+  .rail-heading { min-height:22px; padding-block:2px; }
+  .catalog-row-track { padding-block:1px; }
+  .catalog-row { grid-template-columns:clamp(68px,16%,114px) minmax(0,1fr); }
+  .catalog-row-title { padding-block:2px; }
+  .rail-help { white-space:nowrap; font-size:8px; }
+}

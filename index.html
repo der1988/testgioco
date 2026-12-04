@@ -15,7 +15,6 @@
       <div id="workshop-room">
         <img id="workshop-art" src="/lab/soffitta.webp" width="1152" height="648" fetchpriority="high" alt="">
         <header class="workshop-sign"><h1>Moonybaboon <strong>LAB</strong></h1></header>
-        <div class="workshop-readout" aria-hidden="true"><span>SELEZIONE</span><strong id="mini-readout"></strong><small>● SEGNALE</small></div>
         <div id="workshop-stations" aria-label="Macchinari delle categorie"></div>
         <div id="workshop-curios" aria-label="Oggetti e prototipi sul bancone"></div>
         <canvas id="lab-brothers" width="480" height="270" role="img" aria-label="Simone disegna alla tavoletta e Marco programma al loro banco"></canvas>
@@ -29,9 +28,12 @@
       <aside id="catalog-detail" aria-label="Monitor del laboratorio">
         <div class="monitor-bar"><span id="lab-channel">Terra</span><span class="monitor-signal" aria-hidden="true">● SEGNALE</span></div>
         <div class="monitor-content" id="monitor-content" aria-live="polite">
-          <canvas id="selected-preview" width="320" height="180" role="img"></canvas>
-          <div class="monitor-copy" tabindex="0" aria-label="Informazioni sull’esperimento">
-            <h2 id="selected-name"></h2>
+          <h2 id="selected-name"></h2>
+          <div class="monitor-picture">
+            <canvas id="selected-preview" width="320" height="180" role="img"></canvas>
+            <button id="catalog-play" type="button" aria-label="Avvia il gioco selezionato" disabled></button>
+          </div>
+          <div class="monitor-copy" id="monitor-copy" tabindex="0" aria-label="Informazioni sull’esperimento">
             <p id="selected-goal"></p>
             <p class="detail-block"><span class="detail-label">Ispirazione</span><span id="selected-inspiration"></span></p>
             <p class="detail-block"><span class="detail-label">PlayStation</span><span id="selected-controls"></span></p>
@@ -39,9 +41,7 @@
             <p id="selected-record" hidden></p>
           </div>
         </div>
-        <div class="monitor-actions">
-          <button id="monitor-expand" type="button" aria-expanded="false" aria-controls="monitor-content">Scheda intera</button>
-          <button id="catalog-play" type="button" disabled><kbd>✕</kbd> Avvia <small>H / Invio</small></button>
+        <div class="monitor-actions" id="curio-return" hidden>
           <button id="close-curio" type="button" hidden>↩ Esperimenti</button>
         </div>
       </aside>
@@ -49,9 +49,10 @@
     <section class="workshop-rail" aria-label="Banco delle cartucce">
       <header class="rail-heading">
         <h2>Banco esperimenti</h2><p id="catalog-position"></p>
-        <p class="rail-help"><kbd>SX / WASD</kbd> Cartucce <kbd>DX / Frecce</kbd> Ispeziona <kbd>L2 / R2 · Q / E</kbd> Calcio</p>
+        <p class="rail-help"><kbd>SX / WASD</kbd> Scorri <kbd>✕ / H</kbd> Avvia <kbd>DX / Frecce</kbd> Ispeziona</p>
+        <button id="monitor-expand" type="button" aria-expanded="false" aria-controls="monitor-copy">Scheda</button>
       </header>
-      <div id="grid-scroll"><div id="game-grid" role="group" aria-label="Cartucce per categoria"></div></div>
+      <div id="grid-scroll"><div id="game-grid" role="group" aria-label="Tre file di cartucce"></div></div>
     </section>
   </section>
   <div id="stage" hidden>

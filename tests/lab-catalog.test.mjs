@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupLabCatalog, moveLabSection } from "../src/lab-catalog.ts";
+import { groupLabCatalog, moveLabSection, groupLabRows, moveLabRail } from "../src/lab-catalog.ts";
 import { fieldGames, puppetGuide, jugglerGuide } from "../src/lab-guide.ts";
 
 const titles=[
@@ -31,4 +31,26 @@ test("directional navigation reaches the landmark groups and Altro after the ani
   assert.equal(moveLabSection(9,"down",grouped,4),9);
   assert.equal(moveLabSection(9,"left",grouped,4),12);
   assert.equal(moveLabSection(9,"right",grouped,4),10);
+});
+
+test("the three unwrapped rails preserve all cartridges and the fixed landmark order",()=>{
+  const rows=groupLabRows(groupLabCatalog(titles));
+  assert.deepEqual(rows.map(({key,indices})=>[key,indices]),[
+    ["natura",[2,7,4,6,1,5,3,8,0]],["speciali",[11,13,12]],["altro",[9,10]],
+  ]);
+  assert.equal(new Set(rows.flatMap(row=>row.indices)).size,titles.length+3);
+  assert.deepEqual(moveLabRail(0,"right",rows),{index:0,column:8},"horizontal stays in its rail");
+  assert.deepEqual(moveLabRail(11,"right",rows),{index:13,column:1});
+  assert.deepEqual(moveLabRail(13,"right",rows),{index:12,column:2});
+});
+test("vertical movement remembers the longer rail column and skips empty tracks",()=>{
+  const rows=groupLabRows(groupLabCatalog(titles));
+  let p=moveLabRail(8,"down",rows);
+  assert.deepEqual(p,{index:12,column:7});
+  p=moveLabRail(p.index,"down",rows,p.column);
+  assert.deepEqual(p,{index:10,column:7});
+  p=moveLabRail(p.index,"up",rows,p.column);
+  p=moveLabRail(p.index,"up",rows,p.column);
+  assert.equal(p.index,8);
+  assert.equal(moveLabRail(2,"down",[{...rows[0],indices:[2]}, {...rows[1],indices:[]},rows[2]]).index,9);
 });

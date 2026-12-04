@@ -2,7 +2,7 @@ import { attic, atticMonitor, atticStations, atticCurios } from "./lab-attic";
 import { monitorFrames, monitorFrameSize } from "./lab-monitor-frames";
 import { drawLabCurio, labCurios } from "./lab-curios";
 import { circuitLandmark, drawLabCircuit } from "./lab-circuito";
-import { groupLabCatalog, type LabCatalogSection } from "./lab-catalog";
+import { groupLabCatalog, groupLabRows, moveLabRail, type LabCatalogSection, type LabCatalogRow } from "./lab-catalog";
 import { drawLabAthletics, labAthletics } from "./lab-athletics";
 import { drawLabStadium, footballStadium, footballTriggerEdge } from "./lab-stadium";
 import { createBanter } from "./lab-banter";
@@ -62,12 +62,11 @@ workshopStyle.setProperty("--crt-height",`${atticMonitor.height/attic.visibleHei
 workshopStyle.setProperty("--crt-width",`${atticMonitor.width/4.8}%`);
 workshopStyle.setProperty("--glass-top",`${(atticMonitor.y-atticMonitor.height/2)/2.7}%`);
 workshopStyle.setProperty("--glass-height",`${atticMonitor.height/2.7}%`);
-const miniReadout = document.querySelector<HTMLElement>("#mini-readout")!;
 const expandMonitor = document.querySelector<HTMLButtonElement>("#monitor-expand")!;
 function setMonitorExpanded(expanded:boolean) {
   monitor.toggleAttribute("data-expanded",expanded);
   expandMonitor.setAttribute("aria-expanded",String(expanded));
-  expandMonitor.textContent=expanded?"Riduci scheda":"Scheda intera";
+  expandMonitor.textContent=expanded?"Chiudi scheda":"Scheda";
 }
 expandMonitor.addEventListener("click",()=>{
   setMonitorExpanded(!monitor.hasAttribute("data-expanded"));
@@ -186,6 +185,8 @@ type CatalogEntry = Entry | Terrarium;
 let entries: CatalogEntry[] = [];
 let catalogSections:LabCatalogSection[]=[];
 let catalogOrder:number[]=[];
+let catalogRows:LabCatalogRow[]=[];
+let railColumn:number|undefined;
 const stadiumSelection=()=>entries.length;
 const stadiumSaveKey="lab:stadium";
 const stadiumName="Stadio";
@@ -262,7 +263,7 @@ function showCurio(curio:Curio) {
   monitor.dataset.curio=curio.id;
   currentPlate="";
   channelLabel.textContent="Reperto del laboratorio";
-  selectionName.textContent=miniReadout.textContent=curio.label;
+  selectionName.textContent=curio.label;
   selectionGoal.textContent=curio.lines.join(" ");
   selectionBio.textContent="";
   selectionControls.textContent="";
@@ -278,6 +279,7 @@ function showCurio(curio:Curio) {
   monitorCopy.scrollTop=0;
   playButton.hidden=true;
   closeCurio.hidden=false;
+  closeCurio.parentElement!.hidden=false;
   bringMonitorIntoView();
 }
 closeCurio.addEventListener("click",()=>chooseCard(selection));
@@ -687,7 +689,8 @@ async function startCatalog() {
   entries = [...terrariums, ...fullCatalog.filter(entry=>Object.hasOwn(fieldGames,entry.name)), ...birdEntries, ...otherGuides.keys()]
     .sort((a,b)=>collator.compare(titleOf(a),titleOf(b)));
   catalogSections=groupLabCatalog(entries.map(entry=>({title:titleOf(entry),other:otherGuides.has(entry)})));
-  catalogOrder=catalogSections.flatMap(section=>section.indices);
+  catalogRows=groupLabRows(catalogSections);
+  catalogOrder=catalogRows.flatMap(row=>row.indices);
   const savedName=read<string>("moonybaboon.micro.selection.v1","");
   const formerNames=new Map([["Milleonisco","Millepiedi"],["Collembolo","Pulce"],["Cane da pastore","Cane pastore"]]);
   const restoredName=formerNames.get(savedName)??savedName;
@@ -743,7 +746,9 @@ function menuInput(key: string) {
     if (key === "left" || key === "right" || key === "up" || key === "down") {
       if (catalogOrder.length) {
         setBenchMode(false);
-        selectCard(moveRailCard(key),true);
+        const next=moveLabRail(selection,key,catalogRows,railColumn);
+        selectCard(next.index,true);
+        railColumn=next.column;
       }
       return;
     }
@@ -1092,6 +1097,7 @@ function selectCard(index: number, focus = false) {
   if (!entry && !stadium && !circuit && !athletics) return;
   const changed = selection !== index;
   selection = index;
+  if(changed)railColumn=catalogRows.find(row=>row.indices.includes(index))?.indices.indexOf(index)??0;
   for (const [j, card] of cards.entries()) {
     card.tabIndex = j === index ? 0 : -1;
     card.toggleAttribute("data-selected", j === index);
@@ -1100,7 +1106,7 @@ function selectCard(index: number, focus = false) {
   }
   if(activeCurio) {
     activeCurio=undefined; delete monitor.dataset.curio;
-    playButton.hidden=false; closeCurio.hidden=true;
+    playButton.hidden=false; closeCurio.hidden=true; closeCurio.parentElement!.hidden=true;
   }
   const section=sectionOf(index);
   for(const target of benchTargets)target.el.toggleAttribute("data-selected",target.station===section?.key);
@@ -1108,7 +1114,7 @@ function selectCard(index: number, focus = false) {
   positionText.textContent = `${catalogOrder.indexOf(index) + 1} / ${catalogOrder.length}`;
   if (stadium && currentPlate!==stadiumSaveKey) {
     currentPlate=stadiumSaveKey;
-    selectionName.textContent=miniReadout.textContent=stadiumName;
+    selectionName.textContent=stadiumName;
     selectionGoal.textContent="Allenamento libero e Attack: scegli come tornare in campo.";
     selectionBio.textContent="Un campo in miniatura per isolare un gesto alla volta.";
     selectionControls.textContent="✕ per entrare. Dal catalogo puoi usare anche L2 o R2.";
@@ -1124,7 +1130,7 @@ function selectCard(index: number, focus = false) {
     monitorCopy.scrollTop=0;
   } else if (circuit && currentPlate!==circuitSaveKey) {
     currentPlate=circuitSaveKey;
-    selectionName.textContent=miniReadout.textContent=circuitName;
+    selectionName.textContent=circuitName;
     selectionGoal.textContent="Parcheggio e Rally sterrato.";
     selectionBio.textContent="Un banco prova per sentire peso, inerzia e aderenza su asfalto e fango.";
     selectionControls.textContent="✕ per entrare nella sezione Motori.";
@@ -1140,7 +1146,7 @@ function selectCard(index: number, focus = false) {
     monitorCopy.scrollTop=0;
   } else if (athletics && currentPlate!==athleticsSaveKey) {
     currentPlate=athleticsSaveKey;
-    selectionName.textContent=miniReadout.textContent=labAthletics.name;
+    selectionName.textContent=labAthletics.name;
     selectionGoal.textContent="Trampolino, pattinaggio libero, beach volley, skate libero e arrampicata.";
     selectionBio.textContent="Un padiglione separato dal calcio, tra neve, ghiaccio, mare, cemento e roccia.";
     selectionControls.textContent="✕ per entrare nello Stadio Atletica.";
@@ -1157,7 +1163,7 @@ function selectCard(index: number, focus = false) {
   } else if (entry && currentPlate !== entry.name) {
     currentPlate = entry.name;
     const title = titleOf(entry), guide = guideOf(entry);
-    selectionName.textContent = miniReadout.textContent = title;
+    selectionName.textContent = title;
     selectionGoal.textContent = guide.goal;
     selectionBio.textContent = guide.bio;
     selectionControls.textContent = guide.pad;
@@ -1172,29 +1178,21 @@ function selectCard(index: number, focus = false) {
     else entry.preview(previewPixels, .7);
     monitorCopy.scrollTop=0;
   }
+  playButton.setAttribute("aria-label",`Avvia ${selectionName.textContent}`);
   paintRecordedScreen();
   selectionRecord.hidden = true;
   if (changed) store("moonybaboon.micro.selection.v1",stadium ? stadiumSaveKey : circuit ? circuitSaveKey : athletics ? athleticsSaveKey : entry.name);
   if (focus) {
     cards[index]?.focus({ preventScroll: true });
   }
-  if(focus)cards[index]?.scrollIntoView({block:"nearest",inline:"nearest"});
+  revealRailCard(cards[index]);
 }
-function moveRailCard(direction:"left"|"right"|"up"|"down") {
-  const i=catalogOrder.indexOf(selection);
-  const origin=cards[selection]?.getBoundingClientRect();
-  if(!origin || i<0)return catalogOrder[0]??selection;
-  if(direction==="left"||direction==="right") {
-    return catalogOrder[i+(direction==="left"?-1:1)]??selection;
-  }
-  const sign=direction==="up"?-1:1, x=origin.x+origin.width/2,y=origin.y+origin.height/2;
-  const candidates=catalogOrder.flatMap(index=>{
-    const rect=cards[index].getBoundingClientRect();
-    const dy=(rect.y+rect.height/2-y)*sign;
-    return dy>origin.height/2?[{index,dy,dx:Math.abs(rect.x+rect.width/2-x)}]:[];
-  });
-  const closest=Math.min(...candidates.map(c=>c.dy));
-  return candidates.filter(c=>c.dy<=closest+10).sort((a,b)=>a.dx-b.dx||a.dy-b.dy)[0]?.index??selection;
+function revealRailCard(card?:HTMLButtonElement){
+  const rail=card?.parentElement;
+  if(!card||!rail)return;
+  const outer=rail.getBoundingClientRect(),inner=card.getBoundingClientRect();
+  if(inner.left<outer.left+2)rail.scrollLeft-=outer.left+2-inner.left;
+  else if(inner.right>outer.right-2)rail.scrollLeft+=inner.right-outer.right+2;
 }
 function mountBench() {
   if(benchTargets.length)return;
@@ -1228,13 +1226,13 @@ function catalog(stamp:number) {
       const card = document.createElement("button");
       card.type = "button";
       card.className = "game-card";
-      const heading = document.createElement("strong");
-      heading.textContent = titleOf(entry);
-      if (heading.textContent.split(/\s+/).some(word=>word.length>9)) heading.dataset.tight = "";
+      const label=titleOf(entry);
+      card.title=label;
+      card.setAttribute("aria-label",label);
       const icon = document.createElement("canvas");
       icon.setAttribute("aria-hidden","true");
       drawLabIcon(icon,isTerrarium(entry)?entry.terrarium:entry.name);
-      card.append(icon,heading);
+      card.append(icon);
       card.addEventListener("focus", () => selectCard(index));
       card.addEventListener("click", () => chooseCard(index));
       card.addEventListener("dblclick",()=>{if(canHover.matches)launchSelected();});
@@ -1245,30 +1243,38 @@ function catalog(stamp:number) {
       {name:circuitName,key:"circuit",index:circuitSelection,draw:drawLabCircuit},
       {name:labAthletics.name,key:"athletics",index:athleticsSelection,draw:drawLabAthletics},
     ]) {
-      const card=document.createElement("button"),title=document.createElement("strong"),icon=document.createElement("canvas");
+      const card=document.createElement("button"),icon=document.createElement("canvas");
       card.type="button";
       card.className="game-card";
       card.dataset[landmark.key]="";
-      title.textContent=landmark.name;
+      card.title=landmark.name;
+      card.setAttribute("aria-label",landmark.name);
       icon.setAttribute("aria-hidden","true");
       landmark.draw(icon);
-      card.append(icon,title);
+      card.append(icon);
       card.addEventListener("focus",()=>selectCard(landmark.index()));
       card.addEventListener("click",()=>chooseCard(landmark.index()));
       card.addEventListener("dblclick",()=>{if(canHover.matches)launchSelected();});
       cards.push(card);
     }
-    gameGrid.replaceChildren(...catalogSections.map(({key,label,indices})=>{
-      const section=document.createElement("section"),heading=document.createElement("h3"),grid=document.createElement("div");
-      section.className="catalog-section";
-      section.dataset.channel=key;
-        section.setAttribute("aria-labelledby","catalog-section-"+key);
-      heading.className="catalog-section-title";
-      heading.id="catalog-section-"+key;
+    gameGrid.replaceChildren(...catalogRows.map(({key,label,indices})=>{
+      const section=document.createElement("section"),heading=document.createElement("h3"),rail=document.createElement("div");
+      section.className="catalog-row";
+      section.dataset.row=key;
+      section.setAttribute("aria-labelledby","catalog-row-"+key);
+      heading.className="catalog-row-title";
+      heading.id="catalog-row-"+key;
       heading.textContent=label;
-      grid.className="catalog-section-grid";
-      grid.append(...indices.map(index=>cards[index]));
-      section.append(heading,grid);
+      rail.className="catalog-row-track";
+      rail.addEventListener("wheel",event=>{
+        if(event.ctrlKey||event.shiftKey||Math.abs(event.deltaX)>=Math.abs(event.deltaY))return;
+        const max=rail.scrollWidth-rail.clientWidth;
+        if(max<=1||(event.deltaY<0?rail.scrollLeft<=0:rail.scrollLeft>=max-1))return;
+        event.preventDefault();
+        rail.scrollLeft+=event.deltaY*(event.deltaMode===1?18:event.deltaMode===2?rail.clientWidth:1);
+      },{passive:false});
+      rail.append(...indices.map(index=>cards[index]));
+      section.append(heading,rail);
       return section;
     }));
     mountBench();

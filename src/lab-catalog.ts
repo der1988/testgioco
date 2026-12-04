@@ -35,3 +35,33 @@ export function moveLabSection(selection:number,direction:CatalogDirection,secti
   const neighbor=rows[row+(direction==="up"?-1:1)];
   return neighbor?.[Math.min(col,neighbor.length-1)]??selection;
 }
+
+export type LabRowKey="natura"|"speciali"|"altro";
+export type LabCatalogRow={key:LabRowKey;label:string;indices:number[]};
+
+/** The cartridge drawer is three unwrapped rails, not a responsive card grid. */
+export function groupLabRows(sections:readonly LabCatalogSection[]):LabCatalogRow[] {
+  const games=(...keys:LabCatalogKey[])=>keys.flatMap(key=>sections.find(section=>section.key===key)?.indices??[]);
+  return [
+    {key:"natura",label:"Animali, insetti e organismi",indices:games("animali")},
+    {key:"speciali",label:"Calcio, Atletica e Motori",indices:games("calcio","atletica","motori")},
+    {key:"altro",label:"Altro",indices:games("altro")},
+  ];
+}
+
+/** Stepping vertically through a short rail remembers the column of the longer one. */
+export function moveLabRail(
+  index:number,direction:CatalogDirection,rows:readonly LabCatalogRow[],preferred?:number,
+):{index:number;column:number}{
+  const nonempty=rows.filter(row=>row.indices.length);
+  const at=nonempty.findIndex(row=>row.indices.includes(index));
+  if(at<0)return {index:nonempty[0]?.indices[0]??index,column:0};
+  const items=nonempty[at].indices,col=items.indexOf(index);
+  if(direction==="left"||direction==="right"){
+    const column=Math.max(0,Math.min(items.length-1,col+(direction==="left"?-1:1)));
+    return {index:items[column],column};
+  }
+  const neighbor=nonempty[at+(direction==="up"?-1:1)];
+  const column=preferred??col;
+  return {index:neighbor?.indices[Math.min(column,neighbor.indices.length-1)]??index,column};
+}
