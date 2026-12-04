@@ -96,3 +96,5 @@ Dal catalogo, **Atletica → Stadio Atletica** apre un padiglione indipendente d
 Surf: sposta il peso con LS per scendere lungo l'onda e ruota le spalle con RS per cambiare linea. Skate: LS per sterzare, tasti frontali per spingere e gesti con RS per i trick, ispirati al [Flick-It di Skate](https://www.ea.com/games/skate/skate/news/get-control). Grafica e simulazioni sono originali.
 
 I comandi sono nel footer. Alternativa tastiera: frecce / WASD, Q / E, Z / X. Su touch, levette e grilletti a schermo. Start / Esc torna al padiglione e □ / R azzera la prova.
+
+Il banco del Lab separa le cartucce in **Animali e organismi**, **Calcio**, **Atletica**, **Motori** e **Altro**. Il **Burattino** è in Altro. Gli esperimenti archiviati restano nel codice, fuori dal catalogo navigabile.

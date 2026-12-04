@@ -121,6 +121,28 @@ test("Zanzara lands at the exact moving leaf surface with distinct gentle and ha
   assert.equal(soft.state.wakes.length, 0);
 });
 
+test("Zanzara hard touchdown flexes the exact contact point and thrown droplets make secondary ripples", () => {
+  const hard = room(8), soft = room(8);
+  for (const [game, pressure] of [[hard, 1], [soft, 0]]) {
+    game.state.x = 170;
+    for (let i = 0; i < 360 && !game.state.perched; i++) game.step(frame, { pressure, y: .9 });
+    assert.ok(game.state.perched);
+  }
+  assert.ok(hard.state.droplets.length >= 6);
+  assert.equal(soft.state.droplets.length, 0);
+  run(hard, 14); run(soft, 14);
+  assert.ok(hard.state.bend > soft.state.bend + 1);
+  const s = hard.state, offset = s.x - s.leafX;
+  const local = Math.max(0, 1 - Math.abs(offset - s.bendAt) / 18);
+  assert.ok(Math.abs(s.y + s.feet - (s.leafY + offset * s.tilt + s.bend * local ** 2)) < .001);
+  run(hard, 44);
+  assert.ok(hard.state.wakes.some((wave) => wave.secondary));
+  run(hard, 220);
+  assert.equal(hard.state.droplets.length, 0);
+  assert.equal(hard.state.wakes.length, 0);
+  assert.ok(Math.abs(hard.state.bend) < .02);
+});
+
 test("Zanzara analog foot length is progressive and releasing before landing brakes the fall", () => {
   const tucked = room(8), gradual = room(8), open = room(8);
   for (const game of [tucked, gradual, open]) {

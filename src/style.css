@@ -548,15 +548,9 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   grid-column:span 3; min-width:0; margin:0; padding:3px; border:1px solid #826274;
   border-radius:2px; background:#272130; box-shadow:inset 1px 1px #191824;
 }
-.catalog-section[data-channel=terra] { grid-column:span 5; }
-.catalog-section[data-channel=stagno] { grid-column:span 4; }
-.catalog-section[data-channel=notte] { grid-column:span 5; }
-.catalog-section[data-channel=calcio],.catalog-section[data-channel=motori],.catalog-section[data-channel=atletica] { grid-column:span 2; }
-.catalog-section[data-channel=teatro] { grid-column:span 3; }
-@media (min-width:801px) {
-  .catalog-section[data-channel=notte] { grid-column:span 4; }
-  .catalog-section[data-channel=micro],.catalog-section[data-channel=teatro] { grid-column:span 2; }
-}
+.catalog-section[data-channel=animali] { grid-column:1 / -1; --bank-cols:8; }
+.catalog-section:not([data-channel=animali]) { --bank-cols:1; }
+.catalog-section[data-channel=altro] { border-color:#a97986; }
 .catalog-section-title {
   color:#f2d5a5; font:800 clamp(9px,1vw,13px)/1.1 ui-monospace,monospace;
   letter-spacing:.05em; text-transform:uppercase; margin:0; padding:2px 3px 4px;
@@ -576,7 +570,7 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   width:auto; height:clamp(39px,5.75dvh,60px); max-width:90%; max-height:100%; aspect-ratio:1;
   background:none; object-fit:contain; image-rendering:pixelated;
 }
-.game-card:is([data-stadium],[data-circuit]) canvas { aspect-ratio:3/2; }
+.game-card:is([data-stadium],[data-circuit],[data-athletics]) canvas { aspect-ratio:3/2; }
 .game-card[data-selected] { color:#29382d; background:#d6e493; border-color:#fff3b7; outline:none; }
 .game-card[data-selected]::before { display:none; }
 .game-card:not([data-selected]):hover { background:#5a4054; }
@@ -584,10 +578,7 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
 #menu-theme { display:none; }
 
 @media (max-width:800px) {
-  .catalog-section { grid-column:span 4; }
-  .catalog-section[data-channel=terra] { grid-column:span 6; }
-  .catalog-section[data-channel=stagno] { grid-column:span 6; }
-  .catalog-section[data-channel=notte] { grid-column:span 4; }
+  .catalog-section[data-channel=animali] { --bank-cols:5; }
   .rail-heading { gap:5px; }
 }
 @media (orientation:portrait) and (max-width:680px) {
@@ -601,10 +592,8 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   .monitor-bar,.monitor-actions { padding:3px 7px; }
   .monitor-actions button { min-height:28px; }
   #game-grid { grid-template-columns:repeat(12,minmax(0,1fr)); }
-  .catalog-section[data-channel=terra],.catalog-section[data-channel=stagno],.catalog-section[data-channel=acqua] { grid-column:span 12; }
-  .catalog-section[data-channel=acqua] .catalog-section-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
-  .catalog-section[data-channel=notte] { grid-column:span 8; }
-  .catalog-section[data-channel=calcio],.catalog-section[data-channel=motori],.catalog-section[data-channel=teatro],.catalog-section[data-channel=atletica] { grid-column:span 6; }
+  .catalog-section[data-channel=animali] { --bank-cols:4; }
+  .catalog-section:not([data-channel=animali]) { grid-column:span 6; }
   .game-card { height:72px; }
   .game-card strong { font-size:9px; }
   .rail-heading { flex-wrap:wrap; }

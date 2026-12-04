@@ -20,8 +20,8 @@ export const habitatOf = (id:number):HabitatKey => (
 );
 
 type Guide = { title:string; habitat:HabitatKey; goal:string; bio:string; pad:string; alternate:string };
-export const theaterGuide:Omit<Guide,"habitat"> = {
-  title:"Marionetta",
+export const puppetGuide:Omit<Guide,"habitat"> = {
+  title:"Burattino",
   goal:"Fai due passi, saluta o prova a spingere la pallina sul palco. Non c’è un numero da eseguire.",
   bio:"Una marionetta di legno appesa a un bilancino. I fili tirano quando si tendono; quando si allentano, è il peso a far ricadere gli arti.",
   pad:"Sinistra: sposta e alza o abbassa il bilancino. Destra: oscilla a sinistra/destra per alternare le ginocchia, su/giù per inclinare il busto. L2 e R2 tirano i polsi, uno per lato.",
@@ -62,12 +62,5 @@ export const fieldGames: Record<string,Guide> = {
     bio:"Una scena marina ispirata alla bioluminescenza, con un campo virtuale attorno al nucleo.",
     pad:"Levetta sinistra per muovere il nucleo, destra per mirare. Dosa R2 per attirare i puntini in orbita e rilascialo per lanciarli. Dosa L2 per respingerli.",
     alternate:"Frecce per muovere il nucleo, I/J/K/O per mirare, A/S per il campo. Su touch, tocca più in alto nei due comandi per aumentare la forza.",
-  },
-  "ORBITA DI LUCE":{
-    title:"Falena · Orbita di luce", habitat:"notte",
-    goal:"Guida indirettamente la falena con una lampada e attraversa il giardino fino agli ultimi fiori.",
-    bio:"L’orientamento di una falena attorno a una sorgente di luce, reinterpretato come un percorso giocabile.",
-    pad:"Levetta sinistra: muovi il nucleo. Tieni R2 per attirare o L2 per respingere la lampada. Rilascia R2 mentre la lampada è in moto per lasciarla scivolare. La falena segue la luce.",
-    alternate:"Frecce per muovere, A/S per il campo. Su touch, dosa l’intensità con l’altezza del tocco.",
   },
 };

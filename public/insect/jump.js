@@ -129,7 +129,11 @@ export function hopWorld({ sling = false } = {}) {
         state.aim = surfaceJumpDirection({ x: -aim.x / magnitude, y: -aim.y / magnitude }, state.support);
         // Remember the deepest pull while the spring returns through its deadzone.
         state.charge = Math.max(state.charge, limit((magnitude - .22) / .78, 0, 1));
-        if (Math.abs(state.aim.x) > .1) state.facing = Math.sign(state.aim.x);
+        // Preserve the charged sprite's orientation on takeoff. This is
+        // tangent-relative artwork only; aim and launch velocity stay intact.
+        const angle = hopperAngle[state.support];
+        const tangent = state.aim.x * Math.cos(angle) + state.aim.y * Math.sin(angle);
+        if (Math.abs(tangent) > .12) state.facing = Math.sign(tangent);
       }
     } else if (aim && Math.hypot(aim.x, aim.y) >= 0.22) state.aim = aim;
     if (held && !charging && state.support) {

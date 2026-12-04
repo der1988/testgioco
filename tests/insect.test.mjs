@@ -215,19 +215,19 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
       for (let i = 0; i < frames; i++) callback((time += 16));
     };
     const grid = elements.get("grid");
-    assert.equal(grid.children.length, 20);
+    assert.equal(grid.children.length, 17);
     assert(!bodyClasses.has("playing"), "archived room link falls back to the catalog");
     tick(10);
     const names = [
-      "Ragno", "Cavalletta", "Scarabeo stercorario", "Mosca", "Rasbora",
+      "Ragno", "Cavalletta", "Scarabeo stercorario", "Mosca",
       "Gerride", "Onisco", "Rana", "Bruco", "Pipistrello", "Medusa",
-      "Stella marina", "Anemone", "Pesce arciere", "Millepiedi", "Reef Ambush",
-      "Idra", "Collembolo", "Ragno saltatore", "Zanzara",
+      "Anemone", "Pesce arciere", "Millepiedi", "Reef Ambush",
+      "Idra", "Collembolo", "Zanzara",
     ];
-    const rightPad = new Set(["Pipistrello", "Stella marina", "Anemone", "Pesce arciere", "Reef Ambush", "Ragno saltatore"]);
-    const leftPad = new Set(["Pipistrello", "Millepiedi", "Reef Ambush", "Idra", "Collembolo", "Ragno saltatore", "Zanzara"]);
+    const rightPad = new Set(["Pipistrello", "Anemone", "Pesce arciere", "Reef Ambush"]);
+    const leftPad = new Set(["Pipistrello", "Millepiedi", "Reef Ambush", "Idra", "Collembolo", "Zanzara"]);
     const xOnly = new Set(["Onisco", "Reef Ambush"]);
-    const analog = new Set(["Pipistrello", "Medusa", "Anemone", "Pesce arciere", "Collembolo", "Ragno saltatore", "Zanzara"]);
+    const analog = new Set(["Pipistrello", "Medusa", "Anemone", "Pesce arciere", "Collembolo", "Zanzara"]);
     for (const [index, button] of grid.children.entries()) {
       button.onclick();
       const name = names[index];
@@ -235,7 +235,6 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
       assert.equal(elements.get("screen").properties["aria-label"], name);
       assert.ok(elements.get("controls").textContent.length > 10);
       assert.ok(bodyClasses.has("playing"));
-      if (name === "Rasbora") assert.equal(elements.get("jump").hidden, true);
       if (index >= names.indexOf("Gerride")) {
         assert.equal(elements.get("touch-direction").hidden, !rightPad.has(name));
         assert.equal(elements.get("touch-left-specimen").hidden, !leftPad.has(name));

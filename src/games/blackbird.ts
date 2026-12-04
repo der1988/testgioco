@@ -8,6 +8,7 @@ const quiet: Services = { effect() {}, sound() {} };
 type Motion = Pick<Controls, "x" | "y" | "rx" | "ry" | "rightTrigger">;
 type Ink = Pick<Pixels, "rect">;
 type Branch = { a: Point; b: Point; z: number };
+const branchBend = (deflection: number, along: number) => deflection*along*along;
 const branches: Branch[] = [
   { a: { x: 50, y: 82 }, b: { x: 116, y: 91 }, z: 31 },
   { a: { x: 266, y: 135 }, b: { x: 203, y: 127 }, z: 38 },
@@ -45,6 +46,7 @@ type Bird = Point & {
   sprint: number; hop: number; hopPhase: number;
   branch: number; landing: number; perchT: number; sideBump: number; startles: number;
   nibble: number; mode: Mode;
+  reach: number; grip: number; fold: number;
 };
 const carsAt = (t: number) => traffic.map(c => ({ ...c, y: -30 + mod(c.start + c.speed*t + 30, 240) }));
 
@@ -52,12 +54,13 @@ export function createBlackbird(fx: Services = quiet) {
   const bird: Bird = {
     x: 58,y: 123,z: 0,vx: 0,vy: 0,vz: 0,facing: 1,headingX: 1,headingY: 0,
     phase: 0,lean: 0,running: 0,wing: 0,peck: 0,sprint: 0,hop: 0,hopPhase: 0,branch: -1,
-    landing: -1,perchT: 0,sideBump: 0,startles: 0,nibble: 0,mode: "ground",
+    landing: -1,perchT: 0,sideBump: 0,startles: 0,nibble: 0,mode: "ground",reach:0,grip:0,fold:0,
   };
   const state = {
     bird, time: 0, cars: carsAt(0),
     crumbs: food.map(([x,y],index): Crumb=>({x,y,index,cool:0})),
     scatter: [] as Scatter[],
+    limbs: branches.map(() => ({ deflection: 0, velocity: 0 })),
   };
   function choice() {
     let pick = -1, best = 19;
@@ -76,6 +79,7 @@ export function createBlackbird(fx: Services = quiet) {
     s.sideBump=Math.max(0,s.sideBump-dt);
     s.sprint=ease(s.sprint,clamp(input.rightTrigger ?? 0,0,1),10,dt);
     s.peck=Math.max(0,s.peck-dt);
+    let reaching=0;
     if(flying) {
       s.headingX=rx/rs;
       s.headingY=ry/rs;
@@ -97,11 +101,19 @@ export function createBlackbird(fx: Services = quiet) {
           const site=onBranch(s,branch);
           s.vx=ease(s.vx,clamp((site.x-s.x)*9,-55,55),15,dt);
           s.vy=ease(s.vy,clamp((site.y-s.y)*9,-55,55),15,dt);
-          s.vz=ease(s.vz,clamp((branch.z-s.z)*9,-48,42),11,dt);
+          const support=branch.z-branchBend(state.limbs[s.landing].deflection,site.t);
+          reaching=clamp(1-Math.hypot(site.gap*1.1,s.z-support)/18,0,1);
+          s.vz=ease(s.vz,clamp((support-s.z)*9,-48,42),11,dt);
           s.z+=s.vz*dt;
-          if(site.gap<2.1 && Math.abs(s.z-branch.z)<2.2) {
+          if(site.gap<2.1 && Math.abs(s.z-support)<2.2) {
             s.mode="perch";s.branch=s.landing;s.perchT=site.t;
-            s.x=site.x;s.y=site.y;s.z=branch.z;s.vx=s.vy=s.vz=0;
+            // Feet catch first. The impulse bends the branch which then
+            // rebounds and holds the bird's weight at the point of contact.
+            const limb=state.limbs[s.branch];
+            limb.velocity+=15+clamp(Math.abs(s.vz)*.48,0,16);
+            s.x=site.x;s.y=site.y;s.z=support;s.vx=s.vy=s.vz=0;
+            s.hop=0;
+            fx.sound("flutter", .13);
             s.landing=-1;
           }
         } else {
@@ -120,7 +132,7 @@ export function createBlackbird(fx: Services = quiet) {
         const run=(input.x*dx+input.y*dy)/ls/span;
         const next=clamp(s.perchT+run*(25+s.sprint*12)*dt/span,.08,.96);
         s.vx=(next-s.perchT)*dx/dt;s.vy=(next-s.perchT)*dy/dt;
-        s.perchT=next;s.z=b.z;
+        s.perchT=next;
       } else if(s.mode==="startle") {
         s.vx=ease(s.vx,input.x/ls*27,3,dt);
         s.vy=ease(s.vy,input.y/ls*24,3,dt);
@@ -143,6 +155,15 @@ export function createBlackbird(fx: Services = quiet) {
     }
     s.x=clamp(s.x+s.vx*dt, 15, 305);
     s.y=clamp(s.y+s.vy*dt, 34, 169);
+    for (const [i,limb] of state.limbs.entries()) {
+      const load=s.mode==="perch" && s.branch===i ? .8*s.perchT : 0;
+      limb.velocity+=((load-limb.deflection)*105-limb.velocity*9)*dt;
+      limb.deflection+=limb.velocity*dt;
+    }
+    if(s.mode==="perch")s.z=branches[s.branch].z-branchBend(state.limbs[s.branch].deflection,s.perchT);
+    s.reach=ease(s.reach,reaching,20,dt);
+    s.grip=ease(s.grip,s.mode==="perch"?1:0,s.mode==="perch"?31:22,dt);
+    s.fold=ease(s.fold,s.mode==="perch"?1:reaching*.68,18,dt);
     const pace = Math.hypot(s.x-old.x,s.y-old.y) / dt;
     const onFeet=s.mode==="ground" || s.mode==="perch";
     s.running=ease(s.running,onFeet ? clamp(pace/57,0,1)*s.sprint : 0,11,dt);
@@ -260,7 +281,7 @@ function backdrop(g:Ink,t:number) {
     }
   }
 }
-function tree(g:Ink,b:Branch,key:number,t:number) {
+function tree(g:Ink,b:Branch,key:number,t:number,flex:number) {
   const x=b.a.x,base=b.a.y,s=key===0?1:-1;
   oval(g,x+7*s,base+3,18,6,"#596e53");
   for(let j=0;j<52;j++){
@@ -271,9 +292,13 @@ function tree(g:Ink,b:Branch,key:number,t:number) {
   }
   const up=base-b.z;
   const alt=b.b.x, end=b.b.y-b.z;
-  for(let i=0;i<3;i++)stroke(g,x,up+i,alt,end+i,i===0?"#998b61":i===1?"#71654b":"#564e3e");
+  for(let i=0;i<3;i++)for(let j=1;j<=12;j++){
+    const a=(j-1)/12,f=j/12;
+    stroke(g,x+(alt-x)*a,up+(end-up)*a+branchBend(flex,a)+i,
+      x+(alt-x)*f,up+(end-up)*f+branchBend(flex,f)+i,i===0?"#998b61":i===1?"#71654b":"#564e3e");
+  }
   for(let i=1;i<=5;i++){
-    const xx=x+(alt-x)*i/7,yy=up+(end-up)*i/7,h=8+i%3*3;
+    const xx=x+(alt-x)*i/7,yy=up+(end-up)*i/7+branchBend(flex,i/7),h=8+i%3*3;
     stroke(g,xx,yy,xx+s*(4+i%3),yy-h,"#71674b",1);
     if(i%2===0)stroke(g,xx,yy+1,xx+s*11,yy+7,"#6f664b");
   }
@@ -324,7 +349,7 @@ function blackbirdSprite(g:Ink,s:Bird,t:number) {
   const fly=s.mode==="fly"||s.mode==="settle"||s.mode==="startle";
   const run=fly?0:s.running, f=s.facing;
   const phase=s.phase, climb=clamp(s.vz/79,-1,1);
-  const a=fly?Math.sin(s.wing):0;
+  const a=(fly?Math.sin(s.wing):0)*(1-s.fold);
   const peck=s.peck>0 ? Math.sin((.27-s.peck)/.27*Math.PI) : 0;
   const lean=s.lean*run;
   const y=feet-9-run*1.4+peck*2;
@@ -332,22 +357,30 @@ function blackbirdSprite(g:Ink,s:Bird,t:number) {
   const outline="#202722", feather="#2e3730", sheen="#49534a";
   const p=(u:number,v:number):[number,number] => [bodyX+u*f,y+v];
 
-  if(!fly){
+  if(!fly||s.reach>.03){
     for(const k of [-1,1]) {
       const ph=phase+(k===1?Math.PI:0);
       const step=run*Math.sin(ph)*5;
       const lift=run*Math.max(0,Math.cos(ph))*3;
       const tuck=s.hop*.34;
-      const px=bodyX+(k*1.9+step)*f,py=feet-lift+tuck;
+      const extension=fly?s.reach:1;
+      const px=bodyX+(k*1.9+step+(fly?3*extension:0))*f,py=feet-lift+tuck-(fly?(1-extension)*6:0);
+      const curl=s.grip*(1-clamp(lift*.5+s.hop*.25,0,1));
       const knee=bodyX+(k*1.8-lean*2+step*.48)*f;
       stroke(g,bodyX+k*f,y+4,knee,py-2,k<0?"#8b7654":"#ad8d65");
       stroke(g,knee,py-2,px,py,k<0?"#a38a5e":"#bdab78");
-      stroke(g,px-f,py,px+f*2,py,"#b8a375");
-      if(k===1 && lift<.6 && s.hop<.8)g.rect(px+f,py+1,1,1,"#6f6a4f");
+      stroke(g,px-f,py,px+f*(2.5-curl*.7),py,"#b8a375");
+      if(curl>.2) {
+        stroke(g,px+f*1.8,py,px+f*1.25,py+2.6*curl,"#a99670");
+        stroke(g,px-f,py,px-f*1.65,py+1.7*curl,"#716551");
+      }
     }
-  } else {
-    stroke(g,...p(1,4),...p(-2,6+climb),"#a78e63");
-    stroke(g,...p(-2,6+climb),...p(-4,6+climb),"#b9a170");
+  }
+  if(fly){
+    if(s.reach<=.03) {
+      stroke(g,...p(1,4),...p(-2,6+climb),"#a78e63");
+      stroke(g,...p(-2,6+climb),...p(-4,6+climb),"#b9a170");
+    }
     // A wing is supported by distinct feathers; it folds up on the return stroke.
     const tip = 6+Math.abs(a)*11, uplift=-4-a*8;
     for(let k=0;k<8;k++){
@@ -386,7 +419,7 @@ function drawScene(g:Pixels,state:Scene) {
   const {bird:s,time:t}=state;
   backdrop(g,t);
   for(const c of state.cars) automobile(g,c);
-  for(const [key,b] of branches.entries())tree(g,b,key,t);
+  for(const [key,b] of branches.entries())tree(g,b,key,t,state.limbs[key].deflection);
   for(const crumb of state.crumbs) if(crumb.cool<=0){
     const {x,y}=crumb;
     g.rect(x-1,y+1,3,1,"#677655");

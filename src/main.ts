@@ -1,7 +1,7 @@
 import { renderWorkshop, workshopMonitor, workshopStations } from "./lab-workshop";
 import { drawLabCurio, labCurios } from "./lab-curios";
 import { circuitLandmark, drawLabCircuit } from "./lab-circuito";
-import { groupLabCatalog, type LabCatalogSection, type LabCatalogHabitat } from "./lab-catalog";
+import { groupLabCatalog, type LabCatalogSection } from "./lab-catalog";
 import { drawLabAthletics, labAthletics } from "./lab-athletics";
 import { drawLabStadium, footballStadium, footballTriggerEdge } from "./lab-stadium";
 import { banterAt } from "./lab-banter";
@@ -13,7 +13,7 @@ import {
   catalogRepeat,
 } from "./catalog-navigation";
 import { controlGuide } from "./control-guide";
-import { fieldGames, habitatOf, habitatLabels, theaterGuide } from "./lab-guide";
+import { fieldGames, puppetGuide } from "./lab-guide";
 import { drawLabIcon } from "./lab-icons";
 import { advanceMapCursor, drawMapCursor, mapStickActive } from "./lab-pointer";
 import { Pixels } from "./pixels";
@@ -26,7 +26,7 @@ import {
   type Tone,
   type Controls,
 } from "./kit";
-import { birdEntries, theaterEntry, catalog as fullCatalog, powerLabel, type Entry } from "./catalog";
+import { birdEntries, puppetEntry, catalog as fullCatalog, powerLabel, type Entry } from "./catalog";
 import { mountTouchControls, touchLayout } from "./touch";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#screen")!;
@@ -163,7 +163,6 @@ type Terrarium = Pick<Entry, "name" | "goal" | "palette" | "preview"> & {
 };
 type CatalogEntry = Entry | Terrarium;
 let entries: CatalogEntry[] = [];
-let habitats: LabCatalogHabitat[] = [];
 let catalogSections:LabCatalogSection[]=[];
 let catalogOrder:number[]=[];
 const stadiumSelection=()=>entries.length;
@@ -262,13 +261,13 @@ drawMapCursor(document.querySelector<HTMLCanvasElement>("#arrow-cursor")!);
 let currentPlate = "";
 let lastWorkshopPaint = -Infinity;
 const collator = new Intl.Collator("it", {sensitivity:"base"});
-const titleOf = (entry:CatalogEntry) => isTerrarium(entry) ? entry.name : entry===theaterEntry?theaterGuide.title:fieldGames[entry.name]?.title ?? entry.name;
+const titleOf = (entry:CatalogEntry) => isTerrarium(entry) ? entry.name : entry===puppetEntry?puppetGuide.title:fieldGames[entry.name]?.title ?? entry.name;
 const guideOf = (entry:CatalogEntry) => {
   if (isTerrarium(entry)) return {
     goal:entry.terrarium===0 ? "Arrampicati e tendi un filo. Raggiungi il bozzolo e torna a tessere quando arriva un altro moscerino." : entry.goal, bio:entry.bio, pad:habitatPadGuide(entry.terrarium, entry.controls),
     alternate:entry.controls,
   };
-  return entry===theaterEntry?theaterGuide:fieldGames[entry.name] ?? {goal:entry.goal,bio:"",pad:controlGuide(entry),alternate:""};
+  return entry===puppetEntry?puppetGuide:fieldGames[entry.name] ?? {goal:entry.goal,bio:"",pad:controlGuide(entry),alternate:""};
 };
 function isTerrarium(entry: CatalogEntry): entry is Terrarium {
   return "terrarium" in entry;
@@ -665,10 +664,9 @@ async function startCatalog() {
     link.textContent = "Apri Insect Lab";
     stationList.append(link);
   }
-  entries = [...terrariums, ...fullCatalog.filter(entry=>Object.hasOwn(fieldGames,entry.name)), ...birdEntries, theaterEntry]
+  entries = [...terrariums, ...fullCatalog.filter(entry=>Object.hasOwn(fieldGames,entry.name)), ...birdEntries, puppetEntry]
     .sort((a,b)=>collator.compare(titleOf(a),titleOf(b)));
-  habitats = entries.map(entry=>isTerrarium(entry)?habitatOf(entry.terrarium):entry===theaterEntry?"teatro":fieldGames[entry.name].habitat);
-  catalogSections=groupLabCatalog(entries.map((entry,i)=>({title:titleOf(entry),habitat:habitats[i]})),habitatLabels);
+  catalogSections=groupLabCatalog(entries.map(entry=>({title:titleOf(entry),other:entry===puppetEntry})));
   catalogOrder=catalogSections.flatMap(section=>section.indices);
   const savedName=read<string>("moonybaboon.micro.selection.v1","");
   const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection():savedName===athleticsSaveKey?athleticsSelection():entries.findIndex(entry=>entry.name===savedName);
@@ -1169,7 +1167,7 @@ function moveRailCard(direction:"left"|"right"|"up"|"down") {
 function mountBench() {
   if(benchTargets.length)return;
   for(const {key,label} of catalogSections) {
-    const station=key as StationKey, box=workshopStations[station];
+    const station=key, box=workshopStations[station];
     if(!box)continue;
     const el=document.createElement("button"), name=document.createElement("span");
     el.type="button"; el.className="workshop-station"; el.dataset.station=station;
@@ -1232,8 +1230,7 @@ function catalog(stamp:number) {
       const section=document.createElement("section"),heading=document.createElement("h3"),grid=document.createElement("div");
       section.className="catalog-section";
       section.dataset.channel=key;
-      grid.style.setProperty("--bank-cols",String(Math.min(key==="terra"?5:key==="acqua"?2:4,indices.length)));
-      section.setAttribute("aria-labelledby","catalog-section-"+key);
+        section.setAttribute("aria-labelledby","catalog-section-"+key);
       heading.className="catalog-section-title";
       heading.id="catalog-section-"+key;
       heading.textContent=label;
@@ -1254,7 +1251,7 @@ function catalog(stamp:number) {
   if (stamp - lastWorkshopPaint >= 90) {
     lastWorkshopPaint=stamp;
     const t=reduceMotion.matches?0:stamp/1000;
-    renderWorkshop(roomLayer,t,sectionOf(selection)?.key as StationKey|undefined);
+    renderWorkshop(roomLayer,t,sectionOf(selection)?.key);
     if(!reduceMotion.matches)for(const {curio,el} of benchTargets){
       if(curio)drawLabCurio(el.querySelector("canvas")!,curio.id,t);
     }

@@ -1,25 +1,21 @@
-import type { HabitatKey } from "./lab-map";
+export type LabCatalogKey = "animali" | "calcio" | "atletica" | "motori" | "altro";
+type LabCatalogTitle = { title:string; other?:boolean };
+export type LabCatalogSection={key:LabCatalogKey;label:string;indices:number[]};
 
-export type LabCatalogHabitat=HabitatKey|"teatro";
-type LabCatalogTitle = { title:string;habitat:LabCatalogHabitat };
-type LandHabitat = "prato"|"suolo"|"montagna"|"grotta";
-type CatalogHabitat = Exclude<LabCatalogHabitat,LandHabitat>|"terra";
-export type LabCatalogSection={key:CatalogHabitat|"calcio"|"motori"|"atletica";label:string;indices:number[]};
-
-const land:ReadonlySet<HabitatKey> = new Set(["prato","suolo","montagna","grotta"]);
-const sectionOrder:readonly CatalogHabitat[]=["terra","stagno","acqua","notte","micro","teatro"];
 const nameOrder=new Intl.Collator("it", {sensitivity:"base"});
 
-/** Group screen cards while leaving the underlying title and map-pin indices unchanged. */
-export function groupLabCatalog(titles:readonly LabCatalogTitle[],labels:Record<HabitatKey,string>):LabCatalogSection[] {
-  const groups:LabCatalogSection[]=sectionOrder.flatMap(key=>{
-    const indices=titles.flatMap(({habitat},i)=>(key==="terra"?habitat!=="teatro"&&land.has(habitat):habitat===key)?[i]:[])
-      .sort((a,b)=>nameOrder.compare(titles[a].title,titles[b].title));
-    return indices.length?[{key,label:key==="terra"?"Terra":key==="teatro"?"Teatro":labels[key],indices}]:[];
-  });
-  return [...groups,{key:"calcio",label:"Calcio",indices:[titles.length]},
+/** Sections of the physical workshop. The landmark indices stay stable. */
+export function groupLabCatalog(titles:readonly LabCatalogTitle[]):LabCatalogSection[] {
+  const games=(other:boolean)=>titles.flatMap((entry,i)=>Boolean(entry.other)===other?[i]:[])
+    .sort((a,b)=>nameOrder.compare(titles[a].title,titles[b].title));
+  const animals=games(false), extra=games(true);
+  return [
+    ...(animals.length?[{key:"animali" as const,label:"Animali e organismi",indices:animals}]:[]),
+    {key:"calcio",label:"Calcio",indices:[titles.length]},
+    {key:"atletica",label:"Atletica",indices:[titles.length+2]},
     {key:"motori",label:"Motori",indices:[titles.length+1]},
-    {key:"atletica",label:"Atletica",indices:[titles.length+2]}];
+    ...(extra.length?[{key:"altro" as const,label:"Altro",indices:extra}]:[]),
+  ];
 }
 
 type CatalogDirection = "left"|"right"|"up"|"down";

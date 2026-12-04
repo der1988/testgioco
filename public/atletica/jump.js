@@ -7,7 +7,30 @@ const rand=n=>mod(Math.sin(n*48.327+2.519)*49979.046,1);
 const terrain=x=>x<50?128+x*.40:x<151?148+(x-50)*.43:x<260?191.43+(x-151)*.23:x<550?216.5+(x-260)*.525:x<685?368.75+(x-550)*.28:406.55;
 const ramp=x=>x<157?61+(x-START)*.56:129.32+17*Math.sin((x-157)/57*Math.PI/2);
 const grade=(fn,x)=>(fn(x+1)-fn(x-1))*.5;
-const windAt=(x,t)=>27+17*Math.sin(t*.8+x*.010)+9*Math.sin(x*.038-t*.68)+7*Math.cos(x*.019+t*.33);
+// Ground stations sample the same signed, travelling wind field as the skier.
+export const windAt=(x,t)=>3+24*Math.cos(t*.17)+17*Math.sin(t*.8+x*.010)+9*Math.sin(x*.038-t*.68)+7*Math.cos(x*.019+t*.33);
+export function windsockPose(x,t) {
+  const wind=windAt(x,t), strength=clamp(Math.abs(wind)/43,0,1.15);
+  return {wind, tipX:-Math.sign(wind)*strength*25, tipY:mix(22,2,Math.min(1,strength))};
+}
+function windsock(c,wx,y0,cx,cy,t) {
+  const x=wx-cx,y=y0-cy,top=y-31;
+  if(x < -32 || x > W+32)return;
+  stroke(c,'#435f76',2,x,y,x,top);
+  stroke(c,'#e1e5d6',1,x-1,y,x-1,top);
+  const {tipX,tipY,wind}=windsockPose(wx,t);
+  const wag=Math.sin(t*10+wx*.1)*Math.min(2,Math.abs(wind)*.1);
+  const dx=tipX,dy=tipY+wag,h=Math.hypot(dx,dy);
+  const nx=-dy/h,ny=dx/h;
+  const strip=(a,b,color)=>{
+    const wa=mix(4.2,1.55,a),wb=mix(4.2,1.55,b);
+    shape(c,color,x+dx*a+nx*wa,top+dy*a+ny*wa,x+dx*b+nx*wb,top+dy*b+ny*wb,
+      x+dx*b-nx*wb,top+dy*b-ny*wb,x+dx*a-nx*wa,top+dy*a-ny*wa);
+  };
+  strip(0,.27,'#963e49');strip(.27,.47,'#ffe0b4');strip(.47,.71,'#b65152');
+  strip(.71,.86,'#ffecce');strip(.86,1,'#963e49');
+  box(c,'#f6d79e',x-2,top-3,3,2);
+}
 function box(c,col,x,y,w,h){c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));}
 function stroke(c,col,w,...p) {
   c.strokeStyle=col;c.lineWidth=w;c.lineCap='square';c.lineJoin='bevel';c.beginPath();
@@ -93,16 +116,7 @@ function terrainLayer(c,cx,cy,t){
     box(c,'#ffecb9',x-2,y-13,4,1);
     if(i%2===0)stroke(c,'#687f9b',1,x+1,y,x+8,y+5);
   }
-  for(const wx of [0,237,405,586,734]){
-    const x=wx-cx,y=terrain(wx)-cy;
-    if(x< -25||x>W+24)continue;
-    stroke(c,'#536d87',2,x,y+1,x,y-44);
-    stroke(c,'#e1e5d6',1,x-1,y,x-1,y-44);
-    const local=windAt(wx,t),d=Math.sin(t*8+wx*.1)*1.3,span=Math.sign(local)*(8+Math.abs(local)*.23);
-    shape(c,'#b65152',x,y-41,x-span,y-38+d,x-span,y-32+d,x,y-32);
-    shape(c,'#f5d3b0',x-span*.36,y-40,x-span*.54,y-39,x-span*.54,y-32,x-span*.36,y-32);
-    box(c,'#f6d79e',x-2,y-46,3,2);
-  }
+  for(const wx of [284,405,536,663,755]) windsock(c,wx,terrain(wx),cx,cy,t);
 }
 function scaffold(c,cx,cy){
   for(let wx=7;wx<214;wx+=17){
@@ -159,7 +173,7 @@ function athlete(c,x,y,s){
 }
 function windLayer(c,s) {
   for(let n=0;n<28;n++){
-    const speed=16+s.wind*.97+(n%5)*7,scale=.24+n%4*.19;
+    const speed=16+Math.abs(s.wind)*.97+(n%5)*7,scale=.24+n%4*.19;
     const x=mod(n*81+rand(n+288)*W-s.windScroll*(.5+scale)-s.cameraX*scale,W+56)-28;
     const y=mod(n*49+rand(n+89)*H+s.t*(n%4-1.6)*2.1-s.cameraY*scale,H+11)-5;
     const wide=Math.round(2+speed*.14*scale);
@@ -183,7 +197,7 @@ function create(){
     status:()=>s.distance===null?'':`${s.distance.toFixed(1)} m · ${s.phase==='fallen'?'Atterraggio duro':'Atterraggio pulito'} · ✕ Riprova`,
     sensation:()=>s.phase==='air'?clamp((s.airSpeed-45)/124,.19,1):clamp(s.vx/320,0,.32),
     step(dt,i){
-      s.t+=dt;s.wind=windAt(s.x,s.t);s.windScroll+=(19+s.wind*1.35)*dt;
+      s.t+=dt;s.wind=windAt(s.x,s.t);s.windScroll+=s.wind*1.35*dt;
       s.knee=chase(s.knee,clamp(i.r2,0,1),s.phase==='air'?9.5:13,dt);
       if(s.phase==='ramp') {
         s.x+=s.vx*dt;s.y=ramp(Math.min(s.x,LIP));
@@ -202,6 +216,7 @@ function create(){
         s.spread=chase(s.spread,clamp(.42+i.rx*.54,0,1),5.7,dt);
         s.skiAngle=chase(s.skiAngle,clamp(s.body*.43+i.ry*.59-.04,-.66,.71),6,dt);
         s.bank=chase(s.bank,clamp(i.x*.64+.11*Math.sin(s.x*.048+s.t),-.84,.84),4.8,dt);
+        s.wind=windAt(s.x,s.t);
         s.airSpeed=s.vx+s.wind;
         const alpha=-s.skiAngle+Math.atan2(s.vy,s.airSpeed);
         const attached=clamp(1-Math.abs(alpha-.10)*.95,.10,1);
@@ -243,7 +258,11 @@ function create(){
     draw(c){
       const cx=Math.round(s.cameraX),cy=Math.round(s.cameraY);
       airLayer(c,cx,cy,s.t,s.wind);terrainLayer(c,cx,cy,s.t);
-      if(cx<225)scaffold(c,cx,cy);
+      if(cx<225){
+        scaffold(c,cx,cy);
+        // Visible from the starting hut: near, middle and lip stations.
+        for(const wx of [59,126,LIP]) windsock(c,wx,ramp(wx),cx,cy,s.t);
+      }
       const ux=s.x-cx,uy=s.y-cy;
       if(s.phase==='air'){
         const sy=terrain(s.x+6)-cy;
@@ -276,7 +295,7 @@ function create(){
 }
 export const jump={
   id:'trampolino',title:'Trampolino',
-  description:'La raffica ti sostiene o ti spinge giù. Apri gli sci nel vento e richiudili prima della neve.',
+  description:'Leggi le maniche lungo la rampa: distese contro di te indicano più portanza, al contrario meno. Apri gli sci in volo e richiudili prima della neve.',
   controls:'✕ Stacco/Riprova · LS Assetto · RS Apri/Inclina sci · R2 Raccogliti/Assorbi',
   create,
 };

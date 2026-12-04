@@ -149,7 +149,7 @@ export const catalog: Entry[] = [
   entry(orbitaLuce, "INDIRECT LIGHT STEERING"),
 ];
 
-export const theaterEntry=entry(marionette,"ANALOG STRING CONTROL");
+export const puppetEntry=entry(marionette,"ANALOG STRING CONTROL");
 
 export const birdEntries: Entry[] = [
   entry(blackbird, "HOP, RUN AND PERCH"),

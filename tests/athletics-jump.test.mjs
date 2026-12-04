@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {jump} from '../public/atletica/jump.js';
+import {jump,windAt,windsockPose} from '../public/atletica/jump.js';
 const neutral={x:0,y:0,rx:0,ry:0,r2:0,l2:0,a:false,b:false,ap:false,bp:false};
 const run=(options={})=>{
   const game=jump.create(), gust=[];
@@ -49,5 +49,26 @@ test('all scenes use finite coordinates and wind feedback is bounded',()=>{
     g.step(1/120,{...neutral,x:Math.sin(n*.018),rx:Math.cos(n*.11),ry:Math.cos(n*.083),r2:.5,ap:n===240});
     if(n%22===0)g.draw(c);
     assert(g.sensation()>=0&&g.sensation()<=1);
+  }
+});
+
+test('the three ramp windsocks sample the same gusts as lift and lean with the wind',()=>{
+  const poses=[];
+  for(const x of [59,126,214])for(let t=0;t<40;t+=.2){
+    const sock=windsockPose(x,t);
+    assert.equal(sock.wind,windAt(x,t));
+    assert(Math.abs(sock.wind)<1e-8||Math.sign(sock.tipX)===-Math.sign(sock.wind));
+    poses.push(sock);
+  }
+  assert(poses.some(p=>p.tipX>15)&&poses.some(p=>p.tipX<-15));
+  const calm=poses.find(p=>Math.abs(p.wind)<1), strong=poses.find(p=>p.wind>40);
+  assert(calm.tipY>19&&strong.tipY<5);
+  for(const t of [0,18]){
+    const game=jump.create(), s=game.state, x=214, dt=1/120;
+    Object.assign(s,{phase:'air',t,x,y:130,vx:110});
+    const sock=windsockPose(x,t+dt);
+    game.step(dt,neutral);
+    assert.equal(s.wind,sock.wind);
+    assert.equal(s.airSpeed,110+sock.wind);
   }
 });

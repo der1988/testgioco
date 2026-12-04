@@ -15,13 +15,19 @@ function poly(c,color,pts){
   c.closePath();c.fill();
 }
 const peak = (x,t) => 151+Math.sin(x*.013+t*.38)*7+Math.sin(x*.041-t*.51)*2;
-const faceHeight=(x,t,amount)=> (56+Math.sin(x*.013+t*.55)*9)*amount;
-const faceY=(x,h,t,amount)=>peak(x,t)-faceHeight(x,t,amount)*(h*.92+h*h*.08);
-const shoulderX=t=> -61+Math.max(0,t)*27.1;
+const faceHeight=(x,t,amount,breaker)=>
+  (56+Math.sin(x*.013+t*.55)*9+18*Math.exp(-(((x-breaker-25)/90)**2)))*amount;
+const faceY=(x,h,t,amount,breaker)=>peak(x,t)-faceHeight(x,t,amount,breaker)*(h*.92+h*h*.08);
+// Position of the whitewater edge; right of it the face is still glassy.
+const shoulderX=t=> -14+Math.max(0,t)*21.6;
+const edgeTop=(x,t,amount,breaker)=>{
+  const d=x-breaker;
+  return faceY(x,1,t,amount,breaker)+(1-ease(-115,0,d))*(29+Math.sin(x*.09-t*3)*4);
+};
 function createSurf(){
   const state={x:170,h:.67,hv:0,speed:45,lean:0,carve:0,crouch:0,t:0,age:0,wave:1,phase:"ride",spray:[],wake:[],lastAt:0,bails:0};
   let nextSpray=0, nextWake=0, recover=0;
-  const amount=()=>.68+.32*ease(0,1.7,state.age)-.27*ease(15.1,17.0,state.age);
+  const amount=()=>.84+.16*ease(0,1.7,state.age)-.27*ease(15.1,17.0,state.age);
   function restart(){
     state.x=162;state.h=.71;state.hv=0;state.speed=44;state.lean=0;state.carve=0;
     state.crouch=0;state.age=0;state.wave++;state.phase="ride";state.spray=[];state.wake=[];
@@ -42,7 +48,7 @@ function createSurf(){
     s.spray=s.spray.filter(p=>p.life>0);s.wake=s.wake.filter(p=>p.life>0);
     if(s.age>=17.25){restart();return;}
     if(s.age>=16.3&&s.phase==="ride"){
-      s.phase="wash";puff(s.x,faceY(s.x,s.h,s.t,amount()),19,.88);
+      s.phase="wash";puff(s.x,faceY(s.x,s.h,s.t,amount(),shoulderX(s.age)),19,.88);
     }
     if(s.phase==="wash"){
       s.h=lerp(s.h,.09,1-Math.exp(-dt*3));s.x=clamp(s.x+20*dt,13,367);return;
@@ -70,7 +76,7 @@ function createSurf(){
     const trim=(.35+s.speed/95)*(s.lean*40 + s.carve*14);
     const following=(198-s.x)*.18;
     s.x=clamp(s.x+(trim+(s.speed-49)*.63+following)*dt,23,354);
-    const yy=faceY(s.x,s.h,s.t,amount());
+    const yy=faceY(s.x,s.h,s.t,amount(),shoulderX(s.age));
     if(s.t>=nextWake&&s.speed>24){
       nextWake=s.t+.033;
       s.wake.push({x:s.x-12,y:yy+1,life:.46});
@@ -114,16 +120,14 @@ function createSurf(){
       const xx=240+hash(k+9)*80,yy=84+k*3;
       box(c,k%2?"#b5918f":"#d4a596",xx+Math.sin(t*1.1+k)*4,yy,13+hash(k+5)*24,1);
     }
-    const crest=x=>{
-      const dx=x-breaker;
-      const shoulder=ease(-102,25,dx);
-      return faceY(x,1,t,a)+(1-shoulder)*(22+Math.sin(x*.072-t*3)*6);
-    };
+    const crest=x=>edgeTop(x,t,a,breaker);
+    // The deep trough and luminous face have separate paint bands. Each band follows
+    // the same contour as the lip, and compresses where the face steepens.
     const bands=[
-      [0,1,"#358c99"],[.10,1,"#2c7d90"],[.27,1,"#296e88"],[.45,1,"#265c78"],
-      [.64,1,"#275570"],[.79,1,"#294e68"],[.93,1,"#2e536b"]
+      [0,"#2f767d"],[.07,"#4faaa8"],[.16,"#43999e"],[.29,"#357f8b"],
+      [.48,"#2c637d"],[.67,"#244d6a"],[.82,"#244b65"],[.95,"#2e536b"]
     ];
-    for(const [f,,color] of bands){
+    for(const [f,color] of bands){
       const pts=[];
       for(let x=0;x<=384;x+=3){
         const y=lerp(crest(x),peak(x,t)+29,f);
@@ -131,48 +135,51 @@ function createSurf(){
       }
       pts.push([384,216],[0,216]);poly(c,color,pts);
     }
-    for(let k=0;k<80;k++){
-      const x=(hash(k+320)*411-t*(8+hash(k+75)*15))%411;if(x<0)continue;
-      const h=hash(k+113)*.91+.05;
-      const y=faceY(x,h,t,a)+Math.sin(k+t*1.27)*3;
-      if(y<crest(x)+2)continue;
-      const color=h>.57?(k%3?"#438b9b":"#61a6ab"):(k%3?"#397087":"#52859a");
-      box(c,color,x,y,2+hash(k+43)*(h*12+4),1);
+    // Soft glass veins stream toward the shoulder instead of cutting through the foam.
+    for(let j=0;j<7;j++)for(let k=0;k<39;k++){
+      const n=k*97+j*51, x=((k*11+j*17-t*(9+j*2))%411+411)%411-10;
+      const f=.17+j*.092+hash(n)*.055;
+      if(x<breaker-7 || hash(n+94)<.34)continue;
+      const y=lerp(crest(x),peak(x,t)+24,f)+Math.sin(t*2.7+x*.033+j)*2;
+      const span=3+hash(n+52)*(12+j*.8);
+      line(c,j<2?"#63adb0":j<4?"#478e9d":"#39768d",x,y,x+span,y+(j<3?1:0));
     }
-    // Face light: broken dashes follow the water, not the screen.
-    for(let j=0;j<4;j++)for(let x=2+j*9;x<381;x+=13){
-      if(hash(x*5+j*7+Math.floor(t*4))<.25)continue;
-      const h=.14+j*.13;
-      const yy=faceY(x,h,t,a)+Math.sin(x*.06-t*3+j)*2;
-      if(yy>crest(x)+4)line(c,j%2?"#4a91a1":"#3f7f96",x,yy,x+4+hash(x)*8,yy+1);
-    }
-    // Hollow barrel and overhanging lip only near the breaking shoulder.
+    // The calm face ends exactly where the advancing whitewater begins. The hollow
+    // pocket and hooked bright lip share that edge, so drift is visible without a HUD.
     const tube=[];
     for(let q=0;q<28;q++){
-      const u=q/27, x=breaker-80+u*115;
-      tube.push([x,crest(x)+3+Math.sin(u*Math.PI)*9]);
+      const u=q/27, x=breaker-72+u*115;
+      tube.push([x,crest(x)+2+Math.sin(u*Math.PI)*4]);
     }
     for(let q=27;q>=0;q--){
-      const u=q/27, x=breaker-77+u*112;
-      tube.push([x,crest(x)+5+Math.sin(u*Math.PI)*38]);
+      const u=q/27, x=breaker-73+u*116;
+      tube.push([x,crest(x)+5+Math.sin(u*Math.PI)*33]);
     }
-    poly(c,"#204e68",tube);
+    poly(c,"#21485e",tube);
     for(let x=0;x<384;x+=2){
-      const h=Math.abs(x-breaker),y=crest(x);
-      const thick= h<75 ? 4+Math.round((1-h/75)*6) : 2;
-      box(c,x>breaker+15?"#87c9c4":"#acded0",x,y,3,thick);
-      if(hash(x+Math.floor(t*7)*23)>.45)
-        box(c,h<65?"#e0efe0":"#b9dcd3",x,y-1,2+hash(x*5)*4,2);
-      if(x<breaker+14){
-        const n=x*3+Math.floor(t*15)*7,dy=hash(n)*51+4;
-        box(c,hash(n+20)>.5?"#86bfc0":"#5998a5",x+dy*.20,y+dy,1+hash(n+2)*4,1+hash(n+3)*2);
+      const d=x-breaker,y=crest(x);
+      const thick=2+Math.round(9*Math.exp(-(((d-5)/48)**2)));
+      box(c,d>26?"#8bccbf":"#c8ead7",x,y,3,thick);
+      if(hash(x+Math.floor(t*8)*23)>.29)
+        box(c,d<27?"#f1f0d7":"#c9e8d1",x,y-1,2+hash(x*5)*4,1+(d<22));
+      if(d<9){
+        // Spilled foam stair-steps down the face, shifting sideways with the spill.
+        for(let lane=0;lane<6;lane++){
+          const n=x*3+lane*257;
+          const slip=(t*(.8+lane*.06)+hash(n))%1;
+          const dx=slip*(13+lane*3);
+          if(d+dx>10+lane*1.3 || hash(n+7)<.21)continue;
+          const dy=slip*(34+lane*5)+6;
+          const color=slip<.3?"#dcebd4":slip<.58?"#abd4c7":"#679fa9";
+          box(c,color,x+dx,y+dy,1+hash(n+2)*(3+lane*.4),1+hash(n+3)*2);
+        }
       }
     }
-    for(let i=0;i<88;i++){
+    for(let i=0;i<94;i++){
       const n=i*15,cycle=(t*(.9+hash(n)*.4)+hash(n+46))%1;
       const x=breaker+(hash(n+27)-.73)*113+cycle*27;
       const yy=crest(x)-5-Math.sin(cycle*Math.PI)*(5+hash(n+13)*22)+cycle*37;
-      if(x>-3&&x<388)box(c,cycle>.7?"#80b7bd":cycle>.35?"#a8cdce":"#d4e9dc",x,yy,hash(n+3)*3+1,1+hash(n+5)*2);
+      if(x>-3&&x<388)box(c,cycle>.7?"#80b7bd":cycle>.35?"#a8cdce":"#e7ebd8",x,yy,hash(n+3)*3+1,1+hash(n+5)*2);
     }
     for(let i=0;i<60;i++){
       const x=((hash(i+780)*400-t*23)%400+400)%400;
@@ -180,11 +187,12 @@ function createSurf(){
       box(c,i%4?"#3c7187":"#5f98a2",x,y,3+hash(i+17)*13,1);
     }
     for(const p of state.wake)box(c,p.life>.25?"#87c4c6":"#518a9e",p.x,p.y+(1-p.life)*2,2+p.life*6,1);
-    const sx=state.x,sy=faceY(sx,state.h,t,a);
+    const sx=state.x,sy=faceY(sx,state.h,t,a,breaker);
     box(c,"#294d66",sx-12,sy+3,23,2);
     box(c,"#56899c",sx-15,sy+4,9,1);
     if(state.phase==="ride"){
-      const slope=clamp((state.hv*14-state.carve*3),-10,10);
+      const banking=(faceY(sx+7,state.h,t,a,breaker)-faceY(sx-7,state.h,t,a,breaker))*.42;
+      const slope=clamp((state.hv*16-state.carve*3+banking),-11,11);
       c.save();c.translate(Math.round(sx),Math.round(sy));c.rotate(slope*.034);
       poly(c,"#624e53",[[-14,0],[-10,-2],[9,-2],[15,-4],[13,0],[7,2],[-11,2]]);
       poly(c,"#ef9866",[[-13,-1],[-9,-3],[9,-3],[15,-5],[13,-1],[7,1],[-10,1]]);

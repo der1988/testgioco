@@ -1,5 +1,5 @@
-import { drawGrasshopper, line, rect } from "./art.js";
-import { grassPatches, hopperBounds, hopperFootGap } from "./jump.js";
+import { drawGrasshopper, grasshopperPose, line, rect } from "./art.js";
+import { grassPatches, hopperBounds, hopperFootGap, ledges, ledgeHeight } from "./jump.js";
 
 const { left, right, ceiling, floor } = hopperBounds;
 const W = 320, H = 180;
@@ -118,20 +118,61 @@ export function drawMeadowForeground(ctx, t) {
   }
 }
 
+// A short, material-colored contact shadow lies on the actual ledge or
+// terrarium edge (not on the body center). Its ends stop at the edge.
+function plantedShadow(ctx, hop) {
+  const vertical = hop.support === "left" || hop.support === "right";
+  const shelf = ledges[hop.ledge];
+  const tangent = vertical ? hop.y : hop.x;
+  const a = shelf ? (vertical ? shelf[1] : shelf[0]) : (vertical ? ceiling : left);
+  const b = shelf ? a + (vertical ? ledgeHeight : shelf[2]) : (vertical ? floor : right);
+  const direction = hop.support === "floor" || hop.support === "right" ? 1 : -1;
+  const plane = (vertical ? hop.x : hop.y) + direction * hopperFootGap;
+  const compression = Math.min(1, hop.charge || 0);
+  const spread = 8 + Math.round(compression * 3);
+  const material = shelf ? "#595f42" : "#505f43";
+  const under = shelf ? "#747a51" : "#75825b";
+  for (const [half, depth, color] of [[spread, 0, under], [spread - 3, 0, material], [spread - 5, 1, material]]) {
+    const start = Math.max(a, Math.round(tangent - half));
+    const end = Math.min(b, Math.round(tangent + half + 1));
+    if (end <= start) continue;
+    const row = plane + (direction > 0 ? depth : -1 - depth);
+    if (vertical) rect(ctx, row, start, 1, end - start, color);
+    else rect(ctx, start, row, end - start, 1, color);
+  }
+}
+
+// Two momentary flecks in the actual release direction, not a held reticle
+// or predicted arc. Half-power pulls visibly keep them closer to the body.
+function launchFlecks(ctx, hop) {
+  if (!hop.aim || hop.charge < .16) return;
+  const { x, y } = hop.aim;
+  const distance = 10 + hop.charge * (hop.lowJump ? 4 : 9);
+  const startX = Math.round(hop.x + x * distance);
+  const startY = Math.round(hop.y + y * distance);
+  if (startX < left + 1 || startX >= right - 1 || startY < ceiling + 1 || startY >= floor - 1) return;
+  rect(ctx, startX, startY, 1, 1, "#e8d9a2");
+  const endX = Math.round(startX + x * 3 - y * .65);
+  const endY = Math.round(startY + y * 3 + x * .65);
+  if (endX > left && endX < right - 1 && endY > ceiling && endY < floor - 1)
+    rect(ctx, endX, endY, 1, 1, "#d5c795");
+}
+
 export function drawMeadowHopper(ctx, hop, stride, t) {
-  // Keep the approved sprite and its exact foot alignment on all four planes.
+  if (hop.support) {
+    plantedShadow(ctx, hop);
+    launchFlecks(ctx, hop);
+  }
   drawGrasshopper(ctx, hop, stride);
-  const pose = hop.charge > 0.03 ? 1 : !hop.support ? 2 : Math.floor(stride * 13) % 2;
-  const scale = 0.55;
-  const tipRow = [3, 4, 0][pose], footRow = [16, 18, 14][pose];
-  const offset = hop.support ? hopperFootGap / scale - (footRow + 1 - 13) : 0;
-  const wiggle = Math.round(Math.sin(t * 3.9 + hop.x * 0.1) +
-    Math.sin(t * 2.1 + hop.y * 0.13) * 0.44);
+  const { index, scale, pixel } = grasshopperPose(hop, stride);
+  const tipRow = [3, 4, 0][index];
+  const wiggle = Math.round(Math.sin(t * 3.9 + hop.x * .1)
+    + Math.sin(t * 2.1 + hop.y * .13) * .44);
   ctx.save();
   ctx.translate(hop.x, hop.y);
   ctx.rotate(hop.angle);
   ctx.scale(scale, scale);
-  ctx.fillStyle = hop.charge > 0.03 ? "#7c884f" : "#67794b";
-  ctx.fillRect(12 * hop.facing, tipRow - 13 + offset + wiggle, 1, 1);
+  ctx.fillStyle = hop.charge > .03 ? "#7c884f" : "#67794b";
+  ctx.fillRect(...pixel(28, tipRow + wiggle), 1, 1);
   ctx.restore();
 }

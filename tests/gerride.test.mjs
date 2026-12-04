@@ -62,3 +62,16 @@ test("the habitat and its preview only paint integer pixel coordinates", () => {
   drawGerridePreview(ctx, 1.25);
   assert.ok(pixels > old + 1000);
 });
+
+test("one stroke leaves fading wake segments while the skater coasts", () => {
+  const g=createGerride();
+  g.step(.016,{action:true});
+  const first=g.state.wake[0];
+  assert.ok(first&&g.state.rings.length===2);
+  for(let n=0;n<12;n++)g.step(.016,{});
+  assert.equal(g.state.rings.length,2);
+  assert.ok(g.state.wake.length>2);
+  assert.notEqual(g.state.wake.at(-1).x,first.x);
+  for(let n=0;n<155;n++)g.step(.016,{});
+  assert.equal(g.state.wake.length,0);
+});

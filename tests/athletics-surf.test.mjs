@@ -34,3 +34,21 @@ test("waves renew after wipeouts or a full ride without a score",()=>{
   const ctx=new Proxy({},{get:(target,key)=>target[key]??(()=>{}),set:(target,key,value)=>(target[key]=value,true)});
   game.draw(ctx);
 });
+
+test("visible whitewater follows the breaking shoulder across the glassy face",()=>{
+  const game=surf.create();
+  function brightLipEnd(){
+    const at=[];
+    const c=new Proxy({fillRect(x){if(this.fillStyle==="#c8ead7")at.push(x)}},{
+      get:(obj,key)=>obj[key]??(()=>{}),
+      set:(obj,key,v)=>(obj[key]=v,true)
+    });
+    game.draw(c);
+    assert(at.length>0);
+    return Math.max(...at);
+  }
+  const first=brightLipEnd();
+  assert(first<25);
+  tick(game,4*60);
+  assert(brightLipEnd()>first+72);
+});

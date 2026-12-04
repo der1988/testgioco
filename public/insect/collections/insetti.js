@@ -563,7 +563,11 @@ const caddis = define({
 });
 
 const leafWidth = 28;
-const leafSurface = (s, x) => s.leafY + (x - s.leafX) * s.tilt;
+const leafSurface = (s, x) => {
+  const d = x - s.leafX;
+  const local = Math.max(0, 1 - Math.abs(d - s.bendAt) / 18);
+  return s.leafY + d * s.tilt + s.bend * local * local;
+};
 const onLeaf = (s, x) => Math.abs(x - s.leafX) <= leafWidth - 3;
 const footLength = (tuck) => 7.7 - 5.2 * tuck;
 
@@ -619,7 +623,7 @@ const mosquito = define({
   init: () => ({
     x: 138, y: 62, angle: 0, facing: 1, vx: 0, vy: 0, tuck: 0, feet: footLength(0),
     leafX: 161, leafY: 117, heave: 0, wobble: 0, tilt: 0, tiltSpeed: 0,
-    landing: 0, perched: false, touchFlash: 0, wakes: [],
+    landing: 0, perched: false, touchFlash: 0, wakes: [], droplets: [], bend: 0, bendAt: 0, bendSpeed: 0,
   }),
   demo: (t) => ({
     x: t < .65 ? .55 : 0,
@@ -633,6 +637,8 @@ const mosquito = define({
     s.feet = footLength(s.tuck);
     s.wobble += (-22 * s.heave - 3.7 * s.wobble) * dt;
     s.heave = clamp(s.heave + s.wobble * dt, -5, 6);
+    s.bendSpeed += (-76 * s.bend - 11 * s.bendSpeed) * dt;
+    s.bend = clamp(s.bend + s.bendSpeed * dt, -1.2, 4);
     s.tiltSpeed += (-23 * s.tilt - 4.3 * s.tiltSpeed) * dt;
     s.tilt = clamp(s.tilt + s.tiltSpeed * dt, -.19, .19);
     s.leafX = 161 + Math.sin(s.t * .88) * 3.6;
@@ -640,6 +646,15 @@ const mosquito = define({
     s.touchFlash = Math.max(0, s.touchFlash - dt);
     for (const wake of s.wakes) wake.age += dt;
     s.wakes = s.wakes.filter((wake) => wake.age < (wake.hard ? 1.15 : .69));
+    for (const drop of s.droplets) {
+      drop.age += dt;
+      drop.x += drop.vx * dt;
+      drop.h += drop.vz * dt;
+      drop.vz -= 250 * dt;
+      if (drop.h <= 0 && drop.vz < 0 && drop.age > .025)
+        s.wakes.push({ x: drop.x, y: drop.y, age: .12, hard: false, strength: .10, secondary: true });
+    }
+    s.droplets = s.droplets.filter((drop) => drop.h > 0 || drop.age <= .025);
 
     const liftOff = s.perched && u.y < -.17;
     if (liftOff) {
@@ -668,12 +683,28 @@ const mosquito = define({
     if (onLeaf(s, s.x) && wasAbove && !liftOff && s.vy > -5 && nextFoot >= surface) {
       const impact = Math.max(0, s.vy) * (.44 + s.tuck * .93) + Math.abs(s.vx) * .10;
       const arm = (s.x - s.leafX) / leafWidth;
-      s.wobble += impact * .33;
-      s.tiltSpeed += arm * impact * .046;
+      const hard = impact > 47, strength = clamp(impact / 100, .04, 1);
+      const pulse = clamp((impact - 6) / 72, 0, 1) ** 1.45;
+      s.wobble += 29 * pulse;
+      s.tiltSpeed += arm * 4.7 * pulse;
+      s.bendAt = s.x - s.leafX;
+      s.bendSpeed += 43 * pulse;
       s.landing = impact;
-      s.touchFlash = .72;
-      s.wakes.push({ x: s.x, y: s.leafY + 2, age: 0, hard: impact > 47, strength: clamp(impact / 100, .12, 1) });
-      s.y = surface - s.feet;
+      s.touchFlash = hard ? .86 : .43;
+      s.wakes.push({ x: s.x, y: s.leafY + 5, age: 0, hard, strength });
+      if (hard) {
+        const count = 4 + Math.round(5 * strength);
+        for (let i = 0; i < count; i++) {
+          const side = i % 2 ? 1 : -1;
+          s.droplets.push({
+            x: s.leafX + side * (13 + i * 1.8), y: s.leafY + 5 + i % 3,
+            h: 1.6 + i % 3, age: 0,
+            vx: side * (23 + i * 2.8) * (.58 + strength * .60),
+            vz: (30 + (i * 13) % 26) * (.66 + strength * .80),
+          });
+        }
+      }
+      s.y = leafSurface(s, s.x) - s.feet;
       s.vy = 0;
       s.perched = true;
     } else {
@@ -709,16 +740,16 @@ const mosquito = define({
     oval(g, s.leafX, reflection + 2, 33, 5, "#648c78");
     oval(g, s.leafX + Math.sin(t) * 2, reflection + 5, 28, 2, "#7da18a");
     for (const wake of s.wakes) {
-      const r = 3 + wake.age * (15 + 24 * wake.strength);
-      const ink = wake.age > .42 ? "#8eb3a1" : wake.hard ? "#d9dcb6" : "#a8c3a9";
+      if (wake.secondary) {
+        if (wake.age < .52) spread(g, wake.x, wake.y, 1 + wake.age * 11, "#8eb3a1", .28);
+        continue;
+      }
+      const r = (wake.hard ? 12 : 4) + wake.age * (15 + 29 * wake.strength);
+      const ink = wake.age > .67 ? "#82a897" : wake.hard ? "#d9e3be" : "#91b5a2";
       spread(g, wake.x, wake.y, r, ink, .24);
-      if (wake.hard && wake.age > .09) spread(g, wake.x, wake.y + 2, Math.max(2, r - 6), "#a7c3a8", .19);
-      if (wake.hard && wake.age < .36) {
-        for (let i = 0; i < 4; i++) {
-          const moment = 1 - wake.age / .36;
-          rect(g, wake.x + (i - 1.5) * (7 + wake.age * 24),
-            wake.y - Math.sin(Math.PI * moment) * (3 + i % 2 * 4), 1, 1, "#dce3bc");
-        }
+      if (wake.hard && wake.age > .06) {
+        spread(g, wake.x, wake.y + 2, Math.max(5, r - 7), "#a7c3a8", .21);
+        if (wake.age < .54) spread(g, wake.x, wake.y + 2, Math.max(4, r - 14), "#86ad98", .19);
       }
     }
 
@@ -732,13 +763,19 @@ const mosquito = define({
       if (x % 5 !== 2 && arch > .52)
         rect(g, s.leafX + x, head - 1, 1, 1, x % 4 ? "#a2b17b" : "#9aae73");
     }
-    line(g, s.leafX - 20, leafSurface(s, s.leafX - 20) + 2,
-      s.leafX + 18, leafSurface(s, s.leafX + 18) + 1, "#96a976");
+    for (let x = -20; x < 18; x += 2)
+      line(g, s.leafX + x, leafSurface(s, s.leafX + x) + 2,
+        s.leafX + x + 2, leafSurface(s, s.leafX + x + 2) + 2, "#96a976");
     for (const x of [-14, -5, 4, 12]) {
       const px = s.leafX + x, y = leafSurface(s, px);
       line(g, px, y + 2, px - 3, y + 4, "#6b895b");
     }
 
+    for (const drop of s.droplets) {
+      const y = drop.y - drop.h;
+      if (drop.vz < 0) rect(g, drop.x - Math.sign(drop.vx), y - 1, 1, 1, "#9ac2ab");
+      rect(g, drop.x, y, 1, drop.age < .19 ? 2 : 1, "#e1e9c2");
+    }
     mosquitoArt(g, s, t);
     rect(g, 0, 0, 320, 4, "#7c967d");
     rect(g, 0, 176, 320, 4, "#577c72");

@@ -139,7 +139,7 @@ const roomKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 2
 
 // Keep room IDs and their original data so an archived prototype can be restored.
 // The marine glow room is now Microcosmo; retain its source for the shared scenery.
-const archivedKinds = new Set([5, 13, 15, 16, 18, 19, 20, 21, 24, 26, 31, 33, 37, 38, 39, 44, 46, 49, 50, 134, 144]);
+const archivedKinds = new Set([5, 11, 13, 15, 16, 18, 19, 20, 21, 24, 26, 27, 31, 33, 37, 38, 39, 44, 46, 49, 50, 51, 134, 144]);
 const activeRooms = roomKinds.flatMap((id, index) =>
   archivedKinds.has(id) ? [] : [{id, specimen: rooms[index]}],
 );

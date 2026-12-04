@@ -236,22 +236,42 @@ function drawApproved(g, name, pose, x, y, angle = 0, facing = 1) {
       );
     }
 }
+const grasshopperScale = .55;
+const grasshopperFeet = approvedSprites.Cavalletta.map(sprite =>
+  sprite.reduce((last, row, j) => row.some(Boolean) ? j : last, 0)
+);
+
+export function grasshopperPose(hop, stride) {
+  const coil = hop.support ? Math.min(1, Math.max(hop.charge || 0, 0)) : 0;
+  const index = coil > .03 ? 1 : !hop.support ? 2 : Math.floor(stride * 13) % 2;
+  const foot = grasshopperFeet[index] + 1 - 13;
+  const localPlane = hopperFootGap / grasshopperScale;
+  const offset = hop.support ? localPlane - foot : 0;
+  const tangent = hop.aim
+    ? hop.aim.x * Math.cos(hop.angle) + hop.aim.y * Math.sin(hop.angle)
+    : 0;
+  // Face along the actual surface tangent rather than world X; both
+  // orientations are legible even when hanging sideways or upside-down.
+  const facing = coil > .03 && Math.abs(tangent) > .12 ? Math.sign(tangent) : hop.facing;
+  const compression = 1 - coil * .21;
+  const lean = tangent * coil * .35;
+  return { index, scale:grasshopperScale, compression, pixel(col, row) {
+    const y = row - 13 + offset;
+    const rise = localPlane - y;
+    return [(col - 16) * facing + rise * lean, y + rise * (1 - compression)];
+  }};
+}
+
 export function drawGrasshopper(g, hop, stride) {
+  const { index, scale, compression, pixel } = grasshopperPose(hop, stride);
   g.save();
   g.translate(hop.x, hop.y);
   g.rotate(hop.angle);
-  const scale = 0.55;
   g.scale(scale, scale);
-  const pose =
-    hop.charge > 0.03 ? 1 : !hop.support ? 2 : Math.floor(stride * 13) % 2;
-  const sprite = approvedSprites.Cavalletta[pose];
-  const foot = sprite.reduce((last, row, j) => row.some(Boolean) ? j : last, 0);
-  // Align the bottom edge of the foot pixel before rotating the whole sprite.
-  const offset = hop.support ? hopperFootGap / scale - (foot + 1 - 13) : 0;
-  sprite.forEach((row, y) => row.forEach((color, x) => {
+  approvedSprites.Cavalletta[index].forEach((row, y) => row.forEach((color, x) => {
     if (!color) return;
     g.fillStyle = color;
-    g.fillRect((x - 16) * hop.facing, y - 13 + offset, 1, 1);
+    g.fillRect(...pixel(x, y), 1, compression);
   }));
   g.restore();
 }

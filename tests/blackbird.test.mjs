@@ -63,11 +63,33 @@ test("Blackbird sandbox movement, branches, traffic and art", async t=>{
       const oldX=right.state.bird.x;
       move(right,50,{x:1});
       assert.ok(right.state.bird.x>oldX+8);
-      assert.equal(right.state.bird.z,38);
+      assert.ok(right.state.bird.z<=38 && right.state.bird.z>37);
       flyTo(right,107,153);
       move(right,140);
       assert.equal(right.state.bird.mode,"ground");
       assert.equal(right.state.bird.z,0);
+    });
+    await t.test("feet extend before contact; the loaded branch bends, rebounds and carries those feet",()=>{
+      const w=createBlackbird();
+      flyTo(w,109,91);
+      const b=w.state.bird, limb=w.state.limbs[0];
+      let reach=0, deepest=0, found=false;
+      for(let i=0;i<130;i++){
+        move(w,1);
+        if(b.mode==="settle")reach=Math.max(reach,b.reach);
+        if(b.mode==="perch"){
+          found=true;
+          deepest=Math.max(deepest,limb.deflection*b.perchT**2);
+          assert.ok(Math.abs((31-b.z)-limb.deflection*b.perchT**2)<1e-8);
+          assert.equal(w.state.limbs[1].deflection,0);
+        }
+      }
+      assert.ok(found && reach>.35 && b.grip>.97);
+      assert.ok(deepest>.5 && deepest>31-b.z,"visible compression followed by rebound");
+      const loaded=limb.deflection;
+      move(w,110,{rx:1});
+      assert.equal(b.mode,"fly");
+      assert.ok(b.grip<.02 && Math.abs(limb.deflection)<loaded*.2);
     });
     await t.test("traffic follows two fixed vertical lanes, and ground contact makes a startled hop",()=>{
       const w=createBlackbird(), starts=w.state.cars.map(c=>({x:c.x,y:c.y}));

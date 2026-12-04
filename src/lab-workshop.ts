@@ -1,11 +1,10 @@
 /** Native 480×270 sprite workshop. Click regions and typography remain DOM. */
-export type WorkshopStation = "terra"|"stagno"|"acqua"|"notte"|"micro"|"calcio"|"motori";
+import type { LabCatalogKey } from "./lab-catalog";
+export type WorkshopStation = LabCatalogKey;
 export const workshopStations={
-  terra:{x:73,y:82,width:110,height:66},
-  stagno:{x:43,y:163,width:65,height:63},
-  acqua:{x:111,y:166,width:62,height:63},
-  notte:{x:414,y:82,width:100,height:68},
-  micro:{x:369,y:173,width:60,height:64},
+  animali:{x:73,y:82,width:110,height:66},
+  atletica:{x:414,y:82,width:100,height:68},
+  altro:{x:369,y:173,width:60,height:64},
   motori:{x:441,y:174,width:66,height:65},
   calcio:{x:241,y:183,width:153,height:46},
 } as const;
@@ -232,44 +231,46 @@ function seaProbe(g:Canvas,f:number){
   px(g,"#39334b",103,179,17,4);px(g,"#829c92",106,180,4,1);
   foot(g,x+1,185,w-1);
 }
-function darkChamber(g:Canvas,f:number){
+function athleticsRig(g:Canvas,f:number){
   const x=369,y=52,w=89;
   wire(g,[[363,97],[367,97],[367,48],[391,42],[443,42],[452,47],[459,47]],ink,"#846778",5);
   bevel(g,x,y,w,54,"#60536b","#aa8492",5);
-  oval(g,"#352b45",x+43,y+24,33,21);oval(g,"#82677f",x+43,y+23,31,20);
-  oval(g,"#333652",x+43,y+23,29,18);
-  oval(g,"#988a91",x+52,y+15,7,7);oval(g,"#343650",x+54,y+13,5,6);
-  const a=f*.28,u=x+39+Math.cos(a*.5)*7,v=y+26+Math.sin(a)*2,wing=5+Math.round(Math.abs(Math.cos(a*2))*4);
-  for(const side of [-1,1]){
-    poly(g,"#9d81a2",[[u,v],[u+side*wing,v-4],[u+side*wing,v+4],[u+side*4,v+1],[u+side*2,v+3]]);
-    ln(g,"#b199b0",[u,v],[u+side*(wing-2),v-4]);
-  }
-  px(g,"#705e83",u-1,v-1,3,5);px(g,"#b4a190",u,v-1);
-  for(let i=0;i<7;i++){
-    const xp=x+21+i*37%43,yp=y+11+i*23%23;
-    if((f+i*3)%11<6)px(g,i%3?"#9f95ab":"#c7bca9",xp,yp);
-  }
+  pane(g,x+5,y+5,64,39,["#3f4a60","#be9990","#4f6672","#82a0a0"]);
+  poly(g,"#536676",[[376,81],[388,65],[397,73],[412,62],[427,83]]);
+  poly(g,"#acc3bf",[[384,73],[388,65],[393,71],[390,70]]);
+  poly(g,"#b2c5bd",[[406,70],[412,62],[417,69],[414,68]]);
+  poly(g,"#6e7c68",[[377,85],[431,76],[431,94],[377,95]]);
+  oval(g,"#d1a588",404,85,25,9);
+  oval(g,"#aa5e59",404,85,23,8);
+  oval(g,"#dd9d7f",404,85,20,6);
+  oval(g,"#a76564",404,85,18,5);
+  oval(g,"#718570",404,85,13,3);
+  const a=f*.27;
+  px(g,"#e8cdb5",404+Math.cos(a)*20,85+Math.sin(a)*6,2,2);
+  px(g,"#3e4255",424,76,1,7);px(g,"#dcb179",425,76,4+Math.sin(a)*2,2);
   gauge(g,451,y+14,f+2,"#b89ab9");gauge(g,451,y+37,f+5,"#dbaf8d");
   px(g,"#393348",385,96,60,6);px(g,"#c091a4",400,98,19,1);
   foot(g,x+6,108,w-8);
 }
-function microscope(g:Canvas,f:number){
+function puppetCase(g:Canvas,f:number){
   const x=344,y=145;
-  wire(g,[[336,195],[343,195],[343,152],[353,136],[374,136],[388,148]],deep,"#648589",4);
-  bevel(g,x,y,48,48,"#626577","#9a8b8b",4);
-  pane(g,x+3,y+4,42,30,["#485d62","#92ac9e","#4f7a7c","#85afb0"]);
-  oval(g,"#395c65",x+22,y+23,15,8);
-  oval(g,"#6f9fa2",x+21,y+21,13,6);
-  oval(g,"#52858a",x+20,y+21,11,4);
-  for(let i=0;i<13;i++){
-    const X=x+20+Math.cos(f*.3+i*2.39)*(4+i%6),Y=y+21+Math.sin(f*.29+i*2.39)*2.5;
-    px(g,i%4?"#8cb9a6":"#bac9a1",X,Y,1+i%2);
-  }
-  wire(g,[[367,160],[369,154],[369,147],[379,142]],"#42465a","#9c939c",5);
-  px(g,"#554d6a",373,139,14,4);px(g,"#ac9da8",376,139,9,1);
-  px(g,"#86afa1",365,160,6,2);
-  gauge(g,x+13,y+41,f,"#aad1af");
-  px(g,shade,x+25,y+38,18,6);px(g,"#99bf9c",x+27,y+39,8,2);
+  wire(g,[[336,195],[343,195],[343,152],[353,136],[374,136],[388,148]],deep,"#947982",4);
+  bevel(g,x,y,48,48,"#685568","#b39783",4);
+  pane(g,x+3,y+4,42,30,["#513c53","#be9a87","#402d46","#9c7887"]);
+  px(g,"#a56b76",x+5,y+6,6,24);px(g,"#794c63",x+10,y+6,4,19);
+  px(g,"#a56b76",x+37,y+6,6,24);px(g,"#794c63",x+34,y+6,4,19);
+  px(g,"#bd9682",x+6,y+29,37,2);
+  const a=Math.sin(f*.2)*2.5;
+  px(g,"#9f827a",x+19,y+8,13,1);
+  ln(g,"#927779",[x+20,y+8],[x+19+a,y+22]);
+  ln(g,"#927779",[x+29,y+8],[x+31+a,y+22]);
+  ln(g,"#d4ab8d",[x+20+a,y+21],[x+29+a,y+21]);
+  oval(g,"#eac6a0",x+25+a,y+16,3,3);
+  px(g,"#c39176",x+23+a,y+19,5,7);
+  ln(g,"#e2b892",[x+24+a,y+24],[x+21+a,y+28]);
+  ln(g,"#e2b892",[x+26+a,y+24],[x+29+a,y+28]);
+  gauge(g,x+13,y+41,f,"#d7ad8a");
+  px(g,shade,x+25,y+38,18,6);px(g,"#aa8681",x+27,y+39,8,2);
   foot(g,x+2,193,45);
 }
 function motorBench(g:Canvas,f:number){
@@ -331,14 +332,14 @@ function lampStation(g:Canvas,key:WorkshopStation,active:boolean,f:number){
   }
 }
 /** Draws geometric window and sign frames only; interactive content goes in the DOM. */
-export function renderWorkshop(canvas:HTMLCanvasElement,timeSeconds:number,activeKey:WorkshopStation="terra"){
+export function renderWorkshop(canvas:HTMLCanvasElement,timeSeconds:number,activeKey:WorkshopStation="animali"){
   const g=canvas.getContext("2d");if(!g)return;
   const f=Math.floor(Math.max(0,Number.isFinite(timeSeconds)?timeSeconds:0)*8);
   g.save();
   g.setTransform(canvas.width/480,0,0,canvas.height/270,0,0);
   g.imageSmoothingEnabled=false;
   bayWall(g,f);stage(g,f);monitor(g,f);
-  soilLab(g,f);wetTank(g,f);seaProbe(g,f);darkChamber(g,f);microscope(g,f);motorBench(g,f);footballTable(g,f);
+  soilLab(g,f);wetTank(g,f);seaProbe(g,f);athleticsRig(g,f);puppetCase(g,f);motorBench(g,f);footballTable(g,f);
   workbench(g);
   for(const key of Object.keys(workshopStations) as WorkshopStation[])lampStation(g,key,key===activeKey,f);
   g.restore();

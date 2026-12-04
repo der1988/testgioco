@@ -52,7 +52,7 @@ function bodyPoint({ x, y, angle }, u, v) {
 export function createGerride() {
   const state = {
     x: 152, y: 78, vx: 0, vy: 0, angle: -0.22,
-    cooldown: 0, stroke: 0, action: false, rings: [],
+    cooldown: 0, stroke: 0, action: false, rings: [], wake: [], wakeDelay: 0,
   };
   return {
     state,
@@ -88,6 +88,19 @@ export function createGerride() {
       state.x += state.vx * dt;
       state.y += state.vy * dt;
       keepOnWater(state);
+      state.wakeDelay -= dt;
+      const glideSpeed = Math.hypot(state.vx,state.vy);
+      if (glideSpeed > 12 && state.wakeDelay <= 0) {
+        const heading = Math.atan2(state.vy,state.vx);
+        const point = {x:state.x,y:state.y,angle:heading};
+        for (const side of [-1,1]) {
+          const [px,py] = bodyPoint(point,-8,side*7);
+          state.wake.push({ x:px, y:py, heading, side, speed:glideSpeed, age:0 });
+        }
+        state.wakeDelay = .056;
+      }
+      for (const trace of state.wake) trace.age += dt;
+      state.wake = state.wake.filter(({age})=>age<.52);
       for (const ring of state.rings) ring.age += dt;
       state.rings = state.rings.filter(({ age }) => age < 1.4);
     },
@@ -124,6 +137,18 @@ function drawPond(ctx, t, state) {
     const shift = Math.round(shimmer * 3);
     rect(ctx, x + shift, y, 3 + i % 11, 1, shimmer > 0.36 ? "#8faca0" : "#699a91");
     if (i % 5 === 0) rect(ctx, x + 5 - shift, y + 2, 4, 1, "#699a91");
+  }
+
+  // A low V left by the two legs sliding across the surface. The starting spots
+  // stay in the water; only the wavelet travels away from its original trace.
+  for (const trace of state.wake) {
+    const {x,y,heading:angle,side,age,speed}=trace;
+    const P=(u,v)=>bodyPoint({x,y,angle},u,side*v);
+    const reach=2+age*(speed*.09+14);
+    const ink=age<.16 ? "#a4bfab" : age<.34 ? "#83a99b" : "#6e978c";
+    const p=P(-reach,reach*.88), q=P(-reach-2,reach*.88+2);
+    if ([p,q].every(([x,y])=>Math.hypot((x-pond.x)/pond.rx,(y-pond.y)/pond.ry)<.96))
+      line(ctx,...p,...q,ink);
   }
 
   for (const ring of state.rings) {

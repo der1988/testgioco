@@ -87,7 +87,7 @@ function rink(c,t){
 function performance(s) {
   const scale=.8+.30*clamp((s.y-101)/102,0,1),theta=s.facing;
   const forward=[Math.cos(theta),Math.sin(theta)*.53],right=[-Math.sin(theta),Math.cos(theta)*.53];
-  const lean=s.edge*5.2*clamp(s.speed/45,.12,1),stride=Math.sin(s.stride);
+  const bite=s.bite, lean=s.edge*(4+6*bite)*clamp(s.speed/43,.16,1),stride=Math.sin(s.stride);
   const reach=clamp(s.speed/54,0,1)*(1-clamp(Math.abs(s.spin)*.24,0,.78));
   function point(a,b,h){return [(forward[0]*a+right[0]*b)*scale,(forward[1]*a+right[1]*b-h)*scale];}
   const out=[],ground=[];
@@ -98,12 +98,14 @@ function performance(s) {
   for(let j=0;j<2;j++){
     const side=j===0?-1:1, swing=stride*side;
     const slide=reach*swing, trail=airborne?-1.5:slide*7;
-    const ankle=point(trail,side*(3.25+reach*Math.max(0,swing)*6.5),airborne?(side===1?4:1):Math.max(0,swing)*reach*2);
+    const cut=!airborne&&side===Math.sign(s.edge)&&bite>.37;
+    const footHeight=airborne?(side===1?4:1):cut?0:Math.max(0,swing)*reach*2;
+    const ankle=point(trail,side*(3.25+reach*Math.max(0,swing)*6.5+(cut?2*bite:0)),footHeight);
     const knee=point(2+trail*.29+crouch*3,side*3.2+lean*.4,9-crouch*1.5);
     const bootDir=point(3,0,0);
     const bladeA=[ankle[0]-bootDir[0],ankle[1]-bootDir[1]+1],bladeB=[ankle[0]+bootDir[0]+1,ankle[1]+bootDir[1]+1];
-    out.push({kind:"leg",j,depth:ankle[1],ankle,knee,bladeA,bladeB});
-    ground[j]={x:s.x+ankle[0],y:s.y+ankle[1]+1,on:!airborne&&Math.max(0,swing)*reach*2<.8};
+    out.push({kind:"leg",j,depth:ankle[1],ankle,knee,bladeA,bladeB,cut});
+    ground[j]={x:s.x+ankle[0],y:s.y+ankle[1]+1,on:!airborne&&footHeight<.8,cut};
     const arm=s.arms[j]; // 1 extended, 0 pulled to chest
     const elbow=point(2+(1-arm)*2,lean+side*(4+arm*5),27-arm*1.5-crouch*6);
     const hand=point((1-arm)*8.5+arm*2,lean+side*(1.9+arm*14),29+arm-crouch*6);
@@ -119,7 +121,7 @@ function skater(c,p){
       pixel(c,near?"#463451":"#37354f",pos(p.hips,q.j?1:-1,0),q.knee,4);
       pixel(c,near?"#3b3b57":"#32374b",q.knee,q.ankle,3);
       pixel(c,near?"#514c62":"#373849",pos(q.bladeA,0,-2),pos(q.bladeB,0,-2),3);
-      pixel(c,"#425864",q.bladeA,q.bladeB);pixel(c,"#c4dedf",pos(q.bladeA,0,-1),pos(q.bladeB,0,-1));
+      pixel(c,q.cut?"#345661":"#425864",q.bladeA,q.bladeB);pixel(c,q.cut?"#fff0c9":"#c4dedf",pos(q.bladeA,0,-1),pos(q.bladeB,0,-1));
     }else{
       const near=q.depth>=0,c1=near?"#b86176":"#734866",c2=near?"#d68083":"#9d526f";
       pixel(c,c1,p.shoulders,q.elbow,4);pixel(c,c2,q.elbow,q.hand,3);
@@ -148,7 +150,7 @@ export function createIce(){
   const s={
     x:192,y:160,xv:0,yv:0,z:0,zv:0,
     theta:0,facing:.25,speed:0,spin:0,momentum:0,
-    edge:0,arms:[1,1],crouch:0,bend:0,stride:0,
+    edge:0,bite:0,sideSlip:0,arms:[1,1],crouch:0,bend:0,stride:0,
     time:0,marks:[[],[]],previous:[null,null],dust:[],feet:[null,null],
   };
   function spray(count,speed){
@@ -166,6 +168,8 @@ export function createIce(){
     const carve=clamp(i.ry,-1,1);
     const desired=clamp(aiming*.76+carve*.54,-1,1);
     s.edge=ease(s.edge,desired,grounded?7:2,dt);
+    const grip=clamp((Math.abs(s.edge)-.18)/.47,0,1);
+    s.bite=ease(s.bite,grounded?grip:0,grounded?12:22,dt);
     s.arms[0]=ease(s.arms[0],1-clamp(i.l2,0,1)*.92,10,dt);
     s.arms[1]=ease(s.arms[1],1-clamp(i.r2,0,1)*.92,10,dt);
     s.crouch=ease(s.crouch,(i.a?.53:0)+s.bend*.48,9,dt);
@@ -173,14 +177,15 @@ export function createIce(){
     const polarMoment=.50+.56*(s.arms[0]**2+s.arms[1]**2);
     const spinInput=Math.abs(i.rx)>.09?i.rx:0;
     if(grounded){
-      const bladeTurn=clamp(aiming,-2.05,2.05)*(s.speed<12?4:1.75-s.speed*.008);
-      s.theta+=dt*(bladeTurn+carve*clamp(s.speed/26,0,1)*1.13);
+      const bladeTurn=clamp(aiming,-2.05,2.05)*(s.speed<12?4:1.23+s.bite*.59-s.speed*.006);
+      s.theta+=dt*(bladeTurn+carve*clamp(s.speed/26,0,1)*(.36+s.bite*1.33));
       const ca=Math.cos(s.theta),sa=Math.sin(s.theta);
       const fore=s.xv*ca+s.yv*sa, lateral=-s.xv*sa+s.yv*ca;
-      const friction=.45+.98*Math.abs(s.edge)+.06*clamp(Math.abs(spinInput)*s.speed/8,0,4);
+      const friction=.41+.79*s.bite+.06*clamp(Math.abs(spinInput)*s.speed/8,0,4);
       const thrust=68*len*clamp(.65+.35*Math.cos(aiming),.33,1);
       const f=clamp(fore*Math.exp(-dt*friction)+thrust*dt,-48,85);
-      const l=lateral*Math.exp(-dt*(5+4*Math.abs(s.edge)));
+      const l=lateral*Math.exp(-dt*(1.55+12*s.bite));
+      s.sideSlip=Math.abs(l);
       s.xv=f*ca-l*sa;s.yv=f*sa+l*ca;
       const target=spinInput*(2.08-1.10*clamp(s.speed/64,0,1));
       s.momentum=ease(s.momentum,target,spinInput?4.1:(.49+.58*polarMoment),dt);
@@ -188,7 +193,7 @@ export function createIce(){
         s.z=.1;s.zv=63+s.speed*.20;s.bend=.60;
         s.previous=[null,null];
         spray(4,s.speed);
-      }else if(s.speed>20&&Math.abs(s.edge)>.4&&Math.floor((s.time-dt)*17)!==Math.floor(s.time*17)){
+      }else if(s.speed>17&&s.bite>.52&&Math.floor((s.time-dt)*17)!==Math.floor(s.time*17)){
         spray(1,s.speed);
       }
     }else{
@@ -224,7 +229,7 @@ export function createIce(){
       const d=Math.hypot(foot.x-prev.x,foot.y-prev.y);
       if(d<1.10)continue;
       if(d<9&&(s.speed>1.3||Math.abs(s.spin)>.22)){
-        s.marks[j].push({ax:prev.x,ay:prev.y,bx:foot.x,by:foot.y,t:s.time,power:clamp(.22+s.speed/115+Math.abs(s.edge)*.22,0,1)});
+        s.marks[j].push({ax:prev.x,ay:prev.y,bx:foot.x,by:foot.y,t:s.time,cut:foot.cut,power:clamp(.14+s.speed/147+(foot.cut?.53:0)+s.sideSlip*.006,0,1)});
         if(s.marks[j].length>380)s.marks[j].shift();
       }
       s.previous[j]={...foot};
@@ -238,8 +243,8 @@ export function createIce(){
   function draw(c){
     rink(c,s.time);
     for(const path of s.marks)for(const m of path){
-      c.globalAlpha=clamp(1-(s.time-m.t)/27,0,1)*.60*m.power;
-      pixel(c,"#527d94",[m.ax,m.ay],[m.bx,m.by]);
+      c.globalAlpha=clamp(1-(s.time-m.t)/27,0,1)*(m.cut?.84:.40)*m.power;
+      pixel(c,m.cut?"#416d82":"#7196a6",[m.ax,m.ay],[m.bx,m.by]);
       c.globalAlpha*=.73;
       pixel(c,"#ebebdc",[m.ax,m.ay+1],[m.bx,m.by+1]);
     }
@@ -264,7 +269,7 @@ export function createIce(){
     skater(c,pose);
     c.restore();
   }
-  const sensation=()=>s.z>.05?0:clamp((s.speed/92)*(.28+Math.abs(s.edge)*.64)+Math.abs(s.spin)*.025,0,1);
+  const sensation=()=>s.z>.05?0:clamp((s.speed/87)*(.12+s.bite*.76)+s.sideSlip*.005+Math.abs(s.spin)*.025,0,1);
   return {state:s,step,draw,sensation};
 }
 

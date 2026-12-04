@@ -134,3 +134,16 @@ test('the restored grasshopper sprite aligns its lowest painted point to the sur
     }
   }
 });
+
+test('charged facing follows the local wall tangent and keeps that pose on release', () => {
+  for (const [support,angle,x,face] of [['left',Math.PI/2,14,-1],['right',-Math.PI/2,306,1]]) {
+    const world=hopWorld({sling:true});
+    const inward = support === 'left' ? -1 : 1;
+    Object.assign(world.state,{x,y:90,support,angle});
+    world.step(0,{x:0,y:0,aim:{x:inward*.4,y:.9}});
+    assert.equal(world.state.facing,face);
+    world.step(0,{x:0,y:0});
+    assert.equal(world.state.facing,face);
+    assert(world.state.vy<0);
+  }
+});

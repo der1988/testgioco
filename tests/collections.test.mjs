@@ -11,8 +11,8 @@ test("Natura merges the retained experiment into its single habitat catalog", ()
   assert.deepEqual(retiredCollections, ["mammiferi", "insetti", "rettili", "micro", "funghi"]);
   assert.deepEqual(collectionEntries.map(({id}) => id), sourceIDs);
   assert.deepEqual(Object.keys(collectionAnimals).map(Number), sourceIDs);
-  assert.equal(specimenKinds.length, 20);
-  assert.equal(specimens.length, 20);
+  assert.equal(specimenKinds.length, 17);
+  assert.equal(specimens.length, 17);
   assert.deepEqual(specimenKinds.slice(-liveIDs.length), liveIDs);
   assert.deepEqual(specimens.slice(-liveIDs.length).map(([name]) => name), ["Zanzara"]);
   for (const id of [134, 136, 137, 139]) assert(!specimenKinds.includes(id));
@@ -39,6 +39,7 @@ test("the archived games are not selectable by catalog entry or room ID", () => 
     [19, "Lombrico"], [24, "Termite"], [46, "La stanza al buio"], [49, "Larva luminosa"],
     [5, "Insetto stecco"], [26, "Mantide"], [21, "Farfalla"], [16, "Libellula"],
     [13, "Paguro"], [144, "Fungo a nido d’uccello"],
+    [11, "Rasbora"], [27, "Stella marina"], [51, "Ragno saltatore"],
   ];
   for (const [id, label] of archived) {
     assert(!specimenKinds.includes(id), label);

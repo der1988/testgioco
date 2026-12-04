@@ -49,3 +49,17 @@ test("the skates lift, leave no marks airborne, then mark the ice again",()=>{
   assert.equal(s.z,0);
   assert.ok(s.marks.flat().length>marks);
 });
+
+test("an engaged edge takes a tighter line, hisses and cuts deeper than a flat skid",()=>{
+  const flat=ice.create(),carve=ice.create();
+  for(const game of [flat,carve])Object.assign(game.state,{xv:45,yv:18,speed:48});
+  pulse(flat,40);
+  pulse(carve,40,{ry:1});
+  assert.equal(flat.state.bite,0);
+  assert(carve.state.bite>.52);
+  assert(carve.state.theta>.16);
+  assert(carve.state.sideSlip<flat.state.sideSlip*.44);
+  assert(carve.sensation()>flat.sensation()*1.7);
+  assert(flat.state.marks.flat().every(m=>!m.cut));
+  assert(carve.state.marks.flat().some(m=>m.cut));
+});
