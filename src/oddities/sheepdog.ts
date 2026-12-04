@@ -15,6 +15,9 @@ const fence = [
   block(left, gateBottom, 3, bottom - gateBottom + 3),
 ];
 const count = 9, rest = 2.45;
+const firstWolf = 18, wolfInterval = 30, wolfVisit = 8.5;
+type Wolf = Ball & { heading:number; stride:number; since:number; retreatAt?:number; exit:Point };
+const barkRadius = (bark:number) => 12+(.65-bark)*150;
 const grass = ["#6e905c", "#799763", "#88a46b", "#9cad73"];
 const dogColor = "#c27a50", fleece = "#f3edd0";
 type Sheep = Ball & { phase: number; sheltered: boolean; heading: number; stride: number };
@@ -37,6 +40,38 @@ function walk(animal: Ball, dt: number) {
     animal.y = y;
     animal.vy = 0;
   }
+}
+
+function wolfAt(edge:number, time:number):Wolf {
+  const x = [177,302,92][edge % 3];
+  const y = edge % 2===0 ? pasture.top+6 : pasture.bottom-6;
+  return { ...ball(x,y,5), heading:edge%2===0?Math.PI/2:-Math.PI/2, stride:0, since:time, exit:{x,y} };
+}
+function advanceWolf(wolf:Wolf, sheep:readonly Sheep[], dog:Ball, bark:number, time:number, dt:number) {
+  if(wolf.retreatAt===undefined && (
+    (bark>.34 && gap(wolf,dog)<=barkRadius(bark)+wolf.r) || time-wolf.since>=wolfVisit || sheep.every(s=>s.sheltered)
+  )){
+    wolf.retreatAt=time;
+    const dy = wolf.y-dog.y;
+    const north = Math.abs(dy)>4 ? dy<0 : wolf.y<(pasture.top+pasture.bottom)*.5;
+    wolf.exit={x:clamp(wolf.x+clamp((wolf.x-dog.x)*1.3,-65,65),pasture.left+6,left-20),
+      y:north?pasture.top+6:pasture.bottom-6};
+  }
+  if(wolf.retreatAt!==undefined && (gap(wolf,wolf.exit)<8 || time-wolf.retreatAt>5)) return false;
+  const exposed = sheep.filter(s=>!s.sheltered);
+  const target = wolf.retreatAt!==undefined ? wolf.exit : exposed.reduce<Point>(
+    (p,s)=>({x:p.x+Math.min(s.x,left-39)/exposed.length,y:p.y+s.y/exposed.length}),{x:0,y:0});
+  const dx=target.x-wolf.x, dy=target.y-wolf.y, dist=Math.max(1,Math.hypot(dx,dy));
+  const speed=wolf.retreatAt!==undefined ? 115 : clamp((dist-22)*2.6,0,66);
+  const blend=1-Math.exp(-dt*7);
+  wolf.vx=mix(wolf.vx,dx/dist*speed,blend);
+  wolf.vy=mix(wolf.vy,dy/dist*speed,blend);
+  if(Math.hypot(wolf.vx,wolf.vy)>3) wolf.heading=Math.atan2(wolf.vy,wolf.vx);
+  const was={x:wolf.x,y:wolf.y};
+  walk(wolf,dt);
+  wolf.x=Math.min(left-17,wolf.x);
+  wolf.stride+=gap(was,wolf)*.36;
+  return true;
 }
 
 function toView(p: Point) {
@@ -69,8 +104,9 @@ export function createSheepdogWorld(fx: SheepdogFX = noop, random = Math.random)
   const state = {
     ...round, view: toView(round.dog), home: 0, total: 0, completed: 0, barks: 0, bark: 0,
     heading: 0, stride: 0, panic: 0, time: 0, celebration: 0,
+    locked:false, wolf:undefined as Wolf | undefined, nextWolf:firstWolf,
   };
-  let footAt = 0, nextCall = 11 + random()*8, stepTravel = 0, bleatAt = 0, arrivalSoundAt = 0;
+  let footAt = 0, nextCall = 11 + random()*8, stepTravel = 0, bleatAt = 0, arrivalSoundAt = 0, wolfWave = 0;
   function step(dt: number,input: Controls) {
     dt=clamp(dt,0,.05);
     if(!dt) return;
@@ -79,18 +115,38 @@ export function createSheepdogWorld(fx: SheepdogFX = noop, random = Math.random)
       state.celebration = Math.max(0,state.celebration-dt);
       if (state.celebration > 0) return;
       round = spawn(random);
-      Object.assign(state, round, { view:toView(round.dog), home:0, bark:0, heading:0, stride:0, panic:0 });
+      Object.assign(state, round, { view:toView(round.dog), home:0, bark:0, heading:0, stride:0, panic:0, locked:false, wolf:undefined, nextWolf:state.time+firstWolf });
       stepTravel=0;
     }
     const { dog, flock } = state, time=state.time;
     const alpha=1-Math.exp(-dt*9);
+    state.locked=(input.rightTrigger ?? 0)>(state.locked?.3:.43);
     const speed=input.x&&input.y?105*Math.SQRT1_2:105;
-    dog.vx+=(input.x*speed-dog.vx)*alpha;
-    dog.vy+=(input.y*speed-dog.vy)*alpha;
+    let x=input.x,y=input.y;
+    if(state.locked){
+      const vx=entrance.x-dog.x,vy=entrance.y-dog.y,r=Math.hypot(vx,vy);
+      const ix=r>.01?vx/r:Math.cos(state.heading),iy=r>.01?vy/r:Math.sin(state.heading);
+      // LS horizontal orbits the gate; vertical moves along its radius.
+      // Blend in that polar frame so past tangential velocity does not
+      // gradually send a pure orbit outward.
+      const toward=mix(dog.vx*ix+dog.vy*iy,-y*speed,alpha);
+      const tangent=mix(dog.vy*ix-dog.vx*iy,x*speed,alpha);
+      const radial=r>.01 ? Math.max(-r+.01,-toward*dt) : 0;
+      const theta=r>.01 ? Math.atan2(-iy,-ix)-tangent*dt/Math.max(3,r+radial*.5) : state.heading+Math.PI;
+      x=entrance.x+Math.cos(theta)*(r+radial);
+      y=entrance.y+Math.sin(theta)*(r+radial);
+      dog.vx=(x-dog.x)/dt;
+      dog.vy=(y-dog.y)/dt;
+    }else{
+      dog.vx+=(x*speed-dog.vx)*alpha;
+      dog.vy+=(y*speed-dog.vy)*alpha;
+    }
     const moving=Math.hypot(dog.vx,dog.vy);
-    if(moving>4) state.heading=Math.atan2(dog.vy,dog.vx);
     const from={x:dog.x,y:dog.y};
     walk(dog,dt);
+    if(state.locked && gap(dog,entrance)>.01)
+      state.heading=Math.atan2(entrance.y-dog.y,entrance.x-dog.x);
+    else if(moving>4) state.heading=Math.atan2(dog.vy,dog.vx);
     const advanced=gap(from,dog);
     state.stride+=advanced*.34;
     stepTravel+=advanced;
@@ -106,6 +162,18 @@ export function createSheepdogWorld(fx: SheepdogFX = noop, random = Math.random)
     if(input.pressed("a")&&state.bark===0){
       state.bark=.65;state.barks++;fx.sound("bounce");
     }
+    if(!state.wolf&&time>=state.nextWolf&&state.home<count){
+      state.wolf=wolfAt(wolfWave++,time);
+      fx.sound("night",.75);
+    }
+    if(state.wolf){
+      const fled=state.wolf.retreatAt!==undefined;
+      if(!advanceWolf(state.wolf,flock,dog,state.bark,time,dt)){
+        state.wolf=undefined;
+        state.nextWolf=time+wolfInterval;
+      }else if(!fled&&state.wolf.retreatAt!==undefined && state.bark>.34) fx.sound("hoof", .85);
+    }
+    const wolf=state.wolf;
     const useBark=state.bark>.34, influence=(useBark?79:57)*(input.power??1);
     state.panic=0;
     const snapshot=flock.map(s=>({...s}));
@@ -134,6 +202,13 @@ export function createSheepdogWorld(fx: SheepdogFX = noop, random = Math.random)
           vx+=dx/dogGap*force-dy/dogGap*scatter;
           vy+=dy/dogGap*force+dx/dogGap*scatter;
           if(scattered)state.panic++;
+        }
+        if(wolf?.retreatAt===undefined && wolf){
+          const wx=sheep.x-wolf.x,wy=sheep.y-wolf.y,wd=Math.max(1,Math.hypot(wx,wy));
+          if(wd<43){
+            const avoid=(1-wd/43)*60;
+            vx+=wx/wd*avoid;vy+=wy/wd*avoid;
+          }
         }
         // The last steps toward the gate form a funnel, not an invisible fence.
         if(sheep.x>left-39&&sheep.x<left+13){
@@ -319,6 +394,26 @@ function dogSprite(d: Art,s:{dog:Point; heading:number; stride:number},t:number)
   d.rect(...local(6,0),1,1,"#372c2a");
 }
 
+function wolfSprite(d:Art,wolf:Wolf){
+  const u=Math.cos(wolf.heading),v=Math.sin(wolf.heading);
+  const p=(x:number,y:number):[number,number] => [wolf.x+x*u-y*v,wolf.y+x*v+y*u];
+  oval(d,wolf.x+1,wolf.y+3,8,2,"#5a7043");
+  stroke(d,...p(-4,0),...p(-11,2),"#242934");
+  stroke(d,...p(-7,1),...p(-12,1),"#323743");
+  for(const side of [-1,1]){
+    const kick=Math.sin(wolf.stride+side*Math.PI/2)*2.3;
+    stroke(d,...p(-3,side),...p(-4+kick,side*4),"#252b37");
+    stroke(d,...p(3,side),...p(3-kick,side*4),"#39414b");
+  }
+  oval(d,wolf.x,wolf.y,7,3.8,"#232832");
+  stroke(d,...p(-4,-2),...p(4,-2),"#515661");
+  const [x,y]=p(6,0);
+  oval(d,x,y,3,2.4,"#343943");
+  stroke(d,...p(5,-1),...p(3,-4),"#242934");
+  stroke(d,...p(5,1),...p(3,4),"#242934");
+  stroke(d,...p(6,0),...p(10,0),"#1d222d");
+  d.rect(...p(6,-1.2),1,1,"#e3b57d");
+}
 function mapDot(x:number,y:number):[number,number] {
   return [260+(x-pasture.left)/(pasture.right-pasture.left)*49,
     33+(y-pasture.top)/(pasture.bottom-pasture.top)*25];
@@ -331,6 +426,7 @@ function overview(d:Art,s:ReturnType<typeof createSheepdogWorld>["state"]){
   d.rect(px,ry,rx-px+1,1,"#d2ba86");
   for(const sh of s.flock) if(!sh.sheltered)d.rect(...mapDot(sh.x,sh.y),1,1,fleece);
   d.rect(...mapDot(s.dog.x,s.dog.y),2,2,"#702f23");
+  if(s.wolf) d.rect(...mapDot(s.wolf.x,s.wolf.y),2,2,"#252430");
 }
 
 function landscape(screenArt: Pixels,s:ReturnType<typeof createSheepdogWorld>["state"]){
@@ -340,10 +436,11 @@ function landscape(screenArt: Pixels,s:ReturnType<typeof createSheepdogWorld>["s
       screenArt.rect(x-view.x,y-view.y,w,h,c);},
   };
   turf(d,s.time,view);
-  if(left-25<view.x+320)pen(d,s.celebration>0);
+  if(left-25<view.x+320)pen(d,s.celebration>0||s.locked);
   for(const sh of [...s.flock].sort((a,b)=>a.y-b.y))sheepSprite(d,sh,s.time);
+  if(s.wolf) wolfSprite(d,s.wolf);
   if(s.bark>.34){
-    const r=12+(.65-s.bark)*150;
+    const r=barkRadius(s.bark);
     for(let i=0;i<90;i++) if(i%6<3) {
       const a=i/90*Math.PI*2;
       d.rect(s.dog.x+Math.cos(a)*r,s.dog.y+Math.sin(a)*r,1,1,"#dec68b");
@@ -352,7 +449,7 @@ function landscape(screenArt: Pixels,s:ReturnType<typeof createSheepdogWorld>["s
   dogSprite(d,s,s.time);
   if(entrance.x-view.x>318){
     const y=clamp(entrance.y-view.y,73,164);
-    const light=s.celebration>0?"#f1d59d":"#d4c393";
+    const light=s.celebration>0||s.locked?"#f1d59d":"#d4c393";
     screenArt.rect(299,y+1,9,1,light);
     stroke(screenArt,307,y-2,311,y+1,light);
     stroke(screenArt,311,y+1,307,y+4,light);
@@ -361,7 +458,7 @@ function landscape(screenArt: Pixels,s:ReturnType<typeof createSheepdogWorld>["s
 }
 export const sheepdog=odd(
   "SHEEPDOG",
-  "ARROWS DOG   A BARK",
+  "ARROWS DOG   A BARK   S RECINTO",
   "GUIDE ALL NINE SHEEP INTO THE PEN. A NEW FLOCK FOLLOWS.",
   3,
   (fx)=>{

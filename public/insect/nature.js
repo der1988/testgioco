@@ -186,6 +186,93 @@ export function beetleArena() {
   }
   return { ...player, enemy, terrain, step };
 }
+// Two equal lanes keep the original contact-driven ball physics but replace
+// stealing with a sprint. The archived free arena above is still restorable.
+export function beetleRace() {
+  const player=beetleWorld(), enemy=beetleWorld();
+  const lanes=[54,98], start=56, finish=282, rematch=3;
+  const race={start,finish,lanes,elapsed:0,result:null,remaining:0,round:0};
+  const terrain=lanes.flatMap(y=>[
+    {x:116,y:y+7,r:11,type:"pit"},
+    {x:173,y:y-6,r:10,type:"mound"},
+    {x:226,y:y+6,r:9,type:"pit"},
+  ]);
+  const entrants=[player,enemy];
+  function reset() {
+    race.elapsed=0;race.result=null;race.remaining=0;race.round++;
+    entrants.forEach((world,i)=>{
+      Object.assign(world.state,{x:start-17,y:lanes[i],angle:0,stride:0,pushing:false});
+      Object.assign(world.ball,{x:start,y:lanes[i],vx:0,vy:0,radius:11,roll:0,z:0,vz:0,stuck:0,onMound:false});
+      world.crumbs.length=0;
+    });
+  }
+  reset();
+  function driveCPU() {
+    const {state:a,ball:b}=enemy;
+    // Push towards the line, lightly correct to mid-lane, and walk back
+    // around the ball if contact breaks. No position or velocity bonus.
+    const mid=lanes[1];
+    const vY=clamp((mid-b.y)*.035,-.43,.43);
+    const vX=Math.sqrt(1-vY*vY);
+    const aligned=a.x<b.x-10 && Math.abs(a.y-b.y)<8;
+    const target=aligned ?
+      {x:b.x+25*vX,y:b.y+25*vY} :
+      {x:b.x-17.2*vX,y:b.y-17.2*vY};
+    if(a.x>b.x-5)target.y=b.y+(a.y<mid?-16:16);
+    const d=Math.hypot(target.x-a.x,target.y-a.y)||1;
+    const throttle=.74+.075*Math.sin(race.elapsed*2.7+.3)+.025*Math.cos(race.elapsed*6.4);
+    return {x:(target.x-a.x)*throttle/d,y:(target.y-a.y)*throttle/d,action:false};
+  }
+  function stepEntrant(world,i,dt,input,sound) {
+    world.step(dt,input,sound);
+    const center=lanes[i], b=world.ball;
+    const touch=terrain.filter(p=>Math.abs(p.y-center)<15);
+    const pit=touch.find(t=>t.type==="pit" && gap(t,b)<t.r);
+    b.stuck=clamp(b.stuck+(pit?dt*2:-dt*3),0,.8);
+    if(pit && b.z<=0) {
+      // Soft sand costs time but will never swallow the ball.
+      b.vx*=Math.exp(-dt*2.5);
+      b.vy*=Math.exp(-dt*2.5);
+    }
+    const mound=touch.some(t=>t.type==="mound" && gap(t,b)<t.r);
+    if(mound&&!b.onMound&&b.z===0&&Math.hypot(b.vx,b.vy)>21) {
+      b.vz=29;
+      sound?.("launch");
+    }
+    b.onMound=mound;
+    if(b.z>0||b.vz>0) {
+      b.vz-=121*dt;
+      b.z=Math.max(0,b.z+b.vz*dt);
+      if(!b.z){b.vz=0;sound?.("land");}
+    }
+    const y=clamp(b.y,center-16,center+16);
+    if(y!==b.y){b.y=y;b.vy=-b.vy*.14;}
+    world.state.y=clamp(world.state.y,center-19,center+19);
+  }
+  function step(dt,i={},sound) {
+    if(dt>.025){const n=Math.ceil(dt/.025);for(let p=0;p<n;p++)step(dt/n,i,sound);return;}
+    if(dt<=0)return;
+    if(race.result) {
+      race.remaining-=dt;
+      if(race.remaining<=0)reset();
+      return;
+    }
+    race.elapsed+=dt;
+    const old=entrants.map(w=>w.ball.x);
+    stepEntrant(player,0,dt,{x:i.x??0,y:i.y??0,action:!!i.action},sound);
+    stepEntrant(enemy,1,dt,driveCPU());
+    const crossing=entrants.map((w,k)=>w.ball.x>=finish ?
+      clamp((finish-old[k])/Math.max(1e-8,w.ball.x-old[k]),0,1) : Infinity);
+    if(crossing.some(Number.isFinite)){
+      race.result=Math.abs(crossing[0]-crossing[1])<.08?"tie":crossing[0]<crossing[1]?"player":"enemy";
+      race.remaining=rematch;
+      sound?.(race.result==="player"?"delivery":"land");
+    }
+  }
+  const status=()=>race.result==="player"?"Hai vinto":race.result==="enemy"?"L’altro scarabeo è arrivato prima":race.result==="tie"?"Arrivo alla pari":"";
+  return {...player,enemy,terrain,race,step,reset,status};
+}
+
 export function stickHunter() {
   const hunter = birdWorld();
   let elapsed = 0;

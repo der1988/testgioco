@@ -76,19 +76,72 @@ function nearSurface(x,y,base,segments) {
   return nearest;
 }
 const angleDiff = (a,b) => Math.atan2(Math.sin(b-a), Math.cos(b-a));
+const makeMote=i=>({
+  x:i<4?[96,117,127,103][i]:31+(i*61)%259,
+  y:i<4?[116,111,126,126][i]:30+(i*37)%120,
+  vx:0,vy:0,phase:i*2.39,cool:0,fresh:1,pulled:0,
+});
+function mouth(s) {
+  const q=s.candidate||s.free,p=s.base;
+  const {x,y}=s.anchor?p:q;
+  const angle=s.anchor?Math.atan2(p.ny,p.nx):Math.atan2(q.y-p.y,q.x-p.x);
+  return {x,y,angle,cx:x+2*Math.cos(angle),cy:y+2*Math.sin(angle)};
+}
+function driftMotes(s,dt) {
+  const head=mouth(s), reach=12+40*s.aperture;
+  for(const [i,p] of s.motes.entries()) {
+    if(p.cool>0) {
+      p.cool=Math.max(0,p.cool-dt);
+      if(p.cool>0) continue;
+      const at=s.t+i*11;
+      p.x=32+(at*57.17)%254;p.y=33+(at*29.49)%111;
+      p.vx=0;p.vy=0;p.fresh=0;
+    }
+    p.fresh=Math.min(1,p.fresh+dt*1.6);
+    const dx=head.cx-p.x,dy=head.cy-p.y,d=Math.hypot(dx,dy);
+    const proximity=1-clamp(d/reach,0,1);
+    const flow=s.aperture>.12?proximity*s.aperture:0;
+    p.pulled=flow;
+    const wave=s.t*1.32+p.phase;
+    const den=Math.max(2,d);
+    const suction=flow*(36+49*proximity);
+    const curl=flow*17;
+    const vx=3+4*Math.sin(wave)+dx/den*suction-dy/den*curl;
+    const vy=2.7*Math.cos(wave*.79)+dy/den*suction+dx/den*curl;
+    const mix=1-Math.exp(-dt*11);
+    p.vx+=(vx-p.vx)*mix;p.vy+=(vy-p.vy)*mix;
+    p.x+=dt*p.vx;p.y+=dt*p.vy;
+    if(flow<.04){
+      if(p.x>297)p.x=27;
+      if(p.x<25)p.x=296;
+      if(p.y>153)p.y=29;
+      if(p.y<27)p.y=151;
+    }
+    if(s.aperture>.27&&d<2.1+s.aperture*2.4) {
+      p.cool=2.05+(i%5)*.24;
+      p.pulled=0;
+      s.swallow=1;
+    }
+  }
+}
 const init = () => ({
   base:{x:109,y:157,nx:0,ny:-1},
   free:{x:109,y:134},
   anchor:0, t:0, candidate:undefined, flip:undefined, rings:[],
+  aperture:0, swallow:0, motes:Array.from({length:27},(_,i)=>makeMote(i)),
 });
 
 export function createIdra() {
   const state=init();
   let held=false;
-  function step(dt,{x=0,y=0,action=false}={}) {
+  function step(dt,input={}) {
+    const {x=0,y=0,action=false,fix=false}=input;
     dt=clamp(dt,0,.05);
-    const press=action&&!held;
-    held=action;
+    const press=fix&&!held;
+    held=fix;
+    const feeding=clamp(input.pressure??Number(action),0,1);
+    state.aperture+=(feeding-state.aperture)*(1-Math.exp(-dt*(feeding>state.aperture?12:19)));
+    state.swallow=Math.max(0,state.swallow-dt*3.4);
     state.t+=dt;
     state.rings=state.rings.filter(p=>(p.age+=dt)<.5);
     const growth=growthAt(state.t);
@@ -104,6 +157,7 @@ export function createIdra() {
       const a=turn.angle+turn.rotation*ease;
       state.free={x:base.x+Math.cos(a)*r,y:base.y+Math.sin(a)*r};
       if(p===1) state.flip=undefined;
+      driftMotes(state,dt);
       return;
     }
     const a=Math.hypot(x,y);
@@ -126,17 +180,31 @@ export function createIdra() {
       state.candidate=undefined;
       state.rings.push({x:next.x,y:next.y,age:0});
     }
+    driftMotes(state,dt);
   }
   return {state,step,draw:(g,t)=>paint(g,state,t)};
 }
 
-function limbPath(g,a,b,t,phase,dir) {
-  const end={x:a.x+Math.cos(dir)*b,y:a.y+Math.sin(dir)*b};
-  const elbow={x:a.x+Math.cos(dir+.2*Math.sin(t*3+phase))*b*.5,
-    y:a.y+Math.sin(dir+.35*Math.cos(t*2+phase))*b*.5};
+function limbPath(g,a,b,t,phase,dir,open) {
+  const curl=.18*Math.sin(t*4+phase)+.35*open*Math.cos(t*2.1+phase);
+  const end={x:a.x+Math.cos(dir+curl)*b,y:a.y+Math.sin(dir+curl)*b};
+  const elbow={x:a.x+Math.cos(dir+.2*Math.sin(t*3+phase))*b*.55,
+    y:a.y+Math.sin(dir+.35*Math.cos(t*2+phase))*b*.55};
+  const wrist={x:(elbow.x+end.x)*.5+Math.cos(dir+1.6)*open,y:(elbow.y+end.y)*.5+Math.sin(dir+1.6)*open};
   line(g,a.x,a.y,elbow.x,elbow.y,"#a7c594");
-  line(g,elbow.x,elbow.y,end.x,end.y,"#90ad7a");
+  line(g,elbow.x,elbow.y,wrist.x,wrist.y,"#aac88c");
+  line(g,wrist.x,wrist.y,end.x,end.y,"#90ad7a");
   rect(g,end.x,end.y,1,1,"#d1dca0");
+}
+function paintMotes(g,s) {
+  for(const [i,p] of s.motes.entries()){
+    if(p.cool>0||p.fresh<.2) continue;
+    if(p.pulled>.13) {
+      const streak=Math.min(.09,.048+.045*p.pulled);
+      line(g,p.x-p.vx*streak,p.y-p.vy*streak,p.x,p.y,p.pulled>.43?"#9ac594":"#6da184");
+    }
+    rect(g,p.x,p.y,i%7===0?2:1,1,p.pulled>.27?"#e0de9f":i%3?"#8cad84":"#b3c58f");
+  }
 }
 function paint(g,s,t=s.t) {
   rect(g,0,0,320,180,"#315854");
@@ -183,10 +251,10 @@ function paint(g,s,t=s.t) {
     }
     line(g,ax,ay,bx,by,leaf?"#98b176":"#abc487");
   }
+  paintMotes(g,s);
   const p=s.base, q=s.candidate||s.free;
   const deltaX=q.x-p.x, deltaY=q.y-p.y;
   const bow=s.candidate?9:5;
-  let last;
   for(let i=0;i<=22;i++) {
     const u=i/22,wave=Math.sin(Math.PI*u)*bow;
     const v={x:p.x+deltaX*u+p.nx*wave,y:p.y+deltaY*u+p.ny*wave};
@@ -194,15 +262,18 @@ function paint(g,s,t=s.t) {
     disk(g,v.x+1,v.y+1,radius,"#466341");
     disk(g,v.x,v.y,radius,"#b6cd93");
     if(i%3===0) rect(g,v.x,v.y,1,1,"#dee3ad");
-    if(i===21) last=v;
   }
-  const head=s.anchor===1?p:q;
-  const foot=s.anchor===1?q:p;
-  const angle=s.anchor===1?Math.atan2(-deltaY,-deltaX):Math.atan2(q.y-last.y,q.x-last.x);
-  for(let j=0;j<6;j++) limbPath(g,head,7+2*Math.cos(j+t),t,j,angle+(j-2.5)*.49);
-  disk(g,head.x,head.y,2.4,"#d4daa0");
+  const head=mouth(s),foot=s.anchor===1?q:p,o=s.aperture;
+  const crown=6+Math.round(o*2),spread=.45+o*.26;
+  for(let j=0;j<crown;j++) {
+    const dir=head.angle+(j-(crown-1)*.5)*spread;
+    limbPath(g,head,7+2*Math.cos(j+t)+o*(3+1.5*Math.sin(j*3+t*4)),t,j,dir,o);
+  }
+  disk(g,head.x,head.y,2.4+o*1.1,"#b5cc90");
+  disk(g,head.cx,head.cy,1.15+o*2.2,s.swallow>.48?"#eff2ac":"#d4daa0");
+  if(o>.13) disk(g,head.cx,head.cy,.64+o*1.45,s.swallow>.3?"#758356":"#2d4d40");
   disk(g,foot.x,foot.y,2.4,"#91aa6c");
-  rect(g,p.x-2,p.y-1,4,2,"#d7c58c");
+  if(!s.anchor) rect(g,p.x-2,p.y-1,4,2,"#d7c58c");
   if(s.candidate) {
     const o=s.candidate;
     for(const phase of [0,.25,.5,.75]) {
@@ -220,6 +291,13 @@ function paint(g,s,t=s.t) {
 export function drawIdraPreview(ctx,t=0) {
   const s=init(); s.t=t;
   s.base.x=136;
-  s.candidate={x:173,y:157,nx:0,ny:-1};
+  s.candidate={x:164,y:135,nx:0,ny:-1};
+  s.aperture=.31+.55*(.5+.5*Math.sin(t*2.1));
+  for(let i=0;i<5;i++){
+    const p=s.motes[i],a=4.15+i*.39;
+    const r=6+((i*8-t*18+32000)%32);
+    p.x=s.candidate.x+r*Math.cos(a);p.y=s.candidate.y+r*Math.sin(a);
+    p.vx=-20*Math.cos(a);p.vy=-20*Math.sin(a);p.pulled=.42;
+  }
   paint(ctx,s,t);
 }

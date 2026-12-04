@@ -1,5 +1,5 @@
 import { disk, line, rect } from "./art.js";
-import { beetleArena } from "./nature.js";
+import { beetleRace } from "./nature.js";
 
 const W = 320, H = 180, sandLine = 119;
 const tau = Math.PI * 2;
@@ -53,6 +53,56 @@ function sandBed(g, t) {
     const x = 10 + ((i * 37 + t * (7 + i % 4)) % 300 + 300) % 300;
     const y = 125 + i * 19 % 41 + Math.sin(t + i);
     if (Math.sin(t * 1.14 + i * 3) > 0.52) rect(g, x, y, 2 + i % 4, 1, "#d9c49b");
+  }
+}
+
+const raceColors=["#749270","#ad785d"];
+function pennant(g,x,y,ink,t) {
+  rect(g,x-1,y-10,2,12,"#5b4b37");
+  rect(g,x-1,y-11,2,1,"#e2cf9a");
+  for(let n=0;n<11;n++){
+    const sway=Math.round(Math.sin(t*5+n*.45)*n*.16), height=6-Math.floor(n*.31);
+    rect(g,x+1+n,y-9+sway,1,Math.max(1,height),ink);
+    if(n===0||n===4)rect(g,x+1+n,y-9+sway,1,3,"#d9c897");
+  }
+  rect(g,x-3,y+1,6,2,"#9f8c64");
+}
+function raceTrack(g,r,t) {
+  for(const [i,y] of r.lanes.entries()){
+    rect(g,16,y-20,W-32,40,i===0?"#bcab80":"#b9a67c");
+    for(let n=0;n<52;n++){
+      const x=18+(n*79)%281, at=y-18+(n*21)%36;
+      rect(g,x,at,2+n%4,1,n%3?"#b19e75":"#c7b78d");
+    }
+    for(const side of [-1,1]) {
+      const rail=y+side*20;
+      rect(g,15,rail,289,1,"#8e7a57");
+      for(let x=19;x<302;x+=11) {
+        rect(g,x,rail+(side>0?1:-2),5,1,"#dac598");
+        rect(g,x+1,rail,3,1,"#ad986d");
+      }
+    }
+    for(let yp=y-17;yp<y+18;yp+=5)rect(g,r.start,yp,2,3,"#dfc99a");
+    for(let n=0;n<10;n++) {
+      const yp=y-20+n*4;
+      rect(g,r.finish-4,yp,4,4,n%2?"#66513d":"#f2dfad");
+      rect(g,r.finish,yp,4,4,n%2?"#f2dfad":"#66513d");
+    }
+    pennant(g,18,y-7,raceColors[i],t+i*.9);
+    const won=r.result==="tie"||r.result===(i===0?"player":"enemy");
+    pennant(g,298,y-5,won?"#ecbe65":raceColors[i],t+i*.9);
+    if(won){
+      for(let n=0;n<14;n++){
+        const a=t*(1.4+n%3*.55)+n*2.39, d=6+(n%5)*4;
+        const x=296+Math.cos(a)*d,yf=y-15+Math.sin(a*.84)*8;
+        rect(g,x,yf,1+n%2,1,n%3?"#e9bd73":"#f8e0a4");
+      }
+    }
+  }
+  for(const [x,y,a] of [[37,139,1],[142,151,-1],[249,141,1]]) {
+    line(g,x-9,y+7,x+8,y-2,"#9a8055");
+    line(g,x-8,y+6,x+9,y-3,"#776241");
+    for(let n=0;n<3;n++)line(g,x-3+n*5,y+5-n*3,x-5+n*5,y-1-n, a>0?"#b3a06b":"#9d8b5a");
   }
 }
 
@@ -148,6 +198,7 @@ function beetle(g, actor, ball, t, rival) {
 
 export function drawBeetleRoom(g, t, world) {
   sandBed(g, t);
+  if(world.race)raceTrack(g,world.race,t);
   for (const patch of world.terrain) terrainPatch(g, patch);
   for (const c of world.crumbs) if (!c.collected) {
     rect(g, c.x + 1, c.y + 1, 2, 1, shades.shade);
@@ -172,16 +223,18 @@ export function drawBeetleRoom(g, t, world) {
   for (let i = 12; i < W - 10; i += 13) rect(g, i, 2, 4, 1, "#927750");
 }
 
-const preview = beetleArena();
+const preview = beetleRace();
 export function drawBeetleRoomPreview(g, t) {
-  const drift = Math.sin(t * 1.1) * 13, rear = 17 + 0.5 * Math.sin(t * 2.1);
+  const offset = Math.sin(t * 1.1) * 11;
+  const [a,b]=preview.race.lanes;
+  const player=132+offset,rival=174-offset*.52;
   drawBeetleRoom(g, t, {
     ...preview,
-    state: { x: 104 + drift - rear, y: 112, angle: 0, stride: t * 1.5, pushing: true },
-    ball: { ...preview.ball, x: 104 + drift, y: 112, roll: drift / 11 },
-    enemy: {
-      state: { x: 187 - drift + rear, y: 57, angle: Math.PI, stride: t * 1.45, pushing: true },
-      ball: { ...preview.enemy.ball, x: 187 - drift, y: 57, roll: -drift / 11 },
+    state:{x:player-17,y:a,angle:0,stride:t*1.6,pushing:true},
+    ball:{...preview.ball,x:player,y:a,roll:offset/11},
+    enemy:{
+      state:{x:rival-17,y:b,angle:0,stride:t*1.4,pushing:true},
+      ball:{...preview.enemy.ball,x:rival,y:b,roll:-offset/16},
     },
   });
 }

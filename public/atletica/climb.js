@@ -11,7 +11,7 @@ const holdRows=[
   [91,[149,179,210,239]],[69,[160,191,222]],[55,[178,204]],
 ];
 const holds=holdRows.flatMap(([y,row],r)=>row.map((x,j)=>({x,y:y+Math.round((rand(r*29+j)-.5)*7),
-  w:8+Math.floor(rand(r*73+j)*10),tone:(r+j)%3})));
+  w:8+Math.floor(rand(r*73+j)*10),tone:(r+j)%3,shape:(r*3+j)%5})));
 const outline=[[103,FLOOR],[86,314],[83,271],[96,226],[90,201],[98,173],[113,142],[126,104],[144,69],[157,43],[172,37],[203,33],[223,42],[240,65],[260,101],[266,136],[278,157],[288,190],[305,223],[310,264],[314,295],[300,FLOOR]];
 function rect(c,color,x,y,w=1,h=1){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));}
 function path(c,p){
@@ -98,7 +98,7 @@ function makeState(){
   return {x:192,y:FLOOR-24,vx:0,vy:0,cam:FLOOR-183,time:0,dust:[],
     landed:0, hands:[{x:170,y:FLOOR-37,grip:null,pressure:0,want:null,slip:0},{x:214,y:FLOOR-37,grip:null,pressure:0,want:null,slip:0}],
     feet:[{x:184,y:FLOOR,hold:null},{x:200,y:FLOOR,hold:null}],
-    strain:0};
+    strain:0,turn:0,load:0};
 }
 function nearest(x,y,bx,by,other,side){
   let best=null,score=17;
@@ -202,6 +202,11 @@ export function createClimb(){
       if(s.vy>55){s.landed=.27;dust(s.x,FLOOR-4,9);}
       s.y=FLOOR-24;if(s.vy>0)s.vy=0;
     }
+    const left=s.hands[0].grip,right=s.hands[1].grip;
+    const bearing=left&&!right?-1:right&&!left?1:0;
+    const supported=(s.feet[1].hold?1:0)-(s.feet[0].hold?1:0);
+    s.load=ease(s.load,bearing,8,dt);
+    s.turn=ease(s.turn,clamp(-s.vx*.028+s.load*2+supported*.8,-4,4),7,dt);
     s.cam=ease(s.cam,clamp(s.y-132,0,FLOOR-183),4.3,dt);
   }
   function draw(c){
@@ -220,45 +225,63 @@ export function createClimb(){
     for(const h of holds){
       const y=h.y-cam;
       if(y<-7||y>H+7)continue;
-      const w=h.w*.5, active=s.hands.find(hand=>hand.grip===h), hover=s.hands.find(hand=>!hand.grip&&hand.want===h);
-      poly(c,"#424c50",[[h.x-w-2,y+1],[h.x+w+2,y+1],[h.x+w,y+5],[h.x-w+2,y+5]]);
-      poly(c,["#aba394","#9b9686","#b1a393"][h.tone],[[h.x-w,y],[h.x-w+3,y-3],[h.x+w-2,y-2],[h.x+w,y+2],[h.x-w+2,y+2]]);
-      rect(c,active?"#e9d8b7":hover?"#e6d9ba":"#c4b8a0",h.x-w+3,y-2,w*1.35,1);
+      const w=h.w*.5, cut=h.shape*.68, active=s.hands.find(hand=>hand.grip===h), hover=s.hands.find(hand=>!hand.grip&&hand.want===h);
+      poly(c,"#48504f",[[h.x-w-2,y+1],[h.x+w+2,y+1],[h.x+w-cut,y+4],[h.x-w+2,y+5]]);
+      poly(c,["#989486","#858579","#a49785"][h.tone],[[h.x-w,y],[h.x-w+3+cut,y-2],[h.x+w-2,y-2-cut*.3],[h.x+w,y+1],[h.x+w-cut,y+3],[h.x-w+2,y+2]]);
+      line(c,active?"#e9d8b7":hover?"#e6d9ba":"#b9ae98",1,h.x-w+3+cut,y-2,h.x+w-2,y-2-cut*.3);
+      if(h.shape%2===0)rect(c,"#7f8275",h.x-w,y+1,3,1);
       if(active||hover){rect(c,active?"#f1e5ca":"#d4c5a1",h.x-w,y-4,2,1);rect(c,"#e6d5b5",h.x+w-2,y-4,2,1);}
     }
     const x=s.x,y=s.y-cam+Math.sin(s.landed/.27*Math.PI)*4;
-    const tilt=clamp((s.hands[0].y-s.hands[1].y)*.10,-4,4);
-    ellipse(c,"#535953",x+4,y-8,12,22);
+    const tilt=clamp((s.hands[0].y-s.hands[1].y)*.095+s.turn*.48,-5,5);
+    const torso=x+s.turn, hips=x-s.turn*.44;
+    c.save(); c.globalAlpha=.32;
+    ellipse(c,"#343c42",torso+5,y-7,11,20);
+    for(const h of s.hands)line(c,"#343c42",3,torso+5,y-15,h.x+4,h.y-cam+3);
+    c.restore();
     for(let i=0;i<2;i++){
       const sign=i===0?-1:1, f=s.feet[i], fx=f.x,fy=f.y-cam;
-      const kx=x+sign*12+(fx-x)*.33,ky=(y+fy)*.54-1;
-      line(c,"#263644",6,x+sign*4,y-3,kx,ky,fx,fy-2);
-      line(c,i===0?"#647989":"#4d667a",3,x+sign*3,y-4,kx,ky-1,fx,fy-3);
-      rect(c,f.hold||f.y>FLOOR-1?"#c77d58":"#715949",fx-3,fy-3,7,3);
-      rect(c,"#25353c",fx-4,fy,8,2);
+      const hx=hips+sign*5,hy=y-3,dx=fx-hx,dy=fy-hy-1,span=Math.max(1,Math.hypot(dx,dy));
+      const bend=Math.sqrt(Math.max(0,14*14-Math.min(span,28)**2*.25));
+      const kx=(hx+fx)*.5+sign*dy/span*bend,ky=(hy+fy)*.5-sign*dx/span*bend;
+      line(c,"#263644",6,hx,hy,kx,ky,fx,fy-2);
+      line(c,i===0?"#647989":"#4d667a",3,hx,hy-1,kx,ky-1,fx,fy-3);
+      line(c,"#87908c",1,hx-2,hy,kx-2,ky-1);
+      const toe=sign*(f.hold?4:2);
+      line(c,f.hold||f.y>FLOOR-1?"#c77d58":"#715949",3,fx-1,fy-4,fx+toe,fy-2);
+      line(c,"#25353c",2,fx-2,fy,fx+toe+sign,fy);
+      if(f.hold)rect(c,"#d4ad80",fx+toe-1,fy-2,3,1);
     }
     for(let i=0;i<2;i++){
       const sign=i===0?-1:1,h=s.hands[i],hx=h.x,hy=h.y-cam;
-      const sx=x+sign*7,sy=y-16+sign*tilt;
+      const sx=torso+sign*7,sy=y-16+sign*tilt;
       const d=Math.hypot(hx-sx,hy-sy);
-      const bend=clamp((REACH-d)*.27,0,10);
+      const bend=Math.sqrt(Math.max(0,17*17-Math.min(d,34)**2*.25))*.76;
       const ex=(hx+sx)*.5+sign*bend,ey=(hy+sy)*.5+bend*.66;
       line(c,"#694c4c",5,sx,sy,ex,ey,hx,hy);
       line(c,"#d99c78",3,sx,sy-1,ex,ey-1,hx,hy);
       rect(c,h.grip?"#eddebd":"#dfa987",hx-2,hy-2,h.grip?5:4,h.grip?4:3);
-      if(h.grip)rect(c,"#af775e",hx-1,hy+1,3,1);
+      if(h.grip){
+        for(let finger=0;finger<3;finger++)rect(c,"#b17f65",hx-2+finger*2,hy+1,1,2);
+        rect(c,"#fff1c8",hx-2,hy-2,4,1);
+      }else rect(c,"#ad7763",hx-1+sign,hy,2,1);
     }
-    poly(c,"#51373f",[[x-10,y-19-tilt],[x+9,y-19+tilt],[x+6,y-2],[x-6,y-2]]);
-    poly(c,"#9f544b",[[x-8,y-18-tilt],[x+7,y-18+tilt],[x+5,y-5],[x-5,y-5]]);
-    line(c,"#de8264",2,x-7,y-17-tilt,x+5,y-17+tilt);
-    rect(c,"#313d48",x-6,y-7,12,4);
-    rect(c,"#b9a784",x-3,y-7,4,2);
-    rect(c,"#362f3a",x-4,y-24,8,8);
-    rect(c,"#b58468",x-3,y-22,6,5);
-    rect(c,"#d8a779",x-5,y-25,10,4);
-    rect(c,"#f0bf88",x-3,y-26,6,2);
-    rect(c,"#5a6161",x+5,y-8,4,7);
-    rect(c,"#d3bf99",x+6,y-9,3,2);
+    poly(c,"#51373f",[[torso-10,y-19-tilt],[torso+9,y-19+tilt],[hips+6,y-2],[hips-6,y-2]]);
+    poly(c,"#a35750",[[torso-8,y-18-tilt],[torso+7,y-18+tilt],[hips+5,y-5],[hips-5,y-5]]);
+    poly(c,"#c37562",[[torso-8,y-18-tilt],[torso-1,y-17],[hips-2,y-6],[hips-5,y-5]]);
+    line(c,"#de8264",2,torso-7,y-17-tilt,torso+5,y-17+tilt);
+    line(c,"#87505a",1,torso+3,y-14,hips+3,y-7);
+    rect(c,"#313d48",hips-6,y-7,12,4);
+    rect(c,"#b9a784",hips-3,y-7,4,2);
+    const neck=torso+s.load;
+    rect(c,"#362f3a",neck-4,y-24,8,8);
+    rect(c,"#b58468",neck-3,y-22,6,5);
+    rect(c,"#d8a779",neck-5,y-25,10,4);
+    rect(c,"#f0bf88",neck-3,y-26,6,2);
+    rect(c,"#7d635b",neck-4,y-21,8,1);
+    line(c,"#4f5c5b",1,hips+4,y-8,hips+7,y-3);
+    rect(c,"#5a6161",hips+5,y-6,5,6);
+    rect(c,"#d3bf99",hips+6,y-7,3,2);
     for(const d of s.dust)rect(c,d.t>.25?"#e8dbc1":"#aea795",d.x,d.y-cam,1+d.t,1);
   }
   return {state:s,step,draw,sensation:()=>clamp(s.strain*.28+s.dust.length*.016,0,1)};

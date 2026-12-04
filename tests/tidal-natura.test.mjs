@@ -47,13 +47,13 @@ test("planaria splits on an edge, takes independent routes, and only rejoins nea
 
 test("idra transfers alternate ends from the floor to the cave ceiling", () => {
   const hydra = createIdra();
-  hydra.step(dt, {action:true});
+  hydra.step(dt, {fix:true});
   assert.equal(hydra.state.anchor, 0);
   for (const [x,y] of [[1,0],[1,0],[1,0],[1,0],[1,-1],[0,-1],[0,-1],[-1,-1],[-1,0]]) {
     frames(hydra, 40, {x,y});
     assert(hydra.state.candidate);
     const previous = hydra.state.anchor;
-    hydra.step(dt, {x,y,action:true});
+    hydra.step(dt, {x,y,fix:true});
     assert.equal(hydra.state.anchor, 1-previous);
     assert(hydra.state.flip);
     frames(hydra, 22);

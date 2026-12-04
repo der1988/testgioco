@@ -20,7 +20,7 @@ const rand=(n:number)=>{const a=Math.sin(n*937.13+7.61)*81743.89;return a-Math.f
 export function createJuggler(fx:Services=quiet){
   const hands=[palm(115),palm(205)];
   const orbs:Orb[]=[];
-  const state={hands,orbs,time:0,look:0,bend:0};
+  const state={hands,orbs,time:0,look:0,bend:0,weight:0,glance:0};
   const heldBy=(n:number)=>orbs.find(b=>b.hand===n);
   function put(b:Orb,n:number,contact=false){
     const h=hands[n];
@@ -101,7 +101,9 @@ export function createJuggler(fx:Services=quiet){
     }
     const focus=orbs.filter(b=>b.hand<0).sort((a,b)=>a.y-b.y)[0]??orbs[0];
     state.look=ease(state.look,clamp((focus.x-160)/27,-2,2),9,dt);
-    state.bend=ease(state.bend,clamp((hands[0].y+hands[1].y-222)*.1,-3,3),9,dt);
+    state.bend=ease(state.bend,clamp((hands[0].y+hands[1].y-222)*.09,-2,5),9,dt);
+    state.weight=ease(state.weight,clamp((hands[0].x+hands[1].x-320)*.11+(hands[0].y-hands[1].y)*.055,-6,6),4.8,dt);
+    state.glance=ease(state.glance,clamp((focus.y-93)*.12,-4,2),7,dt);
   }
   function step(dt:number,input:Motion){
     let rest=clamp(dt,0,.1),addBall=Boolean(input.pressed?.("a"));
@@ -154,15 +156,28 @@ export function createJuggler(fx:Services=quiet){
     }
     d.rect(154,147,29,2,"#614350");
     d.rect(144,146,17,2,"#614350");
-    const shoulderY=100+state.bend, headX=160+state.look, headY=78+state.bend;
-    d.rect(150,129,20,6,"#3f3048");
-    d.line(152,132,150,146,"#332943",6);
-    d.line(167,132,169,146,"#332943",6);
-    d.rect(144,146,12,3,"#2c2538");d.rect(165,146,12,3,"#2c2538");
-    d.rect(149,shoulderY,22,30,"#3f344d");
-    d.rect(152,shoulderY+2,16,24,"#a96871");
-    d.rect(157,shoulderY+2,6,20,"#d39482");
-    d.rect(158,shoulderY-7,5,10,"#de996f");
+    // Floorboards and wooden riser catch warmer stage light than the backdrop.
+    for(let i=0;i<136;i++){
+      const x=4+Math.floor(rand(i+303)*307),y=138+Math.floor(rand(i+406)*41);
+      d.rect(x,y,1+Math.floor(rand(i+78)*7),1,i%3?"#795457":"#976c61");
+    }
+    const hip=160+state.weight*.63, shoulder=160+state.weight;
+    const knee=state.bend;
+    const shoulderY=100+knee+Math.sin(state.time*2.7)*.4, headX=shoulder+state.look, headY=78+knee*.64+state.glance*.18;
+    for(let n=0;n<2;n++){
+      const side=n?1:-1, heel=n?169:150;
+      const hx=hip+side*5,hy=129+knee*.6;
+      const kx=(heel+hx)*.5+side*(2+Math.max(0,knee)*.55),ky=138+knee*.3;
+      d.line(hx,hy,kx,ky,"#29263c",7); d.line(kx,ky,heel,146,"#29263c",6);
+      d.line(hx+1,hy,kx+1,ky,"#5d4c61",4);d.line(kx+1,ky,heel+1,145,"#46394f",3);
+      d.rect(heel-(n?3:6),146,10,3,"#2c2538");d.rect(heel-(n?3:6),146,8,1,"#735963");
+    }
+    d.line(shoulder,shoulderY+1,hip,128+knee*.6,"#392f4b",20);
+    d.line(shoulder,shoulderY+4,hip,125+knee*.6,"#a96871",15);
+    d.line(shoulder-3,shoulderY+2,hip-3,125+knee*.6,"#d39482",4);
+    d.line(shoulder+2,shoulderY+1,hip+3,126+knee*.6,"#8c5569",2);
+    for(let i=0;i<4;i++)d.rect(shoulder+1+(hip-shoulder)*i*.25,shoulderY+7+i*4,1,1,"#ebbc8a");
+    d.line(shoulder,shoulderY,headX,headY+10,"#de996f",5);
     d.rect(headX-8,headY,16,14,"#7d4b52");
     d.rect(headX-6,headY+1,13,11,"#e3ac81");d.rect(headX-5,headY+10,9,4,"#d38e72");
     d.rect(headX-8,headY-4,15,6,"#322d46");d.rect(headX-7,headY-5,12,2,"#64506a");
@@ -170,18 +185,28 @@ export function createJuggler(fx:Services=quiet){
     d.rect(headX-3,headY+6,1,1,"#5d414c");d.rect(headX+4,headY+6,1,1,"#5d414c");
     d.rect(headX,headY+8,2,1,"#c18169");d.rect(headX-1,headY+11,4,1,"#bd7465");
     for(let n=0;n<2;n++){
-      const h=hands[n], sx=n?169:151, dy=h.y-shoulderY, dx=h.x-sx;
-      // Elbows pull outward and soften as the hands dip into an incoming ball.
-      const bend=clamp(16-Math.hypot(dx,dy)*.15,4,13), ex=sx+dx*.53+(n?1:-1)*bend*.3,ey=shoulderY+dy*.53+bend;
-      d.line(sx,shoulderY,ex,ey,"#352b42",7);d.line(ex,ey,h.x,h.y,"#352b42",6);
-      d.line(sx,shoulderY-1,ex,ey-1,"#875e7b",5);d.line(ex,ey-1,h.x,h.y-1,"#b57f91",4);
+      const h=hands[n], side=n?1:-1;
+      const sx=shoulder+side*9, sy=shoulderY+(hands[0].y-hands[1].y)*side*.043;
+      const dx=h.x-sx, dy=h.y-sy, reach=Math.max(1,Math.hypot(dx,dy));
+      const bend=Math.sqrt(Math.max(0,25*25-Math.min(49,reach)**2*.25));
+      const dir=dx===0?side:Math.sign(dx);
+      const ex=sx+dx*.5-dy/reach*bend*dir,ey=sy+dy*.5+dx/reach*bend*dir;
+      d.line(sx,sy,ex,ey,"#352b42",8);d.line(ex,ey,h.x,h.y,"#352b42",6);
+      d.line(sx,sy-1,ex,ey-1,"#875e7b",5);d.line(ex,ey-1,h.x,h.y-1,"#b57f91",4);
+      d.line(sx+1,sy-3,ex+1,ey-3,"#ac7f91",1);
+      const cuffX=ex+(h.x-ex)*.83,cuffY=ey+(h.y-ey)*.83;
+      d.line(cuffX,cuffY,h.x,h.y,"#eab489",3);
       d.rect(h.x-5,h.y-1,10,5,"#754854");
       d.rect(h.x-4,h.y-2,8,4,"#e6ab83");
       d.rect(h.x-5,h.y-2-2*h.curl,2,3+2*h.curl,"#f2c69a");
       d.rect(h.x+3,h.y-2-2*h.curl,2,3+2*h.curl,"#f2c69a");
+      d.rect(h.x-2+side,h.y+1,3,1,"#b77768");
+      if(h.catchFlash>0.15)d.rect(h.x-2,h.y-2,4,1,"#ffdab2");
     }
     for(const b of orbs){
       const [dark,col,hi]=balls[b.color];
+      const shadow=2+5*clamp((b.y-48)/100,0,1);
+      d.rect(b.x-shadow,floor-1,2*shadow,1,"#65424b");
       d.disk(b.x,b.y,radius,dark);d.disk(b.x,b.y-1,radius-1,col);
       d.rect(b.x-2+Math.cos(b.spin)*.9,b.y-3,3,1,hi);
       d.rect(b.x+1+Math.sin(b.spin),b.y+1,2,1,dark);

@@ -16,7 +16,7 @@ const rooms = [
   [
     "Scarabeo stercorario",
     "Trasporta materia rotolandola.",
-    "Spingi la palla a contatto con lo scarabeo. Raccogli frammenti per farla crescere e prova la differenza tra terreno duro e sabbia.",
+    "Due scarabei, una palla a testa. Spingi la tua oltre il traguardo prima del rivale: arrivarci senza la palla non vale.",
     "Levetta sinistra / frecce: cammina e spingi a contatto. Tieni R2 / X / Frena mentre spingi per rallentare la palla.",
   ],
   [
@@ -112,7 +112,7 @@ const rooms = [
   ["Girino", "Il nuoto nasce dal ritmo della coda.", "Un ritmo alternato dà slancio. Ripeti un colpo sullo stesso lato, tornando al centro, per cambiare direzione.", "Stick sinistro in orizzontale / frecce orizzontali / touch: alterna i colpi. Una direzione tenuta ferma non nuota da sola."],
   ["Pesce arciere", "Una vasca con foglie sopra il pelo dell’acqua.", "Dosa un getto per far cadere una foglia e guarda dove la corrente la porta.", "Stick sinistro / frecce / touch: nuota. Stick destro / WASD / Mira: orienta in alto. Carica e rilascia R2 / X / Getto."],
   ["Vongola", "L’acqua limpida alterna il passo a ondate di sabbia.", "Apri le valve quando l’acqua è limpida, richiudile per schermare la sabbia.", "R2 / X / Valve: regola l’apertura. Su touch, più in alto premi, più si apre."],
-  ["Millepiedi", "Le zampe lavorano a ondate lungo il corpo.", "Solleva solo la parte davanti per cercare un appoggio oltre la fessura. Le zampe dietro restano sulla corteccia.", "Stick sinistro / frecce / touch: cammina. Tieni R2 / X / Solleva davanti e usa la stessa levetta per guidare la parte libera. Rilascia per riappoggiarla."],
+  ["Milleonisco", "Creatura immaginaria: corpo a segmenti da millepiedi, corazza che si chiude come quella di un onisco.", "Passa tra rocce sconnesse puntando il muso oltre le fessure. Chiuditi a palla e prendi slancio sui pendii.", "Levetta sinistra / frecce / touch: cammina o rotola. Tieni R2 / X per sollevare e guidare solo la parte davanti. Tieni L2 / C per appallottolarti; rilascia per distenderti."],
   [
     "Reef Ambush",
     "Una creatura immaginaria con un braccio articolato e una pinza, in un piccolo fondale.",
@@ -123,10 +123,10 @@ const rooms = [
   ["Ragno palombaro", "Sott’acqua usa una campana d’aria trattenuta dalla seta.", "Fai scorta d’aria in superficie: la bolla ti spinge verso l’alto. Dosala sotto la foglia per gonfiare la campana; altrove l’aria sale e si disperde.", "Stick sinistro / frecce / touch: nuota. Sfiora la superficie per caricare aria. Tieni R2 / X / Aria per dosare il rilascio."],
   ["Granchio decoratore", "Un fondale di pietre, alghe e conchiglie che puoi colpire, sollevare o caricare sul dorso.", "Il peso rallenta sulla sabbia e stabilizza in corrente. Prova a colpire lo stesso guscio sulla roccia e sulla sabbia: risuona diversamente.", "Stick sinistro / frecce / touch: cammina. R2 / X / Colpetto: carica e rilascia il colpo. L2 / C / Sposta: tieni per sollevare, rilascia per posare. R1 / Z / Dorso: carica sul dorso o scarica."],
   ["Planaria", "Un verme piatto che scivola tra sassi e sedimento.", "In questo esperimento la divisione è istantanea: scivola su due percorsi separati e riavvicina i due corpi per riunirli.", "Stick sinistro / frecce / SX: guida il primo corpo. Stick destro / WASD / DX: guida il secondo. R2 / X / Dividi / Riunisci."],
-  ["Idra", "Si sposta facendo capriole tra due punti di appoggio.", "Segui gli steli e i rami che si incontrano a mezz’acqua. Puoi arrivare dal fondo al soffitto anche senza seguire la parete.", "Stick sinistro / frecce / touch: allunga l’estremità libera. R2 / X / Scambia presa quando trovi un appoggio."],
+  ["Idra", "Un’idra immaginaria con una corona da anemone: alterna le prese e filtra quello che passa.", "Attraversa i rami e gli steli, poi apri la bocca e osserva le particelle che entrano nella corrente.", "Levetta sinistra / frecce / touch: allunga l’estremità libera. R1 / Z / Presa per scambiare appoggio. Tieni R2 / X / Aspira per aprire la bocca e attirare le particelle vicine."],
   ["La pozza delle maree", "Mix: Paguro + Granchio decoratore.", "Scegli un guscio stretto per passare nella fessura, poi usa un peso per resistere alla corrente. Scaricalo per tornare indietro.", "Stick sinistro / frecce / touch: cammina. L2 / C / Prendi: tieni per portare un oggetto, rilascia per posarlo. R1 / Z / Fissa: scambia il guscio vicino o fissa/scarica la zavorra. R2 / X / Colpetto: carica e rilascia il colpo."],
   ["La stanza al buio", "Mix: Pipistrello + Mosca.", "Rivela la mosca col sonar e avvicinati per catturarla. Ora controlli la preda: chiudi le ali per cadere fuori dal cono del pipistrello.", "Stick sinistro / frecce / touch: vola. Da pipistrello, stick destro / WASD / Mira e carica e rilascia R2 / X / Eco. Da mosca, R1 / Z / Ali per chiuderle o riaprirle."],
-  ["Collembolo", "Un minuscolo esapode fra granelli di terra e rugiada.", "Appoggiati al suolo o al fianco di una pietra: lo scatto ti proietta lontano dalla superficie su cui poggi.", "Stick sinistro / frecce / touch: muoviti. Tieni R2 / X / Scatto per caricare e rilascia per saltare."],
+  ["Collembolo", "Un minuscolo esapode fra granelli di terra e rugiada.", "Esplora a destra e a sinistra tra pietre, radici e fessure. Carica lo scatto sul terreno o sul fianco di una roccia per passare sopra o in mezzo agli ostacoli.", "Stick sinistro / frecce / touch: muoviti. Tieni R2 / X / Scatto per caricare e rilascia per saltare."],
   ["Larva luminosa", "Una volta di roccia con fili luminosi sospesi nel buio.", "Abbassa un filo per deviare e catturare un moscerino. Puoi tirarlo verso l’alto o liberarlo.", "Stick sinistro orizzontale / frecce / touch: scegli il filo. R2 / X / Cala, L2 / C / Ritira. R1 / Z / Libera."],
   ["Rotifero", "In una goccia, due corone di ciglia muovono l’acqua.", "In acqua libera, usa le due spinte per avanzare o ruotare. Da ancorato, dosale per far vorticare le particelle attorno allo stelo.", "L2 / C / Ciglia SX e R2 / X / Ciglia DX: dosa le due spinte. R1 / Z / Ancora: agganciati alla punta di uno stelo o staccati."],
   ["Ragno saltatore", "Un piccolo ragno fra ripiani a diverse altezze e profondità.", "Leggi ombre e prospettiva per valutare la distanza. Rallenta, raccogli le zampe e lanciati: non c’è un indicatore di atterraggio.", "Stick sinistro / frecce / touch: cammina. Stick destro / WASD / Mira: orienta. Carica R2 / X / Balzo e rilascia per saltare."],
@@ -139,7 +139,7 @@ const roomKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 2
 
 // Keep room IDs and their original data so an archived prototype can be restored.
 // The marine glow room is now Microcosmo; retain its source for the shared scenery.
-const archivedKinds = new Set([5, 11, 13, 15, 16, 18, 19, 20, 21, 24, 26, 27, 31, 33, 37, 38, 39, 44, 46, 49, 50, 51, 134, 144]);
+const archivedKinds = new Set([5, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 26, 27, 29, 31, 33, 37, 38, 39, 44, 46, 49, 50, 51, 134, 144]);
 const activeRooms = roomKinds.flatMap((id, index) =>
   archivedKinds.has(id) ? [] : [{id, specimen: rooms[index]}],
 );

@@ -1,8 +1,7 @@
 import { flyTargeting } from "./targeting.js";
-import { aquarium, beetleArena, gnats, stickHunter } from "./nature.js";
+import { aquarium, beetleRace, gnats, stickHunter } from "./nature.js";
 import { samplePlayStation } from "./spider-vs-fly/pad-controls.js";
 import {
-  beetleWorld,
   birdWorld,
   flyWorld,
   stickWorld,
@@ -37,6 +36,7 @@ try {
 } catch {} // standalone and cross-origin frames create their own audio context
 const audio = labSound(undefined, borrowedAudio);
 const $ = (id) => document.getElementById(id),
+  roomStatus = $("room-status"),
   grid = $("grid"),
   stage = $("stage"),
   c = $("screen"),
@@ -249,6 +249,8 @@ for (const button of document.querySelectorAll("[data-key]")) {
 }
 const held = (code) => keys.has(code) || touchKeys.has(code);
 function reset() {
+  roomStatus.textContent = "";
+  roomStatus.hidden = true;
   targeting = flyTargeting();
   tapAction = false;
   tapFix = false;
@@ -267,7 +269,7 @@ function reset() {
   timeAlive = 0;
   animal = smallAnimals[id]?.create() ?? (
     id === 4
-      ? beetleArena()
+      ? beetleRace()
       : id === 5
         ? stickWorld()
         : id === 10
@@ -601,6 +603,9 @@ function loop(ms) {
   timeAlive += dt;
   if (k === 4) {
     drawBeetleRoom(g, t, animal);
+    const result = animal.status?.() ?? "";
+    if (roomStatus.textContent !== result) roomStatus.textContent = result;
+    roomStatus.hidden = !result;
   } else if (k === 5) {
     drawStickRoom(g, t);
     if (hunter.step(dt, state, (event) => audio.play(k, event))) {

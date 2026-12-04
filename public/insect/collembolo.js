@@ -2,19 +2,58 @@ import { disk, line, rect } from "./art.js";
 
 const W = 320, H = 180, ceiling = 9;
 const gravity = 238;
+const worldMin = -465, worldMax = 787;
 const terrain = [
   [8, 156], [45, 154], [74, 158], [105, 158], [116, 153],
   [126, 132], [137, 108], [153, 100], [180, 103],
   [192, 119], [207, 151], [230, 156], [262, 155], [312, 158],
 ];
 
+// The contact ridge is shared by collision, footsteps and the soil cutaway.
+const west = [
+  [worldMin,156],[-431,153],[-416,134],[-401,149],[-371,153],[-353,154],[-342,147],[-326,151],
+  [-306,158],[-285,164],[-256,162],[-240,154],[-229,119],[-212,101],[-191,102],[-177,126],
+  [-152,148],[-130,150],[-109,145],[-96,153],[-73,159],[-48,158],[-32,151],[-12,153],terrain[0],
+];
+const east = [
+  terrain.at(-1),[345,159],[366,147],[382,154],[402,161],[428,160],[451,151],[479,153],
+  [493,135],[504,112],[520,94],[540,91],[564,110],[580,143],[604,155],[622,162],
+  [649,162],[676,155],[701,147],[714,129],[732,129],[749,151],[worldMax,158],
+];
+// Separate, solid silhouettes allow two paths: underneath the bark or up
+// onto the branch. Their lower faces use the same contact/jump rules as rock.
+const overhangs = [
+  {points:[[-396,88],[-369,76],[-329,78],[-301,96],[-314,119],[-361,120],[-389,109]], ink:"#64544f", edge:"#988474", groove:"#746059"},
+  {points:[[353,91],[377,78],[420,74],[453,89],[467,102],[453,113],[410,110],[391,118],[362,110]], ink:"#695243", edge:"#a28b67", groove:"#7c654b"},
+  {points:[[615,114],[644,94],[675,102],[689,117],[673,132],[632,132]], ink:"#707267", edge:"#a2a691", groove:"#818474"},
+];
+
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
-const faces = terrain.slice(1).map(([bx, by], i) => {
-  const [ax, ay] = terrain[i];
-  const length = Math.hypot(bx - ax, by - ay);
-  const tx = (bx - ax) / length, ty = (by - ay) / length;
-  return { ax, ay, bx, by, tx, ty, nx: ty, ny: -tx, length };
-});
+const mod=(a,b)=>((a%b)+b)%b;
+function facet([ax,ay],[bx,by]){
+  const length=Math.hypot(bx-ax,by-ay),tx=(bx-ax)/length,ty=(by-ay)/length;
+  return {ax,ay,bx,by,tx,ty,nx:ty,ny:-tx,length,next:null,prev:null};
+}
+const faces=[];
+function register(points, ring=false) {
+  const offset=faces.length;
+  const list=points.slice(1).map((b,i)=>facet(points[i],b));
+  if(ring)list.push(facet(points.at(-1),points[0]));
+  for(let i=0;i<list.length;i++){
+    list[i].prev=i>0?offset+i-1:ring?offset+list.length-1:null;
+    list[i].next=i<list.length-1?offset+i+1:ring?offset:null;
+  }
+  faces.push(...list);
+  return list;
+}
+const centralFaces=register(terrain), easternFaces=register(east), westernOffset=faces.length;
+const westernFaces=register(west);
+centralFaces[0].prev=westernOffset+westernFaces.length-1;
+westernFaces.at(-1).next=0;
+centralFaces.at(-1).next=centralFaces.length;
+easternFaces[0].prev=centralFaces.length-1;
+const floorFaces=[...westernFaces,...centralFaces,...easternFaces];
+for(const o of overhangs)register(o.points,true);
 
 function sit(state, index, walk) {
   const face = faces[index];
@@ -27,18 +66,25 @@ function sit(state, index, walk) {
 }
 
 function crawl(state, dt, x) {
-  const travel = x * 42 * dt * (1 - 0.53 * state.charge);
+  const hand = Math.sign(faces[state.contact].tx) || 1;
+  const travel = x * hand * 42 * dt * (1 - 0.53 * state.charge);
   state.stride += Math.abs(travel) * 0.36;
   let index = state.contact;
   let along = state.stepAlong + travel;
-  while (along < 0 && index > 0) along += faces[--index].length;
-  while (along > faces[index].length && index < faces.length - 1) along -= faces[index++].length;
+  while (along < 0 && faces[index].prev !== null && faces[faces[index].prev].tx * hand > 0) {
+    index=faces[index].prev;
+    along+=faces[index].length;
+  }
+  while (along > faces[index].length && faces[index].next !== null && faces[faces[index].next].tx * hand > 0) {
+    along-=faces[index].length;
+    index=faces[index].next;
+  }
   sit(state, index, clamp(along, 0, faces[index].length));
 }
 
 function hop(state, power, x) {
   const f = faces[state.contact];
-  const bias = x * 0.33;
+  const bias = x * 0.33 * (Math.sign(f.tx) || 1);
   const speed = 61 + power * 177;
   state.vx = (f.nx + f.tx * bias) * speed;
   state.vy = (f.ny + f.ty * bias) * speed;
@@ -69,8 +115,8 @@ function fly(state, dt, x) {
   state.vx += (x * 46 - state.vx * 0.48) * dt;
   state.vy += gravity * dt;
   let nx = state.x + state.vx * dt, ny = state.y + state.vy * dt;
-  if (nx < 9 || nx > 311) {
-    nx = clamp(nx, 9, 311);
+  if (nx < worldMin || nx > worldMax) {
+    nx = clamp(nx, worldMin, worldMax);
     state.vx *= -0.21;
   }
   if (ny < ceiling) {
@@ -92,7 +138,7 @@ export function createCollembolo() {
   const state = {
     x: 0, y: 0, vx: 0, vy: 0, angle: 0, contact: 0, stepAlong: 0,
     facing: 1, charge: 0, hold: 0, held: false, spring: 0,
-    launches: [], stride: 0,
+    launches: [], stride: 0, camera: 0,
   };
   sit(state, 1, 15);
   return {
@@ -100,7 +146,7 @@ export function createCollembolo() {
     step(dt, { x = 0, pressure = 0, action = false } = {}) {
       dt = clamp(dt, 0, 0.06);
       x = clamp(x, -1, 1);
-      if (Math.abs(x) > 0.13) state.facing = Math.sign(x);
+      if (Math.abs(x) > 0.13) state.facing = Math.sign(x) * (Math.sign(faces[state.contact]?.tx ?? 1) || 1);
       else x = 0;
       const held = action || pressure > 0.06;
       if (held) {
@@ -120,6 +166,9 @@ export function createCollembolo() {
         if (state.contact !== null) crawl(state, dt / n, x);
         else fly(state, dt / n, x);
       }
+      const sx=state.x-state.camera;
+      const desired=sx<55?state.x-55:sx>207?state.x-207:state.camera;
+      state.camera+=(clamp(desired,worldMin,worldMax-W)-state.camera)*(1-Math.exp(-9*dt));
     },
     draw(ctx, t) {
       drawClod(ctx, state, t);
@@ -128,7 +177,7 @@ export function createCollembolo() {
 }
 
 function groundY(x) {
-  const face = faces.find((face) => x <= face.bx) ?? faces.at(-1);
+  const face = floorFaces.find((face) => x <= face.bx) ?? floorFaces.at(-1);
   const t = clamp((x - face.ax) / (face.bx - face.ax), 0, 1);
   return face.ay + (face.by - face.ay) * t;
 }
@@ -181,71 +230,161 @@ function drawSpringtail(ctx, state, t) {
   }
 }
 
-function drawClod(ctx, state, t) {
-  rect(ctx, 0, 0, W, H, "#b8c194");
-  for (const [start, height, ink] of [
-    [24, 35, "#b0bd8e"], [59, 39, "#a8b789"], [98, 36, "#9fae80"], [134, 46, "#94a478"],
-  ]) rect(ctx, 0, start, W, height, ink);
-  for (let i = 0; i < 49; i++) {
-    const x = 10 + i * 71 % 299, y = 12 + i * 43 % 126;
-    const ink = y < 68 ? "#b9c196" : y < 105 ? "#aebb8c" : "#a8b586";
-    rect(ctx, x, y, 4 + i % 11, 1, ink);
-    if (i % 3 === 0) rect(ctx, x + 4, y - 1, 2 + i % 6, 1, ink);
+const zones=[
+  {x:-460,sky:[142,145,116],mist:"#a9a282",grass:"#827b61",tip:"#a09a74"},
+  {x:-215,sky:[169,170,127],mist:"#c0ba8d",grass:"#849369",tip:"#a5aa79"},
+  {x:90,sky:[184,193,148],mist:"#bcc69a",grass:"#91a176",tip:"#a4b082"},
+  {x:400,sky:[166,187,154],mist:"#bfd1ac",grass:"#799779",tip:"#96b291"},
+  {x:675,sky:[149,166,154],mist:"#bac1ab",grass:"#668779",tip:"#8eab95"},
+];
+function atmosphere(x) {
+  const high=zones.findIndex(z=>z.x>x);
+  if(high<=0)return high===0?zones[0].sky:zones.at(-1).sky;
+  const a=zones[high-1],b=zones[high],t=(x-a.x)/(b.x-a.x);
+  return a.sky.map((c,i)=>Math.round(c+(b.sky[i]-c)*t));
+}
+function hex(rgb,offset=0) {
+  return "#"+rgb.map(v=>clamp(v+offset,0,255).toString(16).padStart(2,"0")).join("");
+}
+function polygon(ctx, points, cam, ink) {
+  const min=Math.max(0,Math.floor(Math.min(...points.map(p=>p[1]))));
+  const max=Math.min(H-1,Math.ceil(Math.max(...points.map(p=>p[1]))));
+  for(let y=min;y<=max;y++){
+    const xs=[];
+    for(let i=0;i<points.length;i++){
+      const [x0,y0]=points[i], [x1,y1]=points[(i+1)%points.length];
+      if((y0<=y&&y<y1)||(y1<=y&&y<y0))xs.push(x0+(x1-x0)*(y-y0)/(y1-y0)-cam);
+    }
+    xs.sort((a,b)=>a-b);
+    for(let i=1;i<xs.length;i+=2)rect(ctx,xs[i-1],y,Math.max(1,xs[i]-xs[i-1]),1,ink);
   }
-
-  for (let i = 0; i < 31; i++) {
-    const x = 9 + i * 41 % 304, y = 150 + i % 5;
-    const h = 21 + i * 11 % 82;
-    const sway = Math.sin(t * 1.15 + i) * 4;
-    blade(ctx, x, y, h, (i % 2 ? -1 : 1) * (9 + i % 13) + sway,
-      i % 3 ? "#91a176" : "#9cae7d", "#a4b082");
-  }
-  for (const [x, y, r] of [[35, 136, 8], [48, 142, 5], [72, 143, 4], [240, 139, 6], [253, 144, 9], [266, 146, 4], [286, 143, 6]]) {
-    dew(ctx, x, y + Math.sin(t * 1.24 + x) * 0.65, r, t);
-  }
-  for (const [x, y, h, lean] of [[14, 155, 34, 13], [23, 155, 39, 3], [27, 154, 26, -10], [291, 155, 29, -7], [297, 156, 42, -12], [303, 156, 47, 2]]) {
-    blade(ctx, x, y, h, lean + Math.sin(t * 1.1 + x) * 2, "#81966b", "#9baa78");
-  }
-
-  for (let x = 8; x < 312; x++) {
-    const y = Math.round(groundY(x));
-    const rock = x >= 106 && x <= 208;
-    const wet = x < 78 || x > 236;
-    rect(ctx, x, y, 1, H - y, rock ? "#777c69" : wet ? "#817a57" : "#877b5c");
-    rect(ctx, x, y, 1, 1, rock ? "#a0a388" : wet ? "#a0aa78" : "#a8a176");
-    if (rock) {
-      const stain = y + 13 + Math.round(4 * Math.cos(x * 0.14));
-      rect(ctx, x, stain, 1, 6 + x % 4, "#6e7667");
-      if (x % 11 < 8) rect(ctx, x, stain - 2, 1, 1, "#92957e");
-      if (x >= 135 && x <= 186 && (x - 3) % 9 < 6)
-        rect(ctx, x, y + 3 + x % 2, 1, 1, "#87996e");
-    } else {
-      const h = 2 + x % 4;
-      if (x % 13 < 7) rect(ctx, x, y + 2, 1, h, wet ? "#8f945f" : "#8a8663");
-      if (x % 5 === 0) rect(ctx, x, y + 8 + x % 7, 1, 2, "#706e54");
+}
+const anchors=[
+  {x:-386,y:97,foot:-443,palette:["#777165","#8a8170","#9a8d75"]},
+  {x:448,y:98,foot:481,palette:["#787260","#8f826b","#a39779"]},
+  {x:669,y:119,foot:703,palette:["#777d70","#8a9385","#a0a297"]},
+];
+// Branches are rooted on a depth layer behind the traversable contact cross
+// section. Their sockets read as tunnels, without blocking the lower route.
+function drawAnchors(ctx,cam) {
+  for(const a of anchors){
+    if(a.x-cam < -105||a.x-cam>W+105)continue;
+    const y=groundY(a.foot)+7,d=a.foot-a.x,x=a.x;
+    const [shadow,body,light]=a.palette;
+    const neck=x+d*.45;
+    polygon(ctx,[[x-9,a.y-7],[x+10,a.y-5],[neck+9,a.y+14],[a.foot+11,y-13],[a.foot+25,y],
+      [a.foot-19,y],[a.foot-10,y-12],[neck-4,a.y+18]],cam,shadow);
+    polygon(ctx,[[x-1,a.y],[neck+8,a.y+14],[a.foot+11,y-13],[a.foot+19,y],
+      [a.foot-10,y],[a.foot-5,y-14],[neck+1,a.y+15]],cam,body);
+    line(ctx,x+3-cam,a.y,neck+7-cam,a.y+17,light);
+    line(ctx,neck+7-cam,a.y+18,a.foot+7-cam,y-14,light);
+    for(let i=0;i<5;i++){
+      const n=(i+.5)/5,xx=neck+(a.foot-neck)*n-cam, yy=a.y+16+(y-a.y-23)*n;
+      line(ctx,xx-2,yy,xx+5,yy+7,shadow);
     }
   }
+}
 
-  for (let i = 0; i < 66; i++) {
-    const x = 12 + i * 103 % 297, ground = Math.round(groundY(x));
-    const yy = ground + 4 + i * 31 % Math.min(20, 167 - ground);
-    const rock = x >= 109 && x <= 208;
-    rect(ctx, x, yy, 1 + i % 4, 1, rock ? i % 3 ? "#828875" : "#a3a18a" : i % 3 ? "#948660" : "#a29670");
-    if (rock && i % 13 === 2) line(ctx, x, yy, x + 3, yy - 3, "#6f7566");
+function drawOverhang(ctx,o,cam) {
+  if(o.points.at(-1)[0]-cam>W+100||o.points[0][0]-cam< -165)return;
+  polygon(ctx,o.points,cam,o.ink);
+  for(let i=0;i<o.points.length;i++){
+    const [x,y]=o.points[i], [bx,by]=o.points[(i+1)%o.points.length];
+    const top=bx>x;
+    if(top)line(ctx,x-cam,y,bx-cam,by,o.edge);
+    const length=Math.hypot(bx-x,by-y),sign=top?1:-1;
+    for(let d=5;d<length-3;d+=8){
+      const k=d/length,y0=y+(by-y)*k+sign*3;
+      line(ctx,x+(bx-x)*k-cam,y0,x+(bx-x)*k-cam+sign*4,y0+sign*2,o.groove);
+    }
+  }
+  const [x,y]=o.points[2];
+  for(let j=0;j<7;j++){
+    const p=x-cam+j*4;
+    rect(ctx,p,y+6+mod(j*11,8),3+mod(j*5,10),1,o.groove);
+  }
+}
+const dews=[
+  [-446,144,5],[-287,151,7],[-274,153,4],[-260,155,3],[-110,136,6],[-93,139,8],[-79,146,4],
+  [35,136,8],[48,142,5],[72,143,4],[240,139,6],[253,144,9],[266,146,4],[286,143,6],
+  [405,150,7],[421,147,8],[451,141,5],[550,96,5],[602,144,8],[716,123,4],[765,143,9],
+];
+function drawClod(ctx, state, t) {
+  const cam=Math.round(state.camera??0);
+  const xcenter=cam+W/2, z=zones.reduce((a,b)=>Math.abs(a.x-xcenter)<Math.abs(b.x-xcenter)?a:b);
+  const sky=atmosphere(xcenter);
+  for(const [y,h,offset] of [[0,27,0],[27,33,-7],[60,38,-13],[98,36,-21],[134,46,-27]]){
+    rect(ctx,0,y,W,h,hex(sky,offset));
+  }
+  for(let i=0;i<9;i++){
+    const x=mod(i*79-cam*.10,390)-37,y=23+mod(i*31,77),w=9+mod(i*53,20);
+    oval(ctx,x,y,w,Math.floor(w*.27),hex(sky,i%3?-5:-9));
+    if(i%3===0)oval(ctx,x-4,y-2,Math.max(3,w-7),Math.max(2,Math.floor(w*.18)),hex(sky,-3));
+  }
+  for(let i=0;i<46;i++){
+    const x=mod(i*71-cam*.14,351)-15,y=12+i*43%126;
+    rect(ctx,x,y,4+i%11,1,y<68?hex(sky,2):hex(sky,-8));
+    if(i%3===0)rect(ctx,x+4,y-1,2+i%6,1,z.mist);
+  }
+  for(let i=Math.floor((cam*.43-25)/11);i<Math.ceil((cam*.43+W+25)/11);i++){
+    const x=i*11-cam*.43,y=151+mod(i,5),h=19+mod(i*41,79);
+    const sway=Math.sin(t*1.15+i)*4;
+    blade(ctx,x,y,h,(mod(i,2)?-1:1)*(9+mod(i,13))+sway,z.grass,z.tip);
+  }
+
+  drawAnchors(ctx,cam);
+  for (const [x,y,r] of dews) if(x>=cam-12&&x<=cam+W+12) {
+    dew(ctx,x-cam,y+Math.sin(t*1.24+x)*.65,r,t+x*.1);
+  }
+  for(let i=Math.floor(cam/12)-1;i<Math.ceil((cam+W)/12)+1;i++){
+    if(mod(i*17,7)>3)continue;
+    const x=i*12+mod(i*17,7),y=groundY(x)-2,h=17+mod(i*23,28);
+    blade(ctx,x-cam,y,h,mod(i*43,22)-11+Math.sin(t*1.15+i)*1.6,z.grass,z.tip);
+  }
+  for(let x=0;x<W;x++){
+    const wx=x+cam,y=Math.round(groundY(wx));
+    const rock=(wx>=106&&wx<=208)||(wx>=-239&&wx<=-153)||(wx>=493&&wx<=582)||(wx>=709&&wx<=744);
+    const wet=wx<-67||wx>235;
+    rect(ctx,x,y,1,H-y,rock?"#777c69":wet?"#817a57":"#877b5c");
+    rect(ctx,x,y,1,1,rock?"#a0a388":wet?"#a0aa78":"#a8a176");
+    if(rock){
+      const stain=y+13+Math.round(4*Math.cos(wx*.14));
+      rect(ctx,x,stain,1,6+mod(wx,4),"#6e7667");
+      if(mod(wx,11)<8)rect(ctx,x,stain-2,1,1,"#92957e");
+      if(mod(wx,9)<6)rect(ctx,x,y+3+mod(wx,2),1,1,"#87996e");
+    }else{
+      if(mod(wx,13)<7)rect(ctx,x,y+2,1,2+mod(wx,4),wet?"#8f945f":"#8a8663");
+      if(mod(wx,5)===0)rect(ctx,x,y+8+mod(wx,7),1,2,"#706e54");
+    }
+  }
+  for(let i=Math.floor(cam/5);i<Math.ceil((cam+W)/5);i++){
+    const wx=i*5+mod(i*17,5),x=wx-cam,ground=Math.round(groundY(wx));
+    const yy=ground+4+mod(i*31,Math.max(1,Math.min(20,167-ground)));
+    rect(ctx,x,yy,1+mod(i,4),1,mod(i,3)?"#948660":"#a29670");
+    if(mod(i,13)===2)line(ctx,x,yy,x+3,yy-3,"#6f7566");
+  }
+  for(const o of overhangs)drawOverhang(ctx,o,cam);
+  // Under the husks live little layered tufts; the gap stays visible above.
+  for(const wx of [-435,-313,-268,-49,274,371,455,612,701,757]){
+    const x=wx-cam,y=groundY(wx);
+    if(x<-25||x>W+25)continue;
+    oval(ctx,x,y-1,9,2,"#797e54");
+    for(let j=-2;j<3;j++){
+      blade(ctx,x+j*2,y,9+mod(wx+j*13,8),j*3+Math.sin(t*.8+j),z.grass,z.tip);
+    }
   }
 
   for (const event of state.launches) {
     const extent = 2.5 + event.age * (8 + 10 * event.power);
     const c = event.age < 0.22 ? "#dfcda0" : "#b7ad80";
-    rect(ctx, event.x - event.tx * extent, event.y - 1 - event.ty * extent, 1, 1, c);
-    rect(ctx, event.x + event.tx * extent, event.y - 1 + event.ty * extent, 1, 1, c);
+    rect(ctx,event.x-cam-event.tx*extent,event.y-1-event.ty*extent,1,1,c);
+    rect(ctx,event.x-cam+event.tx*extent,event.y-1+event.ty*extent,1,1,c);
   }
-  drawSpringtail(ctx, state, t);
-
-  rect(ctx, 0, 0, W, 4, "#899b72");
-  rect(ctx, 0, 176, W, 4, "#747758");
-  rect(ctx, 0, 0, 4, H, "#899a71");
-  rect(ctx, 316, 0, 4, H, "#899a71");
+  drawSpringtail(ctx,{...state,x:state.x-cam},t);
+  rect(ctx,0,0,W,3,hex(sky,-28));
+  rect(ctx,0,177,W,3,"#747758");
+  if(cam<=worldMin+1)rect(ctx,0,0,3,H,"#767a61");
+  if(cam>=worldMax-W-1)rect(ctx,W-3,0,3,H,"#747f70");
 }
 
 export function drawCollemboloPreview(ctx, t) {

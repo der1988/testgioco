@@ -357,7 +357,7 @@ function syncTouchUI() {
                 ? { axis: "horizontal", aim: "ARM", a: "STRIKE", b: "FIX" }
                 : { axis: "both", aim: "MIRA", a: "ATTIRA", b: "RESPINGI", pressure: true }
             : currentCart().name === "SHEEPDOG"
-              ? { axis: "both", a: "ABBAIA" }
+              ? { axis: "both", a: "ABBAIA", b: "TIENI RECINTO" }
               : currentCart().name === "ORBITA DI LUCE"
               ? { axis: "both", a: "ATTIRA", b: "RESPINGI", pressure: true }
               : currentCart().name === "PARITY OAR"
@@ -670,7 +670,7 @@ async function startCatalog() {
   catalogSections=groupLabCatalog(entries.map(entry=>({title:titleOf(entry),other:otherGuides.has(entry)})));
   catalogOrder=catalogSections.flatMap(section=>section.indices);
   const savedName=read<string>("moonybaboon.micro.selection.v1","");
-  const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection():savedName===athleticsSaveKey?athleticsSelection():entries.findIndex(entry=>entry.name===savedName);
+  const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection():savedName===athleticsSaveKey?athleticsSelection():entries.findIndex(entry=>entry.name===(savedName==="Millepiedi"?"Milleonisco":savedName));
   selection=savedIndex>=0?savedIndex:catalogOrder[0]??stadiumSelection();
   const oldLink = new URL(location.href);
   if (oldLink.searchParams.has("sezione")) {

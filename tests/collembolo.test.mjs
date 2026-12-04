@@ -42,7 +42,7 @@ test("crawling onto the sloped facing establishes contact and launches distinctl
   assert.equal(room.state.launches.length, 1);
   advance(room, (s) => s.contact !== null, {});
   assert.ok(room.state.y > start.y);
-  assert.ok(room.state.x >= 8 && room.state.x <= 312);
+  assert.ok(room.state.x >= -465 && room.state.x < 38);
 });
 
 test("digital hold acts as a progressive trigger, and releasing in midair cannot double jump", () => {
@@ -69,4 +69,37 @@ test("native integer pixel safari renders an animation as well as a playable vie
   const old = total;
   drawCollemboloPreview(ctx, 1.6);
   assert.ok(total > old + 1800);
+});
+
+test("the path scrolls left and right across the old room edges without seams", () => {
+  const east=createCollembolo(),west=createCollembolo();
+  advance(east,s=>s.x>673,{x:1},2400);
+  advance(west,s=>s.x< -402,{x:-1},2200);
+  assert(east.state.camera>400&&west.state.camera< -425);
+  assert(east.state.contact!==null&&west.state.contact!==null);
+  const xEast=east.state.x,xWest=west.state.x;
+  advance(east,s=>s.x<xEast-80,{x:-1},520);
+  advance(west,s=>s.x>xWest+80,{x:1},520);
+  assert(east.state.y<171&&west.state.y<171);
+});
+
+test("extended bark allows a floor route, a top landing, and repels from the underside", () => {
+  const under=createCollembolo(),over=createCollembolo();
+  advance(under,s=>s.x>=410,{x:1},1800);
+  assert(under.state.y>152);
+  under.step(frame,{pressure:.65});
+  under.step(frame);
+  advance(under,s=>s.contact!==null,{},240);
+  assert(under.state.y>104&&under.state.y<119&&Math.abs(under.state.angle)>2.3);
+  const x=under.state.x;
+  advance(under,s=>s.x>x+5,{x:1},100);
+  under.step(frame,{pressure:.48});under.step(frame);
+  assert(under.state.contact===null&&under.state.vy>50);
+  advance(under,s=>s.contact!==null,{},180);
+  assert(under.state.y>145);
+
+  advance(over,s=>s.x>=320,{x:1},1300);
+  over.step(frame,{pressure:.89});over.step(frame,{x:1});
+  advance(over,s=>s.contact!==null,{x:1},300);
+  assert(over.state.x>375&&over.state.y<91);
 });

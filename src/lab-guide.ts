@@ -58,10 +58,10 @@ export const fieldGames: Record<string,Guide> = {
   },
   SHEEPDOG:{
     title:"Cane da pastore", habitat:"prato",
-    goal:"Accompagna le pecore nel recinto. Al termine arriva un nuovo gregge, disposto diversamente.",
+    goal:"Accompagna le pecore nel recinto. Se arriva il lupo nero, avvicinati e abbaia per farlo scappare.",
     bio:"Il modo in cui un cane da pastore orienta un gregge muovendosi intorno al suo margine.",
-    pad:"Levetta sinistra o croce direzionale: guida il cane. Premi ✕ per abbaiare. Avvicinati dal lato opposto al recinto per spingere il gregge verso l’entrata.",
-    alternate:"Frecce o levetta touch per muoverti. A o Abbaia per abbaiare.",
+    pad:"Levetta sinistra: guida il cane. ✕ abbaia. Tieni R2 per guardare il recinto: sinistra/destra gli gira attorno, su/giù avvicina o allontana.",
+    alternate:"Frecce o levetta touch per muoverti. A / Abbaia: abbaia. Tieni S / Tieni recinto: blocca lo sguardo sul recinto.",
   },
   GRAVITY:{
     title:"Microcosmo", habitat:"micro",

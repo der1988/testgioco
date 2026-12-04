@@ -98,3 +98,5 @@ Skate: LS per sterzare, tasti frontali per spingere e gesti con RS per i trick, 
 I comandi sono nel footer. Alternativa tastiera: frecce / WASD, Q / E, Z / X. Su touch, levette e grilletti a schermo. Start / Esc torna al padiglione e □ / R azzera la prova.
 
 Il banco del Lab separa le cartucce in **Animali e organismi**, **Calcio**, **Atletica**, **Motori** e **Altro**. **Burattino** e **Giocoliere** sono in Altro. Gli esperimenti archiviati restano nel codice, fuori dal catalogo navigabile.
+
+Nel catalogo Natura, **Idra** usa R1 per cambiare presa e R2 per aspirare; **Milleonisco** conserva il sollevamento anteriore del millepiedi con R2 e si appallottola con L2. **Scarabeo stercorario** è una gara di spinta con due palline indipendenti; **Cane da pastore** usa R2 per girare attorno al recinto, e ✕ per abbaiare, anche contro il lupo. **Collembolo** può esplorare il terreno in entrambe le direzioni.

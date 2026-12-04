@@ -227,12 +227,15 @@ const atlas:Record<string,Plate>={
   }],
   34:[sandstone,g=>{
     floor(g,brown);
-    for(let k=0;k<11;k++){
-      const x=3+k*1.6,y=11+Math.sin(k*.43)*3;
+    g.chain(ink,[3,15],[7,15],[10,13],[13,13]);
+    for(let k=0;k<6;k++){
+      const x=4+k*1.72,y=12+Math.sin(k*.48)*2;
       g.line(x,y+1,x+1,y+4,ink);g.p(x,y+3,amber);
       g.oval(x,y,2,2,k%2?brown:amber);g.p(x,y-1,sand);
     }
-    g.p(20,8,gold);g.chain(amber,[20,9],[22,7],[22,5]);
+    g.oval(18,9,5,5,ink);g.oval(18,9,4,4,brown);
+    g.chain(amber,[19,5],[16,7],[15,11],[18,13],[21,11],[21,8],[18,7],[17,9]);
+    g.p(18,5,sand);g.p(20,8,gold);
   }],
   36:[water,g=>{
     reed(g,21,21,leaf);g.oval(6,17,5,4,"#466a6e");
