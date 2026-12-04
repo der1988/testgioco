@@ -144,20 +144,18 @@ test("scattered birds rejoin a moving player without snaps or unbounded speed", 
 });
 
 
-test("depth visibly changes the footprint of both the player and other birds",()=>{
-  function size(z,leader){
+test("depth visibly changes the bird silhouette for player and flock",()=>{
+  function size(z){
     const marks=[];
     const d={rect(x,y,w,h){marks.push([Math.round(x),Math.round(y),w,h]);}};
     // Full wings for both views, with the same pose and apparent screen center.
-    paintFlockBird(d,{x:0,y:0,z,vx:0,vy:0,vz:0,phase:0,trust:1},Math.PI/13.2,{x:0,y:0},135,leader);
+    paintFlockBird(d,{x:0,y:0,z,vx:0,vy:0,vz:0,phase:0,trust:1},Math.PI/13.2,{x:0,y:0},135);
     const left=Math.min(...marks.map(([x])=>x)), right=Math.max(...marks.map(([x,,w])=>x+w));
     return right-left;
   }
-  for(const lead of [false,true]){
-    assert(size(3,lead)>=7);
-    assert(size(3,lead)>=size(184,lead)*2);
-    assert(size(45,lead)>size(184,lead));
-  }
+  assert(size(3)>=7);
+  assert(size(3)>=size(184)*2);
+  assert(size(45)>size(184));
 });
 
 test("the player settles on the water, slows to a float, and lifts off on up",()=>{
@@ -171,7 +169,7 @@ test("the player settles on the water, slows to a float, and lifts off on up",()
   frames(sim,360);
   assert(leader.floating&&leader.y===120&&Math.abs(leader.x-x)<2);
   const marks=[];
-  paintFlockBird({rect(x,y,w,h,c){marks.push({x,y,w,h,c});}},leader,sim.state.time,sim.state.camera,135,true);
+  paintFlockBird({rect(x,y,w,h,c){marks.push({x,y,w,h,c});}},leader,sim.state.time,sim.state.camera,135);
   assert(marks.every(({y})=>y>135),"the folded silhouette is actually on the water");
   frames(sim,35,{...neutral,y:-1});
   assert(!leader.floating&&leader.y<100&&leader.rest<.05);
@@ -188,4 +186,37 @@ test("birds that reach the surface fold up and float, and regroup on takeoff",()
   frames(sim,180,{...neutral,y:-1});
   assert(landed.filter(b=>b.floating).length<5);
   assert(sim.state.birds.every(b=>b.y<=120));
+});
+
+test("the controlled bird is embedded in the gathered flock, including while steering",()=>{
+  for(const seed of [11,22,83]){
+    const sim=createFlockSimulation(seed), s=sim.state;
+    sim.step(1/60,toggle);
+    frames(sim,360);
+    let framed=0, surrounded=0;
+    for(let i=0;i<320;i++){
+      const t=i/60;
+      frames(sim,1,{...neutral,x:Math.cos(t*.95)*.63,y:Math.sin(t*.8)*.49,ry:Math.sin(t*.91)*.63});
+      if(i%20!==0)continue;
+      const center=projectFlock(s.leader,s.camera);
+      const points=s.birds.map(b=>projectFlock(b,s.camera));
+      const sides=["x","y"].map(key=>points.filter(b=>b[key]<center[key]).length);
+      if(sides.every(n=>n>16&&n<320))framed++;
+      if(points.filter(b=>Math.hypot(b.x-center.x,b.y-center.y)<19).length>14)surrounded++;
+    }
+    assert(framed>=13,`seed ${seed}, ${framed}/16 inside projected cloud`);
+    assert(surrounded>=13,`seed ${seed}, ${surrounded}/16 embedded among neighbors`);
+  }
+});
+
+test("the player and any other bird at the same depth use identical colors and silhouette",()=>{
+  const {leader,birds}=createFlockSimulation(11).state;
+  const other={...birds[0],...leader,trust:0};
+  const paint=(b)=>{
+    const calls=[];
+    paintFlockBird({rect:(...a)=>calls.push(a)},b,.33,{x:0,y:0},135);
+    return calls;
+  };
+  assert.deepEqual(paint(leader),paint(other));
+  assert(paint(leader).every(rect=>rect[4]==="#302940"));
 });

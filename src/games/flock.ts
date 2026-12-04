@@ -56,11 +56,13 @@ export function createFlockSimulation(seed = Math.random() * 10000) {
   const forces = new Float64Array(3 * N);
   // Hashed cell collisions are harmless: candidates still go through the radius check.
   const key = (x: number, y: number, z: number) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) >>> 0;
+  let previousZSpeed=0;
   function step(dt: number, input: Pick<Controls, "x" | "y" | "ry" | "pressed">) {
     dt = clamp(dt, 0, .05);
     if (input.pressed("a")) state.follow = !state.follow;
     state.time += dt;
     const t = state.time;
+    const oldVX=leader.vx,oldVY=leader.vy;
     if(leader.floating&&input.y<-.23)leaveSea(leader);
     if(leader.floating){
       leader.waterAge+=dt;
@@ -88,10 +90,28 @@ export function createFlockSimulation(seed = Math.random() * 10000) {
       links[i] = grid.get(k) ?? -1;
       grid.set(k, i);
     }
-    const groupX = leader.x + 21 + Math.sin(t * .48) * 8;
-    const groupY = leader.floating ? FLOCK_WATER_LEVEL + 16 : leader.y - 10 + Math.sin(t * .36 + 2) * 8;
-    const groupZ = leader.z + 4;
+    const groupX = leader.x;
+    const groupY = leader.floating ? FLOCK_WATER_LEVEL + 16 : leader.y;
+    const groupZ = leader.z;
+    // Keep the player embedded in the gathered flock, compensating for
+    // average drift without assigning any bird a position in the formation.
+    let centerX=0,centerY=0,centerZ=0,centerWeight=0;
+    for(const b of birds){
+      if(b.floating&&!leader.floating)continue;
+      const weight=b.trust*b.trust;
+      centerX+=(groupX-b.x)*weight;
+      centerY+=(groupY-b.y)*weight;
+      centerZ+=(groupZ-b.z)*weight;
+      centerWeight+=weight;
+    }
+    const balance=(error:number)=>clamp(error/Math.max(1,centerWeight),-34,34)*1.65;
+    const balanceX=balance(centerX), balanceY=balance(centerY), balanceZ=balance(centerZ);
     const leaderVZ = leader.z <= 3 || leader.z >= 184 ? 0 : leader.vz;
+    // A turn is shared as a gentle change in drift, so the pilot stays in
+    // the moving flock, without snapping the neighbors to the pilot.
+    const leadTurn=(v:number,last:number)=>clamp((v-last)/Math.max(dt,1/120),-100,100)*.70;
+    const turnX=leadTurn(leader.vx,oldVX),turnY=leadTurn(leader.vy,oldVY),turnZ=leadTurn(leaderVZ,previousZSpeed);
+    previousZSpeed=leaderVZ;
     const driftPhase = seed * .11 + t * .43;
     for (let i = 0; i < N; i++) {
       const b = birds[i], m = i * 3;
@@ -115,6 +135,13 @@ export function createFlockSimulation(seed = Math.random() * 10000) {
           }
         }
       }
+      // Same personal space around the bird controlled by the player.
+      const lx=leader.x-b.x, ly=leader.y-b.y, lz=leader.z-b.z;
+      const lr2=lx*lx+ly*ly+lz*lz;
+      if(lr2<64){
+        const r=Math.sqrt(lr2), push=(8-r)/Math.max(1,r)*2.5;
+        sx-=lx*push;sy-=ly*push;sz-=lz*push;
+      }
       const { k, speed, phase, affinity } = tracks[i];
       b.trust += ((state.follow ? 1 : 0) - b.trust) * ease(state.follow ? affinity : 1.05, dt);
       const trust = b.trust, loose = 1 - trust;
@@ -129,6 +156,9 @@ export function createFlockSimulation(seed = Math.random() * 10000) {
       // A soft shared leash, not a formation. The wings of the flock can sweep
       // outward; only stragglers receive a strong pull back toward the player.
       const leash = distance > 33 ? Math.min(2.15, (distance - 31) * .092) : .035;
+      // Some starlings keep a tighter neighborhood while the outer birds
+      // stretch into lobes; they still steer freely and trade places.
+      const company=Math.max(0,1-(affinity-.72)/.29)*.87;
       const coherence = trust * (weight > 0 ? 1 / Math.max(weight, .75) : 0);
       // Broad, moving eddies change heading locally; alignment carries a turn
       // into neighboring patches. No bird is assigned a point on a wave/spiral.
@@ -140,13 +170,13 @@ export function createFlockSimulation(seed = Math.random() * 10000) {
       const desiredY = Math.sin(heading) * 5 * loose + (ty - b.y) * .64 * loose;
       const desiredZ = Math.sin(heading + 1) * 5 * loose + (tz - b.z) * .64 * loose;
       forces[m] = (desiredX - b.vx) * (.25 + loose * 1.8) + (leader.vx - b.vx) * trust * .73
-        + dx * leash * trust * (.32 + wide * .63) + ((ax - b.vx * weight) * 2 + nx * .76) * coherence + sx * 9.0
+        + (dx * leash * (.32 + wide * .63)+dx*company+balanceX+turnX) * trust + ((ax - b.vx * weight) * 2 + nx * .76) * coherence + sx * 9.0
         + (Math.sin(gustB) * 26 - Math.cos(gustC) * 13 + Math.tanh(-dx / 17) * (15 + Math.sin(driftPhase * .86 + 1.2) * 13)) * trust;
       forces[m + 1] = (desiredY - b.vy) * (.25 + loose * 1.8) + (leader.vy - b.vy) * trust * .73
-        + dy * leash * trust + ((ay - b.vy * weight) * 2 + ny * 1.45) * coherence + sy * 5
+        + (dy*(leash+company)+balanceY+turnY) * trust + ((ay - b.vy * weight) * 2 + ny * 1.45) * coherence + sy * 5
         + (Math.sin(gustC) * 22 - Math.cos(gustA) * 9) * trust;
       forces[m + 2] = (desiredZ - b.vz) * (.25 + loose * 1.8) + (leaderVZ - b.vz) * trust * .62
-        + dz * leash * trust + ((az - b.vz * weight) * 2 + nz * 1.45) * coherence + sz * 5
+        + (dz*(leash+company)+balanceZ+turnZ) * trust + ((az - b.vz * weight) * 2 + nz * 1.45) * coherence + sz * 5
         + (Math.sin(gustA) * 19 - Math.cos(gustB) * 10) * trust;
     }
     for (let i = 0; i < N; i++) {
@@ -200,26 +230,20 @@ function birdScreen(b: Bird, camera: typeof origin, horizon: number, t: number) 
   return {x,y:airborne+(shore-airborne)*near+(b.rest??0)*Math.sin(t*1.55+b.phase)*.38,plane,near};
 }
 
-export function paintFlockBird(d: Pick<Pixels,"rect">, b: Bird, t: number, camera: typeof origin, horizon: number, lead = false, follow = false) {
+export function paintFlockBird(d: Pick<Pixels,"rect">, b: Bird, t: number, camera: typeof origin, horizon: number) {
   const {x,y}=birdScreen(b,camera,horizon,t);
   const rest=b.rest??0;
   const flap=Math.sin(t*(6.6+Math.sin(b.phase)*1.8)+b.phase*3);
   if (x < -5 || x > 325 || y < -5 || y > 185) return;
   const scale=flockBirdScale(b.z);
-  const c = lead ? "#211f38" : b.z < 68 ? "#302940" : b.z < 140 ? "#40344d" : "#584359";
-  const wing = (lead ? 2.85 : 2.18) * scale;
+  const c = b.z < 68 ? "#302940" : b.z < 140 ? "#40344d" : "#584359";
+  const wing = 2.18 * scale;
   const roll = clamp(b.vy * .08, -1.2, 1.2);
   const reach = wing * (.54 + .46 * Math.abs(flap));
   const lift = flap * Math.min(2.4, wing * .72);
-  if (lead) {
-    const glow = follow ? "#fff1af" : "#f9d6a6";
-    const rim=scale>.87?1:0;
-    d.rect(x-rim,y+1,1+2*rim,1,glow);
-    if(scale>.87&&rest<.72)d.rect(x,y-1,1,1,glow);
-  }
   // At distance a starling resolves to a moving dot; some flashes
   // briefly show wing tips when their wingbeat is at full extension.
-  const pixels = !lead&&scale<.60&&Math.abs(flap)<.90 ? 0
+  const pixels = scale<.60&&Math.abs(flap)<.90 ? 0
     : Math.max(0,Math.round(reach*(1-rest)));
   for (let i = 1; i <= pixels; i++) {
     const f = i / Math.max(1, wing);
@@ -248,7 +272,7 @@ function draw(d: Pixels, state: FlightState, wake: ReturnType<typeof createFlock
   const mirroredCloud={rect(x:number,y:number,w:number,h:number,c:string){
     d.rect(x,y,w,h,c);cloudMirror.rect(x,y,w,h,c);
   }};
-  const drawBird=(b:Bird,lead=false)=>{
+  const drawBird=(b:Bird)=>{
     const {x,plane,near}=birdScreen(b,camera,horizon,t);
     if(b.floating&&plane<179&&b.waterAge<.8&&x>=-5&&x<325){
       const size=1+b.waterAge*5.2;
@@ -262,9 +286,9 @@ function draw(d: Pixels, state: FlightState, wake: ReturnType<typeof createFlock
     const mirroredBird={rect(x:number,y:number,w:number,h:number,c:string){
       d.rect(x,y,w,h,c);mirror.rect(x,y,w,h,c);
     }};
-    paintFlockBird(mirroredBird,b,t,camera,horizon,lead,state.follow);
+    paintFlockBird(mirroredBird,b,t,camera,horizon);
   };
-  const order = [...state.birds].sort((a, b) => b.z - a.z);
+  const order = [...state.birds,state.leader].sort((a, b) => b.z - a.z);
   let i = 0;
   for (const layer of sunsetClouds) {
     while (i < order.length && order[i].z >= layer.z) {
@@ -274,7 +298,6 @@ function draw(d: Pixels, state: FlightState, wake: ReturnType<typeof createFlock
   }
   while (i < order.length) drawBird(order[i++]);
   wake.draw(d,camera,horizon,waterLine);
-  drawBird(state.leader,true);
 }
 
 const preview = createFlockSimulation();
