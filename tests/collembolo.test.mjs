@@ -133,3 +133,35 @@ test("R2 jumps to the winged insect, and a second charge jumps from its undersid
   assert.equal(s.ride,null);
   assert(s.vy>75&&s.vx>0,"release springs away from the contact and carries flight momentum");
 });
+
+test("the springtail can climb over a hoverfly and reach two successively higher birds",()=>{
+  const w=createCollembolo(),s=w.state,dt=1/120;
+  const n=(frames,input)=>{for(let f=0;f<frames;f++)w.step(dt,input);};
+  n(34,{pressure:1});n(35,{});n(22,{fix:true});
+  assert.equal(s.ride?.kind,"fly");
+  for(let f=0;f<150&&!s.ride?.top;f++)w.step(dt,{y:-1});
+  assert(s.ride?.top&&s.ride.ny<-.95,"LS up reaches the dorsal launch surface");
+  n(18,{pressure:1});
+  for(let f=0;f<140&&s.ride?.kind!=="bird";f++)w.step(dt,{fix:f>14});
+  assert.equal(s.ride?.level,0);
+  for(let f=0;f<165&&!s.ride?.top;f++)w.step(dt,{y:-1});
+  assert(s.ride?.top&&s.y<0&&s.cameraY<-55);
+  n(21,{pressure:1});
+  for(let f=0;f<140&&s.ride?.level!==1;f++)w.step(dt,{fix:f>20});
+  assert.equal(s.ride?.level,1);
+  n(30,{});
+  assert(s.y<-58&&s.cameraY<-102);
+});
+
+test("there is no upper collision plane or vertical camera ceiling",()=>{
+  const w=createCollembolo(),s=w.state;
+  Object.assign(s,{contact:null,y:-220,vy:-95,cameraY:-255});
+  let north=s.y;
+  for(let i=0;i<30;i++){
+    w.step(1/120,{});
+    assert(s.y<north);
+    north=s.y;
+  }
+  assert(s.y<-235&&s.cameraY<-274);
+  assert(s.rides.some(r=>r.kind==="bird"&&r.level>=3));
+});

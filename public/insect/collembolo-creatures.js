@@ -38,19 +38,36 @@ function flyer(q,t){
   const y=89+Math.sin(wave)*16+Math.sin(t*2.22+q.phase)*3;
   const vy=Math.cos(wave)*16*.93+Math.cos(t*2.22+q.phase)*3*2.22;
   const sway=Math.sin(t*2.8+q.phase)*2;
-  const points=[[x+17,y+5],[x+12+sway,y+13],[x+4+sway,y+17],[x-5+sway,y+17],[x-12+sway,y+13],[x-18,y+6]];
-  return {id:q.id,kind:"fly",x,y,v,vy,heading:v<0?-1:1,points,wing:Math.sin(t*34+q.phase)};
+  const points=[[x+17,y+5],[x+12+sway,y+13],[x+4+sway,y+17],[x-5+sway,y+17],[x-12+sway,y+13],[x-18,y+6],
+    [x-17,y-4],[x-8,y-7],[x+8,y-7],[x+17,y-4],[x+17,y+5]];
+  return {id:q.id,kind:"fly",x,y,v,vy,heading:v<0?-1:1,points,wing:Math.sin(t*34+q.phase),loop:true,dorsal:7};
 }
 
-export function ridesAt(t,ground){
-  return [...walkers.map(w=>walker(w,t,ground)),...flyers.map(f=>flyer(f,t))];
+function bird(q,t,level){
+  const u=t*.43+q.phase+level*.13;
+  const x=q.base+Math.sin(u)*(q.amp-7)+Math.sin(t*.8+level)*5;
+  const y=-13-level*77+Math.sin(t*.81+q.phase+level*.6)*7;
+  const v=Math.cos(u)*(q.amp-7)*.43+Math.cos(t*.8+level)*4;
+  const vy=Math.cos(t*.81+q.phase+level*.6)*5.67,dir=v<0?-1:1;
+  const foot=(n)=>Math.sin(t*4.4+n+level)*2;
+  const points=[[x+27,y+4],[x+20,y+10],[x+12,y+17+foot(0)],[x+2,y+20+foot(1)],[x-10,y+17+foot(2)],
+    [x-19,y+10],[x-28,y+3],[x-24,y-6],[x-12,y-11],[x+12,y-11],[x+23,y-7],[x+27,y+4]];
+  return {id:q.id+"-bird-"+level,kind:"bird",x,y,v,vy,heading:dir,points,wing:Math.sin(t*8.6+level*.8),loop:true,dorsal:8,level};
+}
+
+export function ridesAt(t,ground,altitude=140){
+  const rides=[...walkers.map(w=>walker(w,t,ground)),...flyers.map(f=>flyer(f,t))];
+  const low=Math.max(0,Math.floor((-altitude-163)/77));
+  const high=Math.max(1,Math.ceil((-altitude+150)/77));
+  for(let level=low;level<=high;level++)for(const f of flyers)rides.push(bird(f,t,level));
+  return rides;
 }
 
 function contact(q,i,u){
   const a=q.points[i],b=q.points[i+1],d=hypot(a,b)||1;
   const [x,y]=mixPoint(a,b,u);
   const tx=(b[0]-a[0])/d,ty=(b[1]-a[1])/d;
-  return {id:q.id,kind:q.kind,i,u,x,y,tx,ty,nx:ty,ny:-tx,angle:Math.atan2(ty,tx),length:d,vx:q.v,vy:q.vy};
+  return {id:q.id,kind:q.kind,i,u,x,y,tx,ty,nx:ty,ny:-tx,angle:Math.atan2(ty,tx),length:d,vx:q.v,vy:q.vy,top:i===q.dorsal,cx:q.x,level:q.level};
 }
 
 export function nearestRide(rides,x,y,max=11){
@@ -67,17 +84,17 @@ export function nearestRide(rides,x,y,max=11){
   return best;
 }
 
-export function rideContact(rides,mount,travel=0){
+export function rideContact(rides,mount,travel=0,climb=0){
   const q=rides.find(r=>r.id===mount.id);
   if(!q)return null;
-  let i=mount.i;
-  let dist=mount.u*hypot(q.points[i],q.points[i+1])+travel*(q.kind==="fly"?-1:1);
-  while(dist<0&&i>0){
-    i--;dist+=hypot(q.points[i],q.points[i+1]);
+  let i=mount.i,last=q.points.length-2;
+  let dist=mount.u*hypot(q.points[i],q.points[i+1])+ (climb || travel*(q.kind==="walk"?1:(Math.sign(mount.tx)||-1)));
+  while(dist<0&&(i>0||q.loop)){
+    i=i>0?i-1:last;dist+=hypot(q.points[i],q.points[i+1]);
   }
   let d=hypot(q.points[i],q.points[i+1]);
-  while(dist>d&&i<q.points.length-2){
-    dist-=d;i++;d=hypot(q.points[i],q.points[i+1]);
+  while(dist>d&&(i<last||q.loop)){
+    dist-=d;i=i<last?i+1:0;d=hypot(q.points[i],q.points[i+1]);
   }
   return contact(q,i,clamp(dist/(d||1),0,1));
 }
@@ -123,8 +140,8 @@ function drawFlyer(g,q,cam){
     line(g,x+sign*3,y-4,x+sign*(20+w),y-8-Math.abs(w),"#d8dcc1");
     line(g,x+sign*4,y-1,x+sign*(18-w),y-1,"#b7c09d");
   }
-  thread(g,q.points,cam,"#5b5540");
-  thread(g,q.points.slice(1,-1).map(([x,y])=>[x,y-1]),cam,"#997b53");
+  thread(g,q.points.slice(0,6),cam,"#5b5540");
+  thread(g,q.points.slice(1,5).map(([x,y])=>[x,y-1]),cam,"#997b53");
   line(g,x+8,y+4,x+5,y+13,"#695941");
   line(g,x-7,y+3,x-5,y+14,"#695941");
   pixOval(g,x-dir*4,y+1,17,7,"#68533d");
@@ -135,10 +152,54 @@ function drawFlyer(g,q,cam){
   line(g,x+18*dir,y-6,x+23*dir,y-10,"#6e6049");
 }
 
+function inkWing(g,points,color){
+  const lo=Math.ceil(Math.min(...points.map(p=>p[1]))),hi=Math.floor(Math.max(...points.map(p=>p[1])));
+  for(let y=lo;y<=hi;y++){
+    const xs=[];
+    for(let i=0;i<points.length;i++){
+      const a=points[i],b=points[(i+1)%points.length];
+      if((a[1]<=y&&y<b[1])||(b[1]<=y&&y<a[1]))xs.push(a[0]+(b[0]-a[0])*((y-a[1])/(b[1]-a[1])));
+    }
+    xs.sort((a,b)=>a-b);
+    for(let j=1;j<xs.length;j+=2)rect(g,xs[j-1],y,Math.max(1,xs[j]-xs[j-1]),1,color);
+  }
+}
+function drawBird(g,q,cam){
+  const x=q.x-cam,y=q.y,dir=q.heading,w=q.wing;
+  const plumage=q.level%2?"#637481":"#526272",light=q.level%2?"#a0adb0":"#929eac";
+  const tipX=x-dir*(20+w*6),tipY=y+w*19-9;
+  inkWing(g,[[x+2*dir,y-6],[x-dir*10,y-10],[tipX,tipY-2],[tipX-dir*13,tipY+9],
+    [tipX-dir*6,tipY+11],[x-dir*14,y+3]],plumage);
+  thread(g,q.points.slice(1,6),cam,"#665748");
+  for(let i=2;i<=4;i++){
+    const [px,py]=q.points[i];
+    line(g,x+(i-3)*9,y+6,px-cam,py,"#9c7d60");
+    rect(g,px-cam-2,py,4,1,"#d1a878");
+  }
+  for(let i=0;i<5;i++)line(g,x-18*dir,y+3+i,x-(30+i*2)*dir,y+i*2,plumage);
+  pixOval(g,x-dir*3,y,23,10,plumage);pixOval(g,x-dir*5,y-5,17,5,light);
+  pixOval(g,x+21*dir,y-6,9,7,"#4f5c69");
+  pixOval(g,x+14*dir,y+2,11,6,"#b5aea2");
+  rect(g,x+23*dir,y-8,2,2,"#f1dfb8");
+  line(g,x+28*dir,y-4,x+36*dir,y-3,"#d2ad71");
+  const wingX=x-dir*(16+w*9),wingY=y+8+w*24;
+  const root=[x+dir*8,y-6],elbow=[x-dir*13,y-4+w*8],tip=[wingX-dir*14,wingY+7];
+  inkWing(g,[root,[x-dir*3,y-9],elbow,[wingX-dir*8,wingY-3],tip,[wingX-dir*7,wingY+11],
+    [wingX+dir*2,wingY+8],[x-dir*9,y+7]],plumage);
+  inkWing(g,[[root[0]-dir,y-5],[x-dir*4,y-8],[elbow[0],elbow[1]+1],[wingX-dir*4,wingY+1],
+    [x-dir*9,y+5]],light);
+  for(let i=0;i<5;i++){
+    const k=(i+.45)/5,a=mixPoint(elbow,[wingX-dir*8,wingY-3],k);
+    const b=mixPoint([x-dir*9,y+7],tip,k);
+    line(g,a[0],a[1]+1,b[0],b[1],"#4b5867");
+  }
+}
+
 export function drawCollemboloRides(g,rides,cam,hint,mounted){
   for(const q of rides){
     if(q.x-cam< -42||q.x-cam>362)continue;
-    if(q.kind==="fly")drawFlyer(g,q,cam);
+    if(q.kind==="bird")drawBird(g,q,cam);
+    else if(q.kind==="fly")drawFlyer(g,q,cam);
     else drawWalker(g,q,cam);
   }
   if(hint&&!mounted){

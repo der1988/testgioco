@@ -1,7 +1,7 @@
 import { disk, line, rect } from "./art.js";
 import { drawCollemboloRides, nearestRide, rideContact, ridesAt } from "./collembolo-creatures.js";
 
-const W = 320, H = 180, ceiling = 9;
+const W = 320, H = 180;
 const gravity = 238;
 const worldMin = -465, worldMax = 787;
 const terrain = [
@@ -120,10 +120,6 @@ function fly(state, dt, x) {
     nx = clamp(nx, worldMin, worldMax);
     state.vx *= -0.21;
   }
-  if (ny < ceiling) {
-    ny = ceiling;
-    state.vy = Math.abs(state.vy) * 0.2;
-  }
   const impact = findFace(state.x, state.y, nx, ny);
   if (impact) {
     sit(state, impact.i, impact.along);
@@ -149,7 +145,7 @@ function leaveRide(state, p, kick=0, x=0){
   state.y=p.y+p.ny*.8;
   state.vx=p.vx*.84+(p.nx+p.tx*x*.33*hand)*speed;
   state.vy=p.vy*.84+(p.ny+p.ty*x*.33*hand)*speed;
-  state.ride=null;state.contact=null;
+  state.ride=null;state.contact=null;state.climbDir=0;
   if(kick){
     state.spring=.19;
     state.launches.push({x:state.x,y:state.y,tx:p.tx,ty:p.ty,age:0,power:kick});
@@ -161,16 +157,16 @@ export function createCollembolo() {
   const state = {
     x: 0, y: 0, vx: 0, vy: 0, angle: 0, contact: 0, stepAlong: 0,
     facing: 1, charge: 0, hold: 0, held: false, spring: 0,
-    launches: [], stride: 0, camera: 0, time: 0,
+    launches: [], stride: 0, camera: 0, cameraY:0, time: 0, climbDir:0,
     ride: null, hint: null, rides: ridesAt(0,groundY), gripHeld: false, gripBlocked: false,
   };
   sit(state, 1, 15);
   return {
     state,
-    step(dt, { x = 0, pressure = 0, action = false, fix = false } = {}) {
+    step(dt, { x = 0, y = 0, pressure = 0, action = false, fix = false } = {}) {
       dt = clamp(dt, 0, 0.06);
       state.time+=dt;
-      state.rides=ridesAt(state.time,groundY);
+      state.rides=ridesAt(state.time,groundY,state.y);
       const tap=fix&&!state.gripHeld;
       state.gripHeld=fix;
       if(!fix)state.gripBlocked=false;
@@ -200,9 +196,15 @@ export function createCollembolo() {
       for (let i = 0; i < n; i++) {
         const h=dt/n;
         if(state.ride){
-          const travel=x*h*(state.ride.kind==="fly"?35:45)*(1-.53*state.charge);
-          const p=rideContact(state.rides,state.ride,travel);
-          if(p){sitOnRide(state,p);state.stride+=Math.abs(travel)*.36;}
+          const mounted=state.ride;
+          const climbing=mounted.kind!=="walk"&&!mounted.top&&y<-.18;
+          if(climbing && !state.climbDir)state.climbDir=mounted.x<mounted.cx?1:-1;
+          if(!climbing)state.climbDir=0;
+          const speed=(1-.53*state.charge)*h;
+          const climb=climbing?clamp(-y,0,1)*73*speed*state.climbDir:0;
+          const travel=x*speed*(mounted.kind==="walk"?45:35);
+          const p=rideContact(state.rides,mounted,travel,climb);
+          if(p){sitOnRide(state,p);state.stride+=(Math.abs(travel)+Math.abs(climb))*.36;}
         } else {
           if (state.contact !== null) crawl(state,h,x);
           else fly(state,h,x);
@@ -210,7 +212,7 @@ export function createCollembolo() {
             const hint=nearestRide(state.rides,state.x,state.y);
             // A flyer can be boarded only in the air; the walker can be
             // reached directly from the dirt when one of its feet passes by.
-            if(hint&&(hint.kind==="walk"||state.contact===null))sitOnRide(state,hint);
+            if(hint&&(hint.kind==="walk"||state.contact===null)){state.climbDir=0;sitOnRide(state,hint);}
           }
         }
       }
@@ -218,6 +220,7 @@ export function createCollembolo() {
       const sx=state.x-state.camera;
       const desired=sx<55?state.x-55:sx>207?state.x-207:state.camera;
       state.camera+=(clamp(desired,worldMin,worldMax-W)-state.camera)*(1-Math.exp(-9*dt));
+      state.cameraY+=(Math.min(0,state.y-100)-state.cameraY)*(1-Math.exp(-10*dt));
     },
     draw(ctx, t) {
       drawClod(ctx, state, t);
@@ -359,22 +362,29 @@ const dews=[
   [405,150,7],[421,147,8],[451,141,5],[550,96,5],[602,144,8],[716,123,4],[765,143,9],
 ];
 function drawClod(ctx, state, t) {
-  const cam=Math.round(state.camera??0);
+  const cam=Math.round(state.camera??0), cy=Math.round(state.cameraY??0);
   const xcenter=cam+W/2, z=zones.reduce((a,b)=>Math.abs(a.x-xcenter)<Math.abs(b.x-xcenter)?a:b);
-  const sky=atmosphere(xcenter);
+  const lowSky=atmosphere(xcenter), clear=clamp(-cy/195,0,1);
+  const sky=lowSky.map((v,i)=>Math.round(v+([118,161,188][i]-v)*clear));
   for(const [y,h,offset] of [[0,27,0],[27,33,-7],[60,38,-13],[98,36,-21],[134,46,-27]]){
     rect(ctx,0,y,W,h,hex(sky,offset));
   }
   for(let i=0;i<9;i++){
-    const x=mod(i*79-cam*.10,390)-37,y=23+mod(i*31,77),w=9+mod(i*53,20);
+    const x=mod(i*79-cam*.10,390)-37,y=15+mod(i*31-cy*.34,132),w=9+mod(i*53,20);
     oval(ctx,x,y,w,Math.floor(w*.27),hex(sky,i%3?-5:-9));
     if(i%3===0)oval(ctx,x-4,y-2,Math.max(3,w-7),Math.max(2,Math.floor(w*.18)),hex(sky,-3));
   }
   for(let i=0;i<46;i++){
-    const x=mod(i*71-cam*.14,351)-15,y=12+i*43%126;
+    const x=mod(i*71-cam*.14,351)-15,y=12+mod(i*43-cy*.2,148);
     rect(ctx,x,y,4+i%11,1,y<68?hex(sky,2):hex(sky,-8));
     if(i%3===0)rect(ctx,x+4,y-1,2+i%6,1,z.mist);
   }
+  const screen=ctx;
+  ctx={
+    set fillStyle(value){screen.fillStyle=value;},
+    fillRect(x,y,w,h){const py=y-cy;if(py<H&&py+h>0)screen.fillRect(x,py,w,h);},
+  };
+  if(cy+H>40){
   for(let i=Math.floor((cam*.43-25)/11);i<Math.ceil((cam*.43+W+25)/11);i++){
     const x=i*11-cam*.43,y=151+mod(i,5),h=19+mod(i*41,79);
     const sway=Math.sin(t*1.15+i)*4;
@@ -423,18 +433,16 @@ function drawClod(ctx, state, t) {
     }
   }
 
+  }
+
   for (const event of state.launches) {
     const extent = 2.5 + event.age * (8 + 10 * event.power);
     const c = event.age < 0.22 ? "#dfcda0" : "#b7ad80";
     rect(ctx,event.x-cam-event.tx*extent,event.y-1-event.ty*extent,1,1,c);
     rect(ctx,event.x-cam+event.tx*extent,event.y-1+event.ty*extent,1,1,c);
   }
-  drawCollemboloRides(ctx,state.rides??ridesAt(t,groundY),cam,state.hint,state.ride);
+  drawCollemboloRides(ctx,state.rides??ridesAt(t,groundY,state.y),cam,state.hint,state.ride);
   drawSpringtail(ctx,{...state,x:state.x-cam},t);
-  rect(ctx,0,0,W,3,hex(sky,-28));
-  rect(ctx,0,177,W,3,"#747758");
-  if(cam<=worldMin+1)rect(ctx,0,0,3,H,"#767a61");
-  if(cam>=worldMax-W-1)rect(ctx,W-3,0,3,H,"#747f70");
 }
 
 export function drawCollemboloPreview(ctx, t) {

@@ -33,7 +33,7 @@ const playStation = {
   40:"Levetta sinistra per allungare l’estremità libera. R1 scambia presa vicino a un appoggio. Tieni R2 per aprire la bocca e aspirare le particelle.",
   44:"Levetta sinistra per camminare. Tieni L2 per portare un oggetto e rilascia per posarlo. Premi R1 per guscio o zavorra; carica e rilascia R2 per colpire.",
   46:"Levetta sinistra per volare. Col pipistrello mira con la destra, carica e rilascia R2 per l’eco. Con la mosca premi R1 per aprire o chiudere le ali.",
-  47:"Levetta sinistra: muoviti e arrampicati. Tieni R2 e rilascia per saltare. R1: aggrappati a una zampa o a un sirfide in volo; premi di nuovo per staccarti.",
+  47:"R1: aggrappati, o staccati. Levetta sinistra in su per risalire sul dorso del sirfide. Tieni e rilascia R2 per saltare; usa R1 per prendere un uccello in volo.",
   49:"Levetta sinistra in orizzontale per scegliere il filo. R2 per calarlo, L2 per ritirarlo. Premi R1 per liberare il moscerino.",
   50:"Dosa L2 per le ciglia sinistre e R2 per le destre. Premi R1 vicino a uno stelo per ancorarti o staccarti.",
   51:"Levetta sinistra per camminare, destra per orientare il balzo. Carica R2 e rilascia per saltare.",
