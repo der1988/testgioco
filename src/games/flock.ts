@@ -1,6 +1,7 @@
 import { clamp, type Cartridge, type Controls } from "../kit";
 import type { Pixels } from "../pixels";
-import { paintCloud, paintSunset, sunsetClouds } from "./flock-sunset";
+import { makeReflection, paintCloud, paintSunset, sunsetClouds, sunsetFrame } from "./flock-sunset";
+import { createFlockWake } from "./flock-wake";
 
 type Vec = { x: number; y: number; z: number };
 type Bird = Vec & { vx: number; vy: number; vz: number; phase: number; trust: number };
@@ -141,9 +142,9 @@ export function createFlockSimulation(seed = Math.random() * 10000) {
   return { state, step };
 }
 
-function bird(d: Pixels, b: Bird, t: number, camera: typeof origin, lead = false, follow = false) {
+function bird(d: Pick<Pixels,"rect">, b: Bird, t: number, camera: typeof origin, horizon: number, lead = false, follow = false) {
   const { x, y: projectedY, scale } = projectFlock(b, camera), flap = Math.sin(t * (6.6 + Math.sin(b.phase) * 1.8) + b.phase * 3);
-  const y = projectedY - 9;
+  const y = Math.min(projectedY - 9,horizon - 3);
   if (x < -5 || x > 325 || y < -5 || y > 185) return;
   const c = lead ? "#211f38" : b.z < 92 ? "#302940" : b.z < 148 ? "#40344d" : "#584359";
   const wing = (lead ? 2.6 : 1.45) * scale;
@@ -167,25 +168,36 @@ function bird(d: Pixels, b: Bird, t: number, camera: typeof origin, lead = false
   d.rect(x, y, 1, 1, c);
 }
 
-function draw(d: Pixels, state: ReturnType<typeof createFlockSimulation>["state"]) {
+type FlightState = ReturnType<typeof createFlockSimulation>["state"];
+function surfaceClearance(state: FlightState) {
+  return sunsetFrame(state.camera).horizon - projectFlock(state.leader,state.camera).y + 9;
+}
+function draw(d: Pixels, state: FlightState, wake: ReturnType<typeof createFlockWake>) {
   const { time: t, camera } = state;
+  const {horizon}=sunsetFrame(camera);
   paintSunset(d,t,camera);
+  const cloudMirror=makeReflection(d,horizon,.39), birdMirror=makeReflection(d,horizon,.46);
+  const mirroredCloud={rect(x:number,y:number,w:number,h:number,c:string){
+    d.rect(x,y,w,h,c);cloudMirror.rect(x,y,w,h,c);
+  }};
+  const mirroredBird={rect(x:number,y:number,w:number,h:number,c:string){
+    d.rect(x,y,w,h,c);birdMirror.rect(x,y,w,h,c);
+  }};
   const order = [...state.birds].sort((a, b) => b.z - a.z);
   let i = 0;
   for (const layer of sunsetClouds) {
     while (i < order.length && order[i].z >= layer.z) {
-      bird(d, order[i++], t, camera);
+      bird(mirroredBird, order[i++], t, camera, horizon);
     }
-    paintCloud(d,layer,t,camera,state.leader.z);
+    paintCloud(mirroredCloud,layer,t,camera,state.leader.z);
   }
-  while (i < order.length) {
-    bird(d, order[i++], t, camera);
-  }
-  // A warm silhouette identifies the player even when a low cloud veils the flock.
-  bird(d, state.leader, t, camera, true, state.follow);
+  while (i < order.length) bird(mirroredBird, order[i++], t, camera, horizon);
+  wake.draw(d,camera,horizon);
+  bird(mirroredBird, state.leader, t, camera, horizon, true, state.follow);
 }
 
 const preview = createFlockSimulation();
+const previewWake = createFlockWake();
 const noPress = () => false;
 let previewClock = 0;
 export const flock: Cartridge = {
@@ -197,14 +209,17 @@ export const flock: Cartridge = {
     const dt = time >= previewClock ? time - previewClock : 0;
     previewClock = time;
     if (dt > 0) preview.step(Math.min(dt, .05), { x: Math.cos(time * .36) * .34, y: Math.sin(time * .27) * .23, ry: Math.sin(time * .21) * .12, pressed: noPress });
-    draw(d, preview.state);
+    draw(d, preview.state, previewWake);
   },
   create() {
-    const sim = createFlockSimulation();
+    const sim = createFlockSimulation(), wake=createFlockWake();
     return {
       sandbox: true,
-      step: sim.step,
-      draw: d => draw(d, sim.state),
+      step(dt,input) {
+        sim.step(dt,input);
+        wake.step(clamp(dt,0,.05),sim.state.leader,surfaceClearance(sim.state));
+      },
+      draw: d => draw(d, sim.state, wake),
       hud: () => sim.state.follow ? "STORMO IN RACCOLTA" : "VOLO LIBERO",
       score: () => 0,
       outcome: () => undefined,
