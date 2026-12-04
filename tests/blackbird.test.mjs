@@ -16,7 +16,7 @@ function flyTo(world,x,y){
 test("Blackbird sandbox movement, branches, traffic and art", async t=>{
   const vite=await createServer({server:{middlewareMode:true,hmr:false}});
   try {
-    const {createBlackbird,blackbird,blackbirdRoad:road}=await vite.ssrLoadModule("/src/games/blackbird.ts");
+    const {createBlackbird,blackbird,blackbirdRoad:road,blackbirdSpriteScale}=await vite.ssrLoadModule("/src/games/blackbird.ts");
     await t.test("LS alone hops; analog R2 progressively lowers and accelerates the separate run",()=>{
       const walk=createBlackbird(),half=createBlackbird(),sprint=createBlackbird();
       let hop=0;
@@ -33,6 +33,21 @@ test("Blackbird sandbox movement, branches, traffic and art", async t=>{
       assert.ok(a.x<b.x&&b.x<c.x && c.x>a.x+20);
       assert.equal(a.mode,"ground");
       assert.equal(c.mode,"ground");
+    });
+    await t.test("R2 alone drives forward; pressure sets speed and the stick turns the run",()=>{
+      const low=createBlackbird(),mid=createBlackbird(),full=createBlackbird();
+      for(const [w,rightTrigger] of [[low,.25],[mid,.55],[full,1]])move(w,48,{rightTrigger});
+      const a=low.state.bird,b=mid.state.bird,c=full.state.bird;
+      assert(a.x>58 && a.x<b.x && b.x<c.x);
+      assert(a.vx<b.vx && b.vx<c.vx && c.vx>95);
+      assert(a.lean<b.lean && b.lean<c.lean);
+      move(full,24,{y:1,rightTrigger:1});
+      assert(c.vy>55 && c.headingY===1);
+      const before=c.y;
+      move(full,18,{rightTrigger:1});
+      assert(c.y>before+9 && Math.abs(c.vx)<10);
+      move(full,94);
+      assert(Math.hypot(c.vx,c.vy)<1.5);
     });
     await t.test("RS takes off and neutral finds both actual branches without a precision press",()=>{
       const left=createBlackbird(),right=createBlackbird();
@@ -95,12 +110,17 @@ test("Blackbird sandbox movement, branches, traffic and art", async t=>{
     await t.test("the recognizable warm bill and layered scene render on the native pixel grid",async()=>{
       const {Pixels}=await vite.ssrLoadModule("/src/pixels.ts");
       const colors=new Set(), rectangles=[];
-      const ctx={fillRect(...p){assert.ok(p.every(Number.isInteger));colors.add(this.fillStyle);rectangles.push([this.fillStyle,...p]);}};
+      const scales=[], ctx={
+        save(){},restore(){},translate(){},scale(x,y){scales.push([x,y]);},
+        fillRect(...p){assert.ok(p.every(Number.isInteger));colors.add(this.fillStyle);rectangles.push([this.fillStyle,...p]);},
+      };
       const pixels=new Pixels(ctx),w=createBlackbird();
       for(const dt of [0,1,20]){
         if(dt)move(w,dt,{x:1,rightTrigger:1});
         w.draw(pixels);
       }
+      assert(blackbirdSpriteScale<.32);
+      assert.deepEqual(scales,Array.from({length:3},()=>[blackbirdSpriteScale,blackbirdSpriteScale]));
       assert(rectangles.some(([color,x,y,w,h])=>color==="#5c655d"&&x===road.left&&y===0&&w===1&&h===180));
       assert(rectangles.some(([color,x,y,w,h])=>color==="#4f5d53"&&x===road.right-1&&y===0&&w===1&&h===180));
       blackbird.preview(pixels,.4);

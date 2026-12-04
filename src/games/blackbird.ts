@@ -2,6 +2,7 @@ import { clamp, type Cartridge, type Controls, type Point, type Services } from 
 import type { Pixels } from "../pixels";
 
 const W = 320, H = 180;
+export const blackbirdSpriteScale = .29;
 const palette = ["#202e29", "#45564a", "#7d8960", "#ccb578", "#f0d998"] as const;
 const quiet: Services = { effect() {}, sound() {} };
 type Motion = Pick<Controls, "x" | "y" | "rx" | "ry" | "rightTrigger">;
@@ -39,7 +40,7 @@ type Mode = "ground" | "fly" | "settle" | "perch" | "startle";
 type Crumb = Point & { cool: number; index: number };
 type Scatter = Point & { z: number; vx: number; vy: number; life: number };
 type Bird = Point & {
-  z: number; vx: number; vy: number; vz: number; facing: number;
+  z: number; vx: number; vy: number; vz: number; facing: number; headingX: number; headingY: number;
   phase: number; lean: number; running: number; wing: number; peck: number;
   sprint: number; hop: number; hopPhase: number;
   branch: number; landing: number; perchT: number; sideBump: number; startles: number;
@@ -49,7 +50,7 @@ const carsAt = (t: number) => traffic.map(c => ({ ...c, y: -30 + mod(c.start + c
 
 export function createBlackbird(fx: Services = quiet) {
   const bird: Bird = {
-    x: 58,y: 123,z: 0,vx: 0,vy: 0,vz: 0,facing: 1,
+    x: 58,y: 123,z: 0,vx: 0,vy: 0,vz: 0,facing: 1,headingX: 1,headingY: 0,
     phase: 0,lean: 0,running: 0,wing: 0,peck: 0,sprint: 0,hop: 0,hopPhase: 0,branch: -1,
     landing: -1,perchT: 0,sideBump: 0,startles: 0,nibble: 0,mode: "ground",
   };
@@ -68,14 +69,16 @@ export function createBlackbird(fx: Services = quiet) {
   }
 
   function tick(dt: number,input: Motion) {
-    const s = bird, old = {x:s.x,y:s.y}, oldVX = s.vx;
+    const s = bird, old = {x:s.x,y:s.y}, oldVX = s.vx, oldVY = s.vy;
     const rx = input.rx ?? 0, ry = input.ry ?? 0;
-    const rs = Math.hypot(rx,ry), ls = Math.max(1,Math.hypot(input.x,input.y));
+    const rs = Math.hypot(rx,ry), left = Math.hypot(input.x,input.y), ls = Math.max(1,left);
     const flying = rs > (s.mode === "fly" ? .13 : .21);
     s.sideBump=Math.max(0,s.sideBump-dt);
     s.sprint=ease(s.sprint,clamp(input.rightTrigger ?? 0,0,1),10,dt);
     s.peck=Math.max(0,s.peck-dt);
     if(flying) {
+      s.headingX=rx/rs;
+      s.headingY=ry/rs;
       if(s.mode!=="fly") {
         if(s.mode==="ground" || s.mode==="perch" || s.mode==="startle") fx.sound("flutter", .55);
         s.mode="fly";s.landing=s.branch=-1;
@@ -124,12 +127,17 @@ export function createBlackbird(fx: Services = quiet) {
         s.vz-=157*dt;s.z=Math.max(0,s.z+s.vz*dt);s.wing+=dt*43;
         if(s.z<=0&&s.sideBump<.48){s.mode="ground";s.vz=0;}
       } else {
-        const amount=Math.hypot(input.x,input.y);
-        const beat=mod(s.hopPhase,1);
-        const launch=beat<.27?1.23:.86;
-        const max=(29+s.sprint*47)*(s.sprint>.55?1:launch);
-        s.vx=ease(s.vx,input.x/ls*max,amount>.04?8.5:12.3,dt);
-        s.vy=ease(s.vy,input.y/ls*max*.86,amount>.04?8.5:12.3,dt);
+        const steered=left>.09;
+        if(steered){s.headingX=input.x/left;s.headingY=input.y/left;}
+        const pressure=clamp((s.sprint-.06)/.94,0,1);
+        // R2 supplies forward drive even with the left stick at rest. The stick
+        // still sets direction; releasing R2 without steering comes to a stop.
+        const drive=steered?Math.min(1,left):Math.pow(pressure,.85);
+        const beat=mod(s.hopPhase,1), hopDrive=beat<.27?1.23:.86;
+        const max=(29+86*Math.pow(pressure,1.3))*(1+(hopDrive-1)*(1-pressure));
+        const response=drive>.04?8.5+pressure*5:12.3;
+        s.vx=ease(s.vx,s.headingX*drive*max,response,dt);
+        s.vy=ease(s.vy,s.headingY*drive*max*.86,response,dt);
         s.z=s.vz=0;
       }
     }
@@ -144,7 +152,8 @@ export function createBlackbird(fx: Services = quiet) {
     s.hop=onFeet ? airborne*clamp(pace/16,0,1)*(1-s.sprint)*3.1 : 0;
     if(Math.abs(s.vx)>6)s.facing=Math.sign(s.vx);
     s.phase+=pace*dt*.36;
-    s.lean=ease(s.lean,clamp((s.vx-oldVX)*s.facing/dt/440+pace/107*s.sprint, -.37, 1),8.5,dt);
+    const forwardAcceleration=((s.vx-oldVX)*s.headingX+(s.vy-oldVY)*s.headingY)/dt;
+    s.lean=ease(s.lean,clamp(forwardAcceleration/530+(pace/108+.17)*s.sprint, -.37, 1),8.5,dt);
 
     state.time+=dt;
     state.cars=carsAt(state.time);
@@ -373,7 +382,7 @@ function blackbirdSprite(g:Ink,s:Bird,t:number) {
 }
 
 type Scene = ReturnType<typeof createBlackbird>["state"];
-function drawScene(g:Ink,state:Scene) {
+function drawScene(g:Pixels,state:Scene) {
   const {bird:s,time:t}=state;
   backdrop(g,t);
   for(const c of state.cars) automobile(g,c);
@@ -387,9 +396,15 @@ function drawScene(g:Ink,state:Scene) {
   }
   for(const p of state.scatter)g.rect(p.x,p.y-p.z,1,1,"#ecd197");
   const x=s.x, alt=s.z+s.hop;
-  oval(g,x+1+alt*.18,s.y+2,Math.max(3,7-alt*.08),Math.max(1.15,2.7-alt*.03),
+  oval(g,x+alt*.09,s.y+1,Math.max(1.35,3.2-alt*.035),Math.max(.7,1.3-alt*.014),
     s.x>road.left&&s.x<road.right?"#566460":"#637653");
+  const feet=s.y-alt;
+  g.c.save();
+  g.c.translate(x,feet);
+  g.c.scale(blackbirdSpriteScale,blackbirdSpriteScale);
+  g.c.translate(-x,-feet);
   blackbirdSprite(g,s,t);
+  g.c.restore();
   g.rect(0,0,W,4,"#404f44");g.rect(0,H-4,W,4,"#455647");
   g.rect(0,0,4,H,"#435448");g.rect(W-4,0,4,H,"#435448");
   g.rect(4,4,W-8,1,"#7a896d");
@@ -415,9 +430,10 @@ export const blackbird: Cartridge = {
     oval(g,8,4,9,3.5,"#677f53");oval(g,11,5,7,2.7,"#88965e");
     oval(g,53,15,9,3.7,"#728855");oval(g,57,14,6,2.8,"#88955e");
     const x=14+Math.sin(t*1.35)*3,y=28-Math.abs(Math.sin(t*4.5))*2.5;
-    oval(g,x,y+2,4,1.1,"#586a53");oval(g,x,y,3.7,2,"#303932");
-    g.rect(x-5,y-1,4,1,"#3d483b");g.rect(x+2,y-2,3,3,"#29342d");
-    g.rect(x+5,y-1,2,1,"#e4ad55");g.rect(x-1,y+1,1,2,"#a98c65");
+    g.rect(x-1,y+2,3,1,"#586a53");
+    g.rect(x-1,y,3,2,"#303932");g.rect(x-2,y,1,1,"#3d483b");
+    g.rect(x+1,y-1,2,2,"#29342d");g.rect(x+3,y,1,1,"#e4ad55");
+    g.rect(x,y+2,1,1,"#a98c65");
     g.rect(36,30,2,1,"#ddb983");
   },
 };

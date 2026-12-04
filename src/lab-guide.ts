@@ -25,7 +25,7 @@ export const fieldGames: Record<string,Guide> = {
     title:"Merlo", habitat:"suolo",
     goal:"Attraversa la strada tra i due alberi, becca le briciole e schiva le auto. Le briciole raccolte ricompaiono.",
     bio:"A terra il merlo alterna saltelli e corsa. In aria lo guidi separatamente dalle zampe.",
-    pad:"Levetta sinistra: saltella. Tieni R2 per correre inclinando il corpo. Muovi la levetta destra per decollare e volare. Rilasciala vicino a un ramo per posarti.",
+    pad:"Levetta sinistra: saltella e orientati. Dosa R2 per scattare in avanti: più lo premi, più corri. Levetta destra: vola. Rilasciala vicino a un ramo per posarti.",
     alternate:"Frecce per i saltelli, A tenuto per correre, I/J/K/O per volare. Su touch: due levette e Corri.",
   },
   FLOCK:{
