@@ -146,7 +146,7 @@ function arenaDetails(g,lot,d){
   }
 }
 function infieldPaint(g,lot,d){
-  const x=Math.round(lot.width*.5),y=Math.round(lot.height*.5);
+  const x=Math.round(lot.arenaLabel?.x??lot.width*.5),y=Math.round(lot.arenaLabel?.y??lot.height*.5);
   // A low-contrast, painted venue mark; never overlap the road on another layout.
   if([[-74,-25],[74,-25],[-74,25],[74,25],[0,0],[-60,0],[60,0]].some(([u,v])=>roadAt(d,x+u,y+v)<15))return;
   const glyphs={
@@ -314,6 +314,18 @@ export function drawRallyHabitat(g,lot,t){
   texture(g,d,b,lot);
   arenaDetails(g,lot,d);
   infieldPaint(g,lot,d);
+  for(const board of lot.boards??[]){
+    if(!near(g,board.x,board.y,20)||roadAt(d,board.x,board.y)<8)continue;
+    const c=Math.cos(board.angle),s=Math.sin(board.angle);
+    const pt=(u,v)=>[board.x+c*u-s*v,board.y+s*u+c*v];
+    g.oval(board.x+2,board.y+3,14,5,"#5b3734");
+    g.poly([pt(-13,-5),pt(13,-5),pt(13,5),pt(-13,5)],"#3a2a35");
+    g.poly([pt(-12,-4),pt(12,-4),pt(12,3),pt(-12,3)],"#a95039");
+    for(const u of [-8,-1,6]){
+      g.line(...pt(u-2,-2.5),...pt(u+1,0),"#ffcf80",2);
+      g.line(...pt(u+1,0),...pt(u-2,2.5),"#ffcf80",2);
+    }
+  }
   gridMarks(g,lot);
   for(const o of lot.ramps??[])if(near(g,o.x,o.y,Math.max(o.width??32,o.length??32)+4))ramp(g,o);
   startBand(g,lot,d);

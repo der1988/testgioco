@@ -82,8 +82,8 @@ Grasshopper jump now uses a right-stick slingshot in the playable terrarium: pul
 Da **Motori → Circuito** si entra in **Parcheggio** (guida libera, cambio auto a
 piedi con △) o in **Rally sterrato** (da uno a dieci giri contro tre auto, con difficoltà da Facile a Difficilissimo). Il rally
 usa pickup più reattivi in un’arena originale, visibile tutta a schermo:
-rampe, sponde di terra, guadi e pneumatici a bordo pista. Gli avversari cercano
-un varco per sorpassare e frenano quando sono chiusi. Il giro conta solo dopo
+tornanti, chicane, quattro dossi, guadi e pneumatici a bordo pista. Gli avversari cercano
+un varco per sorpassare, frenano quando sono chiusi e dosano il nitro in base alla difficoltà. Il giro conta solo dopo
 i checkpoint in ordine. Il footer mostra giro, posizione e nitro rimanente.
 Tre cariche a gara: ✕ / H o il tasto Nitro su touch. Ispirazione:
 [il Super Off-Road arcade di Leland](https://flyers.arcade-museum.com/videogames/show/2047).

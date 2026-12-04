@@ -2,16 +2,18 @@ import { createParking } from "./physics.js?v=arena1";
 
 import { createArcadeRaceAI } from "./rally-ai.js?v=arena1";
 const TAU = Math.PI * 2;
-const WIDTH = 760, HEIGHT = 540, roadWidth = 62;
+const WIDTH = 760, HEIGHT = 540, roadWidth = 60;
 const mod = (x, n) => ((x % n) + n) % n;
 const clamp = (x, low, high) => Math.min(high, Math.max(low, x));
 const delta = (a, b) => mod(a - b + Math.PI, TAU) - Math.PI;
 
+// Four sectors: fast north straight, inward horseshoe, south chicane, west sweep.
 const bends = [
-  [197, 112], [327, 101], [454, 122], [570, 91], [654, 134],
-  [681, 203], [608, 265], [623, 323], [675, 375], [623, 441],
-  [485, 445], [380, 392], [267, 451], [157, 418], [108, 347],
-  [153, 276], [107, 218], [122, 153],
+  [197, 112], [326, 102], [454, 117], [551, 87], [628, 95], [677, 150],
+  [679, 202], [630, 229], [559, 204], [495, 208], [447, 244], [468, 302],
+  [529, 327], [605, 305], [663, 331], [681, 383], [630, 439],
+  [557, 452], [484, 452], [425, 418], [379, 374], [321, 386],
+  [269, 448], [192, 450], [133, 414], [103, 351], [143, 283], [105, 223], [122, 153],
 ];
 function spline(a, b, c, d, t) {
   return .5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t +
@@ -63,17 +65,22 @@ function landmark(x, y, width, length, height) {
 }
 
 const start = at(0);
-const checkpoints = Array.from({ length: 10 }, (_, i) => at(circuitLength * i / 10));
-const ramps = [landmark(408, 118, 52, 28, 8), landmark(510, 447, 50, 26, 7), landmark(122, 318, 44, 28, 6)];
+// Gate positions follow the actual chicanes instead of being evenly spaced.
+const routeGates = [[328,102],[544,89],[677,150],[630,229],[491,210],[449,260],
+  [508,325],[610,306],[676,377],[579,452],[425,418],[343,378],[270,446],[135,413],
+  [105,350],[142,280],[105,220],[126,148]];
+const checkpoints = [start, ...routeGates.map(([x,y])=>at(arcNear(x,y))).sort((a,b)=>a.arc-b.arc)];
+const ramps = [landmark(408,118,52,28,8), landmark(547,324,49,26,6),
+  landmark(506,457,48,25,7), landmark(113,334,44,27,6)];
 const water = [
-  { x: 642, y: 242, rx: 30, ry: 18 },
-  { x: 219, y: 443, rx: 33, ry: 16 },
+  { x: 599, y: 223, rx: 28, ry: 16 },
+  { x: 221, y: 456, rx: 25, ry: 17 },
 ];
 export const rallyDifficulties = [
-  { key: "facile", label: "Facile", speed: .78, line: 1.04, note: "Ritmo tranquillo e più margine in curva." },
-  { key: "normale", label: "Normale", speed: 1, line: .77, note: "Ritmo regolare e traiettorie più strette." },
-  { key: "difficile", label: "Difficile", speed: 1.13, line: .57, note: "Più velocità in uscita e meno tempo per recuperare." },
-  { key: "difficilissimo", label: "Difficilissimo", speed: 1.30, line: .28, anticipation: 6, note: "Frenate anticipate, traiettorie pulite e più ritmo in uscita." },
+  { key: "facile", label: "Facile", speed: .92, line: 1.06, nitro: 0, note: "Ritmo tranquillo e più margine in curva." },
+  { key: "normale", label: "Normale", speed: 1.10, line: .80, nitro: 1, note: "Traiettorie più strette e un nitro a disposizione degli avversari." },
+  { key: "difficile", label: "Difficile", speed: 1.23, line: .62, anticipation: 4, nitro: 2, note: "Gli avversari frenano prima e usano il nitro in uscita." },
+  { key: "difficilissimo", label: "Difficilissimo", speed: 1.42, line: .38, anticipation: 8, nitro: 3, note: "Avversari aggressivi sui rettilinei e tre nitro ciascuno, come te." },
 ];
 export const rallyLapRange = Object.freeze({ min: 1, max: 10 });
 const mudBands = Array.from({ length: 10 }, (_, i) => ({
@@ -110,17 +117,24 @@ const rivals = [
 ];
 // The buffers have the same location in the artwork and the simulation.
 const buffers = [
-  { x: 208, y: 170, length: 26, width: 12, angle: -.35 },
-  { x: 561, y: 144, length: 23, width: 13, angle: -.30 },
-  { x: 553, y: 256, length: 25, width: 14, angle: 1.32 },
-  { x: 715, y: 331, length: 26, width: 13, angle: 1.23 },
-  { x: 408, y: 340, length: 28, width: 14, angle: -.48 },
-  { x: 243, y: 498, length: 24, width: 12, angle: .13 },
-  { x: 180, y: 346, length: 25, width: 13, angle: .75 },
+  { x: 208, y: 167, length: 26, width: 12, angle: -.35 },
+  { x: 547, y: 147, length: 23, width: 13, angle: -.30 },
+  { x: 579, y: 266, length: 25, width: 14, angle: .20 },
+  { x: 714, y: 336, length: 26, width: 13, angle: 1.23 },
+  { x: 435, y: 345, length: 28, width: 14, angle: -.48 },
+  { x: 244, y: 500, length: 24, width: 12, angle: .13 },
+  { x: 190, y: 373, length: 25, width: 13, angle: .75 },
+  { x: 323, y: 453, length: 22, width: 12, angle: -.80 },
 ].map(o => ({ kind: "tires", height: 7, ...o }));
 export const rallyLayout = {
   width: WIDTH, height: HEIGHT, spawn: driver, obstacles: [...buffers, ...rivals],
   track, roadWidth, start, checkpoints, ramps, water, surfaceAt, circuitLength,
+  arenaLabel: { x: 303, y: 242 },
+  boards: [
+    { x: 458, y: 188, angle: -2.54 },
+    { x: 602, y: 358, angle: .38 },
+    { x: 399, y: 321, angle: 2.87 },
+  ],
   handling: "rally",
   inputResponse: { steer: 14.4, throttle: 12, brake: 17, handbrake: 14.5 },
 };
@@ -174,16 +188,17 @@ const ai = createArcadeRaceAI({ nearest, at, delta, roadWidth, circuitLength });
 export function createRally(options = {}) {
   const parking = createParking(rallyLayout);
   const { state } = parking;
-  const roster = new Map(), splashedAt = new Map();
+  const roster = new Map(), splashedAt = new Map(), rivalBoost = new Map();
   let seed = 0xbb3f6b3, difficulty = rallyDifficulties[1];
   function reset(settings = state.settings ?? options) {
     const totalLaps = Number.isFinite(settings.laps) ?
       clamp(Math.round(settings.laps), rallyLapRange.min, rallyLapRange.max) : 3;
     difficulty = rallyDifficulties.find(item => item.key === settings.difficulty) ?? rallyDifficulties[1];
     parking.reset();
-    roster.clear(); splashedAt.clear(); seed = 0xbb3f6b3;
+    roster.clear(); splashedAt.clear(); rivalBoost.clear(); seed = 0xbb3f6b3;
     for (const c of state.vehicles) {
       roster.set(c.id, initialStanding(c));
+      if(c!==state.car) rivalBoost.set(c.id,{charges:difficulty.nitro,time:0,next:0});
       c.surface = surfaceAt(c.x, c.y).kind;
     }
     Object.assign(state, {
@@ -226,8 +241,31 @@ export function createRally(options = {}) {
     const c = state.vehicles.find(v => v.id === id);
     if (!c || roster.get(id)?.finished) return { brake: 1 };
     const [lane, pace] = tactics[id] ?? [0, 100];
-    if (c === state.car) return ai(c, [], lane, pace, { speed: 1, line: 1 });
-    return ai(c, state.vehicles, lane, pace, difficulty, { water, ramps });
+    if (c === state.car) return ai(c, [], lane, pace, { speed: 1.08, line: 1 });
+    return ai(c, state.vehicles, lane, pace, difficulty);
+  }
+  function rivalInput(c, dt) {
+    const input=guide(c.id), nitro=rivalBoost.get(c.id);
+    // Opponents use the same timed torque burst as the player, with a limited
+    // budget. The spotter looks along the course, not at the player's rank.
+    if(nitro.charges && nitro.time<=0 && state.raceTime>nitro.next && c.grounded &&
+        c.surface!=="water" && c.speed>71 && c.speed<140 && Math.abs(input.steer)<.23 &&
+        !input.brake && input.throttle>.49){
+      const p=nearest(c.x,c.y), bend=at(p.arc+37), exit=at(p.arc+92);
+      const straight=Math.abs(delta(bend.angle,p.angle))<.32 &&
+        Math.abs(delta(exit.angle,bend.angle))<.48;
+      const clean=state.vehicles.every(o=>o===c || Math.hypot(o.x-c.x,o.y-c.y)>34 ||
+        (o.x-c.x)*Math.cos(c.angle)+(o.y-c.y)*Math.sin(c.angle)<0);
+      if(straight && clean){
+        nitro.charges--;
+        nitro.time=.78;
+        nitro.next=state.raceTime+7.5;
+      }
+    }
+    const boost=clamp(nitro.time/.26,0,1);
+    c.nitroGlow=boost;
+    nitro.time=Math.max(0,nitro.time-dt);
+    return {...input,boost};
   }
   function boost() {
     const c = state.car;
@@ -251,7 +289,7 @@ export function createRally(options = {}) {
     state.boostTime = Math.max(0, state.boostTime - dt);
     const commands = Object.fromEntries(state.vehicles.map(c =>
       [c.id, roster.get(c.id).finished ? { brake: c.speed > 5.9 ? 1 : 0 } :
-        c === state.car ? { ...input, boost: boostLevel } : guide(c.id)]));
+        c === state.car ? { ...input, boost: boostLevel } : rivalInput(c, dt)]));
     parking.stepFleet(dt, commands);
     for (const c of state.vehicles) {
       const entry = roster.get(c.id);

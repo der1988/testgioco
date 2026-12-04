@@ -1,11 +1,11 @@
 import { keyboard as K, movement } from "../keyboard-layout.js";
 import { layout } from "./lot.js";
 import { createParking } from "./physics.js?v=arena1";
-import { drawParking, drawRallyOverview } from "./render.js?v=arena1";
+import { drawParking, drawRallyOverview } from "./render.js?v=tecnica1";
 import { createParkingAudio } from "./audio.js";
 import { createOccupancy } from "./occupancy.js";
 import { createShoppers } from "./shoppers.js";
-import { rallyLayout, createRally, rallyDifficulties, rallyLapRange } from "./rally.js?v=arena1";
+import { rallyLayout, createRally, rallyDifficulties, rallyLapRange } from "./rally.js?v=tecnica1";
 import { createSectionMenuMusic } from "../section-menu-music.js";
 
 const $ = selector => document.querySelector(selector);

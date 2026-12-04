@@ -1,4 +1,4 @@
-import {drawRallyHabitat,drawRallySurface,drawRallyObstacle,drawRallyGate,paintRallyMotion} from "./rally-art.js?v=arena1";
+import {drawRallyHabitat,drawRallySurface,drawRallyObstacle,drawRallyGate,paintRallyMotion} from "./rally-art.js?v=tecnica1";
 /** Native top-down pixels: world units are pixels, and the camera denotes the viewport center. */
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 const ink="#202b30";

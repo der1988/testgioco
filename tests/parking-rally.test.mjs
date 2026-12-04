@@ -8,7 +8,7 @@ const drive = (sim, n, input = {}) => {
   for (let i = 0; i < n; i++) sim.step(1 / 60, input);
 };
 
-test("a real clockwise grid opens four distinct starts, no driving before green, and has three physical ramps", () => {
+test("a real clockwise grid opens four distinct starts, no driving before green, and has four physical ramps", () => {
   const race = createRally(), s = race.state;
   const { track, roadWidth, start, checkpoints, water, ramps } = rallyLayout;
   assert.ok(track.length > 200 && roadWidth > 35);
@@ -18,7 +18,7 @@ test("a real clockwise grid opens four distinct starts, no driving before green,
   }, 0);
   assert.ok(polygonArea > 0, "positive loop winding means clockwise on a y-down canvas");
   assert.deepEqual(checkpoints[0], start);
-  assert.ok(checkpoints.length >= 8 && water.length >= 2 && ramps.length === 3);
+  assert.ok(checkpoints.length >= 8 && water.length >= 2 && ramps.length === 4);
   assert.equal(new Set(s.vehicles.map(c => c.id)).size, 4);
   const before = [s.car.x, s.car.y];
   drive(race, 70, { throttle: 1 });
@@ -244,4 +244,45 @@ test("three nitro bursts are manual, add torque without teleporting and reset wi
   race.reset();
   assert.equal(race.state.nitro,3);
   assert.equal(race.state.boostTime,0);
+});
+
+
+test("the new hairpin threads the infield without crossing another part of the track", () => {
+  const { track, circuitLength, roadWidth, checkpoints } = rallyLayout;
+  assert.ok(circuitLength > 2100 && checkpoints.length >= 17);
+  assert.ok(track.some(p=>p.x>420 && p.x<480 && p.y>210 && p.y<265),"inward hairpin");
+  let mile = 0;
+  const marks = track.map((p,i)=>{
+    if(i) mile += Math.hypot(p.x-track[i-1].x,p.y-track[i-1].y);
+    return mile;
+  });
+  for (let a=0;a<track.length;a++) for(let b=a+1;b<track.length;b++) {
+    const gap=marks[b]-marks[a];
+    if(Math.min(gap,circuitLength-gap)<155)continue;
+    assert.ok(Math.hypot(track[a].x-track[b].x,track[a].y-track[b].y)>roadWidth+8);
+  }
+  assert.ok(checkpoints.slice(1).every((p,i)=>p.arc-checkpoints[i].arc>52),"gates are distinct");
+});
+
+test("hardest rivals deploy bounded real nitro and all finish ahead of Easy pace", () => {
+  for (const [level,budget] of [["facile",0],["difficilissimo",3]]) {
+    const race=createRally({ laps: 3, difficulty: level });
+    const rivals=race.state.vehicles.filter(c=>c!==race.state.car);
+    const usage=new Map(rivals.map(c=>[c.id,{last:0,count:0}]));
+    for(let i=0;i<60*132&&!race.state.standings.filter(e=>e.id!==race.state.car.id).every(e=>e.finished);i++) {
+      race.step(1/60);
+      for(const c of rivals) {
+        const obs=usage.get(c.id), level=c.nitroGlow??0;
+        if(level>0 && obs.last===0)obs.count++;
+        obs.last=level;
+      }
+    }
+    const finish=race.state.standings.filter(e=>e.id!==race.state.car.id);
+    assert.ok(finish.every(e=>e.finished));
+    assert.ok([...usage.values()].every(o=>o.count<=budget));
+    if(budget!==0) {
+      assert.ok([...usage.values()].every(o=>o.count>=1));
+      assert.ok(finish.every(e=>e.finishTime<79));
+    } else assert.ok(finish.every(e=>e.finishTime>94));
+  }
 });
