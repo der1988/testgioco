@@ -44,8 +44,8 @@ export const fieldGames: Record<string,Guide> = {
   },
   FLOCK:{
     title:"Stormo", habitat:"prato",
-    goal:"Raduna gli uccelli e disegna curve a tre dimensioni. Poi sciogli lo stormo e guardali riprendere ciascuno il proprio volo.",
-    bio:"Un cielo ispirato alle nuvole di storni: le variazioni di direzione si propagano tra vicini.",
+    goal:"Raduna gli uccelli sopra il mare al tramonto. Vira tra le nuvole: lo stormo si allunga, si stringe e cambia forma.",
+    bio:"Come nelle nuvole di storni: ogni uccello tiene la distanza, si allinea e si avvicina ai suoi vicini.",
     pad:"Levetta sinistra: guida nel piano. Levetta destra su/giù: allontanati o avvicinati. Premi ✕ per radunare lo stormo; premi di nuovo per scioglierlo.",
     alternate:"Frecce per guidare, I/K per la profondità, A per radunare o sciogliere. Su touch: due levette e Stormo.",
   },

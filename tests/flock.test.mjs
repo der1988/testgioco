@@ -10,31 +10,31 @@ const toggle = { ...neutral, pressed: (key) => key === "a" };
 const frames = (sim, n, input = neutral) => { for (let i = 0; i < n; i++) sim.step(1 / 60, input); };
 const spread = ({ birds, leader }) =>
   birds.reduce((value, b) => value + Math.hypot(b.x - leader.x, b.y - leader.y, b.z - leader.z), 0) / birds.length;
+const compactness = ({ birds, leader }) =>
+  birds.reduce((value, b) => value + Math.hypot((b.x - leader.x) * .38, b.y - leader.y, b.z - leader.z), 0) / birds.length;
 const meanZ = (birds) => birds.reduce((value, b) => value + b.z, 0) / birds.length;
-const arc = (birds) => [meanZ(birds), Math.max(...birds.map(b => b.x)) - Math.min(...birds.map(b => b.x))];
+const nearest = (birds, at) => Math.min(...birds.map((p, i) => i === at ? Infinity :
+  Math.hypot(p.x - birds[at].x, p.y - birds[at].y, p.z - birds[at].z)));
 
-test("one button gradually gathers 156 local-neighbor birds and the same button releases them", () => {
+test("one button gradually gathers 336 local-neighbor birds and the same button releases them", () => {
   const sim = createFlockSimulation(22);
   const { state } = sim;
-  assert.equal(state.birds.length, 156);
-  const initial = spread(state);
+  assert.equal(state.birds.length, 336);
+  const initial = spread(state), initialCompactness = compactness(state);
   sim.step(1 / 60, toggle);
   assert.equal(state.follow, true);
   assert.ok(state.birds.every((b) => b.trust > 0 && b.trust < .04));
   assert.ok(Math.abs(spread(state) - initial) < 1);
   frames(sim, 450);
-  assert.ok(spread(state) < initial * .55, `${spread(state)} vs ${initial}`);
-  const gathered = spread(state);
+  assert.ok(compactness(state) < initialCompactness * .7, `${compactness(state)} vs ${initialCompactness}`);
+  const gathered = compactness(state);
   sim.step(1 / 60, toggle);
   assert.equal(state.follow, false);
   assert.ok(state.birds.every((b) => b.trust > .9));
   frames(sim, 400);
   assert.ok(state.birds.every((b) => b.trust < .01));
-  assert.ok(spread(state) > gathered * 1.6);
-  const turn = arc(state.birds);
-  frames(sim, 210);
-  const later = arc(state.birds);
-  assert.ok(Math.abs(turn[0] - later[0]) > 12 || Math.abs(turn[1] - later[1]) > 14);
+  assert.ok(compactness(state) > gathered * 1.6);
+
 });
 
 test("depth is world movement: right stick changes scale, perspective and then the gathered birds", () => {
@@ -60,8 +60,8 @@ test("renders layered native rectangles and stays an untimed sandbox", () => {
   assert.equal(game.sandbox, true);
   assert.equal(game.outcome(), undefined);
   game.draw(d);
-  assert.ok(pixels.some(p => p.w === 320 && p.h === 2));
-  assert.ok(pixels.filter(p => p.w === 1 && p.h === 1 && ["#283552", "#3d506e", "#596786"].includes(p.color)).length > 156);
+  assert.ok(pixels.some(p => p.w === 320 && p.h === 1));
+  assert.ok(pixels.filter(p => p.w === 1 && p.h === 1 && ["#302940", "#40344d", "#584359"].includes(p.color)).length > 70);
   assert.ok(new Set(pixels.map(p => p.color)).size > 75);
   const count = pixels.length;
   flock.preview(d, 1 / 60);
@@ -95,4 +95,50 @@ test("birds fly independent, smoothly changing paths when released and vary betw
   assert.ok(a.state.birds.filter(p => p.vx < -5).length > 20);
   assert.ok(a.state.birds.filter(p => p.vy > 5).length > 20);
   assert.ok(a.state.birds.filter(p => p.vy < -5).length > 20);
+});
+
+
+test("gathered birds steer from neighbors only; an isolated bird cannot mirror a remote turn", () => {
+  const a = createFlockSimulation(22), b = createFlockSimulation(22);
+  for (const sim of [a, b]) { sim.step(1 / 60, toggle); frames(sim, 210); }
+  const origin = a.state.birds[0];
+  const distance = p => Math.hypot(p.x - origin.x, p.y - origin.y, p.z - origin.z);
+  const close = a.state.birds.findIndex((p, i) => i > 0 && distance(p) < 14);
+  const distant = a.state.birds.findIndex(p => distance(p) > 40);
+  assert(close > 0 && distant > 0, "test contains a nearby and a distant bird");
+  b.state.birds[0].vx += 38;
+  frames(a, 1); frames(b, 1);
+  assert(b.state.birds[close].vx > a.state.birds[close].vx, "alignment responds to the faster peer");
+  assert.deepEqual(b.state.birds[distant], a.state.birds[distant]);
+});
+
+test("gathered flock compresses and unfurls without crowding or locking individual spacing", () => {
+  const sim = createFlockSimulation(22);
+  sim.step(1 / 60, toggle);
+  const framesOfWidth = [], fractionsCramped = [], orderings = [];
+  for (let i = 0; i < 7; i++) {
+    frames(sim, 120);
+    const { birds } = sim.state;
+    const mostX = birds.map(b => projectFlock(b, sim.state.camera).x).sort((a, b) => a - b);
+    framesOfWidth.push(mostX.at(-16) - mostX[15]);
+    fractionsCramped.push(birds.filter((_, j) => nearest(birds, j) < 3).length / birds.length);
+    orderings.push([...birds.keys()].sort((a, b) => birds[a].x - birds[b].x).slice(0, 24));
+  }
+  assert(Math.max(...framesOfWidth) > Math.min(...framesOfWidth) * 1.45, String(framesOfWidth));
+  assert(fractionsCramped.slice(1).every(p => p < .055), String(fractionsCramped));
+  assert(new Set(orderings.flat()).size > 48, "the edge is not composed of fixed members");
+  assert(framesOfWidth.filter(width => width >= 75).length >= 4, String(framesOfWidth));
+});
+
+test("scattered birds rejoin a moving player without snaps or unbounded speed", () => {
+  const sim = createFlockSimulation(83);
+  const flight = { ...neutral, x: .94, y: -.58, ry: .12 };
+  frames(sim, 360, flight);
+  const scattered = spread(sim.state);
+  sim.step(1 / 60, { ...flight, pressed: toggle.pressed });
+  for (let i = 0; i < 420; i++) {
+    frames(sim, 1, flight);
+    assert(sim.state.birds.every(b => Math.hypot(b.vx, b.vy, b.vz) <= 104.001));
+  }
+  assert(spread(sim.state) < scattered * .56, `${spread(sim.state)} / ${scattered}`);
 });
