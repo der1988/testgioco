@@ -4,7 +4,7 @@ export type LabCatalogHabitat=HabitatKey|"teatro";
 type LabCatalogTitle = { title:string;habitat:LabCatalogHabitat };
 type LandHabitat = "prato"|"suolo"|"montagna"|"grotta";
 type CatalogHabitat = Exclude<LabCatalogHabitat,LandHabitat>|"terra";
-export type LabCatalogSection={key:CatalogHabitat|"calcio"|"motori";label:string;indices:number[]};
+export type LabCatalogSection={key:CatalogHabitat|"calcio"|"motori"|"atletica";label:string;indices:number[]};
 
 const land:ReadonlySet<HabitatKey> = new Set(["prato","suolo","montagna","grotta"]);
 const sectionOrder:readonly CatalogHabitat[]=["terra","stagno","acqua","notte","micro","teatro"];
@@ -18,7 +18,8 @@ export function groupLabCatalog(titles:readonly LabCatalogTitle[],labels:Record<
     return indices.length?[{key,label:key==="terra"?"Terra":key==="teatro"?"Teatro":labels[key],indices}]:[];
   });
   return [...groups,{key:"calcio",label:"Calcio",indices:[titles.length]},
-    {key:"motori",label:"Motori",indices:[titles.length+1]}];
+    {key:"motori",label:"Motori",indices:[titles.length+1]},
+    {key:"atletica",label:"Atletica",indices:[titles.length+2]}];
 }
 
 type CatalogDirection = "left"|"right"|"up"|"down";

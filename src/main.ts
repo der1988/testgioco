@@ -2,6 +2,7 @@ import { renderWorkshop, workshopMonitor, workshopStations } from "./lab-worksho
 import { drawLabCurio, labCurios } from "./lab-curios";
 import { circuitLandmark, drawLabCircuit } from "./lab-circuito";
 import { groupLabCatalog, type LabCatalogSection, type LabCatalogHabitat } from "./lab-catalog";
+import { drawLabAthletics, labAthletics } from "./lab-athletics";
 import { drawLabStadium, footballStadium, footballTriggerEdge } from "./lab-stadium";
 import { banterAt } from "./lab-banter";
 import { renderLabBrothers } from "./lab-brothers";
@@ -78,8 +79,10 @@ const pointerName = document.querySelector<HTMLElement>("#workshop-pointer-name"
 const closeCurio = document.querySelector<HTMLButtonElement>("#close-curio")!;
 const stadiumIcon = document.createElement("canvas");
 const circuitIcon = document.createElement("canvas");
+const athleticsIcon = document.createElement("canvas");
 drawLabStadium(stadiumIcon);
 drawLabCircuit(circuitIcon);
+drawLabAthletics(athleticsIcon);
 const nativeControls = document.querySelector<HTMLElement>("#native-controls-copy")!;
 const nativeResume = document.querySelector<HTMLButtonElement>("#native-resume")!;
 const positionText = document.querySelector<HTMLElement>("#catalog-position")!;
@@ -169,6 +172,8 @@ const stadiumName="Stadio";
 const circuitSelection=()=>entries.length+1;
 const circuitSaveKey="lab:circuit";
 const circuitName="Circuito";
+const athleticsSelection=()=>entries.length+2;
+const athleticsSaveKey="lab:atletica";
 type StationKey = keyof typeof workshopStations;
 type Curio = (typeof labCurios)[number];
 type BenchBox = {x:number;y:number;width:number;height:number};
@@ -666,7 +671,7 @@ async function startCatalog() {
   catalogSections=groupLabCatalog(entries.map((entry,i)=>({title:titleOf(entry),habitat:habitats[i]})),habitatLabels);
   catalogOrder=catalogSections.flatMap(section=>section.indices);
   const savedName=read<string>("moonybaboon.micro.selection.v1","");
-  const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection():entries.findIndex(entry=>entry.name===savedName);
+  const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection():savedName===athleticsSaveKey?athleticsSelection():entries.findIndex(entry=>entry.name===savedName);
   selection=savedIndex>=0?savedIndex:catalogOrder[0]??stadiumSelection();
   const oldLink = new URL(location.href);
   if (oldLink.searchParams.has("sezione")) {
@@ -691,6 +696,7 @@ function launchSelected() {
   if (scene !== "catalog" || activeCurio) return;
   if (selection===stadiumSelection()) {openFootball(); return;}
   if (selection===circuitSelection()) {openCircuit();return;}
+  if (selection===athleticsSelection()) {openLandmark(labAthletics.url);return;}
   if (!currentEntry()) return;
   audio.unlock();
   launch(true);
@@ -1057,8 +1063,8 @@ function update(dt: number) {
 }
 function selectCard(index: number, focus = false) {
   const entry = entries[index];
-  const stadium=index===stadiumSelection(), circuit=index===circuitSelection();
-  if (!entry && !stadium && !circuit) return;
+  const stadium=index===stadiumSelection(), circuit=index===circuitSelection(), athletics=index===athleticsSelection();
+  if (!entry && !stadium && !circuit && !athletics) return;
   const changed = selection !== index;
   selection = index;
   for (const [j, card] of cards.entries()) {
@@ -1105,6 +1111,21 @@ function selectCard(index: number, focus = false) {
     previewPixels.c.imageSmoothingEnabled=false;
     previewPixels.c.drawImage(circuitIcon,52,22,216,136);
     monitorCopy.scrollTop=0;
+  } else if (athletics && currentPlate!==athleticsSaveKey) {
+    currentPlate=athleticsSaveKey;
+    selectionName.textContent=miniReadout.textContent=labAthletics.name;
+    selectionGoal.textContent="Sei prove di pista, sei su neve e ghiaccio e beach volley 2 contro 2.";
+    selectionBio.textContent="Uno stadio separato dal calcio, per provare ritmo, peso e slancio.";
+    selectionControls.textContent="✕ per entrare nello Stadio Atletica.";
+    selectionAlternate.textContent="Invio o Avvia. I controlli della disciplina sono sempre in basso.";
+    alternateGuide.hidden=false;
+    alternateGuide.open=false;
+    previewCanvas.setAttribute("aria-label","Anteprima dello Stadio Atletica");
+    previewCanvas.dataset.entry=labAthletics.name;
+    previewPixels.rect(0,0,320,180,"#263944");
+    previewPixels.c.imageSmoothingEnabled=false;
+    previewPixels.c.drawImage(athleticsIcon,48,14,224,152);
+    monitorCopy.scrollTop=0;
   } else if (entry && currentPlate !== entry.name) {
     currentPlate = entry.name;
     const title = titleOf(entry), guide = guideOf(entry);
@@ -1123,7 +1144,7 @@ function selectCard(index: number, focus = false) {
     monitorCopy.scrollTop=0;
   }
   selectionRecord.hidden = true;
-  if (changed) store("moonybaboon.micro.selection.v1",stadium ? stadiumSaveKey : circuit ? circuitSaveKey : entry.name);
+  if (changed) store("moonybaboon.micro.selection.v1",stadium ? stadiumSaveKey : circuit ? circuitSaveKey : athletics ? athleticsSaveKey : entry.name);
   if (focus) {
     cards[index]?.focus({ preventScroll: true });
   }
@@ -1192,6 +1213,7 @@ function catalog(stamp:number) {
     for(const landmark of [
       {name:stadiumName,key:"stadium",index:stadiumSelection,draw:drawLabStadium},
       {name:circuitName,key:"circuit",index:circuitSelection,draw:drawLabCircuit},
+      {name:labAthletics.name,key:"athletics",index:athleticsSelection,draw:drawLabAthletics},
     ]) {
       const card=document.createElement("button"),title=document.createElement("strong"),icon=document.createElement("canvas");
       card.type="button";

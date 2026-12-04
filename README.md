@@ -88,3 +88,9 @@ checkpoint in ordine. Il footer mostra il giro e la posizione.
 Su controller: levetta sinistra, R2 per il gas, L2 per frenare o fare retro,
 R1 per il freno a mano. Su tastiera: frecce e Spazio. □/R riavvia l'esperimento,
 ○/Esc torna al menu.
+
+### Stadio Atletica
+
+Dal catalogo, **Atletica → Stadio Atletica** apre un padiglione indipendente da Calcio e Circuito. Pista (100 m, ostacoli, lungo, alto, martello, giavellotto), Neve e ghiaccio (trampolino, gobbe, bob, velocità, libero, fondo) e Spiaggia (beach volley 2 contro 2) sono prove libere con comandi dedicati. I riferimenti sono *Track & Field*, *Winter Games* e *Kings of the Beach*; grafica e simulazioni sono originali.
+
+I comandi sono nel footer: il controller usa le due levette, i trigger e i tasti frontali a seconda della disciplina. Alternativa tastiera: frecce / WASD, Q / E, Z / X. Su touch, levette e grilletti a schermo. Start / Esc torna al padiglione e □ / R azzera la prova.

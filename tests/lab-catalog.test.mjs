@@ -14,9 +14,9 @@ test("Terra combines the four land habitats in one A–Z list, keeping original 
     {title:"Medusa",habitat:"acqua"},{title:"Pipistrello",habitat:"notte"},{title:"Microcosmo",habitat:"micro"},
   ];
   const sections=groupLabCatalog(entries,habitatLabels);
-  assert.deepEqual(sections.map(s=>s.key),["terra","stagno","acqua","notte","micro","calcio","motori"]);
+  assert.deepEqual(sections.map(s=>s.key),["terra","stagno","acqua","notte","micro","calcio","motori","atletica"]);
   assert.equal(sections[0].label,"Terra");
-  assert.deepEqual(sections.map(s=>s.indices),[[7,4,6,1,10,3,9,8],[2,5,0],[11],[12],[13],[14],[15]]);
+  assert.deepEqual(sections.map(s=>s.indices),[[7,4,6,1,10,3,9,8],[2,5,0],[11],[12],[13],[14],[15],[16]]);
 });
 test("directional navigation respects heading rows and incomplete four-column sections",()=>{
   const grouped=groupLabCatalog(titles,habitatLabels).map(s=>s.indices);
@@ -27,7 +27,8 @@ test("directional navigation respects heading rows and incomplete four-column se
   assert.equal(moveLabSection(3,"down",grouped,4),2);
   assert.equal(moveLabSection(9,"down",grouped,4),10);
   assert.equal(moveLabSection(9,"up",grouped,4),2);
-  assert.equal(moveLabSection(10,"down",grouped,4),10);
+  assert.equal(moveLabSection(10,"down",grouped,4),11);
+  assert.equal(moveLabSection(11,"down",grouped,4),11);
   assert.equal(moveLabSection(10,"up",grouped,4),9);
   assert.equal(moveLabSection(7,"left",grouped,4),7);
 });
@@ -36,6 +37,6 @@ test("Teatro has its own rail bank without moving the habitat keys",()=>{
   const entries=[{title:"Marionetta",habitat:"teatro"},{title:"Ragno",habitat:"grotta"}];
   const sections=groupLabCatalog(entries,habitatLabels);
   assert.deepEqual(sections.map(s=>[s.key,s.label,s.indices]),[
-    ["terra","Terra",[1]],["teatro","Teatro",[0]],["calcio","Calcio",[2]],["motori","Motori",[3]],
+    ["terra","Terra",[1]],["teatro","Teatro",[0]],["calcio","Calcio",[2]],["motori","Motori",[3]],["atletica","Atletica",[4]],
   ]);
 });

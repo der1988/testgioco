@@ -551,7 +551,7 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
 .catalog-section[data-channel=terra] { grid-column:span 5; }
 .catalog-section[data-channel=stagno] { grid-column:span 4; }
 .catalog-section[data-channel=notte] { grid-column:span 5; }
-.catalog-section[data-channel=calcio],.catalog-section[data-channel=motori] { grid-column:span 2; }
+.catalog-section[data-channel=calcio],.catalog-section[data-channel=motori],.catalog-section[data-channel=atletica] { grid-column:span 2; }
 .catalog-section[data-channel=teatro] { grid-column:span 3; }
 @media (min-width:801px) {
   .catalog-section[data-channel=notte] { grid-column:span 4; }
@@ -604,7 +604,7 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   .catalog-section[data-channel=terra],.catalog-section[data-channel=stagno],.catalog-section[data-channel=acqua] { grid-column:span 12; }
   .catalog-section[data-channel=acqua] .catalog-section-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
   .catalog-section[data-channel=notte] { grid-column:span 8; }
-  .catalog-section[data-channel=calcio],.catalog-section[data-channel=motori],.catalog-section[data-channel=teatro] { grid-column:span 6; }
+  .catalog-section[data-channel=calcio],.catalog-section[data-channel=motori],.catalog-section[data-channel=teatro],.catalog-section[data-channel=atletica] { grid-column:span 6; }
   .game-card { height:72px; }
   .game-card strong { font-size:9px; }
   .rail-heading { flex-wrap:wrap; }
@@ -658,3 +658,5 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
 @media (max-width:680px) {
   #lab-banter { max-width:57%; font-size:clamp(10px,1.85cqw,14px); }
 }
+
+.catalog-section[data-channel=atletica] { border-color:#ae856d; }

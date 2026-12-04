@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14252e">
+  <title>Stadio Atletica · Moonybaboon LAB</title>
+  <link rel="stylesheet" href="./play-controls.css">
+  <link rel="stylesheet" href="./atletica/stadium.css">
+</head>
+<body>
+  <main>
+    <section id="ath-menu" aria-label="Stadio Atletica">
+      <header class="pavilion">
+        <a href="./" id="ath-return">← LAB</a>
+        <div><p>MOONYBABOON LAB / SPORT</p><h1>STADIO ATLETICA</h1></div>
+        <span class="sign">PROVA<br>LIBERA</span>
+      </header>
+      <p class="intro">Pista, neve e spiaggia. Scegli un gesto da provare: nessuna qualificazione, puoi ripartire quando vuoi.</p>
+      <div id="ath-disciplines"></div>
+      <p class="menu-guide">Levetta sinistra / Frecce: scegli · ✕ / Invio: entra · ○ / Esc: Lab</p>
+    </section>
+    <section id="ath-play" aria-label="Disciplina giocabile" hidden>
+      <div class="ath-viewport">
+        <canvas id="ath-screen" width="384" height="216" tabindex="-1"></canvas>
+        <div class="ath-virtual" aria-label="Comandi touch">
+          <div class="virtual-stick" data-stick="left" aria-label="Levetta sinistra"><i></i><b>LS</b></div>
+          <div class="virtual-stick" data-stick="right" aria-label="Levetta destra"><i></i><b>RS</b></div>
+          <button type="button" class="virtual-trigger l2" data-press="l2" aria-label="Grilletto sinistro">L2</button>
+          <button type="button" class="virtual-trigger r2" data-press="r2" aria-label="Grilletto destro">R2</button>
+          <button type="button" class="virtual-face a" data-press="a" aria-label="Tasto croce">✕</button>
+          <button type="button" class="virtual-face b" data-press="b" aria-label="Tasto cerchio">○</button>
+        </div>
+      </div>
+      <footer class="play-controls">
+        <p class="play-controls-copy"><strong id="ath-title"></strong> · <span id="ath-controls"></span></p>
+        <output id="ath-status" aria-live="polite" hidden></output>
+        <div class="play-controls-actions">
+          <button type="button" id="ath-keys" aria-controls="ath-key-guide" aria-expanded="false">Tastiera</button>
+          <button type="button" id="ath-retry">□ / R Riparti</button>
+          <button type="button" id="ath-back">Start / Esc Stadio</button>
+        </div>
+        <p class="play-controls-copy" id="ath-key-guide" hidden>LS: frecce · RS: WASD · L2: Q · R2: E · ✕: Z / Spazio · ○: X</p>
+      </footer>
+    </section>
+  </main>
+  <script type="module" src="./atletica/stadium.js"></script>
+</body>
+</html>

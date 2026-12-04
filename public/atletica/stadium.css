@@ -1,0 +1,51 @@
+:root{color-scheme:dark;--ink:#e7ecd0;--accent:#edd58d;--bg:#14252e;--cyan:#acdcd4}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;background:#0d1921;color:var(--ink);font:500 14px/1.45 ui-monospace,Consolas,monospace}
+button,a{-webkit-tap-highlight-color:transparent}
+a{color:inherit}
+button{color:inherit;font:inherit}
+:is(a,button):focus-visible{outline:2px solid #fff1a7;outline-offset:3px}
+#ath-menu{max-width:1180px;padding:22px clamp(14px,4vw,36px) 25px;margin:auto}
+.pavilion{display:flex;align-items:center;gap:14px 26px;flex-wrap:wrap;border:3px solid #405858;border-bottom:7px solid #745b4e;padding:clamp(10px,2.4vw,24px);background:repeating-linear-gradient(90deg,transparent 0 42px,#14252e77 42px 44px),linear-gradient(#364a4e,#1f353d);box-shadow:0 6px 0 #111416}
+.pavilion a{padding:9px 10px;border:1px solid #88988b;background:#14252e;text-decoration:none}
+.pavilion p{margin:0 0 4px;color:#c7e4c4;letter-spacing:.13em;font-size:clamp(9px,1.8vw,13px)}
+h1{margin:0;font-size:clamp(22px,6.6vw,52px);line-height:1;color:#ffe296;letter-spacing:.045em;text-shadow:3px 4px 0 #785a44}
+.sign{margin-left:auto;background:#202927;color:#d9ebbf;font-weight:800;line-height:1.05;border:2px solid #83947e;padding:7px 10px}
+.intro,.menu-guide{color:#c3d4c7}
+.menu-guide{margin-top:24px;font-size:12px}
+.events{margin:20px 0 0}
+.events h2{color:var(--label,var(--accent));font-size:15px;text-transform:uppercase;letter-spacing:.1em;margin:0 0 8px;padding:0 0 5px;border-bottom:1px solid #51666b}
+.events[data-area=winter]{--label:#bddcea}
+.events[data-area=beach]{--label:#f6cb86}
+.event-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+.event-card{min-width:0;text-align:left;background:#24353c;border:1px solid #607c73;border-bottom:4px solid #40575c;cursor:pointer;padding:0;overflow:hidden}
+.event-card:is(:hover,:focus-visible,[aria-current=true]){border-color:var(--label,var(--accent));background:#31464d}
+.event-card canvas{display:block;width:100%;aspect-ratio:16/9;image-rendering:pixelated;background:#24353c}
+.event-card strong,.event-card span{display:block;padding:0 8px}
+.event-card strong{padding-top:6px;color:#fff4c2;line-height:1.2}
+.event-card span{padding-block:5px 8px;font-size:11px;line-height:1.3;color:#d3dfd1}
+#ath-play{height:100svh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.ath-viewport{position:relative;min-height:0;flex:1;background:#080e13;display:grid;place-items:center;overflow:hidden;container-type:size}
+#ath-screen{display:block;width:min(100cqw,177.778cqh);height:auto;max-height:100%;max-width:100%;aspect-ratio:16/9;image-rendering:pixelated;outline:none}
+.ath-virtual{display:none;pointer-events:none;position:absolute;inset:0;touch-action:none}
+@media(any-pointer:coarse){ .ath-virtual{display:block} }
+.ath-virtual :is(button,.virtual-stick){pointer-events:auto;position:absolute;touch-action:none;user-select:none;background:#132b38a8;border:1px solid #edf4c7ad;color:#fff8cc;font-weight:700}
+.virtual-stick{width:clamp(60px,16vw,115px);aspect-ratio:1;border-radius:50%;bottom:clamp(15px,4%,32px);display:grid;place-items:center}
+.virtual-stick[data-stick=left]{left:clamp(8px,2%,27px)}
+.virtual-stick[data-stick=right]{right:clamp(8px,2%,27px)}
+.virtual-stick i{position:absolute;width:37%;height:37%;border-radius:50%;background:#cedd9b8a;transform:translate(var(--sx,0px),var(--sy,0px));pointer-events:none}
+.virtual-stick b{font-size:11px;position:absolute;bottom:7%}
+.virtual-trigger{top:clamp(8px,2%,26px);border-radius:6px;width:clamp(46px,8vw,63px);height:44px}
+.virtual-trigger.l2{left:clamp(8px,2%,27px)}
+.virtual-trigger.r2{right:clamp(8px,2%,27px)}
+.virtual-face{bottom:clamp(9px,3%,25px);width:45px;height:45px;border-radius:50%}
+.virtual-face.a{right:calc(clamp(60px,16vw,115px) + 60px)}
+.virtual-face.b{right:calc(clamp(60px,16vw,115px) + 10px)}
+.ath-virtual button[data-held]{background:#889963ee;color:#111f26}
+#ath-key-guide{flex-basis:100%}
+@media(max-width:480px){.sign{display:none}.pavilion{gap:10px}.event-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#ath-status{color:#f4d695;font-weight:700}
+.event-card{display:flex;flex-direction:column;align-items:stretch}
+.events[data-area=beach] .event-grid{grid-template-columns:minmax(0,355px)}
