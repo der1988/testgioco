@@ -1,7 +1,6 @@
 /** A small, continuously modulated contact/wind voice. Nothing plays in menus. */
 export function createSportSound() {
   const tones = {
-    trampolino:{hz:300,q:.66,gain:.032},
     "pattinaggio-libero":{hz:1800,q:.85,gain:.022},
     "skate-libero":{hz:720,q:1.75,gain:.023},
     arrampicata:{hz:1250,q:.91,gain:.032},

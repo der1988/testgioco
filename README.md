@@ -91,9 +91,7 @@ R1 per il freno a mano. Su tastiera: A/D per sterzare, Q/E per freno e gas, C pe
 
 ### Stadio Atletica
 
-Dal catalogo, **Atletica → Stadio Atletica** apre un padiglione indipendente da Calcio e Circuito. Quattro giochi: Trampolino, Pattinaggio libero, Beach volley 2 contro 2 e Arrampicata. Skate libero, Surf e le vecchie prove di pista e neve non sono più nel menu: i relativi moduli rimangono nel repository.
-
-Trampolino: LS avanti/indietro e su/giù muove il corpo; RS inclina gli sci e regola la V. Allinea gli sci al pendio, ammortizza con R2 e continua a scivolare.
+Dal catalogo, **Atletica → Stadio Atletica** apre un padiglione indipendente da Calcio e Circuito. Tre giochi: Pattinaggio libero, Beach volley 2 contro 2 e Arrampicata. Trampolino, Skate libero, Surf e le vecchie prove di pista e neve non sono più nel menu: i relativi moduli rimangono nel repository.
 
 I comandi sono nel footer: WASD e frecce per le levette, Q/E per i grilletti, H/J per croce e cerchio. Su touch, levette e grilletti a schermo. Start / Esc torna al padiglione e □ / G azzera la prova.
 
