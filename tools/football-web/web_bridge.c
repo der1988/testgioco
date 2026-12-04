@@ -3,8 +3,7 @@
 #include "football_lab_scenarios.h"
 #include "football_lab_attack.h"
 #include "football_lab_attack_progress.h"
-#include "football_lab_challenges.h"
-#include "football_lab_setpieces.h"
+#include "football_lab_give_go.h"
 #include "asset_manager.h"
 #include "layer.h"
 #include "platform.h"
@@ -17,37 +16,24 @@
 static struct assets loaded_assets;
 static struct game_state *game;
 static memory_arena_handle_t *pool, *scene;
-enum { LAB_TRAINING = 3, LAB_ATTACK = 5, LAB_SET_FIRST = 10, LAB_SET_LAST = 14,
-       LAB_CHALLENGE_FIRST = 20, LAB_CHALLENGE_LAST = 24 };
+enum { LAB_TRAINING = 3, LAB_ATTACK = 5 };
 static int scenario, input_buttons, challenge_outcome, attack_transition;
-static float axis_x, axis_y, right_x, right_y, trigger_l, trigger_r;
+static float axis_x, axis_y;
 static double last_frame, attack_pause;
 static unsigned run_seed;
 static struct football_lab_attack_progress attack;
 
-static struct { int home, away, difficulty; } setup = {.home=3,.away=3,.difficulty=1};
+static struct { int home, away, difficulty; } setup = {.home=5,.away=2,.difficulty=0};
 
 static int bounded(int n, int lo, int hi) {
     return n < lo ? lo : n > hi ? hi : n;
 }
 static float unit_axis(float x) { return isfinite(x) ? fmaxf(-1,fminf(1,x)) : 0; }
 
-static int is_setpiece(int mode) { return mode >= LAB_SET_FIRST && mode <= LAB_SET_LAST; }
-static int is_challenge(int mode) {
-    return mode >= LAB_CHALLENGE_FIRST && mode <= LAB_CHALLENGE_LAST;
-}
-
 EMSCRIPTEN_KEEPALIVE void football_lab_configure(int home, int away, int difficulty) {
     setup.home = bounded(home, 1, 10);
     setup.away = bounded(away, 0, 10);
     setup.difficulty = bounded(difficulty, 0, 2);
-}
-
-EMSCRIPTEN_KEEPALIVE void football_lab_setpieces_input(float rx, float ry, float lt, float rt) {
-    right_x = unit_axis(rx);
-    right_y = unit_axis(ry);
-    trigger_l = fmaxf(0,unit_axis(lt));
-    trigger_r = fmaxf(0,unit_axis(rt));
 }
 
 EMSCRIPTEN_KEEPALIVE void football_lab_input(float x, float y, int buttons) {
@@ -110,7 +96,6 @@ static int restart_world(void) {
     if (game) game_play_destroy(game);
     memory_arena_reset(scene);
     football_lab_input(0,0,0);
-    football_lab_setpieces_input(0,0,0,0);
     game=game_play_init((struct game_config){
         .screen_width=1280,.screen_height=720,.virtual_screen_width=640,.virtual_screen_height=360,
         .gameplay_mode=GPM_SANDBOX
@@ -122,18 +107,15 @@ static int restart_world(void) {
     } else if (scenario == LAB_ATTACK) {
         // Retry keeps the same stage and setup, with no reset of the player's progress.
         football_lab_attack_setup(game,attack.stage,run_seed + (unsigned)attack.stage * 0x9e3779b9u);
-    } else if (is_setpiece(scenario)) {
-        football_lab_setpieces_setup(game,scenario,run_seed);
-    } else {
-        football_lab_challenges_setup(game,scenario,run_seed);
     }
+    football_lab_give_go_reset(game);
     football_lab_history_reset(game,scenario == LAB_TRAINING);
     last_frame = game->current_time = GetTime();
     return 1;
 }
 
 EMSCRIPTEN_KEEPALIVE int football_lab_start(int mode, unsigned seed) {
-    if (mode != LAB_TRAINING && mode != LAB_ATTACK && !is_setpiece(mode) && !is_challenge(mode))
+    if (mode != LAB_TRAINING && mode != LAB_ATTACK)
         return 0;
     scenario = mode;
     run_seed = seed;
@@ -159,15 +141,6 @@ EMSCRIPTEN_KEEPALIVE void football_lab_frame(void) {
         if (!restart_world()) { challenge_outcome = 2; return; }
     }
     if (attack.outcome || challenge_outcome) { football_lab_draw(game); return; }
-    if (is_setpiece(scenario)) {
-        if (!football_lab_setpieces_tick(game,dt,axis_x,axis_y,right_x,right_y,trigger_l,trigger_r,input_buttons)) {
-            game->current_time = now;
-            game->accumulator = 0;
-            football_lab_draw(game);
-            challenge_outcome = football_lab_setpieces_result(game);
-            return;
-        }
-    }
     game_play_update(game);
     if (scenario == LAB_ATTACK) {
         const int result = football_lab_attack_result(game);
@@ -175,10 +148,6 @@ EMSCRIPTEN_KEEPALIVE void football_lab_frame(void) {
             attack_transition = result;
             attack_pause = result == 1 ? .57 : .43;
         }
-    } else if (is_setpiece(scenario)) {
-        challenge_outcome = football_lab_setpieces_result(game);
-    } else if (is_challenge(scenario)) {
-        challenge_outcome = football_lab_challenges_result(game);
     }
 }
 
@@ -193,10 +162,6 @@ EMSCRIPTEN_KEEPALIVE int football_lab_attack_feedback(void) { return attack_tran
 EMSCRIPTEN_KEEPALIVE int football_lab_attack_seconds(void) {
     return game && scenario == LAB_ATTACK ? football_lab_attack_seconds_remaining(game) : 0;
 }
-EMSCRIPTEN_KEEPALIVE float football_lab_setpieces_meter(void) {
-    return game && is_setpiece(scenario) ? football_lab_setpieces_meter_value() : 0;
-}
-
 EMSCRIPTEN_KEEPALIVE int football_lab_scrub_begin(void) {
     return football_lab_history_begin(game);
 }
@@ -216,7 +181,6 @@ EMSCRIPTEN_KEEPALIVE void football_lab_resume(void) {
     last_frame = game->current_time = GetTime();
     game->accumulator = 0;
     football_lab_input(0, 0, 0);
-    football_lab_setpieces_input(0,0,0,0);
     for (unsigned i = 0; i < MAX_GAME_CONTROLLERS; ++i) {
         struct game_controller *controller = &game->input_manager->game_controllers[i];
         memset(&controller->state, 0, sizeof controller->state);

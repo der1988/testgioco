@@ -34,6 +34,29 @@ export const jugglerGuide:Omit<Guide,"habitat"> = {
   pad:"Una levetta per mano. Abbassa la mano e risali per lanciare; intercetta la pallina mentre scende. ✕ aggiunge una pallina, fino a tre.",
   alternate:"Frecce per la mano sinistra, I/J/K/O per la destra, A per aggiungere una pallina. Su touch: due levette e + Pallina.",
 };
+export const workshopToyGuides:Record<string,Omit<Guide,"habitat">> = {
+  "BIKE BALANCE":{
+    title:"Bici da fermo",
+    goal:"Trova l’equilibrio quasi da fermo, poi prova a tenere la ruota lungo il bordo del marciapiede.",
+    bio:"A passo d’uomo, sterzo e peso del ciclista devono correggersi a vicenda. Basta un colpo di pedale per cambiare l’appoggio.",
+    pad:"Sinistra: sterza. Destra: sposta il peso. R2: pedala. L2: frena.",
+    alternate:"Frecce per sterzare, J/O per spostare il peso, A per pedalare, S per frenare.",
+  },
+  "OFFICE SKATER":{
+    title:"Pattinatore da ufficio",
+    goal:"Spingiti tra le scrivanie con le scarpe, poi prova ad attraversare la stanza su una sedia che gira.",
+    bio:"La spinta da un solo lato ruota la sedia. Se non spingi, la sedia continua a scorrere e le rotelle si raddrizzano.",
+    pad:"Sinistra: orienta la spinta dei piedi. L2 / R2: scarpa sinistra / destra. Lascia i grilletti per scivolare.",
+    alternate:"Frecce per orientare la spinta, S / A per le due scarpe.",
+  },
+  POTTER:{
+    title:"Ceramista",
+    goal:"Centra l’argilla, stringila e accompagnala verso l’alto. Non c’è un vaso da finire.",
+    bio:"Sul tornio la pressione delle due mani stringe la parete e sposta argilla, mentre toccare solo da un lato può farla oscillare.",
+    pad:"Una levetta per mano. R2: dosa la velocità del tornio. L2: inumidisci le mani. □: argilla nuova.",
+    alternate:"Frecce e I/J/K/O per le mani, A per il tornio, S per inumidire, D per ricominciare.",
+  },
+};
 export const fieldGames: Record<string,Guide> = {
   BLACKBIRD:{
     title:"Merlo", habitat:"suolo",

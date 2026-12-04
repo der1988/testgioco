@@ -2,7 +2,7 @@
 
 Stadio avvia il codice C di Football Game tramite WebAssembly e Raylib. La fisica,
 le collisioni con la porta, l’IA, i controlli in possesso e il rendering usano i
-moduli originali. Nel Lab ci sono solo l’adattatore, tre scenari e i file
+moduli originali. Nel Lab ci sono solo l’adattatore, due modalità e i file
 compilati necessari all’esecuzione, non il repository sorgente di Football Game.
 
 Per ricompilare serve l’archivio sorgente di Football Game, l’SDK Emscripten
@@ -16,17 +16,17 @@ npm run build
 
 Lo Stadio riusa il sandbox del gioco originale:
 
-- **Allenamento libero** accetta squadre asimmetriche e modifica la difficoltà
+- **Allenamento libero** parte da cinque rossi contro due blu, più i portieri,
+  a difficoltà Facile. Accetta squadre asimmetriche e modifica la difficoltà
   della sola squadra blu.
-- **Set Pieces** contiene cinque controlli di punizione. Il wrapper gestisce
-  gesto, mira e rilascio del tiro; palla, portiere, deviazioni e gol continuano
-  a usare il campo e i sistemi del motore originale.
 - **Attack** ha sette tappe (5 contro 1, 4 contro 1, 4 contro 2, 3 contro 1,
   3 contro 2, 2 contro 2, 1 contro 2), con portieri. Un gol passa alla tappa
   seguente; palla persa o trenta secondi scaduti fanno ripartire la stessa
   tappa. Le formazioni sono in `football_lab_attack.c`.
-- **Altre situazioni** contiene cinque prove con posizioni e condizioni
-  distinte, definite in `football_lab_challenges.c`.
+In entrambe le modalità, L1 + Triangolo (Q + C) serve un compagno e gli
+passa subito il controllo, mentre chi ha passato scatta verso la porta.
+La palla continua a usare la fisica originale, quindi il passaggio è
+intercettabile.
 
 In allenamento, `football_lab_history.c` salva a 30 Hz lo stato e la memoria
 della partita. Inclinando la levetta destra a sinistra si riavvolge sugli

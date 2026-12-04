@@ -97,10 +97,14 @@ Skate: LS per sterzare, tasti frontali per spingere e gesti con RS per i trick, 
 
 I comandi sono nel footer. Alternativa tastiera: frecce / WASD, Q / E, Z / X. Su touch, levette e grilletti a schermo. Start / Esc torna al padiglione e □ / R azzera la prova.
 
-Il banco del Lab separa le cartucce in **Animali e organismi**, **Calcio**, **Atletica**, **Motori** e **Altro**. **Burattino** e **Giocoliere** sono in Altro. Gli esperimenti archiviati restano nel codice, fuori dal catalogo navigabile.
+Il banco del Lab separa le cartucce in **Animali e organismi**, **Calcio**, **Atletica**, **Motori** e **Altro**. **Bici da fermo**, **Burattino**, **Ceramista**, **Giocoliere** e **Pattinatore da ufficio** sono in Altro. Gli esperimenti archiviati restano nel codice, fuori dal catalogo navigabile.
 
 Nel catalogo Natura, **Idra** usa R1 per cambiare presa e R2 per aspirare; **Millepiedi** si solleva gradualmente con R2 e può trasferirsi sui rami; **Onisco** si appallottola nel suo habitat originale. **Scarabeo stercorario** è una gara su un circuito a otto: i due corpi e le due palle si urtano e si spostano fra loro; **Cane pastore** usa R2 per girare attorno al recinto, e ✕ per abbaiare, anche contro il lupo. **Pulce** può esplorare il terreno in entrambe le direzioni e usare R1 per aggrapparsi alle zampe degli scarabei o ai sirfidi in volo. Vai in su per salire sul loro dorso e salta verso gli uccelli con R2: la camera sale con te, senza un soffitto. Gli uccelli seguono traiettorie e quote indipendenti, variate a ogni partita.
 
 Parcheggio e Rally condividono la stessa fisica: l’aderenza laterale delle ruote cambia con il trasferimento di peso, la coppia e il terreno. Il freno a mano libera soprattutto il retrotreno; gas dosato e controsterzo aiutano a recuperare la derapata. Le auto mantengono pesi, trazione, danni e risposte distinte.
+
+Il **Circuito** comprende anche tre prove libere con simulazioni distinte: **Moto**, **Elicottero** e **Motoscafo**. Non servono giri o traguardi per giocare.
+
+In **Calcio** rimangono **Allenamento libero** e **Attack**. L'allenamento propone cinque giocatori di movimento contro due, un portiere per squadra e difficoltà Facile. Con **L1 + Triangolo** chi passa scatta verso la porta avversaria, mentre il controllo passa al destinatario.
 
 **Stormo** è una prova libera di mormorazione al tramonto. In gruppo, ogni volatile reagisce ai vicini con separazione, allineamento e coesione (dai [Boids di Craig Reynolds](https://www.red3d.com/cwr/boids/)); non ci sono posizioni fisse da occupare. Il lavoro [INFN sugli storni](https://www.infn.it/un-modello-matematico-per-descrivere-il-comportamento-coordinato-degli-storni/) ha ispirato l'attenzione alle svolte che si propagano nel gruppo e ai limiti sulla velocità. Le nuvole sono fisse su più piani; il mare calmo riflette cielo, sole e stormo. Un volo radente alza per un istante una piccola scia.

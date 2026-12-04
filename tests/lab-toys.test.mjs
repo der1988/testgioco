@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createServer} from "vite";
+
+const idle={x:0,y:0,rx:0,ry:0};
+const step=(g,n,i={})=>{for(let k=0;k<n;k++)g.step(1/120,{...idle,...i})};
+
+test("three analog Lab toys remain untimed sandboxes",async t=>{
+  const vite=await createServer({server:{middlewareMode:true,hmr:false}});
+  try{
+    const {createBikeBalance,bikeBalance}=await vite.ssrLoadModule("/src/games/bike-balance.ts");
+    const {createOfficeSkater,officeSkater}=await vite.ssrLoadModule("/src/games/office-skater.ts");
+    const {createPotter,potter}=await vite.ssrLoadModule("/src/games/potter.ts");
+    await t.test("bicycle holds brake under pedal, steers only on a roll, and the rider can counterlean",()=>{
+      const still=createBikeBalance(),full=createBikeBalance(),balance=createBikeBalance(),lean=createBikeBalance();
+      step(still,180,{rightTrigger:.4,leftTrigger:1,x:.7,rx:-.1});
+      assert(Math.abs(still.state.speed)<.5);
+      assert(Math.abs(still.state.heading)<.05);
+      step(full,180,{rightTrigger:.68,x:.4});
+      assert(full.state.distance>18);assert(full.state.heading>.25);
+      step(lean,140,{rx:.85});
+      step(balance,140,{rx:-.12});
+      assert(lean.state.foot!==0||Math.abs(lean.state.lean)>.25);
+      assert(Math.abs(balance.state.lean)<Math.abs(lean.state.lean));
+    });
+    await t.test("chair strokes coast and independently steer; drag only when shoes stay down",()=>{
+      const left=createOfficeSkater(),right=createOfficeSkater(),coast=createOfficeSkater(),drag=createOfficeSkater();
+      step(left,38,{leftTrigger:1});step(right,38,{rightTrigger:1});
+      assert(left.state.spin<0);assert(right.state.spin>0);
+      step(coast,30,{leftTrigger:.8,rightTrigger:.8});step(drag,30,{leftTrigger:.8,rightTrigger:.8});
+      const initial=coast.state.x;
+      step(coast,75);step(drag,75,{leftTrigger:.8,rightTrigger:.8});
+      assert(coast.state.x>initial+13);
+      assert(Math.abs(coast.state.vx)>Math.abs(drag.state.vx)*1.5);
+      assert(Math.abs(coast.state.spin)<.1);
+    });
+    await t.test("potter centres and raises spinning clay while conserving material; wheel has inertia",()=>{
+      const g=createPotter(), plain=createPotter(), unstirred=createPotter();
+      const sum=()=>g.state.rings.reduce((n,r)=>n+r.area,0);
+      const volume=sum(),height=g.state.height;
+      const wobble=g.state.rings[8].wobble;
+      step(g,255,{rightTrigger:.7,x:.50,rx:-.50,y:-.04,ry:-.04});
+      step(plain,255,{rightTrigger:.7});
+      step(unstirred,255,{x:.50,rx:-.50,y:-.04,ry:-.04});
+      for(let j=0;j<90;j++)step(g,1,{rightTrigger:.7,x:.51,rx:-.51,y:-.05-j*.006,ry:-.05-j*.006});
+      assert(g.state.height>height+5);
+      assert(g.state.height>plain.state.height+5);
+      assert(g.state.height>unstirred.state.height+5);
+      assert(g.state.rings[8].wobble<wobble*.75);
+      assert.equal(sum(),volume);
+      const speed=g.state.spin;
+      step(g,20);
+      assert(g.state.spin<speed&&g.state.spin>speed*.7);
+      step(g,1,{pressed:key=>key==="d"});
+      assert(Math.abs(g.state.height-height)<.001);assert.equal(sum(),volume);
+    });
+    await t.test("valid render geometry in motion and no scoring UI",()=>{
+      const output=[];
+      const pix=new Proxy({},{
+        get(_,k){return (...args)=>{for(const n of args)if(typeof n==="number")assert(Number.isFinite(n));output.push(k);};},
+      });
+      const fx={effect(){},sound(){}};
+      for(const cart of [bikeBalance,officeSkater,potter]){
+        output.length=0;
+        const g=cart.create(fx);
+        step(g,200,{x:.7,y:-.22,rx:-.59,ry:-.38,rightTrigger:.67,leftTrigger:.27});
+        g.draw(pix);assert(output.length>100);assert(output.includes("line"));
+        assert(g.sandbox);assert.equal(g.score(),0);assert.equal(g.outcome(),undefined);assert.equal(g.hud(),"");
+      }
+    });
+  }finally{await vite.close();}
+});

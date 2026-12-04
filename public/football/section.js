@@ -12,39 +12,21 @@ const pauseChoices=[$("#pause-resume"),$("#pause-exit")];
 const timeline=$("#time-scrub"), timeSlider=$("#time-slider"), scrubDone=$("#scrub-done");
 const canvas = $("#football-canvas");
 const status = $("#engine-status"), outcome = $("#drill-outcome"), result = $("#drill-result");
-const stick=$("#touch-move"), aimStick=$("#touch-aim"), pieceTouch=$("#touch-setpieces");
-const attackBar=$("#attack-bar"), meterBar=$("#piece-meter"), meter=$("#piece-power");
-const pieceNames={
-  10:{meter:"POTENZA",guide:"Levetta sinistra per mirare. Tieni e rilascia □ / Z per dosare la potenza."},
-  11:{meter:"EFFETTO",aim:true,rt:true,guide:"Tieni R2 / V, piega la levetta destra a sinistra o destra per curvare, poi rilascia R2 / V."},
-  12:{meter:"COLPO DI LEVETTA",aim:true,guide:"Fai uno scatto verso l’alto con la levetta destra / I e torna al centro: più è secco, più scende."},
-  13:{meter:"ALLINEAMENTO",lt:true,guide:"Tieni L2 / C per allinearti al varco in basso. Premi □ / Z senza rilasciare il grilletto."},
-  14:{meter:"RINCORSA",guide:"Premi × / X per iniziare la rincorsa. Premi □ / Z quando arrivi sul pallone."},
-};
-const challengeHints={
-  20:"Incontra il cross e concludi di prima con □ / Z.",
-  21:"Difendi la porta per 18 secondi; × / X contrasta, ○ / V scivola o libera.",
-  22:"Salta il marcatore con la levetta sinistra e porta palla in fondo alla corsia.",
-  23:"Intercetta il passaggio e porta palla oltre metà campo; × / X se serve un contrasto.",
-  24:"Segna il pareggio in 16 secondi. □ / Z tira, × / X passa, ○ / V lancia lungo.",
-};
+const stick=$("#touch-move"), attackBar=$("#attack-bar");
 const attackStages=[[5,1],[4,1],[4,2],[3,1],[3,2],[2,2],[1,2]];
-const isPiece=n=>Object.hasOwn(pieceNames,n);
 const clamp = (n,low,high) => Math.min(high,Math.max(low,n));
 let current = 0, mode = null, version = 0, engine, enginePromise;
 let seed = 0, started = false, previousOutcome = 0, playingConfig=null;
 let inSetup=false, settingIndex=0;
 let paused=false, pauseIndex=0, frameTime=0, scrub=null, padScrubReady=false;
 const timeKeys=new Set();
-let preferences={home:5,away:5,difficulty:1};
+let preferences={home:5,away:2,difficulty:0};
 let triggerReady = false, crossReady = false, previousPad = {cross:false,circle:false,options:false}, nextDirection = 0;
 const held = new Set(), touchButtons = new Map(), touchLatches = new Set();
 const touch = {id:null,x:0,y:0};
-const touchAim={id:null,x:0,y:0}, triggerTouches=new Map(), triggerLatches=new Set();
-let aimLatch=null;
 const keyBits = {KeyZ:1,KeyX:2,KeyC:4,KeyV:8,KeyQ:16,KeyE:32};
 const playKeys = new Set([...Object.keys(keyBits),"ArrowLeft","ArrowRight","ArrowUp","ArrowDown",
-  "KeyA","KeyD","KeyW","KeyS","KeyI","KeyJ","KeyK","KeyO","Escape","KeyR","Enter","Space","KeyT"]);
+  "KeyA","KeyD","KeyW","KeyS","Escape","KeyR","Enter","Space","KeyT"]);
 const menuKeys = new Set(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","KeyA","KeyD","KeyW","KeyS",
   "Escape","Enter","Space","KeyX","KeyZ"]);
 
@@ -72,17 +54,14 @@ function displayStatus(label) {
   status.hidden=!label;
 }
 function clearInputs() {
-  held.clear();touchButtons.clear();touchLatches.clear();triggerTouches.clear();triggerLatches.clear();aimLatch=null;
-  for(const [element,v] of [[stick,touch],[aimStick,touchAim]]){
-    v.id=null;v.x=v.y=0;
-    element.style.setProperty("--mx","0%");element.style.setProperty("--my","0%");
-  }
+  held.clear();touchButtons.clear();touchLatches.clear();
+  touch.id=null;touch.x=touch.y=0;
+  stick.style.setProperty("--mx","0%");stick.style.setProperty("--my","0%");
   document.querySelectorAll("#touch-controls .held").forEach(button=>button.classList.remove("held"));
 }
 function halt() {
   started=false;endScrub(false);padScrubReady=false;timeKeys.clear();
   engine?._football_lab_input(0,0,0);
-  engine?._football_lab_setpieces_input?.(0,0,0,0);
   clearInputs();
 }
 function menu() {
@@ -211,45 +190,15 @@ function feed(pad){
   const v=strongest(physical(pad),keyboard(),touch);
   const magnitude=Math.max(1,Math.hypot(v.x,v.y));
   let bits=0;
-  for (const key of held)if(!isPiece(mode)||!(key==="KeyC"||key==="KeyV"))bits|=keyBits[key]??0;
+  for (const key of held)bits|=keyBits[key]??0;
   for (const bit of touchButtons.values())bits|=bit;
   for (const bit of touchLatches)bits|=bit;
   touchLatches.clear();
   for(const [buttonIndex,bit] of [[2,1],[0,2],[3,4],[1,8],[4,16],[5,32]])if(button(pad,buttonIndex)&&(buttonIndex!==0||crossReady))bits|=bit;
   engine._football_lab_input(previousOutcome?0:v.x/magnitude,previousOutcome?0:v.y/magnitude,previousOutcome?0:bits);
 }
-function triggerValue(pad,index,key){
-  const button=pad?.buttons?.[index];
-  return Math.max(clamp(button?.value??Number(Boolean(button?.pressed)),0,1),
-    Number(held.has(key)||[...triggerTouches.values()].includes(index)||triggerLatches.has(index)));
-}
-function feedPieces(pad){
-  const keys={x:Number(held.has("KeyO"))-Number(held.has("KeyJ")),
-    y:Number(held.has("KeyK"))-Number(held.has("KeyI"))};
-  const aim=strongest({x:axis(pad?.axes?.[2]),y:axis(pad?.axes?.[3])},keys,
-    touchAim.id===null?aimLatch??{x:0,y:0}:touchAim);
-  const optional=engine._football_lab_setpieces_input;
-  if(typeof optional==="function"){
-    const m=Math.max(1,Math.hypot(aim.x,aim.y));
-    optional(aim.x/m,aim.y/m,triggerValue(pad,6,"KeyC"),triggerValue(pad,7,"KeyV"));
-  }
-  aimLatch=null;triggerLatches.clear();
-}
 function configureModeUI(n){
-  const spec=pieceNames[n], guide=$("#mode-guide"), normal=$("#standard-guide");
-  if(spec)document.body.dataset.pieces=String(n);else delete document.body.dataset.pieces;
-  meterBar.hidden=!spec;pieceTouch.hidden=!spec;aimStick.hidden=!spec?.aim;
-  pieceTouch.querySelector('[data-trigger="6"]').hidden=!spec?.lt;
-  pieceTouch.querySelector('[data-trigger="7"]').hidden=!spec?.rt;
   attackBar.hidden=n!==5;
-  guide.hidden=!(spec||Object.hasOwn(challengeHints,n));normal.hidden=Boolean(spec);
-  guide.textContent=spec?.guide??challengeHints[n]??"";
-  if(n===14)document.querySelector('.touch-actions [data-bit="2"]').textContent="RINCORSA";
-  else document.querySelector('.touch-actions [data-bit="2"]').innerHTML="PASSA<span> / CONTRASTA</span>";
-  if(spec){
-    $("#piece-meter-label").textContent=spec.meter;meter.value=0;
-    if(spec.aim)guide.textContent+=" Tastiera: I J K O = levetta destra.";
-  }
 }
 function refreshModeBar(){
   if(mode===5){
@@ -266,8 +215,6 @@ function refreshModeBar(){
     const label=$("#attack-feedback");
     label.hidden=!feedback;
     write("#attack-feedback",feedback===1?"RETE":feedback===2?"RIPROVA":"");
-  }else if(isPiece(mode)){
-    meter.value=clamp(engine?._football_lab_setpieces_meter?.()??0,0,1);
   }
 }
 function frame(now) {
@@ -345,7 +292,6 @@ function frame(now) {
   if(!started||!engine||document.hidden)return;
   try {
     feed(pad);
-    if(isPiece(mode))feedPieces(pad);
     engine._football_lab_frame();
     refreshModeBar();
     const code=engine._football_lab_outcome();
@@ -440,15 +386,13 @@ function lostFocus(){
 window.addEventListener("blur",lostFocus);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)lostFocus();});
 
-function attachStick(element,channel,saveAim=false){
+function attachStick(element,channel){
   const update=event=>{
     const r=element.getBoundingClientRect();
     const x=(event.clientX-(r.left+r.width/2))/Math.max(1,r.width*.4);
     const y=(event.clientY-(r.top+r.height/2))/Math.max(1,r.height*.4);
     const mag=Math.max(1,Math.hypot(x,y));
     channel.x=axis(x/mag);channel.y=axis(y/mag);
-    if(saveAim&&Math.hypot(channel.x,channel.y)>Math.hypot(aimLatch?.x??0,aimLatch?.y??0))
-      aimLatch={x:channel.x,y:channel.y};
     element.style.setProperty("--mx",channel.x*100+"%");
     element.style.setProperty("--my",channel.y*100+"%");
   };
@@ -463,19 +407,7 @@ function attachStick(element,channel,saveAim=false){
     element.style.setProperty("--mx","0%");element.style.setProperty("--my","0%");
   });
 }
-attachStick(stick,touch);attachStick(aimStick,touchAim,true);
-for(const button of pieceTouch.querySelectorAll("[data-trigger]")){
-  const value=Number(button.dataset.trigger);
-  button.addEventListener("pointerdown",event=>{
-    event.preventDefault();button.setPointerCapture(event.pointerId);
-    triggerTouches.set(event.pointerId,value);triggerLatches.add(value);button.classList.add("held");
-  });
-  for(const type of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(type,event=>{
-    triggerTouches.delete(event.pointerId);
-    if(![...triggerTouches.values()].includes(value))button.classList.remove("held");
-  });
-  button.addEventListener("click",event=>{if(event.detail===0)triggerLatches.add(value);});
-}
+attachStick(stick,touch);
 for(const button of document.querySelectorAll(".touch-actions button")){
   const bit=Number(button.dataset.bit);
   button.addEventListener("pointerdown",event=>{
@@ -510,26 +442,12 @@ function preview(card,id) {
   px(77,30,1,1,paint);px(53,8,1,45,"#8d9f76");
   for(let i=0;i<54;i++)px(8+i*57%89,8+(i*19+i*i)%44,1,1,i%4?"#688359":"#6e875e");
   const groups={
-    3:[[25,21,0],[35,37,0],[52,27,0],[74,17,1],[59,43,1],[92,31,1]],
+    3:[[15,31,0],[25,21,0],[35,37,0],[52,27,0],[55,42,0],[63,13,0],[74,17,1],[70,43,1],[92,31,1]],
     5:[[40,36,0],[49,23,0],[59,36,0],[69,18,0],[75,46,0],[83,31,1],[93,31,1]],
-    10:[[54,34,0],[80,25,1],[80,33,1],[80,41,1],[94,32,1]],
-    11:[[51,35,0],[76,26,1],[76,34,1],[93,32,1]],
-    12:[[56,38,0],[77,27,1],[77,34,1],[94,29,1]],
-    13:[[53,36,0],[77,19,1],[77,28,1],[77,37,1],[95,28,1]],
-    14:[[42,36,0],[78,27,1],[78,35,1],[92,31,1]],
-    20:[[42,46,0],[71,33,0],[76,22,1],[93,33,1]],
-    21:[[14,30,0],[27,29,0],[37,17,1],[46,31,1],[37,43,1]],
-    22:[[45,46,0],[67,48,1]],
-    23:[[43,25,1],[48,41,1],[56,30,0],[65,25,1]],
-    24:[[49,25,0],[51,37,0],[62,21,0],[70,32,1],[70,40,1],[82,24,1],[93,30,1]],
   };
   const sprites=groups[id]??groups[3];
   const actions=({
     3:[[36,37],[51,26],[69,18]],5:[[53,27],[69,26],[88,25]],
-    10:[[58,35],[96,25]],11:[[56,35],[67,43],[85,41],[97,29]],12:[[58,36],[72,15],[90,24]],
-    13:[[56,35],[76,35],[96,37]],14:[[45,34],[54,34],[69,25]],
-    20:[[43,45],[55,38],[69,30],[93,26]],21:[[30,29],[30,21],[41,14]],22:[[46,46],[55,43],[65,53],[88,52]],
-    23:[[43,25],[57,30],[66,36],[75,35]],24:[[53,35],[63,24],[89,29]],
   })[id]??[[57,35],[93,28]];
   for(let i=0;i<actions.length-1;i++){
     const [x,y]=actions[i],[X,Y]=actions[i+1];

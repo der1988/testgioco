@@ -13,7 +13,7 @@ import {
   catalogRepeat,
 } from "./catalog-navigation";
 import { controlGuide } from "./control-guide";
-import { fieldGames, puppetGuide, jugglerGuide } from "./lab-guide";
+import { fieldGames, puppetGuide, jugglerGuide, workshopToyGuides } from "./lab-guide";
 import { drawLabIcon } from "./lab-icons";
 import { advanceMapCursor, drawMapCursor, mapStickActive } from "./lab-pointer";
 import { Pixels } from "./pixels";
@@ -26,7 +26,7 @@ import {
   type Tone,
   type Controls,
 } from "./kit";
-import { birdEntries, puppetEntry, jugglerEntry, catalog as fullCatalog, powerLabel, type Entry } from "./catalog";
+import { birdEntries, puppetEntry, jugglerEntry, workshopToyEntries, catalog as fullCatalog, powerLabel, type Entry } from "./catalog";
 import { mountTouchControls, touchLayout } from "./touch";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#screen")!;
@@ -87,6 +87,7 @@ drawLabStadium(stadiumIcon);
 drawLabCircuit(circuitIcon);
 drawLabAthletics(athleticsIcon);
 const nativeControls = document.querySelector<HTMLElement>("#native-controls-copy")!;
+const newClay = document.querySelector<HTMLButtonElement>("#new-clay")!;
 const nativeResume = document.querySelector<HTMLButtonElement>("#native-resume")!;
 const positionText = document.querySelector<HTMLElement>("#catalog-position")!;
 const selectionName = document.querySelector<HTMLElement>("#selected-name")!;
@@ -264,7 +265,7 @@ drawMapCursor(document.querySelector<HTMLCanvasElement>("#arrow-cursor")!);
 let currentPlate = "";
 let lastWorkshopPaint = -Infinity;
 const collator = new Intl.Collator("it", {sensitivity:"base"});
-const otherGuides = new Map<CatalogEntry,typeof puppetGuide>([[puppetEntry,puppetGuide],[jugglerEntry,jugglerGuide]]);
+const otherGuides = new Map<CatalogEntry,typeof puppetGuide>([[puppetEntry,puppetGuide],[jugglerEntry,jugglerGuide],...workshopToyEntries.map(entry=>[entry,workshopToyGuides[entry.name]] as const)]);
 const titleOf = (entry:CatalogEntry) => isTerrarium(entry) ? entry.name : (otherGuides.get(entry) ?? fieldGames[entry.name])?.title ?? entry.name;
 const guideOf = (entry:CatalogEntry) => {
   if (isTerrarium(entry)) return {
@@ -333,6 +334,12 @@ function classicCommand(action: "confirm" | "back") {
     location.origin,
   );
 }
+const workshopToyTouch = {
+  "BIKE BALANCE": {axis:"horizontal", moveLabel:"STERZO", aim:"PESO", a:"PEDALA", b:"FRENO", pressure:true},
+  "OFFICE SKATER": {axis:"both", moveLabel:"PIEDI", a:"SCARPA DX", b:"SCARPA SX", pressure:true},
+  POTTER: {axis:"both", moveLabel:"MANO SX", aim:"MANO DX", a:"TORNIO", b:"ACQUA", pressure:true},
+} as const;
+const isWorkshopToy = () => Object.hasOwn(workshopToyTouch,currentCart().name);
 function syncTouchUI() {
   if (!isTouch) return;
   catalogButton.textContent = "○ Catalogo";
@@ -345,7 +352,9 @@ function syncTouchUI() {
       : running
         ? { axis: "both", aim: "ARMS", a: "GRAB" }
         : scene === "play"
-          ? currentCart().name === "MARIONETTE"
+          ? isWorkshopToy()
+            ? workshopToyTouch[currentCart().name as keyof typeof workshopToyTouch]
+            : currentCart().name === "MARIONETTE"
             ? { axis:"both", aim:"BASCULA", a:"POLSO DX", b:"POLSO SX", pressure:true }
             : currentCart().name === "JUGGLER"
             ? { axis:"both", moveLabel:"MANO SX", aim:"MANO DX", a:"+ PALLINA" }
@@ -517,6 +526,7 @@ function view(next: Scene) {
   nativeControls.textContent = currentEntry() && !isTerrarium(currentEntry())
     ? guideOf(currentEntry()).pad + (next === "play" ? " Options / Esc: pausa." : "")
     : "";
+  newClay.hidden = next !== "play" || currentCart().name !== "POTTER";
   nativeResume.hidden = !["ready","paused","result"].includes(next);
   nativeResume.textContent = next === "result" ? "✕ Riprova" : next === "ready" ? "✕ Inizia" : "✕ Riprendi";
   if (next === "catalog" && returning) {setBenchMode(false);}
@@ -708,6 +718,7 @@ function launchSelected() {
 }
 playButton.addEventListener("click", launchSelected);
 nativeResume.addEventListener("click",()=>menuInput("enter"));
+newClay.addEventListener("click",()=>{if(scene==="play"&&currentCart().name==="POTTER")pending.add("d");});
 document
   .querySelector("#back")!
   .addEventListener("click", () => view("catalog"));
@@ -997,7 +1008,12 @@ function update(dt: number) {
   const microcosm = currentCart().name === "GRAVITY";
   const blackbird = currentCart().name === "BLACKBIRD";
   const marionette = currentCart().name === "MARIONETTE";
-  const analogMove = lightOrbit || microcosm || blackbird || marionette || ["SHEEPDOG","FLOCK","JUGGLER"].includes(currentCart().name);
+  const workshopToy = isWorkshopToy();
+  // The workshop toys rely on balanced resting inputs; avoid drift from an
+  // off-center right thumbstick without flattening smaller deliberate motions.
+  const rightAxis = (value:number) => workshopToy
+    ? Math.sign(value)*Math.max(0,Math.abs(value)-.12)/.88 : value;
+  const analogMove = workshopToy || lightOrbit || microcosm || blackbird || marionette || ["SHEEPDOG","FLOCK","JUGGLER"].includes(currentCart().name);
   const input: Controls = {
     held: isHeld,
     pressed: (key) => pending.has(key) || touch.pressed.has(key),
@@ -1008,17 +1024,17 @@ function update(dt: number) {
     power: values.power,
     rx:
       touch.state.aim.x ||
-      padAxes.rx ||
+      rightAxis(padAxes.rx) ||
       Number(held.has("aimRight")) - Number(held.has("aimLeft")),
     ry:
       touch.state.aim.y ||
-      padAxes.ry ||
+      rightAxis(padAxes.ry) ||
       Number(held.has("aimDown")) - Number(held.has("aimUp")),
-    leftTrigger: lightOrbit || microcosm || marionette
+    leftTrigger: workshopToy || lightOrbit || microcosm || marionette
       ? Math.max(padAxes.left, touch.pressure.b, Number(held.has("s")))
       : Math.max(padAxes.left, Number(isHeld("a"))),
     rightTrigger:
-      lightOrbit || microcosm || blackbird || marionette ? Math.max(padAxes.right, touch.pressure.a, Number(held.has("a")))
+      workshopToy || lightOrbit || microcosm || blackbird || marionette ? Math.max(padAxes.right, touch.pressure.a, Number(held.has("a")))
       : Math.max(padAxes.right, Number(isHeld("s"))),
   };
   game.step(dt, input);
@@ -1089,7 +1105,7 @@ function selectCard(index: number, focus = false) {
   if (stadium && currentPlate!==stadiumSaveKey) {
     currentPlate=stadiumSaveKey;
     selectionName.textContent=miniReadout.textContent=stadiumName;
-    selectionGoal.textContent="Allenamento libero, Set Pieces, Attack e altre situazioni: scegli la prova e torna in campo.";
+    selectionGoal.textContent="Allenamento libero e Attack: scegli come tornare in campo.";
     selectionBio.textContent="Un campo in miniatura per isolare un gesto alla volta.";
     selectionControls.textContent="✕ per entrare. Dal catalogo puoi usare anche L2 o R2.";
     selectionAlternate.textContent="Invio o F per entrare. Su touch, seleziona la cartuccia Stadio e premi Avvia.";
@@ -1104,8 +1120,8 @@ function selectCard(index: number, focus = false) {
   } else if (circuit && currentPlate!==circuitSaveKey) {
     currentPlate=circuitSaveKey;
     selectionName.textContent=miniReadout.textContent=circuitName;
-    selectionGoal.textContent="Scalda il motore nel Parcheggio o affronta i tre giri del Rally sterrato.";
-    selectionBio.textContent="Un banco prova per sentire peso, inerzia e aderenza delle auto.";
+    selectionGoal.textContent="Parcheggio, Rally, Moto, Elicottero e Motoscafo.";
+    selectionBio.textContent="Un banco prova per sentire peso, inerzia e aderenza su strada, in aria e in acqua.";
     selectionControls.textContent="✕ per entrare nella sezione Motori.";
     selectionAlternate.textContent="Invio o G per entrare. Su touch, seleziona la cartuccia Circuito e premi Avvia.";
     alternateGuide.hidden=false;

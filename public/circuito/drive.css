@@ -112,3 +112,23 @@ body[data-rally] #parking-status { font-weight:750; white-space:nowrap; }
   .cartridges .cartridge-copy { font-size:clamp(10px,2.65dvh,12px); gap:5px; }
   .cartridges .cartridge-copy strong { font-size:clamp(18px,5.5dvh,23px); }
 }
+
+@media (min-width:880px) and (min-height:431px) {
+  .cartridges { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .cartridges .cartridge-copy strong { font-size:clamp(23px,3.2vw,34px); }
+}
+@media (any-pointer:coarse) {
+  body[data-vehicle="elicottero"] #touch-steer {
+    position:relative; border-radius:50%; width:72px; min-width:72px;
+    min-height:72px; display:block;
+  }
+  body[data-vehicle="elicottero"] #touch-steer i {
+    top:50%; margin-top:-6px;
+    transform:translate(var(--steer-x,0),var(--steer-y,0));
+  }
+  body[data-vehicle="elicottero"] :is(.touch-west,.touch-east,.touch-north,.touch-south) { position:absolute; display:block; pointer-events:none; }
+  body[data-vehicle="elicottero"] .touch-west { left:5px; top:calc(50% - 5px); }
+  body[data-vehicle="elicottero"] .touch-east { right:5px; top:calc(50% - 5px); }
+  body[data-vehicle="elicottero"] .touch-north { top:4px; left:calc(50% - 4px); }
+  body[data-vehicle="elicottero"] .touch-south { bottom:4px; left:calc(50% - 4px); }
+}
