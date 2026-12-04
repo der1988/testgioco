@@ -42,3 +42,15 @@ test("fly room light changes across frames but the floor and framing stay fixed"
   assert.deepEqual(preview.calls.slice(0, b.calls.length), b.calls);
   assert.ok(preview.calls.length > b.calls.length);
 });
+
+test("R2 folds three pairs of legs visibly without changing the wing animation", () => {
+  const out = recorder(), inwards = recorder();
+  const state = { x: 83, y: 120, z: 40, angle: 0, wings: true };
+  drawFlyAnimal(out, { ...state, tuck: 0 }, 0.3);
+  drawFlyAnimal(inwards, { ...state, tuck: 1 }, 0.3);
+  const reach = draw => Math.max(...draw.calls.slice(1).filter(([ink]) =>
+    ink === "#2f382d" || ink === "#4e5944").map(([, , y]) => Math.abs(y - 80)));
+  assert(reach(out) > reach(inwards));
+  const wing = draw => draw.calls.filter(([ink]) => ink === "#e5e6bf");
+  assert.deepEqual(wing(out), wing(inwards));
+});

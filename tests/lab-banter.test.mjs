@@ -1,21 +1,47 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {banterAt,banterCycleMs,banterStarts,exchanges} from "../src/lab-banter.ts";
+import {createBanter,banterCycleMs,exchanges} from "../src/lab-banter.ts";
 
-test("the 12 dialogues rotate once before repeating, with space to read every line",()=>{
-  assert.equal(exchanges.length,12);
-  assert(!banterAt(0));
-  for (const [i,at] of banterStarts.entries()) {
-    const next=banterStarts[i+1]??banterCycleMs;
-    assert(next-at>=10000&&next-at<=15000);
-    const output=new Set();
-    for(let t=at;t<next;t+=40){
-      const cue=banterAt(t+1700);
-      if(cue){assert.equal(cue.exchange,i);output.add(cue.line);}
-    }
-    assert.deepEqual([...output],exchanges[i]);
-    assert(!banterAt(1700+next-320),"a short rest at the end of each exchange");
-    assert(exchanges[i].every(([speaker],j,lines)=>j===0||lines[j-1][0]!==speaker));
+function cycle(at,index=0){
+  const found=new Map(), first=1700+index*banterCycleMs;
+  for(let offset=0;offset<banterCycleMs;offset+=20){
+    const cue=at(first+offset);
+    if(!cue)continue;
+    if(!found.has(cue.exchange))found.set(cue.exchange,{start:offset,lines:new Set()});
+    found.get(cue.exchange).lines.add(cue.line);
   }
-  assert.equal(banterAt(1700+banterCycleMs)?.line,exchanges[0][0]);
+  return [...found];
+}
+test("a shuffled round plays every exchange once, preserving line order and timing",()=>{
+  assert.equal(exchanges.length,12);
+  const at=createBanter(()=>.42);
+  assert(!at(0));
+  const result=cycle(at);
+  assert.equal(result.length,12);
+  for(const [i,[id,{start,lines}]] of result.entries()){
+    const next=result[i+1]?.[1].start??banterCycleMs;
+    assert(next-start>=10000&&next-start<=15000);
+    assert.deepEqual([...lines],exchanges[id]);
+    assert(!at(1700+next-320),"a short rest at the end of each exchange");
+    assert(exchanges[id].every(([speaker],j,lines)=>j===0||lines[j-1][0]!==speaker));
+  }
+});
+test("different visits vary the order and do not repeat the saved opener",()=>{
+  const first=createBanter(()=>.995);
+  const opener=first(1700).exchange;
+  assert.equal(opener,0);
+  const next=createBanter(()=>.995,opener);
+  assert.notEqual(next(1700).exchange,opener);
+  assert.notDeepEqual(cycle(createBanter(()=>.23)).map(([id])=>id),cycle(first).map(([id])=>id));
+});
+test("each new round changes its opener and never repeats across its boundary",()=>{
+  const at=createBanter(()=>.995);
+  let prev=cycle(at);
+  for(let n=1;n<5;n++){
+    const current=cycle(at,n);
+    assert.equal(current.length,12);
+    assert.notEqual(current[0][0],prev[0][0]);
+    assert.notEqual(current[0][0],prev.at(-1)[0]);
+    prev=current;
+  }
 });

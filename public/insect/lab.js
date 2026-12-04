@@ -235,17 +235,23 @@ touchPads.forEach((element, index) => {
 const touchKeys = new Set();
 let tapAction = false;
 let tapFix = false;
+let tapFlight = false;
 for (const button of document.querySelectorAll("[data-key]")) {
   const code = button.dataset.key;
   button.onpointerdown = (event) => {
     event.preventDefault();
     button.setPointerCapture(event.pointerId);
-    touchKeys.add(code);
+    const key = id === 10 && code === "KeyX" ? "KeyC" : code;
+    touchKeys.add(key);
+    if (key === "KeyC") tapFlight = true;
     if (code === "KeyX" && smallAnimals[id]?.tapAction) tapAction = true;
     if (code === "KeyZ" && smallAnimals[id]?.fix) tapFix = true;
   };
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
-    button.addEventListener(type, () => touchKeys.delete(code));
+    button.addEventListener(type, () => {
+      touchKeys.delete(code);
+      if (code === "KeyX") touchKeys.delete("KeyC");
+    });
 }
 const held = (code) => keys.has(code) || touchKeys.has(code);
 function reset() {
@@ -254,6 +260,7 @@ function reset() {
   targeting = flyTargeting();
   tapAction = false;
   tapFix = false;
+  tapFlight = false;
   clearPressure();
   audio.chase(false);
   spiderShoulders = undefined;
@@ -315,11 +322,12 @@ function open(index) {
   $("jump").hidden = k !== 0 && k !== 10 && !critter?.fix;
   $("jump").textContent = critter?.fix ?? (k === 10 ? "TARGET" : "SALTO");
   $("action").hidden = k === 5 || Boolean((critter?.dual && !critter.action) || critter?.noAction || critter?.pressure);
-  touchPads[0].hidden = !critter?.pressure;
+  touchPads[0].hidden = k !== 10 && !critter?.pressure;
   touchPads[1].hidden = !critter?.secondary;
-  if (critter?.pressure) {
-    touchPads[0].textContent = critter.pressure;
-    touchPads[0].setAttribute("aria-label", critter.pressure + ": tocca più in alto per aumentare l’intensità");
+  if (k === 10 || critter?.pressure) {
+    const label = k === 10 ? "ZAMPE" : critter.pressure;
+    touchPads[0].textContent = label;
+    touchPads[0].setAttribute("aria-label", label + ": tocca più in alto per aumentare l’intensità");
   }
   if (critter?.secondary) {
     touchPads[1].textContent = critter.secondary;
@@ -394,6 +402,7 @@ window.onkeydown = (e) => {
       return;
     }
     keys.add(e.code);
+    if (!e.repeat && id === 10 && e.code === "KeyC") tapFlight = true;
     if (!e.repeat && e.code === "KeyX" && smallAnimals[id]?.tapAction) tapAction = true;
     if (!e.repeat && smallAnimals[id]?.fix) {
       const reef = smallAnimals[id].reefControls;
@@ -412,6 +421,7 @@ window.onblur = () => {
   touchKeys.clear();
   tapAction = false;
   tapFix = false;
+  tapFlight = false;
   clearPressure();
   touchDirection = undefined;
   touchLeft = undefined;
@@ -591,6 +601,13 @@ function loop(ms) {
       state, swarm.motes);
     dt *= scale;
     flyInput = targeting.assist(x, y, targeting.state.selecting ? { x: 0, y: 0 } : aim, state);
+    pressures = readPressures(pad, touchTriggers[0].value || touchTriggers[0].pending, 0,
+      { right: held("KeyX"), left: false }, dt, pressures);
+    touchTriggers[0].pending = 0;
+    flyInput.flight = held("KeyC") || tapFlight || Boolean(pad?.buttons[6]?.pressed) ||
+      (pad?.buttons[6]?.value ?? 0) > .12;
+    flyInput.pressure = pressures.right;
+    tapFlight = false;
   }
   animal.step(
     dt,

@@ -7,22 +7,33 @@ const N = 156, CELL = 26;
 const palette = ["#17314d", "#506d92", "#acabc9", "#ffc9a6", "#fff1bd"] as const;
 const hash = (x: number) => { const f = Math.sin(x * 127.1 + 11.7) * 43758.5453; return f - Math.floor(f); };
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
-const key = (x: number, y: number, z: number) => (x + 32) + 64 * (y + 16) + 4096 * z;
+const key = (x: number, y: number, z: number) => `${x}:${y}:${z}`;
+const origin = { x: 0, y: 0 };
+const smooth = (n: number) => n * n * (3 - 2 * n);
+const noise = (seed: number, t: number) => {
+  const section = Math.floor(t), a = hash(seed + section * 17.31);
+  return (a + (hash(seed + (section + 1) * 17.31) - a) * smooth(t - section)) * 2 - 1;
+};
 
-export function projectFlock(p: Vec) {
+export function projectFlock(p: Vec, camera = origin) {
   const scale = 132 / (112 + p.z);
-  return { x: 160 + p.x * scale, y: 89 + p.y * scale, scale };
+  return { x: 160 + (p.x - camera.x) * scale, y: 89 + (p.y - camera.y) * scale, scale };
 }
 
-export function createFlockSimulation() {
+export function createFlockSimulation(seed = Math.random() * 10000) {
   const leader: Bird = { x: -51, y: 18, z: 43, vx: 0, vy: 0, vz: 0, phase: 0, trust: 1 };
   const birds: Bird[] = Array.from({ length: N }, (_, i) => {
     const a = i * 2.399963, r = 76 * Math.sqrt((i + 1) / N), depth = hash(i * 5 + 2);
     return { x: 17 + Math.cos(a) * r, y: -3 + Math.sin(a) * r * .46, z: 73 + (depth - .5) * 90,
       vx: -14 + hash(i + 8) * 13, vy: Math.sin(a) * 3, vz: Math.cos(a) * 5, phase: hash(i + 90) * 7, trust: 0 };
   });
-  const state = { leader, birds, follow: false, time: 0 };
-  const grid = new Map<number, number[]>();
+  const camera = { ...origin }, wanderingCenter = { ...origin };
+  const tracks = birds.map((_, i) => {
+    const k = seed + i * 19.913;
+    return { k, speed: .18 + hash(k) * .32, phase: hash(k + 12) * 22 };
+  });
+  const state = { leader, birds, camera, follow: false, time: 0 };
+  const grid = new Map<string, number[]>();
   const forces = new Float64Array(N * 3);
   function step(dt: number, input: Pick<Controls, "x" | "y" | "ry" | "pressed">) {
     dt = clamp(dt, 0, .05);
@@ -33,9 +44,13 @@ export function createFlockSimulation() {
     leader.vy += (input.y * 53 - leader.vy) * ease(5, dt);
     leader.vz += ((input.ry ?? 0) * -65 - leader.vz) * ease(4.1, dt);
     leader.z = clamp(leader.z + leader.vz * dt, 3, 184);
-    const lim = projectFlock(leader).scale;
-    leader.x = clamp(leader.x + leader.vx * dt, -145 / lim, 145 / lim);
-    leader.y = clamp(leader.y + leader.vy * dt, -72 / lim, 73 / lim);
+    leader.x += leader.vx * dt;
+    leader.y += leader.vy * dt;
+    // Keep the leader in view without fencing off the world at the screen edges.
+    camera.x += (leader.x + 51 + leader.vx * .16 - camera.x) * ease(1.7, dt);
+    camera.y += (leader.y - 18 + leader.vy * .16 - camera.y) * ease(1.7, dt);
+    wanderingCenter.x += (leader.x + 51 - wanderingCenter.x) * ease(.68, dt);
+    wanderingCenter.y += (leader.y - 18 - wanderingCenter.y) * ease(.68, dt);
     grid.clear();
     for (let i = 0; i < N; i++) {
       const b = birds[i], k = key(Math.floor(b.x / CELL), Math.floor(b.y / CELL), Math.floor(b.z / CELL));
@@ -61,16 +76,20 @@ export function createFlockSimulation() {
       const dx = leader.x - b.x, dy = leader.y - b.y, dz = leader.z - b.z;
       const dist = Math.hypot(dx, dy, dz);
       b.trust += ((state.follow ? 1 : 0) - b.trust) * ease(state.follow ? .7 + .95 * hash(i * 3 + 1) : 1.05, dt);
-      const orbit = turn + (i % 3 - 1) * .85;
-      const tx = 91 * Math.cos(orbit), ty = 33 * Math.sin(orbit * 1.6), tz = 87 + 58 * Math.sin(orbit);
+      const { k, speed, phase } = tracks[i];
+      const a = t * speed + phase;
+      const tx = wanderingCenter.x + noise(k + 1, a) * 166;
+      const ty = wanderingCenter.y + noise(k + 101, a * .91) * 98;
+      const tz = 100 + noise(k + 251, a * 1.13) * 92;
       const af = .43 * (1 - b.trust), lf = b.trust * Math.min(1.15, 65 / (18 + dist));
       const roll = turn * 2.1 + b.x * .025 + b.phase * .36;
       const offsetX = 25 * Math.cos(i * 2.399963 + turn), offsetY = 15 * Math.sin(i * 2.399963 + turn);
       const offsetZ = 26 * Math.sin(i * 2.399963 + turn * 1.17);
       const m = i * 3;
-      forces[m] = (tx - b.x) * af + (dx + offsetX) * lf + leader.vx * b.trust * .76 + sx * 6 + Math.sin(roll) * 3 + (n ? ((ax / n - b.vx) * 1.4 + nx / n * .36) : 0);
-      forces[m + 1] = (ty - b.y) * af + (dy + offsetY) * lf + leader.vy * b.trust * .76 + sy * 6 + Math.cos(roll) * 5 + (n ? ((ay / n - b.vy) * 1.4 + ny / n * .36) : 0);
-      forces[m + 2] = (tz - b.z) * af + (dz + offsetZ) * lf + leader.vz * b.trust * .76 + sz * 6 + Math.sin(roll + .7) * 5 + (n ? ((az / n - b.vz) * 1.4 + nz / n * .36) : 0);
+      const align = b.trust * .95 + .05;
+      forces[m] = (tx - b.x) * af + (dx + offsetX) * lf + leader.vx * b.trust * .76 + sx * 6 + Math.sin(roll) * 3 + (n ? ((ax / n - b.vx) * 1.4 * align + nx / n * .36 * align) : 0);
+      forces[m + 1] = (ty - b.y) * af + (dy + offsetY) * lf + leader.vy * b.trust * .76 + sy * 6 + Math.cos(roll) * 5 + (n ? ((ay / n - b.vy) * 1.4 * align + ny / n * .36 * align) : 0);
+      forces[m + 2] = (tz - b.z) * af + (dz + offsetZ) * lf + leader.vz * b.trust * .76 + sz * 6 + Math.sin(roll + .7) * 5 + (n ? ((az / n - b.vz) * 1.4 * align + nz / n * .36 * align) : 0);
     }
     const mix = ease(1.9, dt);
     for (let i = 0; i < N; i++) {
@@ -129,29 +148,27 @@ const sky = Array.from({ length: 90 }, (_, i) => {
   return "#" + a.map((v, j) => Math.round(v + (b[j] - v) * u).toString(16).padStart(2, "0")).join("");
 });
 
-function bird(d: Pixels, b: Bird, t: number, lead = false, follow = false) {
-  const { x, y, scale } = projectFlock(b), flap = Math.sin(t * (6.6 + Math.sin(b.phase) * 1.8) + b.phase * 3);
+function bird(d: Pixels, b: Bird, t: number, camera: typeof origin, lead = false, follow = false) {
+  const { x, y, scale } = projectFlock(b, camera), flap = Math.sin(t * (6.6 + Math.sin(b.phase) * 1.8) + b.phase * 3);
   const c = lead ? "#243450" : b.z < 92 ? "#283552" : b.z < 148 ? "#3d506e" : "#596786";
-  const wing = (lead ? 3.8 : 2.5) * scale, nose = Math.sign(b.vx || 1);
+  const wing = (lead ? 2.6 : 1.65) * scale;
   // One-pixel steps on a far body, paired silhouette and belly on the leader.
   const roll = clamp(b.vy * .08, -1.2, 1.2), lift = flap * Math.min(2.4, wing * .72);
   if (lead) {
     const glow = follow ? "#fff1af" : "#f9d6a6";
-    d.rect(x - wing - 1, y + lift - roll - 1, 2, 2, glow);
-    d.rect(x + wing - 1, y + lift + roll - 1, 2, 2, glow);
-    d.rect(x - 2, y + 1, 5, 1, "#fae0b2");
-    d.rect(x + 2 * nose, y - 1, 1, 1, glow);
+    d.rect(x - 1, y + 1, 3, 1, glow);
+    d.rect(x, y - 1, 1, 1, glow);
   }
-  for (let i = 1; i <= Math.max(1, Math.round(wing)); i++) {
+  for (let i = 1; i <= Math.max(0, Math.round(wing)); i++) {
     const f = i / Math.max(1, wing);
     d.rect(x - i, y + (lift - roll) * f, 1, 1, c);
     d.rect(x + i, y + (lift + roll) * f, 1, 1, c);
   }
-  d.rect(x - (lead ? 1 : 0), y, lead ? 3 : 1, lead || scale > .9 ? 2 : 1, c);
+  d.rect(x, y, 1, 1, c);
 }
 
 function draw(d: Pixels, state: ReturnType<typeof createFlockSimulation>["state"]) {
-  const t = state.time;
+  const { time: t, camera } = state;
   for (let i = 0; i < sky.length; i++) d.rect(0, i * 2, 320, 2, sky[i]);
   d.rect(149, 125, 23, 1, "#f9d1af");
   d.rect(155, 123, 11, 1, "#f5c8ae");
@@ -162,16 +179,23 @@ function draw(d: Pixels, state: ReturnType<typeof createFlockSimulation>["state"
   let i = 0;
   for (const layer of cloudLayers) {
     while (i < order.length && order[i].z >= layer.z) {
-      bird(d, order[i++], t);
+      bird(d, order[i++], t, camera);
     }
     const offset = Math.sin(t * .17 + layer.drift) * 5 + Math.sin(t * .041) * layer.drift * 8;
-    for (const [x, y, w, c] of layer.s) d.rect(layer.x + x + offset, layer.y + y, w, 1, c);
+    const parallax = projectFlock({ x: 0, y: 0, z: layer.z }).scale * .83;
+    const wrap = (v: number, span: number) => ((v % span) + span) % span;
+    const cx = wrap(layer.x + offset - camera.x * parallax, 490);
+    const cy = wrap(layer.y - camera.y * parallax, 252);
+    for (const ox of [cx - 490, cx]) for (const oy of [cy - 252, cy]) {
+      if (ox >= 320 || ox + 230 <= 0 || oy >= 180 || oy + 69 <= 0) continue;
+      for (const [x, y, w, c] of layer.s) d.rect(ox + x, oy + y, w, 1, c);
+    }
   }
   while (i < order.length) {
-    bird(d, order[i++], t);
+    bird(d, order[i++], t, camera);
   }
   // A warm silhouette identifies the player even when a low cloud veils the flock.
-  bird(d, state.leader, t, true, state.follow);
+  bird(d, state.leader, t, camera, true, state.follow);
 }
 
 const preview = createFlockSimulation();

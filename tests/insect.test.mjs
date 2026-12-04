@@ -222,12 +222,12 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
       "Ragno", "Cavalletta", "Scarabeo stercorario", "Mosca",
       "Gerride", "Onisco", "Bruco", "Pipistrello", "Medusa",
       "Pesce arciere", "Millepiedi", "Reef Ambush",
-      "Idra", "Collembolo", "Zanzara",
+      "Idra", "Pulce", "Zanzara",
     ];
     const rightPad = new Set(["Pipistrello", "Pesce arciere", "Reef Ambush"]);
-    const leftPad = new Set(["Pipistrello", "Millepiedi", "Reef Ambush", "Idra", "Collembolo", "Zanzara"]);
+    const leftPad = new Set(["Pipistrello", "Millepiedi", "Reef Ambush", "Idra", "Pulce", "Zanzara"]);
     const xOnly = new Set(["Onisco","Reef Ambush"]);
-    const analog = new Set(["Pipistrello", "Medusa", "Idra", "Pesce arciere", "Millepiedi", "Collembolo", "Zanzara"]);
+    const analog = new Set(["Pipistrello", "Medusa", "Idra", "Pesce arciere", "Millepiedi", "Pulce", "Zanzara"]);
     for (const [index, button] of grid.children.entries()) {
       button.onclick();
       const name = names[index];
@@ -242,7 +242,7 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
         assert.equal(elements.get("action").hidden, analog.has(name));
         assert.equal(elements.get("pressure-r").hidden, !analog.has(name));
         assert.equal(elements.get("pressure-l").hidden, true);
-        assert.equal(elements.get("jump").hidden, !["Idra","Reef Ambush","Collembolo"].includes(name));
+        assert.equal(elements.get("jump").hidden, !["Idra","Reef Ambush","Pulce"].includes(name));
       }
       for (const code of ["ArrowRight", "ArrowUp", "KeyX", "KeyZ"])
         window.onkeydown({ code, preventDefault() {} });
@@ -296,14 +296,37 @@ test("the fly lifts, toggles without repeating, falls and grooms after landing",
   const sounds = [];
   const tone = (event) => sounds.push(event);
   for (let i = 0; i < 88; i++)
-    step(frame, { x: 1, y: 0, aim: { x: 0, y: -1 }, action: true }, tone);
+    step(frame, { x: 1, y: 0, aim: { x: 0, y: -1 }, flight: true }, tone);
   assert(state.wings && state.z > 24 && state.x > 80);
   step(frame, { x: 0, y: 0 }, tone);
-  step(frame, { x: 0, y: 0, action: true }, tone);
+  step(frame, { x: 0, y: 0, flight: true }, tone);
   for (let i = 0; i < 1000 && !state.grooming; i++)
     step(frame, { x: 0, y: 0 }, tone);
   assert(!state.wings && state.z === 0 && state.grooming);
   assert.deepEqual(sounds, ["launch", "off", "land"]);
+});
+
+test("the fly takes off on L2 and R2 progressively retracts its legs independently", () => {
+  const { step, state } = flyWorld();
+  const idle = { x: 0, y: 0 };
+  for (let i = 0; i < 80; i++) step(frame, { ...idle, pressure: .5 });
+  assert.equal(state.wings, false);
+  assert(state.tuck > .48 && state.tuck <= .5);
+  for (let i = 0; i < 25; i++) step(frame, { ...idle, flight: true, pressure: 1 });
+  assert(state.wings && state.z > 3 && state.tuck > .95);
+  for (let i = 0; i < 70; i++) step(frame, idle);
+  assert(state.wings && state.tuck < .01);
+});
+
+test("extended fly legs brake descent close to the floor", () => {
+  const fall = (pressure) => {
+    const { step, state } = flyWorld();
+    Object.assign(state, { z: 21, wings: true, tuck: pressure });
+    for (let i = 0; i < 28; i++)
+      step(frame, { x: 0, y: 0, aim: { y: 1 }, pressure });
+    return state.z;
+  };
+  assert(fall(0) > fall(1) + 1);
 });
 
 test("the bird alerts before pursuing, and a ledge can break the pursuit", () => {

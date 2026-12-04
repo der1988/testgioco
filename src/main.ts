@@ -4,7 +4,7 @@ import { circuitLandmark, drawLabCircuit } from "./lab-circuito";
 import { groupLabCatalog, type LabCatalogSection } from "./lab-catalog";
 import { drawLabAthletics, labAthletics } from "./lab-athletics";
 import { drawLabStadium, footballStadium, footballTriggerEdge } from "./lab-stadium";
-import { banterAt } from "./lab-banter";
+import { createBanter } from "./lab-banter";
 import { renderLabBrothers } from "./lab-brothers";
 import { renderLabScientist } from "./lab-scientist";
 import { createMenuMusic } from "./menu-music";
@@ -43,7 +43,10 @@ const scientistLayer = document.querySelector<HTMLCanvasElement>("#lab-scientist
 const brothersLayer = document.querySelector<HTMLCanvasElement>("#lab-brothers")!;
 const banterCaption = document.querySelector<HTMLElement>("#lab-banter")!;
 let banterElapsed=0, lastBanterStamp=0;
+const banterOpeningKey="lab.banter-opening";
+const banterAt=createBanter(Math.random,read<number|null>(banterOpeningKey,null)??undefined);
 let savedBanter:ReturnType<typeof banterAt>;
+let savedOpening=false;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const canHover = matchMedia("(hover: hover)");
 const menuMusic = createMenuMusic(document.querySelector<HTMLAudioElement>("#menu-theme")!);
@@ -670,7 +673,10 @@ async function startCatalog() {
   catalogSections=groupLabCatalog(entries.map(entry=>({title:titleOf(entry),other:otherGuides.has(entry)})));
   catalogOrder=catalogSections.flatMap(section=>section.indices);
   const savedName=read<string>("moonybaboon.micro.selection.v1","");
-  const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection():savedName===athleticsSaveKey?athleticsSelection():entries.findIndex(entry=>entry.name===(savedName==="Milleonisco"?"Millepiedi":savedName));
+  const formerNames=new Map([["Milleonisco","Millepiedi"],["Collembolo","Pulce"],["Cane da pastore","Cane pastore"]]);
+  const restoredName=formerNames.get(savedName)??savedName;
+  const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection()
+    :savedName===athleticsSaveKey?athleticsSelection():entries.findIndex(entry=>entry.name===restoredName);
   selection=savedIndex>=0?savedIndex:catalogOrder[0]??stadiumSelection();
   const oldLink = new URL(location.href);
   if (oldLink.searchParams.has("sezione")) {
@@ -1269,6 +1275,7 @@ function catalog(stamp:number) {
       savedBanter=quote;
       banterCaption.hidden=!quote;
       if(quote){
+        if(!savedOpening){store(banterOpeningKey,quote.exchange);savedOpening=true;}
         banterCaption.dataset.speaker=quote.line[0];
         banterCaption.textContent=quote.line[1];
       }

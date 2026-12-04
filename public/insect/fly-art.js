@@ -1,4 +1,5 @@
 import { line, rect } from "./art.js";
+import { footLength, legArt } from "./flight-legs.js";
 
 const wood = ["#b2b98b", "#adb587", "#b8bd90", "#a9b186", "#b5b98a"];
 const grain = ["#a5ad81", "#adb486", "#aab184", "#bfc196"];
@@ -100,16 +101,19 @@ export function drawFlyAnimal(g, state, time = 0) {
   const ink = "#2f382d", limb = "#4e5944", body = "#59634e", highlight = "#7a8367";
   const speed = Math.hypot(state.vx ?? 0, state.vy ?? 0);
   const walking = !wings && z <= 0 && speed > 1;
+  const tuck = state.tuck ?? 0;
   for (const side of [-1, 1]) {
     for (let leg = 0; leg < 3; leg++) {
-      const root = 2 - leg * 2;
-      const gait = walking ? Math.round(Math.sin(time * 17 + leg * 2.2 + side * .9) * 2) : 0;
-      const clean = grooming && leg === 0;
-      const knee = clean ? 4 : root + 1 - leg;
-      const toe = clean ? 4 + Math.round(Math.sin(time * 29 + side * .4) * 2) : root + 2 - leg * 2 + gait;
-      const spread = wings ? 2 : 4;
-      stroke(root, side, knee, spread * side, limb);
-      stroke(knee, spread * side, toe, side * (clean ? 1 : spread + (wings ? 0 : 1)), ink);
+      const sway = Math.sin(time * (walking ? 17 : 12) + leg * 1.7 + side) *
+        (walking ? 1.6 : wings ? .65 : 0);
+      const { hip, knee, kneeY, tip } = legArt(leg, side, tuck, sway);
+      const clean = grooming && leg === 2;
+      // Here we see the same three joints from above, around the thorax.
+      const bend = clean ? 2 : kneeY;
+      stroke(hip, side, clean ? 4 : knee, side * bend, limb);
+      stroke(clean ? 4 : knee, side * bend,
+        clean ? 4 + Math.sin(time * 29 + side * .4) * 2 : tip,
+        side * (clean ? 1 : footLength(tuck) * .78 + sway * .25), ink);
     }
     const flap = Math.round(Math.abs(Math.cos(time * 53)) * 4);
     if (wings) {

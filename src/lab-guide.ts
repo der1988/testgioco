@@ -57,7 +57,7 @@ export const fieldGames: Record<string,Guide> = {
     alternate:"Frecce ↑/↓ per la zampa sinistra, I/K per la destra. Su touch, usa le due levette.",
   },
   SHEEPDOG:{
-    title:"Cane da pastore", habitat:"prato",
+    title:"Cane pastore", habitat:"prato",
     goal:"Accompagna le pecore nel recinto. Se arriva il lupo nero, avvicinati e abbaia per farlo scappare.",
     bio:"Il modo in cui un cane da pastore orienta un gregge muovendosi intorno al suo margine.",
     pad:"Levetta sinistra: guida il cane. ✕ abbaia. Tieni R2 per guardare il recinto: sinistra/destra gli gira attorno, su/giù avvicina o allontana.",

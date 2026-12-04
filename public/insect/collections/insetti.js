@@ -1,4 +1,5 @@
 import { disk, line, rect } from "../art.js";
+import { foldLegs, footLength, legArt } from "../flight-legs.js";
 
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 const damp = (from, to, k, dt) => from + (to - from) * (1 - Math.exp(-k * dt));
@@ -569,7 +570,6 @@ const leafSurface = (s, x) => {
   return s.leafY + d * s.tilt + s.bend * local * local;
 };
 const onLeaf = (s, x) => Math.abs(x - s.leafX) <= leafWidth - 3;
-const footLength = (tuck) => 7.7 - 5.2 * tuck;
 
 function mosquitoArt(ctx, s, t) {
   const facing = s.facing, pitch = s.angle;
@@ -592,10 +592,7 @@ function mosquitoArt(ctx, s, t) {
     for (let i = 0; i < 3; i++) {
       const sway = Math.sin(t * (s.perched ? 4 : 12) + i * 1.7 + side) *
         (s.perched ? Math.min(1, Math.abs(s.vx) / 14) : 1);
-      const hip = (i - 1) * 2.2;
-      const knee = hip + (i - 1) * (1.8 + s.tuck) + side;
-      const kneeY = 2.1 + (1 - s.tuck) * 1.8 + side * .25;
-      const tip = knee + (i - 1) * (2.6 - s.tuck * .48) - s.tuck * 3.2 + sway;
+      const { hip, knee, kneeY, tip } = legArt(i, side, s.tuck, sway);
       const tipX = s.x + tip * facing;
       const tipY = s.perched && onLeaf(s, tipX)
         ? leafSurface(s, tipX)
@@ -633,7 +630,7 @@ const mosquito = define({
   step(s, dt, u) {
     const previousX = s.x, previousFoot = s.y + s.feet;
     const previousLeafX = s.leafX, oldSurface = leafSurface(s, previousX);
-    s.tuck = damp(s.tuck, u.pressure, 16, dt);
+    s.tuck = foldLegs(s.tuck, u.pressure, dt);
     s.feet = footLength(s.tuck);
     s.wobble += (-22 * s.heave - 3.7 * s.wobble) * dt;
     s.heave = clamp(s.heave + s.wobble * dt, -5, 6);

@@ -14,7 +14,7 @@ const meanZ = (birds) => birds.reduce((value, b) => value + b.z, 0) / birds.leng
 const arc = (birds) => [meanZ(birds), Math.max(...birds.map(b => b.x)) - Math.min(...birds.map(b => b.x))];
 
 test("one button gradually gathers 156 local-neighbor birds and the same button releases them", () => {
-  const sim = createFlockSimulation();
+  const sim = createFlockSimulation(22);
   const { state } = sim;
   assert.equal(state.birds.length, 156);
   const initial = spread(state);
@@ -38,7 +38,7 @@ test("one button gradually gathers 156 local-neighbor birds and the same button 
 });
 
 test("depth is world movement: right stick changes scale, perspective and then the gathered birds", () => {
-  const sim = createFlockSimulation();
+  const sim = createFlockSimulation(22);
   sim.step(1 / 60, toggle);
   frames(sim, 350);
   const { leader, birds } = sim.state;
@@ -66,4 +66,33 @@ test("renders layered native rectangles and stays an untimed sandbox", () => {
   const count = pixels.length;
   flock.preview(d, 1 / 60);
   assert.ok(pixels.length > count);
+});
+
+test("the leader crosses the old screen limits while a smooth camera keeps it in view", () => {
+  const sim = createFlockSimulation(11);
+  const { leader, camera } = sim.state;
+  const start = { ...leader };
+  frames(sim, 420, { ...neutral, x: 1, y: -1 });
+  assert.ok(leader.x > start.x + 420);
+  assert.ok(leader.y < start.y - 340);
+  const onScreen = projectFlock(leader, camera);
+  assert.ok(onScreen.x > 30 && onScreen.x < 290);
+  assert.ok(onScreen.y > 20 && onScreen.y < 160);
+  const before = camera.x;
+  frames(sim, 420, { ...neutral, x: -1, y: 1 });
+  assert.ok(camera.x < before - 340);
+});
+
+test("birds fly independent, smoothly changing paths when released and vary between runs", () => {
+  const a = createFlockSimulation(22), b = createFlockSimulation(22), c = createFlockSimulation(83);
+  for (const sim of [a, b, c]) frames(sim, 240);
+  assert.deepEqual(a.state.birds, b.state.birds);
+  assert.notDeepEqual(a.state.birds, c.state.birds);
+  const before = a.state.birds.map(p => ({ ...p }));
+  frames(a, 1);
+  assert.ok(a.state.birds.every((p, i) => Math.hypot(p.x - before[i].x, p.y - before[i].y, p.z - before[i].z) < 3));
+  assert.ok(a.state.birds.filter(p => p.vx > 5).length > 20);
+  assert.ok(a.state.birds.filter(p => p.vx < -5).length > 20);
+  assert.ok(a.state.birds.filter(p => p.vy > 5).length > 20);
+  assert.ok(a.state.birds.filter(p => p.vy < -5).length > 20);
 });

@@ -3,7 +3,7 @@ const playStation = {
    1:"Levetta sinistra per camminare o ruotare in aria. Tira la destra all’opposto della direzione voluta e rilasciala al centro per saltare. Tieni R2 al rilascio per dimezzare la spinta.",
    4:"Segui le pietre dorate lungo i due anelli dell’otto e porta la palla al traguardo prima del rivale. Levetta sinistra: spingi a contatto. R2: frena.",
    5:"Levetta sinistra per camminare, destra per orientarti. Rilascia per fermarti.",
-  10:"Levetta sinistra per muoverti, destra su/giù per la quota. Premi R2 per aprire o chiudere le ali. Tieni R1 mentre orienti il mirino con la destra e rilascia per agganciare. Premi e rilascia R1 senza mirare per sganciare.",
+  10:"Levetta sinistra per muoverti, destra su/giù per la quota. Premi L2 per decollare o chiudere le ali. Dosa R2 per ritirare le zampe; rilascialo per distenderle. Tieni R1 mentre orienti il mirino con la destra e rilascia per agganciare. Premi e rilascia R1 senza mirare per sganciare.",
   11:"Levetta sinistra per nuotare, destra per orientarti. Tieni R2 per accelerare, rilascia per rallentare.",
   12:"Levetta sinistra per orientarti. Premi R2 per una remata, poi lascia scorrere.",
   13:"Levetta sinistra per camminare. Premi R2 vicino a un guscio per scambiarlo.",

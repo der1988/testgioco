@@ -70,23 +70,56 @@ export const exchanges = [
 type Cue = { start:number; end:number; line:BanterLine; exchange:number };
 const introMs=1700, gapMs=160;
 const holdMs=(text:string)=>Math.min(5300,Math.max(1350,780+text.length*48));
-let start=0;
-const cues:Cue[]=[];
-export const banterStarts=exchanges.map((lines,exchange)=>{
-  let t=start;
-  for(const line of lines){
-    const end=t+holdMs(line[1]);
-    cues.push({start:t,end,line,exchange});
-    t=end+gapMs;
-  }
-  const current=start;
-  start+=Math.min(15000,Math.max(10800 + (exchange%4)*820,t-current+1000));
-  return current;
+const scripts=exchanges.map((lines,exchange)=>{
+  let t=0;
+  const cues:Cue[]=lines.map(line=>{
+    const cue={start:t,end:t+holdMs(line[1]),line,exchange};
+    t=cue.end+gapMs;
+    return cue;
+  });
+  const duration=Math.min(15000,Math.max(10800 + (exchange%4)*820,t+1000));
+  return {cues,duration};
 });
-export const banterCycleMs=start;
+export const banterCycleMs=scripts.reduce((ms,{duration})=>ms+duration,0);
 
-export function banterAt(elapsedMs:number){
-  if(!Number.isFinite(elapsedMs)||elapsedMs<introMs)return undefined;
-  const time=(elapsedMs-introMs)%banterCycleMs;
-  return cues.find(cue=>time>=cue.start&&time<cue.end);
+/** Shuffle whole exchanges, preserving line order and reading time. */
+export function createBanter(random:()=>number=Math.random, previousOpening?:number){
+  let order:number[]=[];
+  let cues:Cue[]=[];
+  let cycle=-1;
+  let previous=previousOpening;
+  function shuffle(){
+    const next=scripts.map((_,i)=>i);
+    for(let i=next.length-1;i>0;i--){
+      const j=Math.floor(random()*(i+1));
+      [next[i],next[j]]=[next[j],next[i]];
+    }
+    // Never open with the same exchange as last time, or repeat the
+    // preceding cycle's closing exchange across the seam.
+    if(next[0]===previous||next[0]===order[0]){
+      const alternatives=next.slice(1).map((id,i)=>({id,index:i+1}))
+        .filter(({id})=>id!==previous&&id!==order[0]);
+      const {index}=alternatives[Math.floor(random()*alternatives.length)];
+      [next[0],next[index]]=[next[index],next[0]];
+    }
+    previous=next.at(-1);
+    order=next;
+    let offset=0;
+    cues=[];
+    for(const id of order){
+      const script=scripts[id];
+      for(const cue of script.cues){
+        cues.push({...cue,start:cue.start+offset,end:cue.end+offset});
+      }
+      offset+=script.duration;
+    }
+  }
+  return (elapsedMs:number)=>{
+    if(!Number.isFinite(elapsedMs)||elapsedMs<introMs)return undefined;
+    const time=elapsedMs-introMs;
+    const index=Math.floor(time/banterCycleMs);
+    if(index!==cycle){shuffle();cycle=index;}
+    const within=time%banterCycleMs;
+    return cues.find(cue=>within>=cue.start&&within<cue.end);
+  };
 }

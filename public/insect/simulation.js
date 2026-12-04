@@ -1,4 +1,5 @@
 import { ledges, hiddenInGrass } from "./jump.js";
+import { foldLegs } from "./flight-legs.js";
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const approach = (v, target, rate, dt) =>
@@ -135,19 +136,26 @@ export function flyWorld() {
     vz: 0,
     angle: 0,
     wings: false,
+    tuck: 0,
     idle: 0,
     grooming: false,
   };
-  let actionHeld = false;
-  function step(dt, { x, y, aim, action }, sound) {
-    if (action && !actionHeld) {
+  let flightHeld = false;
+  function step(dt, { x, y, aim, flight, pressure }, sound) {
+    if (flight && !flightHeld) {
       state.wings = !state.wings;
+      if (state.wings && state.z === 0) state.vz = 53;
       sound?.(state.wings ? "launch" : "off");
     }
-    actionHeld = action;
+    flightHeld = Boolean(flight);
+    state.tuck = foldLegs(state.tuck, pressure, dt);
     const grounded = state.z === 0;
     const altitude = aim?.y ?? 0;
-    if (state.wings) state.vz = approach(state.vz, -altitude * 80, 5, dt);
+    // As with the mosquito, extended feet brake an intentional landing.
+    const nearFloor = state.z < 24 && altitude > 0;
+    const descent = nearFloor ? .58 + state.tuck * .42 : 1;
+    if (state.wings) state.vz = approach(state.vz, -altitude * 80 * descent,
+      nearFloor && state.tuck < .42 ? 10 : 5, dt);
     else if (!grounded) state.vz -= 173 * dt;
 
     if (state.wings || grounded) {
