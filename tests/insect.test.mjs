@@ -242,7 +242,7 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
         assert.equal(elements.get("action").hidden, analog.has(name));
         assert.equal(elements.get("pressure-r").hidden, !analog.has(name));
         assert.equal(elements.get("pressure-l").hidden, true);
-        assert.equal(elements.get("jump").hidden, !["Idra","Reef Ambush"].includes(name));
+        assert.equal(elements.get("jump").hidden, !["Idra","Reef Ambush","Collembolo"].includes(name));
       }
       for (const code of ["ArrowRight", "ArrowUp", "KeyX", "KeyZ"])
         window.onkeydown({ code, preventDefault() {} });

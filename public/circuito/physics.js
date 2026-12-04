@@ -25,6 +25,15 @@ const amount = (n) => clamp(Number.isFinite(n) ? n : 0, 0, 1);
 const blend = (from, to, k, dt) => to + (from - to) * Math.exp(-k * dt);
 const dot = (ax, ay, bx, by) => ax * bx + ay * by;
 const spin = (x, y, xx, yy) => x * yy - y * xx;
+const drivenRear = Object.freeze({ compact: .55, sedan: .69, sport: .84, suv: .50, van: .53 });
+
+// At large slip a sliding tyre loses some of its peak side force instead of
+// clamping at the same value no matter how far sideways it is travelling.
+function tyreForce(slip, stiffness, peak, falloff) {
+  const ratio = Math.abs(slip * stiffness) / Math.max(.001, peak);
+  const sliding = amount((ratio - 1) / 2.7);
+  return Math.sign(slip) * peak * Math.min(ratio, 1) * (1 - falloff * sliding * (2 - sliding));
+}
 
 function box(entity) {
   const angle = entity.angle || 0;
@@ -350,32 +359,48 @@ export function createParking(layout) {
     const longitudinal = gas - opposed;
     const steerAngle = c.steer * profile.steering * (.66 - .29 * amount(Math.abs(u) / (115 * ratio)));
     const axle = c.length * (6.4 / CAR_SIZE.length);
-    // A bicycle model: the front axle points into the turn, the back axle
-    // normally resists sideways motion. The handbrake loosens just the rear.
-    const frontSlip = u * Math.tan(steerAngle) - (v + c.yaw * axle);
+    // Slip is measured separately at each contact patch. Longitudinal
+    // acceleration moves load rearward, braking forward; using that patch
+    // for drive/brake leaves less tread available to turn.
+    const cosSteer = Math.cos(steerAngle), sinSteer = Math.sin(steerAngle);
+    const frontSlip = u * sinSteer - (v + c.yaw * axle) * cosSteer;
     const rearSlip = -(v - c.yaw * axle);
     const grip = Math.min(1, .16 + over * .115) * profile.grip / Math.pow(profile.mass, .21) * traction;
-    const frontLimit = 119 * grip * (1 - effectiveBrake * .26);
-    const rearLimit = 114 * grip * (1 - c.handbrake * .83) * (1 - effectiveBrake * .37);
-    const front = clamp(frontSlip * 12.5, -frontLimit, frontLimit);
-    const rear = clamp(rearSlip * (10.4 - c.handbrake * 7.8), -rearLimit, rearLimit);
+    const transfer = clamp(longitudinal / 830, -.22, .17);
+    const brakeShare = effectiveBrake * .36;
+    const driveDemand = Math.abs(gas) / Math.max(100, 145 * traction * profile.grip);
+    const turnDemand = amount(Math.abs(c.steer) * .68 + Math.abs(v) / 39 - .12);
+    const rollingSpeed = amount((Math.abs(u) - 21) / 42);
+    const rearMix = drivenRear[c.type];
+    const powerSlide = amount((driveDemand * rearMix - .18) * 2.45) * turnDemand * rollingSpeed;
+    const frontLimit = 126 * grip * (1 - transfer) *
+      (1 - brakeShare * .55 - Math.min(.13, driveDemand * (1 - rearMix) * .17));
+    const rearLimit = 115 * grip * (1 + transfer) *
+      (1 - c.handbrake * .92) * (1 - brakeShare - powerSlide * .77);
+    const catching = v * c.steer > 0 && rearSlip * c.yaw > 0 ? amount((Math.abs(v) - 9) / 24) : 0;
+    const frontWheel = tyreForce(frontSlip, 13, frontLimit * (1 + catching * .24), .14);
+    const front = frontWheel * cosSteer;
+    const rear = tyreForce(rearSlip, 10.1 - c.handbrake * 7.8, rearLimit,
+      .26 + powerSlide * .24);
     const lat = front + rear;
-    c.yaw += ((front - rear) * axle / (48 * profile.inertia) - c.yaw * (planted ? 1.45 + Math.max(0, 1 - grip) * 4 : .39)) * dt;
+    const cornerScrub = -frontWheel * sinSteer * .42;
+    c.yaw += ((front - rear) * axle / (48 * profile.inertia) - c.yaw * (planted ? 1.36 + Math.max(0, 1 - grip) * 3.8 : .39)) * dt;
     c.yaw = clamp(c.yaw, -6.4, 6.4);
     if (over < 1.4 && Math.abs(gas) < 3) {
       c.vx *= Math.exp(-dt * 11); c.vy *= Math.exp(-dt * 11);
       c.yaw *= Math.exp(-dt * 15);
     }
-    c.vx += (fx * longitudinal + sx * lat) * dt;
-    c.vy += (fy * longitudinal + sy * lat) * dt;
+    c.vx += (fx * (longitudinal + cornerScrub) + sx * lat) * dt;
+    c.vy += (fy * (longitudinal + cornerScrub) + sy * lat) * dt;
     c.x += c.vx * dt; c.y += c.vy * dt;
     c.angle += c.yaw * dt;
     if (Math.abs(c.angle) > TAU) c.angle %= TAU;
     c.pitch = blend(c.pitch, clamp(-longitudinal / 175, -1, 1), 8, dt);
     c.roll = blend(c.roll, clamp(-lat / 139, -1, 1), 7.2, dt);
-    const tyre = amount((Math.max(Math.abs(frontSlip), Math.abs(rearSlip)) - 5) / 28);
+    const tyre = amount((Math.max(Math.abs(frontSlip) * .65, Math.abs(rearSlip)) - 5) / 28);
+    const slide = amount((Math.abs(v) - 4.5) / Math.max(15, over * .43));
     const lock = c.handbrake * amount((over - 15) / 62);
-    c.skid = blend(c.skid, amount(tyre * .84 + lock * .64), 10, dt);
+    c.skid = blend(c.skid, amount(tyre * .72 + slide * .29 + lock * .64), 10, dt);
     c.scrape *= Math.exp(-dt * 7);
     resolve(c, dt, memory, dynamic);
     if (surfaceAt) {

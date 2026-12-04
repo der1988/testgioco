@@ -1,4 +1,5 @@
 import { disk, line, rect } from "./art.js";
+import { drawCollemboloRides, nearestRide, rideContact, ridesAt } from "./collembolo-creatures.js";
 
 const W = 320, H = 180, ceiling = 9;
 const gravity = 238;
@@ -134,38 +135,86 @@ function fly(state, dt, x) {
   state.angle += (swing - state.angle) * (1 - Math.exp(-5 * dt));
 }
 
+function sitOnRide(state,p){
+  state.ride=p;
+  state.contact=null;
+  state.x=p.x;state.y=p.y;state.angle=p.angle;
+  state.vx=state.vy=0;
+}
+
+function leaveRide(state, p, kick=0, x=0){
+  const hand=Math.sign(p.tx)||1;
+  const speed=kick?61+kick*177:0;
+  state.x=p.x+p.nx*.8;
+  state.y=p.y+p.ny*.8;
+  state.vx=p.vx*.84+(p.nx+p.tx*x*.33*hand)*speed;
+  state.vy=p.vy*.84+(p.ny+p.ty*x*.33*hand)*speed;
+  state.ride=null;state.contact=null;
+  if(kick){
+    state.spring=.19;
+    state.launches.push({x:state.x,y:state.y,tx:p.tx,ty:p.ty,age:0,power:kick});
+    if(state.launches.length>4)state.launches.shift();
+  }
+}
+
 export function createCollembolo() {
   const state = {
     x: 0, y: 0, vx: 0, vy: 0, angle: 0, contact: 0, stepAlong: 0,
     facing: 1, charge: 0, hold: 0, held: false, spring: 0,
-    launches: [], stride: 0, camera: 0,
+    launches: [], stride: 0, camera: 0, time: 0,
+    ride: null, hint: null, rides: ridesAt(0,groundY), gripHeld: false, gripBlocked: false,
   };
   sit(state, 1, 15);
   return {
     state,
-    step(dt, { x = 0, pressure = 0, action = false } = {}) {
+    step(dt, { x = 0, pressure = 0, action = false, fix = false } = {}) {
       dt = clamp(dt, 0, 0.06);
+      state.time+=dt;
+      state.rides=ridesAt(state.time,groundY);
+      const tap=fix&&!state.gripHeld;
+      state.gripHeld=fix;
+      if(!fix)state.gripBlocked=false;
       x = clamp(x, -1, 1);
-      if (Math.abs(x) > 0.13) state.facing = Math.sign(x) * (Math.sign(faces[state.contact]?.tx ?? 1) || 1);
+      if (Math.abs(x) > 0.13) state.facing = Math.sign(x) * (Math.sign(state.ride?.tx ?? faces[state.contact]?.tx ?? 1) || 1);
       else x = 0;
       const held = action || pressure > 0.06;
       if (held) {
         state.hold += dt;
         state.charge = Math.max(state.charge,
           pressure > 0.06 ? clamp(pressure, 0, 1) : clamp(0.13 + state.hold * 1.55, 0.13, 1));
-      } else if (state.held) {
-        if (state.contact !== null) hop(state, state.charge, x);
-        state.charge = state.hold = 0;
       }
+      const lift=state.held&&!held;
+      if(state.ride){
+        const p=rideContact(state.rides,state.ride);
+        if(p&&(tap||lift)){
+          leaveRide(state,p,lift?state.charge:0,x);
+          state.gripBlocked=fix;
+        }
+      } else if(lift&&state.contact!==null)hop(state,state.charge,x);
+      if(lift)state.charge=state.hold=0;
       state.held = held;
       state.spring = Math.max(0, state.spring - dt);
       for (const jump of state.launches) jump.age += dt;
       state.launches = state.launches.filter((jump) => jump.age < 0.62);
       const n = Math.max(1, Math.ceil(dt * 120));
       for (let i = 0; i < n; i++) {
-        if (state.contact !== null) crawl(state, dt / n, x);
-        else fly(state, dt / n, x);
+        const h=dt/n;
+        if(state.ride){
+          const travel=x*h*(state.ride.kind==="fly"?35:45)*(1-.53*state.charge);
+          const p=rideContact(state.rides,state.ride,travel);
+          if(p){sitOnRide(state,p);state.stride+=Math.abs(travel)*.36;}
+        } else {
+          if (state.contact !== null) crawl(state,h,x);
+          else fly(state,h,x);
+          if(fix&&!state.gripBlocked){
+            const hint=nearestRide(state.rides,state.x,state.y);
+            // A flyer can be boarded only in the air; the walker can be
+            // reached directly from the dirt when one of its feet passes by.
+            if(hint&&(hint.kind==="walk"||state.contact===null))sitOnRide(state,hint);
+          }
+        }
       }
+      state.hint=state.ride?null:nearestRide(state.rides,state.x,state.y);
       const sx=state.x-state.camera;
       const desired=sx<55?state.x-55:sx>207?state.x-207:state.camera;
       state.camera+=(clamp(desired,worldMin,worldMax-W)-state.camera)*(1-Math.exp(-9*dt));
@@ -380,6 +429,7 @@ function drawClod(ctx, state, t) {
     rect(ctx,event.x-cam-event.tx*extent,event.y-1-event.ty*extent,1,1,c);
     rect(ctx,event.x-cam+event.tx*extent,event.y-1+event.ty*extent,1,1,c);
   }
+  drawCollemboloRides(ctx,state.rides??ridesAt(t,groundY),cam,state.hint,state.ride);
   drawSpringtail(ctx,{...state,x:state.x-cam},t);
   rect(ctx,0,0,W,3,hex(sky,-28));
   rect(ctx,0,177,W,3,"#747758");

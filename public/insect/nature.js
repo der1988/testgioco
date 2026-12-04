@@ -186,8 +186,7 @@ export function beetleArena() {
   }
   return { ...player, enemy, terrain, step };
 }
-// Two equal lanes keep the original contact-driven ball physics but replace
-// stealing with a sprint. The archived free arena above is still restorable.
+// Both beetles run the same circuit and can physically jostle at the crossing.
 export function beetleRace() {
   const player=beetleWorld(),enemy=beetleWorld(),entrants=[player,enemy];
   const count=96, checkpoints=24, radius=8.5;
@@ -205,9 +204,59 @@ export function beetleRace() {
   };
   const race={path,gates,tangent,elapsed:0,result:null,remaining:0,round:0,progress:[1,1]};
   const terrain=[{x:112,y:131,r:11,type:"pit"},{x:216,y:50,r:10,type:"mound"},{x:262,y:99,r:10,type:"pit"}];
+  const racers=entrants.map(({state,ball})=>({
+    body:{p:state,r:6,vx:0,vy:0,kx:0,ky:0,brake:false},
+    cargo:{p:ball},
+  }));
+  function fit(object){
+    const {p}=object;
+    const inset=object.r?0:p.radius;
+    // Leave enough space beyond the cargo bounds for a beetle to get around it.
+    const x=clamp(p.x,object.r?15:23+inset,object.r?305:297-inset);
+    const y=clamp(p.y,object.r?16:24+inset,object.r?163:158-inset);
+    if(!object.r&&x!==p.x)p.vx=0;
+    if(!object.r&&y!==p.y)p.vy=0;
+    p.x=x;p.y=y;
+  }
+  function contact(a,b,impulse,own=false){
+    const ax=a.p,bx=b.p;
+    const ra=a.r??ax.radius,rb=b.r??bx.radius;
+    // Raised cargo keeps contacting low objects until their volumes clear.
+    // Beetles are flatter than the spheres, so their contact height is lower.
+    const height=(ax.z??0)-(bx.z??0)+(!a.r&&b.r?5:a.r&&!b.r?-5:0);
+    const h=(a.r||b.r)?height*1.35:height;
+    if(Math.abs(h)>=ra+rb)return 0;
+    const reach=Math.sqrt((ra+rb)**2-h*h);
+    const d=gap(ax,bx);
+    if(d>=reach)return 0;
+    const nx=d>1e-6?(bx.x-ax.x)/d:1,ny=d>1e-6?(bx.y-ax.y)/d:0;
+    const inverseMass=o=>o.r?(o.brake ? .52 : 1):.56;
+    const wa=inverseMass(a),wb=inverseMass(b);
+    const overlap=(reach-d)/(wa+wb);
+    ax.x-=nx*overlap*wa;ax.y-=ny*overlap*wa;
+    bx.x+=nx*overlap*wb;bx.y+=ny*overlap*wb;
+    fit(a);fit(b);
+    if(!impulse||own)return 0;
+    const va=a.r?a:ax,vb=b.r?b:bx;
+    const approach=(va.vx-vb.vx)*nx+(va.vy-vb.vy)*ny;
+    if(approach<=0)return 0;
+    const kick=approach*(a.r||b.r?1.08:1.28)/(wa+wb);
+    const apply=(object,v,weight)=>{
+      const dx=nx*kick*weight,dy=ny*kick*weight;
+      v.vx+=dx;v.vy+=dy;
+      if(object.r){
+        object.kx+=dx*.62;object.ky+=dy*.62;
+      }
+    };
+    apply(a,va,-wa);apply(b,vb,wb);
+    return approach;
+  }
+  let hitSound=0, stalled=0;
   function reset(){
     race.elapsed=0;race.result=null;race.remaining=0;race.round++;
     race.progress.fill(1);
+    hitSound=0;stalled=0;
+    for(const {body} of racers)Object.assign(body,{vx:0,vy:0,kx:0,ky:0,brake:false});
     const p=path[0],v=tangent(0);
     entrants.forEach((world,i)=>{
       const side=i===0?-10:10;
@@ -224,23 +273,58 @@ export function beetleRace() {
     const v=tangent(0);
     const target=final?{x:path[0].x+v.x*14,y:path[0].y+v.y*14}:gates[race.progress[index]%checkpoints];
     const d=gap(target,b)||1;
-    const vx=(target.x-b.x)/d,vy=(target.y-b.y)/d;
+    let vx=(target.x-b.x)/d,vy=(target.y-b.y)/d;
+    // Give the rival room to re-route its cargo around a stationary blocker
+    // instead of repeatedly pushing it into the same obstruction.
+    const other=entrants[1-index];
+    for(const obstacle of stalled>1.8?[other.state,other.ball]:[]){
+      const dx=obstacle.x-b.x,dy=obstacle.y-b.y;
+      const front=dx*vx+dy*vy,side=dx*-vy+dy*vx;
+      const clearance=obstacle.radius?19:17;
+      if(front>-2&&front<Math.min(33,d+9)&&Math.abs(side)<clearance){
+        const steer=Math.sign(side)||Math.sign(vx)||1;
+        const turn=.9*(1-Math.max(0,front-22)/11);
+        const nx=vx+vy*steer*turn,ny=vy-vx*steer*turn;
+        const norm=Math.hypot(nx,ny);
+        vx=nx/norm;vy=ny/norm;
+        break;
+      }
+    }
     const px=a.x-b.x,py=a.y-b.y;
     const cos=(px*vx+py*vy)/(Math.hypot(px,py)||1);
-    const push=cos<-.92;
-    // Walk around the cargo when it is on the wrong side of our face. Taking
-    // an exterior waypoint instead of crossing the ball avoids nudging it off course.
-    let tx=b.x+(push?25:-19)*vx,ty=b.y+(push?25:-19)*vy;
-    if(!push&&cos>-.8) {
+    const push=cos<-.95;
+    let tx=b.x+25*vx,ty=b.y+25*vy;
+    if(!push){
+      const angle=Math.atan2(py,px),ring=b.radius+8;
       const turn=Math.sign(px*vy-py*vx)||1;
-      tx-=vy*turn*22;ty+=vx*turn*22;
+      const orbit=direction=>({x:b.x+ring*Math.cos(angle-direction*.67),y:b.y+ring*Math.sin(angle-direction*.67)});
+      let way=orbit(turn);
+      if(way.x<15||way.x>305||way.y<16||way.y>163)way=orbit(-turn);
+      tx=way.x;ty=way.y;
     }
     const l=Math.hypot(tx-a.x,ty-a.y)||1;
     return {x:(tx-a.x)*throttle/l,y:(ty-a.y)*throttle/l,action:false};
   }
   function stepEntrant(world,i,dt,input,sound){
-    const b=world.ball,oldX=b.x,oldY=b.y;
-    world.step(dt,input,sound);
+    const b=world.ball,a=world.state,body=racers[i].body;
+    const x=a.x,y=a.y;
+    body.brake=input.action;
+    if(b.z>(radius+6)/1.35-5){
+      // A clearly airborne ball cannot block its own beetle or take a push.
+      const speed=64/Math.max(1,Math.hypot(input.x,input.y));
+      a.x+=input.x*speed*dt;a.y+=input.y*speed*dt;
+      if(input.x||input.y)a.angle=Math.atan2(input.y,input.x);
+      a.pushing=false;
+      b.x+=b.vx*dt;b.y+=b.vy*dt;
+      b.roll+=Math.hypot(b.vx,b.vy)*dt/b.radius;
+    }else{
+      world.step(dt,input,sound);
+    }
+    fit(racers[i].cargo);
+    a.x+=body.kx*dt;a.y+=body.ky*dt;fit(body);
+    body.vx=(a.x-x)/dt;body.vy=(a.y-y)/dt;
+    const damping=Math.exp(-dt*(body.brake?20:11));
+    body.kx*=damping;body.ky*=damping;
     const pit=terrain.some(t=>t.type==="pit" && gap(t,b)<t.r);
     b.stuck=clamp(b.stuck+(pit?dt*2:-dt*3),0,.8);
     if(pit && b.z<=0) {
@@ -255,6 +339,8 @@ export function beetleRace() {
       b.z=Math.max(0,b.z+b.vz*dt);
       if(!b.z){b.vz=0;sound?.("land");}
     }
+  }
+  function progress(b,i,oldX,oldY){
     const next=race.progress[i];
     // Exactly one ordered gate may be cleared per step. The two overlapping
     // paths at the centre never share progress despite sharing space.
@@ -272,8 +358,24 @@ export function beetleRace() {
     if(dt<=0)return;
     if(race.result){race.remaining-=dt;if(race.remaining<=0)reset();return;}
     race.elapsed+=dt;
-    const success=stepEntrant(player,0,dt,{x:i.x??0,y:i.y??0,action:!!i.action},sound);
-    const challenger=stepEntrant(enemy,1,dt,steering(enemy,1,.69+.05*Math.sin(race.elapsed*2.4)));
+    const old=entrants.map(({ball})=>[ball.x,ball.y]);
+    stepEntrant(player,0,dt,{x:i.x??0,y:i.y??0,action:!!i.action},sound);
+    stepEntrant(enemy,1,dt,steering(enemy,1,.69+.05*Math.sin(race.elapsed*2.4)));
+    const [a,b]=racers;
+    let impact=0;
+    for(let n=0;n<3;n++){
+      impact=Math.max(impact,contact(a.body,b.body,n===0),contact(a.cargo,b.cargo,n===0),
+        contact(a.body,b.cargo,n===0),contact(b.body,a.cargo,n===0));
+      // Cross-contact can nudge a beetle into its own cargo or pin it
+      // between the two balls. Relax those overlaps without extra thrust.
+      contact(a.body,a.cargo,false,true);contact(b.body,b.cargo,false,true);
+    }
+    hitSound=Math.max(0,hitSound-dt);
+    if(impact>40&&!hitSound){sound?.("land");hitSound=.24;}
+    const success=progress(player.ball,0,...old[0]);
+    const lastGate=race.progress[1];
+    const challenger=progress(enemy.ball,1,...old[1]);
+    stalled=lastGate===race.progress[1]?stalled+dt:0;
     if(success||challenger){
       race.result=success&&challenger?"tie":success?"player":"enemy";
       race.remaining=3;

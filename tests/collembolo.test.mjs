@@ -103,3 +103,33 @@ test("extended bark allows a floor route, a top landing, and repels from the und
   advance(over,s=>s.contact!==null,{x:1},300);
   assert(over.state.x>375&&over.state.y<91);
 });
+
+test("the springtail grabs a passing beetle's toe, climbs onto its back and rides with it",()=>{
+  const k=createCollembolo(),s=k.state,dt=1/120;
+  for(let f=0;f<120&&!s.ride;f++)k.step(dt,{x:-1,fix:true});
+  assert.equal(s.ride?.id,"beetle-near");
+  const from=s.y;
+  for(let f=0;f<94;f++)k.step(dt,{x:1});
+  assert.equal(s.ride?.kind,"walk");
+  assert(s.y<from-24,"climbing the same articulated leg reaches the beetle's body");
+  const {x,y}=s;
+  for(let f=0;f<50;f++)k.step(dt,{});
+  assert(Math.hypot(s.x-x,s.y-y)>4,"a still springtail is carried by the moving contact");
+  k.step(dt,{fix:true});
+  assert.equal(s.ride,null,"a new R1 press lets go without jumping");
+});
+
+test("R2 jumps to the winged insect, and a second charge jumps from its underside with momentum",()=>{
+  const k=createCollembolo(),s=k.state,dt=1/120;
+  for(let f=0;f<34;f++)k.step(dt,{pressure:1});
+  for(let f=0;f<70&&!s.ride;f++)k.step(dt,{fix:f>=35});
+  assert.equal(s.ride?.id,"hoverfly-near");
+  assert(s.y<115&&s.ride.ny>0,"hanging below the flying insect");
+  const x=s.x;
+  for(let f=0;f<108;f++)k.step(dt,{});
+  assert(s.x>x+22,"riding the flyer crosses a gap at altitude");
+  for(let f=0;f<30;f++)k.step(dt,{pressure:.72});
+  k.step(dt,{});
+  assert.equal(s.ride,null);
+  assert(s.vy>75&&s.vx>0,"release springs away from the contact and carries flight momentum");
+});

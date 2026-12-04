@@ -67,7 +67,7 @@ export const smallAnimals = {
   40: { create: createIdra, preview: drawIdraPreview, shade: "#71a685", pressure: "ASPIRA", fix: "SCAMBIA PRESA", movePad: true, view: "Vista laterale" },
   44: { create: createPozzaMaree, preview: drawPozzaMareePreview, shade: "#80a391", pressure: "COLPETTO", secondary: "PRENDI", fix: "FISSA", movePad: true, shellAudio: true },
   46: { create: createStanzaBuio, preview: drawStanzaBuioPreview, shade: "#7b7193", pressure: "ECO", fix: "ALI", movePad: true, aim: "MIRA", view: "Vista laterale" },
-  47: { create: createCollembolo, preview: drawCollemboloPreview, shade: "#967b59", pressure: "SCATTO", movePad: true, view: "Vista laterale" },
+  47: { create: createCollembolo, preview: drawCollemboloPreview, shade: "#967b59", pressure: "SCATTO", fix: "AGGRAPPATI", movePad: true, view: "Vista laterale" },
   48: { create: createFormicaTessitrice, preview: drawFormicaTessitricePreview, shade: "#718657", dual: true, fix: "CUCI", view: "Vista frontale" },
   49: { create: createLarvaLuminosa, preview: drawLarvaLuminosaPreview, shade: "#557f85", horizontal: true, movePad: "FILO", pressure: "CALA", secondary: "RITIRA", fix: "LIBERA", view: "Vista laterale" },
   50: { create: createRotifero, preview: drawRotiferoPreview, shade: "#70a198", stationary: true, pressure: "CIGLIA DX", secondary: "CIGLIA SX", fix: "ANCORA", view: "Vista al microscopio" },
