@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#111d1d">
   <title>Stadio · Moonybaboon Lab</title>
   <link rel="stylesheet" href="./football/section.css">
+  <link rel="stylesheet" href="./football/match.css">
 </head>
 <body>
   <main id="football" class="shell">
@@ -21,9 +22,14 @@
     <section id="drill-list" aria-labelledby="drill-list-title">
       <div class="description">
         <h2 id="drill-list-title">Il tuo campo di prova</h2>
-        <p>Prova le tue azioni in allenamento o affronta le sette tappe di Attack.</p>
+        <p>Gioca il derby delle epoche, prova le tue azioni in allenamento o affronta le sette tappe di Attack.</p>
       </div>
       <div class="cards open-cards">
+        <button type="button" class="drill-card match-card" data-mode="6" tabindex="-1">
+          <span class="match-card-crests"><img src="./football/match/milan.svg" alt=""><b>VS</b><img src="./football/match/inter.svg" alt=""></span>
+          <span class="card-copy"><span class="kicker">11 CONTRO 11 · DUE TEMPI DA 3 MINUTI</span><strong>Partita</strong><span>Il Milan di Sacchi contro l’Inter 2026/27. Prepara la formazione e scendi in campo.</span></span>
+          <span class="card-enter" aria-hidden="true">▶</span>
+        </button>
         <button type="button" class="drill-card is-current" data-mode="3" tabindex="0">
           <canvas width="108" height="60" aria-hidden="true"></canvas>
           <span class="card-copy"><span class="kicker">SESSIONE APERTA</span><strong>Allenamento libero</strong><span>Decidi quanti giocatori schierare, imposta la difficoltà e riavvolgi quando vuoi.</span></span>
@@ -39,6 +45,32 @@
         <span><kbd>LS / ✚</kbd> Seleziona <small>WASD</small></span>
         <span><kbd>×</kbd> Inizia <small>H / Invio</small></span>
         <span><kbd>L2 / R2</kbd> Lab <small>Q / E / Esc</small></span>
+      </footer>
+    </section>
+
+    <section id="match-setup" aria-labelledby="match-setup-title" hidden>
+      <div class="match-intro">
+        <div><p class="kicker">SAN SIRO · DERBY DELLE EPOCHE</p><h2 id="match-setup-title">Spogliatoio</h2></div>
+        <button id="match-back" class="pixel-button" type="button">← STADIO</button>
+      </div>
+      <div id="match-team-toggle" class="match-clubs" aria-label="Squadra da schierare"></div>
+      <div class="match-prep">
+        <div class="match-lineup">
+          <div class="match-selects">
+            <label>Modulo <select id="match-formation"></select></label>
+            <label>Tattica Milan <select id="match-tactic"><option value="0">Equilibrata</option><option value="1">Pressing alto</option><option value="2">Blocco compatto</option></select></label>
+          </div>
+          <div id="match-tactical" class="match-pitch" aria-label="Formazione titolare"></div>
+        </div>
+        <div class="match-dossier">
+          <div id="match-scout"></div>
+          <label class="match-roster-label">Cambia giocatore <select id="match-roster"></select></label>
+          <small class="match-ratings-note">Valori di gioco del Lab, non statistiche ufficiali.</small>
+        </div>
+      </div>
+      <footer class="match-prep-footer">
+        <p>Controlli il <b>Milan</b>. Puoi scegliere l’undici di entrambe le squadre. Due tempi da 3 minuti.</p>
+        <button id="match-start" class="pixel-button prominent" type="button">▶ ENTRA IN CAMPO</button>
       </footer>
     </section>
 
@@ -70,11 +102,23 @@
     <section id="drill-play" aria-label="Campo di gioco" hidden>
       <div class="field">
         <canvas id="football-canvas" width="960" height="540" tabindex="-1" aria-label="Campo di calcio in pixel art"></canvas>
+        <div id="match-scoreboard" class="match-scoreboard" aria-label="Risultato e cronometro" hidden>
+          <span class="match-side match-score-home"><img src="./football/match/milan.svg" alt=""><b>MIL</b><strong id="match-home-score">0</strong></span>
+          <span class="match-time"><output id="match-clock">0:00</output><small id="match-period">1° TEMPO</small></span>
+          <span class="match-side match-score-away"><strong id="match-away-score">0</strong><b>INT</b><img src="./football/match/inter.svg" alt=""></span>
+        </div>
+        <div id="match-call" class="match-call" role="status" hidden><strong id="match-call-title"></strong><small id="match-call-note"></small></div>
+        <section id="match-fulltime" class="match-fulltime" aria-labelledby="match-full-title" hidden>
+          <p class="kicker" id="match-full-title">FISCHIO FINALE · SAN SIRO</p>
+          <div class="match-final-line"><img src="./football/match/milan.svg" alt="Milan"><strong id="match-final-score"></strong><img src="./football/match/inter.svg" alt="Inter"></div>
+          <div class="match-final-goals"><div><b>Milan</b><ul id="match-finals-0"></ul></div><div><b>Inter</b><ul id="match-finals-1"></ul></div></div>
+          <div class="match-final-actions"><button type="button" id="match-replay" class="pixel-button prominent">NUOVA PARTITA</button><button type="button" id="match-exit" class="pixel-button">← STADIO</button></div>
+        </section>
         <div id="engine-status" class="engine-status" role="status" hidden></div>
       </div>
       <footer class="game-footer">
         <div class="field-heading">
-          <h2 id="drill-name"></h2>
+          <h2 id="drill-name"></h2><span id="match-live-player" class="match-live-player"></span>
           <div id="drill-outcome" class="outcome" role="status" hidden>
             <strong id="drill-result"></strong><button id="result-reset" type="button" class="pixel-button">RIPROVA</button>
           </div>

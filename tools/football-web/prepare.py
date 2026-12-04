@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import json
 src=Path('src')
 out=Path(os.environ['FOOTBALL_BUILD_DIR'])
 g=(src/'game_play.c').read_text()
@@ -58,6 +59,41 @@ selection = replace_once(selection, switch_pressed,
                          switch_pressed + '\n'
                          '\t\t\t\t!football_lab_give_go_guards_switch(game_state, human_player, game_controller_state) &&')
 (out/'system_player_selection.c').write_text('#include "football_lab_give_go.h"\n' + selection)
+g = '#include "football_lab_match.h"\n' + g
+g = replace_once(g, 'system_ball(game_state);', 'system_ball(game_state);\n\tlab_match_tick(game_state);')
+g = replace_once(g, 'DrawTexture(pitch_texture, 0, 0, WHITE);',
+    'DrawTexture(pitch_texture, 0, 0, WHITE);\n\tlab_match_draw(game_state, 0);')
+g = replace_once(g, 'system_render_hud_front(game_state);',
+    'lab_match_draw(game_state, 1);\n\tsystem_render_hud_front(game_state);')
+
+def patch_file(name, changes):
+ text = (src/name).read_text()
+ for old, new in changes:
+  text = replace_once(text, old, new)
+ (out/name).write_text('#include "football_lab_match.h"\n' + text)
+
+patch_file('gameplay.c', [('switch (event_type) {',
+ 'if (lab_match_event(game_state, event_type)) return;\n\tswitch (event_type) {')])
+patch_file('football_tactics.c', [(
+ '\n\tstruct team_formation_position *team_formation_position =',
+ '\n\tv2 lab_target;\n\tif (lab_match_position(game_state, player_entity, &lab_target)) return lab_target;\n\tstruct team_formation_position *team_formation_position =')])
+patch_file('entity_player.c', [(
+ 'SetShaderValueV(assets_shader->shader, location_idx, palette, SHADER_UNIFORM_IVEC4, 12);',
+ 'lab_match_palette(game_state, entity, palette, assets_shader->shader);\n\tSetShaderValueV(assets_shader->shader, location_idx, palette, SHADER_UNIFORM_IVEC4, 12);')])
+patch_file('system_goal.c', [('if (collision.woodwork != GW_NONE) {',
+ 'if (collision.woodwork != GW_NONE) {\n\t\t\tlab_match_woodwork(game_state);')])
+patch_file('entity_ball.c', [('shot_force = game_state->constants.ball_shot_force * power;',
+ 'shot_force = game_state->constants.ball_shot_force * power * lab_match_shot(game_state, kicker_entity_id);')])
+patch_file('system_player_collisions.c', [
+ ('entity_player_update_colliders(entity);',
+  'entity_player_update_colliders(entity);\n\t\t\tlab_match_collider(game_state, entity);'),
+ ('const enum state_machine_player_state victim_state =',
+  'if (!victim_entity) continue;\n\t\t\tconst enum state_machine_player_state victim_state ='),
+ ('tackle_data->victim_touch_time = game_state->time;',
+  'tackle_data->victim_touch_time = game_state->time;\n\t\t\t\tlab_match_foul(game_state, tackling_player_entity, victim_entity, tackle_data->touched_ball, 0);'),
+ ('\n\t\t\t\tentity_player_tackled(tackled_player_entity,\n\t\t\t\t\t\t\t\t\t  tackling_player_entity,\n\t\t\t\t\t\t\t\t\t  SLIDING_TACKLE_KNOCKDOWN_PROBABILITY,',
+  '\n\t\t\t\tlab_match_foul(game_state, tackling_player_entity, tackled_player_entity, tackler_state_machine->state_data.sliding_tackle.touched_ball, 1);\n\t\t\t\tentity_player_tackled(tackled_player_entity,\n\t\t\t\t\t\t\t\t\t  tackling_player_entity,\n\t\t\t\t\t\t\t\t\t  SLIDING_TACKLE_KNOCKDOWN_PROBABILITY,')
+])
 g += "\nvoid football_lab_draw(struct game_state *game_state) { draw(game_state); }\n"
 (out/'game_play.c').write_text(g)
 res=out/'res'
@@ -68,3 +104,46 @@ for path in ('pitch.png','spritesheets/sprites.png','spritesheets/sprites.json',
  if path.startswith('shaders/'):
   data=data.replace(b'#version 330',b'#version 300 es\nprecision highp float;\nprecision highp int;',1)
  target.write_bytes(data)
+ if path.endswith('palette.frag'):
+  data = data.replace(b'uniform ivec4 palette',b'uniform int labStripes;\nuniform int labHair;\nuniform ivec4 palette',1)
+  data = data.replace(b'if (texelColor.a < 0.01) {\n        discard;',b'''if (texelColor.a < 0.01) {
+        ivec2 at = ivec2(floor(fragTexCoord * vec2(textureSize(texture0, 0))));
+        if (labHair == 5 && at.y > 1) {
+            vec4 above = texelFetch(texture0, at - ivec2(0,1), 0);
+            vec4 root = texelFetch(texture0, at - ivec2(0,2), 0);
+            if ((above.a > .99 && above.r < .001) ||
+                (root.a > .99 && root.r < .001 && at.x % 2 == 0)) {
+                finalColor = withHiddenBall(vec4(palette[0]) / 255.0 * fragColor);
+                return;
+            }
+        }
+        discard;''',1)
+  data = data.replace(b'ivec4 color = palette[index];',b"""ivec4 color = palette[index];
+    vec2 px = floor(fragTexCoord * vec2(textureSize(texture0, 0)));
+    if (labStripes == 1 && (index == 3 || index == 9) && mod(px.x, 5.0) < 2.0) {
+        color.rgb = index == 3 ? ivec3(31, 31, 43) : ivec3(17, 18, 30);
+    }
+    if (labHair > 0) {
+        if (labHair == 1 && index == 0 && mod(px.x + px.y, 4.0) == 0.0) color.rgb += ivec3(30, 18, 12);
+        if (labHair == 2 && index == 0 && mod(px.x, 3.0) == 0.0) color = palette[2];
+        if (labHair == 3 && index == 0 && mod(px.x + px.y, 3.0) == 0.0) color.rgb += ivec3(43, 26, 13);
+        if (labHair == 4 && index == 0) color = palette[2];
+        if (labHair == 5 && index == 0 && mod(px.y, 4.0) == 0.0) color.rgb += ivec3(55, 39, 23);
+    }""",1)
+  # Keep the original .data package byte-for-byte; only the WASM embeds this extension.
+  shader = (src/'asset_shader.c').read_text()
+  selector = 'if ((shader = LoadShader(vs_filename, fs_filename)).id == 0) {'
+  shader = replace_once(shader, selector, """
+ if (strcmp(name, "shader_palette") == 0 && vs_filename) {
+  char *source = LoadFileText(vs_filename);
+  if (source) {
+   shader = LoadShaderFromMemory(source, lab_palette_source);
+   UnloadFileText(source);
+  }
+ } else shader = LoadShader(vs_filename, fs_filename);
+ if (shader.id == 0) {""")
+  # Place the embedded string after includes, using C-compatible escaping.
+  const = 'static const char lab_palette_source[] = ' + '\n'.join(
+    json.dumps(line) for line in data.decode().splitlines(keepends=True)
+  ) + ';\n'
+  (out/'asset_shader.c').write_text(replace_once(shader, 'struct asset_shader_cache {', const+'\nstruct asset_shader_cache {'))

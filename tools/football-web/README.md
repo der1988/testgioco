@@ -2,7 +2,7 @@
 
 Stadio avvia il codice C di Football Game tramite WebAssembly e Raylib. La fisica,
 le collisioni con la porta, l’IA, i controlli in possesso e il rendering usano i
-moduli originali. Nel Lab ci sono solo l’adattatore, due modalità e i file
+moduli originali. Nel Lab ci sono solo l’adattatore, tre modalità e i file
 compilati necessari all’esecuzione, non il repository sorgente di Football Game.
 
 Per ricompilare serve l’archivio sorgente di Football Game, l’SDK Emscripten
@@ -14,7 +14,7 @@ bash tools/football-web/build.sh /path/to/footballgame /path/to/raylib
 npm run build
 ```
 
-Lo Stadio riusa il sandbox del gioco originale:
+Lo Stadio riusa il motore del gioco originale:
 
 - **Allenamento libero** parte da cinque rossi contro due blu, più i portieri,
   a difficoltà Facile. Accetta squadre asimmetriche e modifica la difficoltà
@@ -23,7 +23,16 @@ Lo Stadio riusa il sandbox del gioco originale:
   3 contro 2, 2 contro 2, 1 contro 2), con portieri. Un gol passa alla tappa
   seguente; palla persa o trenta secondi scaduti fanno ripartire la stessa
   tappa. Le formazioni sono in `football_lab_attack.c`.
-In entrambe le modalità, L1 + Triangolo (Q + C) serve un compagno e gli
+- **Partita** usa il mondo nativo 11 contro 11 in modalità Match, con due
+  tempi da tre minuti. Lo spogliatoio imposta undici, modulo e tattica;
+  `match-rosters.js` contiene la rosa Milan 1988/89 e Inter 2026/27.
+  I valori sono di gioco: agiscono sull'inerzia, sulle capacità di corsa,
+  di contrasto, di controllo e sulla risposta dei singoli calciatori.
+  `football_lab_match.c` aggiunge ingresso in campo, cronometro, arbitro,
+  cambi di campo, riprese, rilevamento del fuorigioco e tabellino. Il motore
+  originale risolve i contatti, le parate e il superamento della linea.
+  Quando si gioca la ripresa, × passa, □ tira e ○ alza la palla.
+In tutte le modalità, L1 + Triangolo (Z + Y) serve un compagno e gli
 passa subito il controllo, mentre chi ha passato scatta verso la porta.
 La palla continua a usare la fisica originale, quindi il passaggio è
 intercettabile.
@@ -54,3 +63,9 @@ L’adattamento web esclude il debugger, il server di sviluppo, l’esportazione
 video e il replay di debug a piena frequenza. `prepare.py` lavora in una
 cartella temporanea: i sorgenti e le risorse originali non vengono modificati.
 I file eseguibili del Lab finiscono in `public/football`.
+
+
+Per testare le riprese e il tabellino con situazioni deterministiche è possibile
+compilare con `FOOTBALL_BUILD_QA=1` e un `FOOTBALL_WEB_OUTPUT` separato.
+Non pubblicare questi binari: solo il build QA esporta
+`_football_lab_match_qa` per impostare il pallone e il cronometro.

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "football_lab_match.h"
 #include "football_lab_history.h"
 #include "football_lab_scenarios.h"
 #include "football_lab_attack.h"
@@ -16,7 +17,7 @@
 static struct assets loaded_assets;
 static struct game_state *game;
 static memory_arena_handle_t *pool, *scene;
-enum { LAB_TRAINING = 3, LAB_ATTACK = 5 };
+enum { LAB_TRAINING = 3, LAB_ATTACK = 5, LAB_MATCH = 6 };
 static int scenario, input_buttons, challenge_outcome, attack_transition;
 static float axis_x, axis_y;
 static double last_frame, attack_pause;
@@ -98,7 +99,7 @@ static int restart_world(void) {
     football_lab_input(0,0,0);
     game=game_play_init((struct game_config){
         .screen_width=1280,.screen_height=720,.virtual_screen_width=640,.virtual_screen_height=360,
-        .gameplay_mode=GPM_SANDBOX
+        .gameplay_mode=scenario==LAB_MATCH?GPM_MATCH:GPM_SANDBOX
     },loaded_assets,scene);
     if (!game) return 0;
     if (scenario == LAB_TRAINING) {
@@ -108,6 +109,7 @@ static int restart_world(void) {
         // Retry keeps the same stage and setup, with no reset of the player's progress.
         football_lab_attack_setup(game,attack.stage,run_seed + (unsigned)attack.stage * 0x9e3779b9u);
     }
+    if(scenario==LAB_MATCH)lab_match_begin(game);
     football_lab_give_go_reset(game);
     football_lab_history_reset(game,scenario == LAB_TRAINING);
     last_frame = game->current_time = GetTime();
@@ -115,7 +117,7 @@ static int restart_world(void) {
 }
 
 EMSCRIPTEN_KEEPALIVE int football_lab_start(int mode, unsigned seed) {
-    if (mode != LAB_TRAINING && mode != LAB_ATTACK)
+    if (mode != LAB_TRAINING && mode != LAB_ATTACK && mode != LAB_MATCH)
         return 0;
     scenario = mode;
     run_seed = seed;
@@ -130,6 +132,12 @@ EMSCRIPTEN_KEEPALIVE void football_lab_frame(void) {
     const double now = GetTime();
     const float dt = fmaxf(0,fminf(.05,(float)(now - last_frame)));
     last_frame = now;
+    if(scenario==LAB_MATCH && !lab_match_frame(game,dt,axis_x,axis_y,input_buttons)){
+        game->current_time=now;
+        game->accumulator=0;
+        football_lab_draw(game);
+        return;
+    }
     if (attack_transition) {
         // Give the goal or loss a short visible beat without consuming the
         // next attempt's 30 seconds. Only the player-facing frame loop clocks it.
@@ -187,3 +195,14 @@ EMSCRIPTEN_KEEPALIVE void football_lab_resume(void) {
         memset(&controller->charge_lock, 0, sizeof controller->charge_lock);
     }
 }
+
+EMSCRIPTEN_KEEPALIVE int football_lab_match_selected(void){
+    return game && scenario==LAB_MATCH ? lab_match_selected(game) : -1;
+}
+
+#ifdef LAB_MATCH_QA
+void lab_match_qa(struct game_state *, int);
+EMSCRIPTEN_KEEPALIVE void football_lab_match_qa(int code) {
+    if(game&&scenario==LAB_MATCH)lab_match_qa(game,code);
+}
+#endif

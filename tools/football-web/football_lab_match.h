@@ -1,0 +1,20 @@
+#ifndef FOOTBALL_LAB_MATCH_H
+#define FOOTBALL_LAB_MATCH_H
+
+#include "game.h"
+#include "entity.h"
+
+void lab_match_begin(struct game_state *g);
+int lab_match_frame(struct game_state *g, float dt, float x, float y, int buttons);
+int lab_match_selected(struct game_state *g);
+void lab_match_tick(struct game_state *g);
+int lab_match_event(struct game_state *g, enum event_type event);
+void lab_match_foul(struct game_state *g, struct entity *offender, struct entity *victim, int played_ball, int sliding);
+void lab_match_collider(struct game_state *g, struct entity *p);
+void lab_match_woodwork(struct game_state *g);
+void lab_match_draw(struct game_state *g, int foreground);
+int lab_match_position(struct game_state *g, struct entity *p, v2 *target);
+void lab_match_palette(struct game_state *g, struct entity *p, u32 *palette, Shader shader);
+float lab_match_shot(struct game_state *g, entity_id_t player);
+
+#endif
