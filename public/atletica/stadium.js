@@ -1,6 +1,6 @@
 import { keyboard as K, navigation } from "../keyboard-layout.js";
 import { climb } from "./climb.js";
-import { ice } from "./ice.js?v=postura1";
+import { ice } from "./ice.js?v=atterraggio1";
 import { volley } from "./volley.js?v=squadra1";
 import { createVolleyMusic } from "./volley-music.js?v=sabbia1";
 import { createSportSound } from "./sport-sound.js?v=atletica3";
@@ -60,7 +60,7 @@ function start(entry) {
   canvas.setAttribute("aria-label",entry.title);
   $("ath-title").textContent=entry.title;
   $("ath-key-guide").textContent=entry===ice
-    ?"LS: WASD · RS: ↓/↑, piega e distendi · L2: Q, ruota a sinistra · R2: E, ruota a destra · □: G, riparti"
+    ?"LS: WASD · RS: ↓/↑, piega e distendi · L2: Q, ruota a sinistra · R2: E, ruota a destra · Atterra in asse · □: G, riparti"
     :"LS: WASD · RS: frecce · L2: Q · R2: E · ✕: H · ○: J · □: G";
   if(entry===volley[0]) $("ath-key-guide").textContent="WASD muovi · Frecce: ↓ bagher, ↑ alzata/battuta; combina ←/→ per la direzione · Q cambia giocatore · E salta · Rilascia le frecce in aria per schiacciare · G riparti";
   document.querySelector('[data-press="l2"]').setAttribute("aria-label",entry===volley[0]?"Cambia giocatore":"Grilletto sinistro");

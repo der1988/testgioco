@@ -93,3 +93,50 @@ test("an engaged edge takes a tighter line, hisses and cuts deeper than a flat s
   assert(flat.state.marks.flat().every(m=>!m.cut));
   assert(carve.state.marks.flat().some(m=>m.cut));
 });
+
+
+function contact({ facing, travel = 0, speed = 44, theta = 0 }) {
+  const rink=ice.create(), s=rink.state;
+  Object.assign(s,{facing,theta,z:.44,zv:-74,speed,
+    xv:Math.cos(travel)*speed,yv:Math.sin(travel)*speed});
+  pulse(rink,1);
+  assert.equal(s.z,0);
+  return rink;
+}
+
+test("a landing compares the blades to real velocity, not to the steering heading",()=>{
+  const north=contact({facing:-Math.PI/2,travel:-Math.PI/2,theta:0});
+  assert.equal(north.state.fall,0);
+  assert.ok(north.state.speed>39);
+  assert.ok(Math.abs(north.state.theta+Math.PI/2)<.001);
+  const sideways=contact({facing:0,travel:-Math.PI/2,theta:0});
+  assert.ok(sideways.state.fall>1);
+  assert.ok(sideways.state.speed<26);
+});
+
+test("parallel blades may catch a backward landing; a glancing transverse contact falls",()=>{
+  const back=contact({facing:Math.PI});
+  assert.equal(back.state.fall,0);
+  assert.ok(back.state.backwardUntil>back.state.time);
+  pulse(back,15);
+  assert.ok(Math.abs(back.state.facing-Math.PI)<.18);
+  assert.equal(contact({facing:19*Math.PI/180}).state.fall,0);
+  assert.ok(contact({facing:35*Math.PI/180}).state.fall>0);
+  assert.equal(contact({facing:Math.PI/2,speed:0}).state.fall,0);
+});
+
+test("after a fall, the skater slides with no blade marks or jump and then stands up",()=>{
+  const rink=contact({facing:Math.PI/2}), s=rink.state;
+  const x=s.x, count=s.marks.flat().length;
+  pulse(rink,30,{ x:1,ry:1,r2:1 });
+  pulse(rink,40,{ x:1,ry:-1,r2:1 });
+  assert.equal(s.z,0);
+  assert.equal(s.spring,0);
+  assert.ok(s.x>x+3 && s.speed<4);
+  assert.equal(s.marks.flat().length,count);
+  pulse(rink,65);
+  assert.equal(s.fall,0);
+  pulse(rink,25,{ x:1,ry:1 });
+  pulse(rink,5,{ x:1,ry:-1 });
+  assert.ok(s.z>1);
+});

@@ -1,4 +1,4 @@
-const W=384,H=216,TAU=Math.PI*2;
+const W=384,H=216,TAU=Math.PI*2,FALL_TIME=1.08;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const ease=(x,t,k,dt)=>t+(x-t)*Math.exp(-k*dt);
 const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -151,7 +151,7 @@ export function createIce(){
     x:192,y:160,xv:0,yv:0,z:0,zv:0,
     theta:0,facing:.25,speed:0,spin:0,
     edge:0,bite:0,sideSlip:0,arms:[1,1],crouch:0,bend:0,stride:0,
-    spring:0,extendUntil:0,
+    spring:0,extendUntil:0,fall:0,fallSide:1,backwardUntil:0,
     time:0,marks:[[],[]],previous:[null,null],dust:[],feet:[null,null],
   };
   function spray(count,speed){
@@ -163,6 +163,15 @@ export function createIce(){
   }
   function step(dt,i){
     s.time+=dt;
+    if(s.fall>0){
+      const slideTime=Math.min(s.fall,dt);
+      s.xv*=Math.exp(-5.4*slideTime);s.yv*=Math.exp(-5.4*slideTime);
+      s.spin=ease(s.spin,0,9,slideTime);
+      s.crouch=ease(s.crouch,.53,8,slideTime);
+      advanceOnIce(slideTime,0,false);
+      s.fall=Math.max(0,s.fall-slideTime);
+      return;
+    }
     const len=clamp(Math.hypot(i.x,i.y),0,1), grounded=s.z<=.01;
     const aim=len>.07?Math.atan2(i.y,i.x):s.theta;
     const aiming=delta(s.theta,aim);
@@ -216,18 +225,41 @@ export function createIce(){
       s.xv*=Math.exp(-dt*.13);s.yv*=Math.exp(-dt*.13);
     }
     const spinning=clamp(Math.abs(s.spin)*.74+Math.abs(torque)*1.45,0,1);
-    s.facing+=dt*((1-spinning)*delta(s.facing,s.theta)*5+s.spin);
+    const settledFacing=s.theta+(grounded&&s.time<s.backwardUntil?Math.PI:0);
+    s.facing+=dt*((1-spinning)*delta(s.facing,settledFacing)*5+s.spin);
     const previousZ=s.z;
     if(s.z>0){
       s.z+=s.zv*dt;s.zv-=176*dt;
       if(s.z<=0){
         s.z=0;s.zv=0;s.bend=.91;
-        const aligned=Math.cos(delta(s.theta,s.facing));
-        const retained=.70+.21*Math.abs(aligned);
-        s.xv*=retained;s.yv*=retained;s.previous=[null,null];
-        if(previousZ>.01)spray(6,s.speed);
+        const travelSpeed=Math.hypot(s.xv,s.yv);
+        const travel=travelSpeed>0?Math.atan2(s.yv,s.xv):s.theta;
+        // A blade can glide forward or backward along its length, never
+        // across it. Compare the drawn blade to momentum, not the stick.
+        const lateralFraction=Math.abs(Math.sin(delta(s.facing,travel)));
+        const moving=travelSpeed>7.5;
+        if(moving&&lateralFraction>Math.sin(24*Math.PI/180)){
+          s.fall=FALL_TIME;
+          s.fallSide=Math.sign(s.xv)||Math.sign(Math.sin(delta(s.facing,travel)))||1;
+          s.xv*=.56;s.yv*=.56;
+          s.spring=0;s.extendUntil=0;s.edge=0;s.bite=0;
+          spray(15,travelSpeed);
+        }else{
+          const retained=.94-lateralFraction*.12;
+          s.xv*=retained;s.yv*=retained;
+          if(moving){
+            s.theta=travel;
+            s.backwardUntil=Math.cos(delta(s.facing,travel))<0?s.time+.30:0;
+          }
+          s.spin*=.37;
+          if(previousZ>.01)spray(6,travelSpeed);
+        }
+        s.previous=[null,null];
       }
     }
+    advanceOnIce(dt,len,s.fall===0);
+  }
+  function advanceOnIce(dt,len,allowMarks){
     const nx=s.x+s.xv*dt,ny=s.y+s.yv*.59*dt;
     s.x=clamp(nx,21,W-21);s.y=clamp(ny,105,202);
     if(s.x!==nx)s.xv*=-.26;
@@ -238,7 +270,7 @@ export function createIce(){
     s.feet=sk.ground;
     for(let j=0;j<2;j++){
       const foot=sk.ground[j],prev=s.previous[j];
-      if(!foot.on){s.previous[j]=null;continue;}
+      if(!allowMarks||!foot.on){s.previous[j]=null;continue;}
       if(!prev){s.previous[j]={...foot};continue;}
       const d=Math.hypot(foot.x-prev.x,foot.y-prev.y);
       if(d<1.10)continue;
@@ -264,14 +296,24 @@ export function createIce(){
     }
     c.globalAlpha=1;
     const pose=performance(s);
+    const age=FALL_TIME-s.fall;
+    const rise=clamp((FALL_TIME-age)/.43,0,1), tip=clamp(age/.25,0,1);
+    const fallen=s.fall>0?Math.min(rise*rise*(3-2*rise),tip*tip*(3-2*tip)):0;
+    const drawBody=()=>{
+      if(fallen>0){
+        c.translate(-s.fallSide*fallen*12,-2*fallen);
+        c.rotate(s.fallSide*fallen*1.52);
+      }
+      skater(c,pose);
+    };
     c.save();
     c.translate(Math.round(s.x),Math.round(s.y+s.z*.18));
     c.scale(1,-.28);
     c.globalAlpha=.13;
-    skater(c,pose);
+    drawBody();
     c.restore();
     c.globalAlpha=.31-s.z*.004;
-    oval(c,"#456981",s.x+2+s.z*.18,s.y+1,clamp(12-s.z*.08,6,12),2);
+    oval(c,"#456981",s.x+2+s.z*.18,s.y+1,clamp(12-s.z*.08,6,12)+fallen*9,2+fallen);
     c.globalAlpha=1;
     for(const p of s.dust){
       c.globalAlpha=clamp(p.life*2,0,.8);
@@ -280,16 +322,16 @@ export function createIce(){
     c.globalAlpha=1;
     c.save();
     c.translate(Math.round(s.x),Math.round(s.y-s.z));
-    skater(c,pose);
+    drawBody();
     c.restore();
   }
-  const sensation=()=>s.z>.05?0:clamp((s.speed/87)*(.12+s.bite*.76)+s.sideSlip*.005+Math.abs(s.spin)*.025,0,1);
+  const sensation=()=>s.z>.05?0:s.fall>0?clamp(s.speed/44+.12,0,.54):clamp((s.speed/87)*(.12+s.bite*.76)+s.sideSlip*.005+Math.abs(s.spin)*.025,0,1);
   return {state:s,step,draw,sensation};
 }
 
 export const ice={
   id:"pattinaggio-libero",title:"Pattinaggio libero",
-  description:"Piega le ginocchia e distendile per staccarti dal ghiaccio. Gira a sinistra o a destra, a terra e in volo.",
-  controls:"LS Guida · RS ↓ Piega / ↑ Distendi · ↓ poi ↑ Salta · L2 / R2 Ruota",
+  description:"Piega le ginocchia e distendile per staccarti dal ghiaccio. Ruota sul ghiaccio o in volo, ma allinea le lame alla traiettoria prima di toccare terra.",
+  controls:"LS Guida · RS ↓ Piega / ↑ Distendi · ↓ poi ↑ Salta · L2 / R2 Ruota · Atterra in asse",
   create:createIce,
 };
