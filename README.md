@@ -81,9 +81,12 @@ Grasshopper jump now uses a right-stick slingshot in the playable terrarium: pul
 
 Da **Motori → Circuito** si entra in **Parcheggio** (guida libera, cambio auto a
 piedi con △) o in **Rally sterrato** (da uno a dieci giri contro tre auto, con difficoltà da Facile a Difficilissimo). Il rally
-riutilizza lo stesso modello di assetto, aderenza, collisioni e danni del
-parcheggio; aggiunge sterrato, guadi e dossi fisici. Il giro conta solo dopo i
-checkpoint in ordine. Il footer mostra il giro e la posizione.
+usa pickup più reattivi in un’arena originale, visibile tutta a schermo:
+rampe, sponde di terra, guadi e pneumatici a bordo pista. Gli avversari cercano
+un varco per sorpassare e frenano quando sono chiusi. Il giro conta solo dopo
+i checkpoint in ordine. Il footer mostra giro, posizione e nitro rimanente.
+Tre cariche a gara: ✕ / H o il tasto Nitro su touch. Ispirazione:
+[il Super Off-Road arcade di Leland](https://flyers.arcade-museum.com/videogames/show/2047).
 
 Su controller: levetta sinistra, R2 per il gas, L2 per frenare o fare retro,
 R1 per il freno a mano. Su tastiera: A/D per sterzare, Q/E per freno e gas, C per il freno a mano. □/G riavvia l'esperimento,
@@ -99,4 +102,4 @@ Il banco del Lab separa le cartucce in **Animali e organismi**, **Calcio**, **At
 
 Nel catalogo Natura, **Idra** usa R1 per cambiare presa e R2 per aspirare; **Millepiedi** si solleva gradualmente con R2 e può trasferirsi sui rami; **Onisco** si appallottola nel suo habitat originale. **Scarabeo stercorario** è una gara su un circuito a otto: i due corpi e le due palle si urtano e si spostano fra loro; **Cane pastore** usa R2 per girare attorno al recinto, e ✕ per abbaiare, anche contro il lupo. **Pulce** può esplorare il terreno in entrambe le direzioni e usare R1 per aggrapparsi alle zampe degli scarabei o ai sirfidi in volo. Vai in su per salire sul loro dorso e salta verso gli uccelli con R2: la camera sale con te, senza un soffitto. Gli uccelli seguono traiettorie e quote indipendenti, variate a ogni partita.
 
-Parcheggio e Rally condividono la stessa fisica: l’aderenza laterale delle ruote cambia con il trasferimento di peso, la coppia e il terreno. Il freno a mano libera soprattutto il retrotreno; gas dosato e controsterzo aiutano a recuperare la derapata. Sul Rally lo sterzo è più progressivo in velocità e il retrotreno recupera aderenza quando si rilascia il freno a mano. Le auto mantengono pesi, trazione, danni e risposte distinte.
+Parcheggio e Rally condividono il modello di base: l’aderenza laterale delle ruote cambia con il trasferimento di peso, la coppia e il terreno. Il freno a mano libera soprattutto il retrotreno; gas dosato e controsterzo aiutano a recuperare la derapata. Sul Rally lo sterzo è più progressivo in velocità e il retrotreno recupera aderenza quando si rilascia il freno a mano. Le auto mantengono pesi, trazione, danni e risposte distinte.

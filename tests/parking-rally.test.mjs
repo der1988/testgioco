@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { rallyProjection } from "../public/circuito/render.js";
 import { createParking } from "../public/circuito/physics.js";
 import { createRally, rallyDifficulties, rallyLayout } from "../public/circuito/rally.js";
 
@@ -7,7 +8,7 @@ const drive = (sim, n, input = {}) => {
   for (let i = 0; i < n; i++) sim.step(1 / 60, input);
 };
 
-test("a real clockwise grid opens four distinct starts, no driving before green, and has two physical ramps", () => {
+test("a real clockwise grid opens four distinct starts, no driving before green, and has three physical ramps", () => {
   const race = createRally(), s = race.state;
   const { track, roadWidth, start, checkpoints, water, ramps } = rallyLayout;
   assert.ok(track.length > 200 && roadWidth > 35);
@@ -17,7 +18,7 @@ test("a real clockwise grid opens four distinct starts, no driving before green,
   }, 0);
   assert.ok(polygonArea > 0, "positive loop winding means clockwise on a y-down canvas");
   assert.deepEqual(checkpoints[0], start);
-  assert.ok(checkpoints.length >= 8 && water.length >= 2 && ramps.length === 2);
+  assert.ok(checkpoints.length >= 8 && water.length >= 2 && ramps.length === 3);
   assert.equal(new Set(s.vehicles.map(c => c.id)).size, 4);
   const before = [s.car.x, s.car.y];
   drive(race, 70, { throttle: 1 });
@@ -211,5 +212,36 @@ test("in Difficilissimo the same three rivals finish with a quicker pace than on
     assert.deepEqual(race.state.settings, { laps: 1, difficulty: level.key });
   }
   assert.ok(results.every((times, i) => !i || times[0] < results[i - 1][0]));
-  assert.ok(results.at(-1).at(-1) < results[0][0] - 4);
+  assert.ok(results.at(-1)[1] < results[0][1] - 5, "a quicker pack even after overtakes and contact");
+});
+
+
+test("both cabinet views keep every corner of the arena visible", () => {
+  for (const [w,h] of [[768,432],[384,216],[390,230],[480,350]]) {
+    const p = rallyProjection(w,h,rallyLayout);
+    assert.ok(p.x>0&&p.y>0);
+    assert.ok(p.x+rallyLayout.width*p.sx<w && p.y+rallyLayout.height*p.sy<h);
+    assert.ok(p.sy<p.sx);
+    assert.ok(rallyLayout.track.every(point=>{
+      const x=p.x+point.x*p.sx, y=p.y+point.y*p.sy;
+      return x>0&&x<w&&y>0&&y<h;
+    }));
+  }
+});
+
+test("three nitro bursts are manual, add torque without teleporting and reset with the race", () => {
+  const race=createRally(), other=createRally();
+  assert.equal(race.boost(),false,"countdown must finish");
+  for (const sim of [race,other]) drive(sim,110,{ throttle: .3 });
+  const point=[race.state.car.x,race.state.car.y];
+  assert.ok(race.boost());
+  assert.equal(race.state.nitro,2);
+  assert.deepEqual([race.state.car.x,race.state.car.y],point);
+  assert.equal(race.boost(),false,"no stacking a running burst");
+  for (const sim of [race,other]) drive(sim,17,{ throttle: .3 });
+  assert.ok(race.state.car.speed>other.state.car.speed+19);
+  assert.ok(race.state.car.nitroGlow>0);
+  race.reset();
+  assert.equal(race.state.nitro,3);
+  assert.equal(race.state.boostTime,0);
 });

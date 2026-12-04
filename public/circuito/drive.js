@@ -1,11 +1,11 @@
 import { keyboard as K, movement } from "../keyboard-layout.js";
 import { layout } from "./lot.js";
-import { createParking } from "./physics.js?v=rally2";
-import { drawParking } from "./render.js";
+import { createParking } from "./physics.js?v=arena1";
+import { drawParking, drawRallyOverview } from "./render.js?v=arena1";
 import { createParkingAudio } from "./audio.js";
 import { createOccupancy } from "./occupancy.js";
 import { createShoppers } from "./shoppers.js";
-import { rallyLayout, createRally, rallyDifficulties, rallyLapRange } from "./rally.js?v=rally2";
+import { rallyLayout, createRally, rallyDifficulties, rallyLapRange } from "./rally.js?v=arena1";
 import { createSectionMenuMusic } from "../section-menu-music.js";
 
 const $ = selector => document.querySelector(selector);
@@ -100,7 +100,8 @@ function refreshMode() {
     const progress=rally.state;
     const line=progress.countdown>0?`Partenza tra ${Math.ceil(progress.countdown)}`:
       progress.finished?`Arrivo · ${progress.rank}° / 4`:
-      `Giro ${progress.lap}/${progress.totalLaps} · ${progress.rank}° / 4`;
+      `Giro ${progress.lap}/${progress.totalLaps} · ${progress.rank}° / 4 · Nitro ${progress.nitro}`;
+    $("#touch-nitro").disabled=progress.countdown>0||progress.finished||progress.nitro===0||progress.boostTime>0;
     if(target.textContent!==line)target.textContent=line;
     return;
   }
@@ -129,8 +130,8 @@ function toggleVehicle() {
 
 const clamp = (x,lo,hi) => Math.min(hi,Math.max(lo,x));
 function setCamera(dt, snap = false) {
-  const track=racing?rallyLayout:layout;
-  const subject=racing?rally.state.car:(occupancy.state.player??parking.state.car);
+  const track=layout;
+  const subject=occupancy.state.player??parking.state.car;
   const {vx,vy}=subject;
   const {x,y}=subject;
   const halfW = canvas.width / 2, halfH = canvas.height / 2;
@@ -157,11 +158,11 @@ function newCar() {
   clearControls();
   messageUntil=0;
   refreshMode();
-  setCamera(0,true);
+  if(!racing)setCamera(0,true);
   drawScene();
 }
 function drawScene(){
-  if(racing)drawParking(ctx,rally.state,rallyLayout,camera);
+  if(racing)drawRallyOverview(ctx,rally.state,rallyLayout);
   else drawParking(ctx,viewState(parking,occupancy,shoppers),layout,camera);
 }
 function start(mode=selection, configured=false) {
@@ -170,11 +171,15 @@ function start(mode=selection, configured=false) {
   menuMusic.sync(false);
   driving = true;
   racing = mode===1;
-  canvas.setAttribute("aria-label",racing?"Gara sterrata vista dall’alto":"Auto e parcheggio visti dall’alto");
+  canvas.width=racing?768:384;
+  canvas.height=racing?432:216;
+  ctx.imageSmoothingEnabled=false;
+  canvas.setAttribute("aria-label",racing?"Pista sterrata intera, con quattro pickup in gara":"Auto e parcheggio visti dall’alto");
   play.setAttribute("aria-label",racing?"Rally sterrato giocabile":"Parcheggio giocabile");
   selectEntry(mode);
   document.body.toggleAttribute("data-rally",racing);
   $("#touch-toggle").hidden=racing;
+  $("#touch-nitro").hidden=!racing;
   menu.hidden = true;
   play.hidden = false;
   document.body.dataset.driving = "";
@@ -239,11 +244,11 @@ function frame(now) {
       if(pressed(1)||pressed(9))finish();
       else if(pressed(2))newCar();
       else if(pressed(3))toggleVehicle();
+      else if(pressed(0)&&racing)rally.boost();
       if(driving){
         if(racing){
           rally.step(dt,input(p));
           refreshMode();
-          setCamera(dt);
           drawScene();
           if(document.hasFocus())audio.update(rally.state,dt);
         } else {
@@ -334,6 +339,7 @@ window.addEventListener("keydown",event=>{
   }
   if(code==="Escape"||code===K.circle){event.preventDefault();if(!event.repeat)finish();return;}
   if(code===K.square){event.preventDefault();if(!event.repeat)newCar();return;}
+  if(code===K.cross&&racing){event.preventDefault();if(!event.repeat)rally.boost();return;}
   if(code===K.triangle){event.preventDefault();if(!event.repeat)toggleVehicle();return;}
   if(controlCodes.has(code)){
     event.preventDefault();
@@ -387,14 +393,11 @@ const pedal=(r,e)=>clamp(1.13-(e.clientY-r.top)/Math.max(1,r.height)*.67,.43,1);
 touchControl("#touch-throttle","throttle",pedal);
 touchControl("#touch-brake","brake",pedal);
 touchControl("#touch-handbrake","handbrake",()=>1);
+$("#touch-nitro").addEventListener("click",()=>{if(driving&&racing)rally.boost();});
 
 cover.state.car.x=288;
 cover.state.car.y=237;
 cover.state.car.angle=-1.24;
 drawParking(preview,viewState(cover,null,coverShoppers),layout,coverCamera);
-const startCar = rallyCover.state.car;
-drawParking(rallyPreview,rallyCover.state,rallyLayout,{
-  x:clamp(startCar.x,192,rallyLayout.width-192),
-  y:clamp(startCar.y,108,rallyLayout.height-108),
-});
+drawRallyOverview(rallyPreview,rallyCover.state,rallyLayout);
 requestAnimationFrame(frame);

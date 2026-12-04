@@ -135,3 +135,13 @@ body[data-rally] #parking-status { font-weight:750; white-space:nowrap; }
 .rally-setup-actions { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-top:5px; }
 #rally-launch { color:var(--bright)!important; border-color:#c5ab79!important; }
 @media (max-height:430px) { #rally-setup form { gap:8px; } }
+
+/* In the wide touch layout, put the controls outside the arena, never over a bend. */
+@media (orientation:landscape) and (any-pointer:coarse) {
+  body[data-rally] #car-canvas {
+    width:min(calc(100cqw - 218px),177.7777778cqh);
+  }
+  body[data-rally] .touch-drives { inset:auto 5px 8px; }
+  body[data-rally] .touch-pedals { display:grid; grid-template-columns:repeat(2, 46px); }
+  body[data-rally] .touch-pedals button { min-width:46px; }
+}

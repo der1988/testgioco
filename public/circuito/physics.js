@@ -10,6 +10,8 @@ export const VEHICLE_PROFILES = Object.freeze({
     topSpeed: 151, reverse: 41, inertia: 1.63, grip: .92, steering: .87, toughness: 1.49 }),
   van: Object.freeze({ width: 15, length: 29, label: "Furgone", mass: 1.83, acceleration: 89,
     topSpeed: 132, reverse: 37, inertia: 1.98, grip: .84, steering: .78, toughness: 1.67 }),
+  rally: Object.freeze({ width: 15, length: 25, label: "Pickup da gara", mass: 1.13, acceleration: 198,
+    topSpeed: 188, reverse: 49, inertia: 1.13, grip: 1.27, steering: 1.13, toughness: 1.65 }),
 });
 const profileFor = (type) => Object.hasOwn(VEHICLE_PROFILES, type) ? VEHICLE_PROFILES[type] : VEHICLE_PROFILES.compact;
 
@@ -25,7 +27,7 @@ const amount = (n) => clamp(Number.isFinite(n) ? n : 0, 0, 1);
 const blend = (from, to, k, dt) => to + (from - to) * Math.exp(-k * dt);
 const dot = (ax, ay, bx, by) => ax * bx + ay * by;
 const spin = (x, y, xx, yy) => x * yy - y * xx;
-const drivenRear = Object.freeze({ compact: .55, sedan: .69, sport: .84, suv: .50, van: .53 });
+const drivenRear = Object.freeze({ compact: .55, sedan: .69, sport: .84, suv: .50, van: .53, rally: .48 });
 
 // At large slip a sliding tyre loses some of its peak side force instead of
 // clamping at the same value no matter how far sideways it is travelling.
@@ -268,13 +270,14 @@ export function createParking(layout) {
 
         const arm = spin(rx, ry, nx, ny);
         const inertia = 44 * profile.inertia;
-        const rebound = other ? (.032 + .065 * amount(speedIn / 130)) *
+        const scrimmage = rallyHandling && mobile && speedIn < 37;
+        const rebound = other ? ((scrimmage ? .12 : .032) + .065 * amount(speedIn / 130)) *
           Math.sqrt(profileFor(other.type).mass / profile.mass) : (.055 + .08 * amount(speedIn / 130));
         const normal = speedIn * (1 + rebound) /
           (1 + arm * arm / inertia + ratio);
         c.vx += nx * normal; c.vy += ny * normal;
         if (mobile) { other.vx -= nx * normal * ratio; other.vy -= ny * normal * ratio; }
-        c.yaw = clamp(c.yaw + arm * normal / inertia, -6.4, 6.4);
+        c.yaw = clamp(c.yaw + arm * normal / inertia * (scrimmage ? .63 : 1), -6.4, 6.4);
         const armT = spin(rx, ry, tx, ty);
         const frictionLimit = normal * .36 + dt * 24;
         const friction = clamp(tangent / (1 + armT * armT / inertia + ratio), -frictionLimit, frictionLimit);
@@ -350,6 +353,9 @@ export function createParking(layout) {
     }
 
     gas *= drivePower;
+    if(rallyHandling && !reverse && u > -2 && c.brake < .25){
+      gas += command.boost * drivePower * 175 * (1 - amount((u - 143) / 77));
+    }
     const effectiveBrake = reverse ? command.throttle : c.brake;
     // At low speed the brakes may bring the longitudinal component exactly to
     // zero; the brake alone cannot reverse it until the gear has engaged.
@@ -399,7 +405,8 @@ export function createParking(layout) {
       .26 + powerSlide * .24 + (drift - 1) * .17 - recovery * .19 - driftRelease * .13);
     const lat = front + rear;
     const cornerScrub = -frontWheel * sinSteer * .42;
-    const stabilize = driftRelease * (1.48 + speedSteer * 1.85 + loose * 3.8 + correcting * .55);
+    const stabilize = driftRelease * (1.48 + speedSteer * 1.85 + loose * 3.8 + correcting * .55 +
+      (c.type === "rally" ? loose * 1.85 : 0));
     c.yaw += ((front - rear) * axle / (48 * profile.inertia) - c.yaw * (planted ? 1.36 + Math.max(0, 1 - grip) * 3.8 + (drift - 1) * .88 + recovery * 3.2 + stabilize : .39)) * dt;
     c.yaw = clamp(c.yaw, -6.4, 6.4);
     if (over < 1.4 && Math.abs(gas) < 3) {
@@ -488,7 +495,7 @@ export function createParking(layout) {
     return {
       steer: clamp(Number.isFinite(input.steer) ? input.steer : 0, -1, 1),
       throttle: amount(input.throttle), brake: amount(input.brake),
-      handbrake: amount(Number(input.handbrake)),
+      handbrake: amount(Number(input.handbrake)), boost: amount(input.boost),
     };
   }
   function colliders(exclude) {

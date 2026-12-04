@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#181e20">
   <title>Circuito · Moonybaboon LAB</title>
   <link rel="stylesheet" href="./play-controls.css">
-  <link rel="stylesheet" href="./circuito/drive.css">
+  <link rel="stylesheet" href="./circuito/drive.css?v=arena1">
 </head>
 <body>
   <main>
@@ -31,7 +31,7 @@
           <span class="cartridge-copy">
             <span class="kicker">GARA · FANGO E GUADI</span>
             <strong>Rally sterrato</strong>
-            <span>Scegli difficoltà e giri. Poi sfida tre avversari tra solchi bagnati, dossi e guadi.</span>
+            <span>Quattro pickup in un’arena a schermo intero: gomitate, salti di terra e tre colpi di nitro.</span>
             <span class="launch">▶ CONFIGURA GARA</span>
           </span>
         </button>
@@ -42,7 +42,7 @@
       <form id="rally-form">
         <p class="kicker">MOTORI / PREPARA LA GARA</p>
         <h2 id="rally-setup-title">Rally sterrato</h2>
-        <p class="rally-note">Tre avversari. Pista bagnata, tenuta variabile.</p>
+        <p class="rally-note">Stessa arena, quattro pickup. Scegli il ritmo degli avversari e la distanza.</p>
         <label for="rally-difficulty">Difficoltà avversari</label>
         <select id="rally-difficulty" aria-describedby="rally-difficulty-note"></select>
         <p id="rally-difficulty-note" class="rally-note"></p>
@@ -64,13 +64,14 @@
             <button type="button" id="touch-brake" aria-label="Frena o attiva la retromarcia">FRENO</button>
             <button type="button" id="touch-throttle" aria-label="Accelera">GAS</button>
             <button type="button" id="touch-handbrake" aria-label="Freno a mano">MANO</button>
+            <button type="button" id="touch-nitro" aria-label="Usa una carica di nitro" hidden>NITRO</button>
             <button type="button" id="touch-toggle" aria-label="Scendi dall’auto">△</button>
           </div>
         </div>
       </div>
       <footer class="play-controls" aria-label="Comandi di guida">
         <p class="play-controls-copy" id="car-controls"><span><kbd>LS</kbd> Sterza A/D</span> · <span><kbd>R2</kbd> Gas E</span> · <span><kbd>L2</kbd> Frena / retro Q</span> · <span><kbd>R1</kbd> Mano C</span> · <span><kbd>△</kbd> Scendi Y</span></p>
-        <p class="play-controls-copy" id="rally-controls" hidden><span><kbd>LS</kbd> Sterza A/D</span> · <span><kbd>R2</kbd> Gas E</span> · <span><kbd>L2</kbd> Freno / retro Q</span> · <span><kbd>R1</kbd> Mano C</span></p>
+        <p class="play-controls-copy" id="rally-controls" hidden><span><kbd>LS</kbd> Sterza A/D</span> · <span><kbd>R2</kbd> Gas E</span> · <span><kbd>L2</kbd> Freno Q</span> · <span><kbd>R1</kbd> Mano C</span> · <span><kbd>✕</kbd> Nitro H</span></p>
         <p class="play-controls-copy" id="foot-controls" hidden><span><kbd>LS</kbd> Cammina WASD</span> · <span><kbd>△</kbd> Sali Y</span></p>
         <output id="parking-status" aria-live="polite"></output>
         <div class="play-controls-actions">
@@ -80,6 +81,6 @@
       </footer>
     </section>
   </main>
-  <script type="module" src="./circuito/drive.js?v=rally2"></script>
+  <script type="module" src="./circuito/drive.js?v=arena1"></script>
 </body>
 </html>

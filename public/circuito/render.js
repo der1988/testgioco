@@ -1,4 +1,4 @@
-import {drawRallyHabitat,drawRallySurface,drawRallyObstacle,drawRallyGate,paintRallyMotion} from "./rally-art.js";
+import {drawRallyHabitat,drawRallySurface,drawRallyObstacle,drawRallyGate,paintRallyMotion} from "./rally-art.js?v=arena1";
 /** Native top-down pixels: world units are pixels, and the camera denotes the viewport center. */
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 const ink="#202b30";
@@ -438,16 +438,50 @@ function cachedRally(g,ctx,layout,t){
     drawRallySurface(g,layout,t);
   }else drawRallyHabitat(g,layout,t);
 }
+function rallyTruck(g,car,ground){
+  const q=orient(g,car), d=orient(g,ground);
+  const l=finite(car.length,24)/2, w=finite(car.width,14)/2, base=car.color??"#f5b04e";
+  const stripe="#fff0bd", dark=shade(base,.62), hi=shade(base,1.31);
+  const lift=Math.max(0,finite(car.z)), roll=clamp(finite(car.roll),-1,1);
+  d.shape(lift>2?"#47302294":"#38271fa8",[-l,-w+1],[l+5,-w+2],[l+7,w+5],[-l+2,w+5]);
+  for(const z of [-1,1]) for(const f of [-1,1]){
+    const x=f*l*.57, y=z*(w-1), lean=z*roll*.76;
+    q.shape("#241d21",[x-3.6,y-2.45+lean],[x+3.6,y-2.45+lean],[x+3.6,y+2.45+lean],[x-3.6,y+2.45+lean]);
+    q.edge("#756853",x-2.8,y-1.6+lean,x+2.6,y-1.6+lean,1);
+  }
+  q.shape("#352027",[-l,-w+1],[-l+1,-w],[l-1,-w],[l,-w+2],[l,w-2],[l-1,w],[-l+1,w],[-l,w-1]);
+  q.shape(base,[-l+1.4,-w+1.4],[l-1.4,-w+1.4],[l-1.4,w-1.4],[-l+1.4,w-1.4]);
+  q.shape(dark,[-l+1.8,w-2.8],[l-1.15,w-2.8],[l-1.15,w-1.2],[-l+1.8,w-1.2]);
+  q.edge(hi,-l+2,-w+1.9,l-2,-w+1.9,1);
+  if(car.nitroGlow>.08&&lift<1){
+    const flame=4+car.nitroGlow*8+Math.sin(car.x*.71+car.y*.58)*1.5;
+    q.shape("#c05d43",[-l+.4,-2.5],[-l-flame,-.6],[-l+.4,2.1]);
+    q.shape("#ff9d55",[-l+.4,-1.7],[-l-flame*.74,.1],[-l+.4,1.3]);
+    q.edge("#ffe8a6",-l-.9,0,-l-flame*.55,0,1.25);
+  }
+  // Open pickup bed and a bright roof remain recognizable with all four trucks in view.
+  q.shape("#3e3030",[-l+2,-w+3.15],[-2,-w+3.15],[-2,w-3],[-l+2,w-3]);
+  q.edge(shade(dark,1.2),-l+2.5,-w+3.5,-2.8,-w+3.5,1);
+  q.edge("#716053",-l+3,0,-3.3,0,1);
+  q.shape("#292c39",[-2.8,-w+2.1],[l*.56,-w+2.2],[l*.64,w-2.2],[-2.8,w-2.1]);
+  q.shape(hi,[-1.4,-w+2.8],[l*.30,-w+2.8],[l*.30,w-2.8],[-1.4,w-2.8]);
+  q.edge("#a3c4c0",l*.57,-w+3.25,l*.63,w-3.25,1);
+  q.edge(stripe,l-1.1,-w+2.2,l-1.1,-w+4.4,1);
+  q.edge(stripe,l-1.1,w-4.4,l-1.1,w-2.2,1);
+  for(const z of [-1,1])q.dot(car.brake>.28?"#ff9877":"#972727",-l+1.05,z*(w-2.2),1.6,1.6);
+}
+
 function vehicleAtHeight(g,car,parked,rally){
   const air=rally?Math.max(0,finite(car.z)):0;
-  if(air>0.2)vehicle(g,{...car,y:car.y-air},parked,car);
+  if(rally&&car.type==="rally")rallyTruck(g,air>.2?{...car,y:car.y-air}:car,car);
+  else if(air>0.2)vehicle(g,{...car,y:car.y-air},parked,car);
   else vehicle(g,car,parked);
 }
 
 /** Renders the field only; all UI/controls are supplied by the section. */
 export function drawParking(ctx,state,layout,camera){
   const {car}=state, origin=car??state.player??layout.spawn??{x:0,y:0};
-  const w=ctx.canvas?.width??320,h=ctx.canvas?.height??180;
+  const w=camera?.width??ctx.canvas?.width??320,h=camera?.height??ctx.canvas?.height??180;
   const g=painter(ctx,finite(camera?.x,origin.x)-w/2,finite(camera?.y,origin.y)-h/2,w,h);
   const t=finite(state.time), fleet=Array.isArray(state.vehicles)?state.vehicles:null;
   const rally=Array.isArray(layout.track)||layout.kind==="rally";
@@ -477,6 +511,11 @@ export function drawParking(ctx,state,layout,camera){
       place(visible,()=>{
         vehicleAtHeight(g,visible,!active&&!rally,rally);
         if(state.player&&state.nearVehicle!==undefined&&o.id===state.nearVehicle)accentVehicle(g,visible);
+        if(rally&&active){
+          const y=visible.y-Math.max(0,finite(visible.z))-Math.max(14,visible.length*.64);
+          g.poly([[visible.x-5,y-6],[visible.x+5,y-6],[visible.x,y+1]],"#422820");
+          g.poly([[visible.x-3,y-5],[visible.x+3,y-5],[visible.x,y-1]],"#fff2ac");
+        }
       });
     }
   }else if(car)place(car,()=>vehicleAtHeight(g,car,false,rally),rally?85:40);
@@ -484,4 +523,24 @@ export function drawParking(ctx,state,layout,camera){
   layers.sort((a,b)=>a[0]-b[0]).forEach(([,draw])=>draw());
   if(rally)paintRallyMotion(g,state);
   drawSparks(g,state.sparks??[]);
+}
+
+
+// A fixed, slightly tilted orthographic view: world edges are never cropped.
+export function rallyProjection(width,height,layout){
+  const tilt=.79, padding=Math.max(2,Math.round(width*.008));
+  const scale=Math.min((width-2*padding)/layout.width,(height-2*padding)/(layout.height*tilt));
+  return {x:(width-layout.width*scale)*.5,y:(height-layout.height*scale*tilt)*.5,sx:scale,sy:scale*tilt};
+}
+export function drawRallyOverview(ctx,state,layout){
+  const {width,height}=ctx.canvas;
+  const {x,y,sx,sy}=rallyProjection(width,height,layout);
+  ctx.save();
+  ctx.imageSmoothingEnabled=false;
+  ctx.fillStyle="#261e24";
+  ctx.fillRect(0,0,width,height);
+  ctx.translate(x,y);
+  ctx.scale(sx,sy);
+  drawParking(ctx,state,layout,{x:layout.width/2,y:layout.height/2,width:layout.width,height:layout.height});
+  ctx.restore();
 }
