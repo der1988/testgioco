@@ -1104,7 +1104,7 @@ function selectCard(index: number, focus = false) {
   } else if (circuit && currentPlate!==circuitSaveKey) {
     currentPlate=circuitSaveKey;
     selectionName.textContent=miniReadout.textContent=circuitName;
-    selectionGoal.textContent="Parcheggio, Rally, Moto e Motoscafo.";
+    selectionGoal.textContent="Parcheggio, Rally sterrato e Motoscafo.";
     selectionBio.textContent="Un banco prova per sentire peso, inerzia e aderenza su strada e in acqua.";
     selectionControls.textContent="✕ per entrare nella sezione Motori.";
     selectionAlternate.textContent="H / Invio per entrare. Su touch, seleziona la cartuccia Circuito e premi Avvia.";

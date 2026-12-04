@@ -1,7 +1,7 @@
 import { createParking } from "./physics.js";
 
 const TAU = Math.PI * 2;
-const WIDTH = 760, HEIGHT = 540, roadWidth = 52, MAX_LAPS = 3;
+const WIDTH = 760, HEIGHT = 540, roadWidth = 52;
 const mod = (x, n) => ((x % n) + n) % n;
 const clamp = (x, low, high) => Math.min(high, Math.max(low, x));
 const delta = (a, b) => mod(a - b + Math.PI, TAU) - Math.PI;
@@ -68,9 +68,18 @@ const water = [
   { x: 642, y: 242, rx: 30, ry: 18 },
   { x: 219, y: 443, rx: 33, ry: 16 },
 ];
-const dirt = Object.freeze({ kind: "dirt", height: 0, grip: .9, power: .94, drag: 1.18 });
+export const rallyDifficulties = [
+  { key: "facile", label: "Facile", speed: .78 },
+  { key: "normale", label: "Normale", speed: 1 },
+  { key: "difficile", label: "Difficile", speed: 1.12 },
+];
+export const rallyLapRange = Object.freeze({ min: 1, max: 10 });
+const mudBands = Array.from({ length: 10 }, (_, i) => ({
+  kind: "mud", height: 0, grip: .88 - i * .019, power: .96 - i * .011,
+  drag: 1.15 + i * .038, rearGrip: .83 - i * .025, drift: 1.45 + i * .046,
+}));
 const turf = Object.freeze({ kind: "grass", height: 0, grip: .71, power: .62, drag: 2.8 });
-const puddle = Object.freeze({ kind: "water", height: 0, grip: .41, power: .58, drag: 4.12 });
+const puddle = Object.freeze({ kind: "water", height: 0, grip: .38, power: .58, drag: 4.12, rearGrip: .8, drift: 1.3 });
 function surfaceAt(x, y) {
   for (const p of ramps) {
     const dx = x - p.x, dy = y - p.y, c = Math.cos(p.angle), s = Math.sin(p.angle);
@@ -80,7 +89,11 @@ function surfaceAt(x, y) {
     }
   }
   if (water.some(w => ((x - w.x) / w.rx) ** 2 + ((y - w.y) / w.ry) ** 2 <= 1)) return puddle;
-  return nearest(x, y).distance <= roadWidth * .5 ? dirt : turf;
+  const point = nearest(x, y);
+  if (point.distance > roadWidth * .5) return turf;
+  const wet = .52 + .23 * Math.sin(point.arc / 53) + .13 * Math.cos(point.arc / 21) +
+    .13 * Math.cos(point.distance / 4.1);
+  return mudBands[clamp(Math.round(wet * 9), 0, 9)];
 }
 
 function grid(arc, cross, extras) {
@@ -104,6 +117,7 @@ const rocks = [
 export const rallyLayout = {
   width: WIDTH, height: HEIGHT, spawn: driver, obstacles: [...rocks, ...rivals],
   track, roadWidth, start, checkpoints, ramps, water, surfaceAt, circuitLength,
+  inputResponse: { steer: 10.5, throttle: 8.7, brake: 14.5, handbrake: 11.6 },
 };
 
 function initialStanding(c) {
@@ -122,16 +136,16 @@ function crossing(old, c, gate, extra = 0) {
   if (Math.abs(lateral) <= roadWidth / 2 + extra) return mix;
 }
 
-function rankAt(c, entry, time, dt) {
+function rankAt(c, entry, time, dt, totalLaps) {
   if (!entry.finished) {
     const gate = checkpoints[entry.checkpoint];
     const cross = crossing(entry, c, gate, 5);
     if (cross !== undefined) {
       if (entry.checkpoint === 0) {
         entry.laps++;
-        entry.lap = Math.min(MAX_LAPS, entry.laps + 1);
+        entry.lap = Math.min(totalLaps, entry.laps + 1);
         entry.checkpoint = 1;
-        if (entry.laps === MAX_LAPS) {
+        if (entry.laps === totalLaps) {
           entry.finished = true;
           entry.finishTime = time - dt * (1 - cross);
         }
@@ -152,14 +166,14 @@ function rankAt(c, entry, time, dt) {
 
 function ai(racer, lane, vigor) {
   const closeness = nearest(racer.x, racer.y), speed = racer.speed;
-  const look = 20 + speed * .275;
+  const look = 17 + speed * .28;
   const near = at(closeness.arc + 6), mid = at(closeness.arc + look), far = at(closeness.arc + look + 35);
   const bend = Math.max(Math.abs(delta(mid.angle, near.angle)), Math.abs(delta(far.angle, mid.angle)));
   const line = lane * (1 - clamp(bend / 2, 0, .66));
   const tx = mid.x - Math.sin(mid.angle) * line, ty = mid.y + Math.cos(mid.angle) * line;
   const wish = Math.atan2(ty - racer.y, tx - racer.x);
   const turn = delta(wish, racer.angle);
-  const steady = Math.max(50, vigor - bend * 59);
+  const steady = Math.max(40, vigor - bend * 61);
   const targetSpeed = steady - Math.max(0, Math.abs(turn) - .32) * 31 -
     Math.max(0, closeness.distance - 15) * .32;
   const throttle = clamp((targetSpeed - speed) * .027 + .33, .05, 1);
@@ -171,12 +185,15 @@ function ai(racer, lane, vigor) {
   return { steer, throttle: brake ? 0 : throttle, brake, handbrake: 0 };
 }
 
-export function createRally() {
+export function createRally(options = {}) {
   const parking = createParking(rallyLayout);
   const { state } = parking;
   const roster = new Map(), splashedAt = new Map();
   let seed = 0xbb3f6b3;
-  function reset() {
+  function reset(settings = state.settings ?? options) {
+    const totalLaps = Number.isFinite(settings.laps) ?
+      clamp(Math.round(settings.laps), rallyLapRange.min, rallyLapRange.max) : 3;
+    const difficulty = rallyDifficulties.find(item => item.key === settings.difficulty) ?? rallyDifficulties[1];
     parking.reset();
     roster.clear(); splashedAt.clear(); seed = 0xbb3f6b3;
     for (const c of state.vehicles) {
@@ -184,6 +201,7 @@ export function createRally() {
       c.surface = surfaceAt(c.x, c.y).kind;
     }
     Object.assign(state, {
+      settings: { laps: totalLaps, difficulty: difficulty.key }, totalLaps,
       raceTime: 0, countdown: 1.8, finished: false, winner: null, standings: [], rank: 1, lap: 1, spray: [],
     });
     place();
@@ -201,26 +219,30 @@ export function createRally() {
   function rand() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
   function makeSpray(c) {
     if (!c.grounded || c.speed < 22 || (splashedAt.get(c.id) ?? 0) > state.raceTime) return;
-    if (!["water", "dirt", "grass"].includes(c.surface)) return;
+    if (!["water", "mud", "grass"].includes(c.surface)) return;
     const wet = c.surface === "water";
-    splashedAt.set(c.id, state.raceTime + (wet ? .039 : .093));
-    if (!wet && c.throttle < .42 && c.skid < .2) return;
+    const muddy = c.surface === "mud";
+    splashedAt.set(c.id, state.raceTime + (wet ? .039 : muddy ? .049 : .093));
+    if (!wet && c.throttle < .42 && c.skid < .15) return;
     const f = Math.cos(c.angle), s = Math.sin(c.angle);
-    for (let i = 0; i < (wet ? 5 : 2); i++) {
+    for (let i = 0; i < (wet ? 5 : muddy ? 4 : 2); i++) {
       const side = i % 2 ? 1 : -1, lateral = (c.width / 2 - 1) * side;
       state.spray.push({ x: c.x - f * 7 - s * lateral, y: c.y - s * 7 + f * lateral,
         vx: c.vx * .25 - f * (12 + 15 * rand()) - s * side * (11 + rand() * 27),
         vy: c.vy * .25 - s * (12 + 15 * rand()) + f * side * (11 + rand() * 27),
-        age: 0, life: .24 + rand() * .28, kind: wet ? "water" : "dust" });
+        age: 0, life: .24 + rand() * .28, kind: wet ? "water" : muddy ? "mud" : "dust" });
     }
   }
   const tactics = {
-    player: [0, 109], "rally-coral": [6.8, 102], "rally-blue": [-7.3, 106], "rally-sage": [3.7, 99],
+    player: [0, 92], "rally-coral": [6.8, 89], "rally-blue": [-7.3, 93], "rally-sage": [3.7, 86],
   };
   function guide(id = state.car.id) {
     const c = state.vehicles.find(v => v.id === id);
     if (!c || roster.get(id)?.finished) return { brake: 1 };
-    return ai(c, ...(tactics[id] ?? [0, 100]));
+    const [lane, pace] = tactics[id] ?? [0, 100];
+    const factor = c === state.car ? 1 :
+      rallyDifficulties.find(item => item.key === state.settings.difficulty).speed;
+    return ai(c, lane / Math.max(1, factor * 1.3), pace * factor);
   }
   function step(dt, input = {}) {
     if (!Number.isFinite(dt) || dt <= 0) return;
@@ -237,7 +259,7 @@ export function createRally() {
     parking.stepFleet(dt, commands);
     for (const c of state.vehicles) {
       const entry = roster.get(c.id);
-      rankAt(c, entry, state.raceTime, dt);
+      rankAt(c, entry, state.raceTime, dt, state.totalLaps);
       makeSpray(c);
     }
     for (const p of state.spray) {

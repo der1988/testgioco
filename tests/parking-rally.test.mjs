@@ -62,7 +62,7 @@ test("water slows and loosens grip; a ramp lifts and then lands the same persist
   drive(w, 16, { throttle: 1 });
   drive(a, 16, { throttle: 1 });
   assert.equal(w.state.car.surface, "water");
-  assert.equal(a.state.car.surface, "dirt");
+  assert.equal(a.state.car.surface, "mud");
   assert.ok(surfaceAt(wet.x, wet.y).grip < surfaceAt(d.x, d.y).grip * .6);
   assert.ok(w.state.car.speed < a.state.car.speed * .63);
 
@@ -86,7 +86,7 @@ test("water slows and loosens grip; a ramp lifts and then lands the same persist
 test("the player pilot and all three rivals actually complete three laps, rankings sort by real finish", () => {
   const race = createRally(), s = race.state;
   let wetSpray = false, airborne = false;
-  for (let i = 0; i < 60 * 89 && !s.standings.every(e => e.finished); i++) {
+  for (let i = 0; i < 60 * 142 && !s.standings.every(e => e.finished); i++) {
     race.step(1 / 60, race.guide());
     wetSpray ||= s.spray.some(p => p.kind === "water");
     airborne ||= s.vehicles.some(c => !c.grounded && c.z > 3);
@@ -96,7 +96,7 @@ test("the player pilot and all three rivals actually complete three laps, rankin
   assert.equal(s.lap, 3);
   assert.equal(s.winner, s.standings[0].id);
   assert.deepEqual(s.standings.map(e => e.rank), [1, 2, 3, 4]);
-  assert.ok(s.standings.every(e => e.finished && e.laps === 3 && e.finishTime > 40 && e.finishTime < 83));
+  assert.ok(s.standings.every(e => e.finished && e.laps === 3 && e.finishTime > 40 && e.finishTime < 140));
   assert.ok(s.standings.every((e, i, entries) => !i || entries[i - 1].finishTime < e.finishTime));
   race.reset();
   assert.equal(s.finished, false);
@@ -104,4 +104,56 @@ test("the player pilot and all three rivals actually complete three laps, rankin
   assert.equal(s.raceTime, 0);
   assert.equal(s.spray.length, 0);
   assert.ok(s.standings.every(e => e.checkpoint === 1 && e.laps === 0));
+});
+
+test("the selected number of laps is enforced and settings survive an ordinary restart", () => {
+  const race = createRally({ laps: 1, difficulty: "difficile" });
+  for (let i = 0; i < 60 * 70 && !race.state.standings.every(e => e.finished); i++) {
+    race.step(1 / 60, race.guide());
+  }
+  assert.ok(race.state.standings.every(e => e.finished && e.laps === 1));
+  assert.equal(race.state.totalLaps, 1);
+  race.reset();
+  assert.deepEqual(race.state.settings, { laps: 1, difficulty: "difficile" });
+  assert.equal(race.state.finished, false);
+  race.reset({ laps: 99, difficulty: "invalid" });
+  assert.deepEqual(race.state.settings, { laps: 10, difficulty: "normale" });
+});
+
+test("difficulty changes opponent throttle, not the player or number of opponents", () => {
+  const easy = createRally({ difficulty: "facile" }), hard = createRally({ difficulty: "difficile" });
+  for (const race of [easy, hard]) {
+    const rival = race.state.vehicles.find(c => c.id === "rally-coral");
+    Object.assign(rival, { x: 216, y: 109, speed: 73, angle: -.16 });
+  }
+  assert.deepEqual(easy.guide(), hard.guide());
+  assert.ok(hard.guide("rally-coral").throttle > easy.guide("rally-coral").throttle + .2);
+  assert.equal(easy.state.vehicles.length, 4);
+  assert.equal(hard.state.vehicles.length, 4);
+});
+
+test("wet rear grip makes a smoother, bigger slide that countersteering can catch", () => {
+  const mud = rallyLayout.surfaceAt(197, 112);
+  function exercise(surface) {
+    const race = createParking({ ...rallyLayout, spawn: { type: "sport", x: 310, y: 260, angle: 0 },
+      obstacles: [], surfaceAt: () => surface });
+    const c = race.state.car;
+    Object.assign(c, { vx: 65, speed: 65 });
+    const turn = { steer: .68, throttle: .84, handbrake: .75 };
+    const slip = () => Math.abs(Math.atan2(c.vy * Math.cos(c.angle) - c.vx * Math.sin(c.angle),
+      c.vx * Math.cos(c.angle) + c.vy * Math.sin(c.angle)));
+    drive(race, 1, turn);
+    assert.ok(c.steer > 0 && c.steer < .15, "steering builds up instead of snapping");
+    drive(race, 18, turn);
+    let peak = slip();
+    for (let i = 0; i < 40; i++) {
+      race.step(1/60, { steer: -.65, throttle: .55 });
+      peak = Math.max(peak, slip());
+    }
+    assert.ok(race.state.tracks.some(mark => mark.mud));
+    return { peak, end: slip(), speed: c.speed };
+  }
+  const wet = exercise(mud), neutral = exercise({ ...mud, rearGrip: 1, drift: 1 });
+  assert.ok(wet.peak > .22 && wet.peak > neutral.peak + .1);
+  assert.ok(wet.end < .18 && wet.speed > 68);
 });

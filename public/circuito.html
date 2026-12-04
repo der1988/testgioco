@@ -14,7 +14,7 @@
       <header class="circuit-heading">
         <a href="./" id="map-return">← LAB</a>
         <div><p>MOONYBABOON LAB / MOTORI</p><h1>CIRCUITO</h1></div>
-        <span class="bay">BANCHI 01 / 04</span>
+        <span class="bay">3 BANCHI</span>
       </header>
       <div class="cartridges">
         <button id="drive-start" type="button" class="cartridge">
@@ -29,19 +29,10 @@
         <button id="rally-start" type="button" class="cartridge">
           <canvas id="rally-preview" width="384" height="216" aria-hidden="true"></canvas>
           <span class="cartridge-copy">
-            <span class="kicker">GARA · TRE GIRI</span>
+            <span class="kicker">GARA · FANGO E GUADI</span>
             <strong>Rally sterrato</strong>
-            <span>Tre avversari tra curve in terra, dossi e guadi. Dosare gas e freno conta più che tenerli premuti.</span>
-            <span class="launch">▶ IN GRIGLIA</span>
-          </span>
-        </button>
-        <button id="moto-start" type="button" class="cartridge">
-          <canvas id="moto-preview" width="384" height="216" aria-hidden="true"></canvas>
-          <span class="cartridge-copy">
-            <span class="kicker">MOTO · ASFALTO E GHIAIA</span>
-            <strong>Moto</strong>
-            <span>Fai prendere inclinazione alla moto, sposta il peso in frenata e senti quando le ruote perdono presa sulla ghiaia.</span>
-            <span class="launch">▶ IN PISTA</span>
+            <span>Scegli difficoltà e giri. Poi sfida tre avversari tra solchi bagnati, dossi e guadi.</span>
+            <span class="launch">▶ CONFIGURA GARA</span>
           </span>
         </button>
         <button id="motoscafo-start" type="button" class="cartridge">
@@ -56,6 +47,22 @@
       </div>
       <p class="menu-guide"><kbd>LS / WASD</kbd> Scegli <span>·</span><kbd>✕</kbd> Inizia <span>H / Invio</span> <kbd>○</kbd> Lab <span>J / Esc</span></p>
     </section>
+    <dialog id="rally-setup" aria-labelledby="rally-setup-title">
+      <form id="rally-form">
+        <p class="kicker">MOTORI / PREPARA LA GARA</p>
+        <h2 id="rally-setup-title">Rally sterrato</h2>
+        <p class="rally-note">Tre avversari. Pista bagnata, tenuta variabile.</p>
+        <label for="rally-difficulty">Difficoltà avversari</label>
+        <select id="rally-difficulty"></select>
+        <label for="rally-laps">Numero di giri</label>
+        <select id="rally-laps"></select>
+        <div class="rally-setup-actions">
+          <button type="button" id="rally-cancel">← Circuito</button>
+          <button type="submit" id="rally-launch">▶ In griglia</button>
+        </div>
+        <p class="menu-guide rally-hint"><kbd>↑↓ / W S</kbd> Campo · <kbd>←→ / A D</kbd> Valore · <kbd>✕ / H</kbd> Conferma · <kbd>○ / Esc</kbd> Indietro</p>
+      </form>
+    </dialog>
     <section id="circuit-play" aria-label="Parcheggio giocabile" hidden>
       <div class="drive-view">
         <canvas id="car-canvas" width="384" height="216" tabindex="-1" aria-label="Auto e parcheggio visti dall’alto"></canvas>
@@ -71,7 +78,7 @@
       </div>
       <footer class="play-controls" aria-label="Comandi di guida">
         <p class="play-controls-copy" id="car-controls"><span><kbd>LS</kbd> Sterza A/D</span> · <span><kbd>R2</kbd> Gas E</span> · <span><kbd>L2</kbd> Frena / retro Q</span> · <span><kbd>R1</kbd> Mano C</span> · <span><kbd>△</kbd> Scendi Y</span></p>
-        <p class="play-controls-copy" id="rally-controls" hidden><span><kbd>LS</kbd> Sterza A/D</span> · <span><kbd>R2</kbd> Gas E</span> · <span><kbd>L2</kbd> Freno / retro ↓</span> · <span><kbd>R1</kbd> Mano C</span></p>
+        <p class="play-controls-copy" id="rally-controls" hidden><span><kbd>LS</kbd> Sterza A/D</span> · <span><kbd>R2</kbd> Gas E</span> · <span><kbd>L2</kbd> Freno / retro Q</span> · <span><kbd>R1</kbd> Mano C</span></p>
         <p class="play-controls-copy" id="vehicle-controls" hidden></p>
         <p class="play-controls-copy" id="foot-controls" hidden><span><kbd>LS</kbd> Cammina WASD</span> · <span><kbd>△</kbd> Sali Y</span></p>
         <output id="parking-status" aria-live="polite"></output>

@@ -329,8 +329,9 @@ function drawTires(g,tracks,rally=false) {
     if(!itemNear(g,tr,8))continue;
     const life=finite(tr.life,10),fade=finite(tr.age)/Math.max(.01,life);
     const q=orient(g,tr), Length=finite(tr.length,2.4), width=finite(tr.width,1.15);
-    const tint=rally?(fade<.33?"#554430ae":fade<.66?"#6550378e":"#705b3d58"):
+    const tint=tr.mud?(fade<.33?"#49372cc8":fade<.66?"#503c30a0":"#57423458"):rally?(fade<.33?"#554430ae":fade<.66?"#6550378e":"#705b3d58"):
       fade<.33?"#253537b4":fade<.66?"#24333782":"#2534374c";
+    if(tr.mud)q.edge("#99836585",-Length*.5,1.3,Length*.5,1.3,.7);
     q.edge(tint,-Length*.5,0,Length*.5,0,width);
   }
 }

@@ -325,10 +325,10 @@ export function createParking(layout) {
     const traction = planted ? (surface.grip ?? 1) : .014;
     const drivePower = planted ? (surface.power ?? 1) : 0;
     const resistance = planted ? (surface.drag ?? 1) : .13;
-    c.steer = blend(c.steer, command.steer, 15, dt);
-    c.throttle = blend(c.throttle, command.throttle, 12, dt);
-    c.brake = blend(c.brake, command.brake, 20, dt);
-    c.handbrake = blend(c.handbrake, command.handbrake, 19, dt);
+    c.steer = blend(c.steer, command.steer, layout.inputResponse?.steer ?? 15, dt);
+    c.throttle = blend(c.throttle, command.throttle, layout.inputResponse?.throttle ?? 12, dt);
+    c.brake = blend(c.brake, command.brake, layout.inputResponse?.brake ?? 20, dt);
+    c.handbrake = blend(c.handbrake, command.handbrake, layout.inputResponse?.handbrake ?? 19, dt);
     const fx = Math.cos(c.angle), fy = Math.sin(c.angle), sx = -fy, sy = fx;
     const u = dot(c.vx, c.vy, fx, fy), v = dot(c.vx, c.vy, sx, sy);
     const over = Math.hypot(u, v);
@@ -372,19 +372,22 @@ export function createParking(layout) {
     const turnDemand = amount(Math.abs(c.steer) * .68 + Math.abs(v) / 39 - .12);
     const rollingSpeed = amount((Math.abs(u) - 21) / 42);
     const rearMix = drivenRear[c.type];
-    const powerSlide = amount((driveDemand * rearMix - .18) * 2.45) * turnDemand * rollingSpeed;
+    const drift = planted ? (surface.drift ?? 1) : 1;
+    const powerSlide = amount((driveDemand * rearMix - .18 / drift) * 2.45 * drift) * turnDemand * rollingSpeed;
     const frontLimit = 126 * grip * (1 - transfer) *
       (1 - brakeShare * .55 - Math.min(.13, driveDemand * (1 - rearMix) * .17));
-    const rearLimit = 115 * grip * (1 + transfer) *
+    const rearLimit = 115 * grip * (planted ? surface.rearGrip ?? 1 : 1) * (1 + transfer) *
       (1 - c.handbrake * .92) * (1 - brakeShare - powerSlide * .77);
     const catching = v * c.steer > 0 && rearSlip * c.yaw > 0 ? amount((Math.abs(v) - 9) / 24) : 0;
-    const frontWheel = tyreForce(frontSlip, 13, frontLimit * (1 + catching * .24), .14);
+    const counter = c.yaw * c.steer < 0 ? amount((Math.abs(c.steer) - .07) / .64) : 0;
+    const recovery = (drift - 1) * (1 - c.handbrake) * Math.max(catching, counter);
+    const frontWheel = tyreForce(frontSlip, 13, frontLimit * (1 + catching * .24 * drift), .14);
     const front = frontWheel * cosSteer;
-    const rear = tyreForce(rearSlip, 10.1 - c.handbrake * 7.8, rearLimit,
-      .26 + powerSlide * .24);
+    const rear = tyreForce(rearSlip, 10.1 - c.handbrake * 7.8, rearLimit * (1 + recovery * .61),
+      .26 + powerSlide * .24 + (drift - 1) * .17 - recovery * .19);
     const lat = front + rear;
     const cornerScrub = -frontWheel * sinSteer * .42;
-    c.yaw += ((front - rear) * axle / (48 * profile.inertia) - c.yaw * (planted ? 1.36 + Math.max(0, 1 - grip) * 3.8 : .39)) * dt;
+    c.yaw += ((front - rear) * axle / (48 * profile.inertia) - c.yaw * (planted ? 1.36 + Math.max(0, 1 - grip) * 3.8 + (drift - 1) * .88 + recovery * 3.2 : .39)) * dt;
     c.yaw = clamp(c.yaw, -6.4, 6.4);
     if (over < 1.4 && Math.abs(gas) < 3) {
       c.vx *= Math.exp(-dt * 11); c.vy *= Math.exp(-dt * 11);
@@ -428,12 +431,13 @@ export function createParking(layout) {
     const power = reverse && wantsReverse ? c.brake : c.throttle;
     const wanted = clamp(900 + engineSpeed / engagement * 4560 + power * 720 + c.skid * power * 320, 900, 6500);
     c.rpm = blend(c.rpm, wanted, 9.5, dt);
-    if (c.grounded && c.skid > .28 && c.speed > 13 && state.time >= memory.markAt) {
+    if (c.grounded && (c.skid > .28 || (c.surface === "mud" && c.speed > 18)) && c.speed > 13 && state.time >= memory.markAt) {
       memory.markAt = state.time + .04;
       for (const side of [-1, 1]) {
         const f = -c.length * (7.3 / CAR_SIZE.length), cross = side * c.width * (4.65 / CAR_SIZE.width);
         state.tracks.push({ x: c.x + fx * f + sx * cross, y: c.y + fy * f + sy * cross,
-          angle: Math.atan2(c.vy, c.vx), age: 0, life: 15, power: c.skid });
+          angle: Math.atan2(c.vy, c.vx), age: 0, life: c.surface === "mud" ? 22 : 15, power: c.skid,
+          ...(c.surface === "mud" ? { length: Math.max(2.4, c.speed * .041), width: 1.55, mud: true } : {}) });
       }
       if (state.tracks.length > 420) state.tracks.splice(0, state.tracks.length - 420);
     }

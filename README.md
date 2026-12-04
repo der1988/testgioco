@@ -80,7 +80,7 @@ Grasshopper jump now uses a right-stick slingshot in the playable terrarium: pul
 ## Circuito
 
 Da **Motori → Circuito** si entra in **Parcheggio** (guida libera, cambio auto a
-piedi con △) o in **Rally sterrato** (tre giri contro tre auto). Il rally
+piedi con △) o in **Rally sterrato** (da uno a dieci giri contro tre auto, a difficoltà selezionabile). Il rally
 riutilizza lo stesso modello di assetto, aderenza, collisioni e danni del
 parcheggio; aggiunge sterrato, guadi e dossi fisici. Il giro conta solo dopo i
 checkpoint in ordine. Il footer mostra il giro e la posizione.
@@ -103,7 +103,7 @@ Nel catalogo Natura, **Idra** usa R1 per cambiare presa e R2 per aspirare; **Mil
 
 Parcheggio e Rally condividono la stessa fisica: l’aderenza laterale delle ruote cambia con il trasferimento di peso, la coppia e il terreno. Il freno a mano libera soprattutto il retrotreno; gas dosato e controsterzo aiutano a recuperare la derapata. Le auto mantengono pesi, trazione, danni e risposte distinte.
 
-Il **Circuito** comprende anche **Moto** e **Motoscafo**. Al largo il motoscafo beccheggia e rolla sul moto ondoso, può perdere presa in cresta e lascia una scia a V. Non servono giri o traguardi per giocare.
+Il **Circuito** comprende anche **Motoscafo**. Al largo il motoscafo beccheggia e rolla sul moto ondoso, può perdere presa in cresta e lascia una scia a V. Non servono giri o traguardi per giocare.
 
 In **Calcio** rimangono **Allenamento libero** e **Attack**. L'allenamento propone cinque giocatori di movimento contro due, un portiere per squadra e difficoltà Facile. Con **L1 + Triangolo** chi passa scatta verso la porta avversaria, mentre il controllo passa al destinatario.
 

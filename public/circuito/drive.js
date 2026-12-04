@@ -5,7 +5,7 @@ import { drawParking } from "./render.js";
 import { createParkingAudio } from "./audio.js";
 import { createOccupancy } from "./occupancy.js";
 import { createShoppers } from "./shoppers.js";
-import { rallyLayout, createRally } from "./rally.js";
+import { rallyLayout, createRally, rallyDifficulties, rallyLapRange } from "./rally.js";
 import { createVehicle, vehicleModes } from "./vehicles.js";
 import { drawVehicle } from "./vehicle-art.js";
 import { createVehicleAudio } from "./vehicle-audio.js";
@@ -24,6 +24,44 @@ const audio = createParkingAudio();
 const menuMusic = createSectionMenuMusic();
 menuMusic.sync(true);
 const rally = createRally(), rallyCover = createRally();
+const setup = $("#rally-setup"), form = $("#rally-form");
+const difficulty = $("#rally-difficulty"), laps = $("#rally-laps");
+const setupRows = [difficulty, laps, $("#rally-launch"), $("#rally-cancel")];
+rallyDifficulties.forEach(item=>difficulty.add(new Option(item.label,item.key)));
+for(let n=rallyLapRange.min;n<=rallyLapRange.max;n++)laps.add(new Option(String(n),String(n)));
+let setupNavX=0,setupNavY=0;
+function openRallySetup(){
+  if(setup.open)return;
+  difficulty.value=rally.state.settings.difficulty;
+  laps.value=rally.state.settings.laps;
+  setupNavX=setupNavY=0;
+  setup.showModal();
+  difficulty.focus({preventScroll:true});
+}
+function cancelRallySetup(){
+  setup.close();
+  entries[1].focus({preventScroll:true});
+}
+function setupMove(x,y){
+  let row=setupRows.indexOf(document.activeElement);
+  if(y){ row=(row+y+setupRows.length)%setupRows.length; setupRows[row].focus(); }
+  else if(x && row>=0 && row<2){
+    const select=setupRows[row];
+    select.selectedIndex=clamp(select.selectedIndex+x,0,select.length-1);
+  } else if(x) setupRows[row===2?3:2].focus();
+}
+function setupConfirm(){
+  if(document.activeElement===$("#rally-cancel"))cancelRallySetup();
+  else form.requestSubmit();
+}
+form.addEventListener("submit",event=>{
+  event.preventDefault();
+  rally.reset({difficulty:difficulty.value,laps:Number(laps.value)});
+  setup.close();
+  start(1,true);
+});
+setup.addEventListener("cancel",event=>{event.preventDefault();cancelRallySetup();});
+$("#rally-cancel").addEventListener("click",cancelRallySetup);
 const parking = createParking(layout), cover = createParking(layout);
 const occupancy = createOccupancy(parking,layout);
 const shoppers = createShoppers(layout), coverShoppers = createShoppers(layout);
@@ -50,10 +88,9 @@ function refreshMode() {
   if(vehicle){
     $("#car-controls").hidden=$("#rally-controls").hidden=$("#foot-controls").hidden=true;
     document.body.removeAttribute("data-on-foot");
-    const {state:s,mode}=vehicle;
+    const {state:s}=vehicle;
     const speed=Math.hypot(s.vx,s.vy);
-    const line=mode.key==="moto"?`${Math.round(speed*.83)} km/h · ${s.surface || "asfalto"}`:
-      `${Math.round(speed*.31)} kn · ${s.surface || "in acqua"}`;
+    const line=`${Math.round(speed*.31)} kn · ${s.surface || "in acqua"}`;
     const target=$("#parking-status");
     if(target.textContent!==line)target.textContent=line;
     return;
@@ -73,7 +110,7 @@ function refreshMode() {
     const progress=rally.state;
     const line=progress.countdown>0?`Partenza tra ${Math.ceil(progress.countdown)}`:
       progress.finished?`Arrivo · ${progress.rank}° / 4`:
-      `Giro ${progress.lap}/3 · ${progress.rank}° / 4`;
+      `Giro ${progress.lap}/${progress.totalLaps} · ${progress.rank}° / 4`;
     if(target.textContent!==line)target.textContent=line;
     return;
   }
@@ -139,8 +176,9 @@ function drawScene(){
   else if(racing)drawParking(ctx,rally.state,rallyLayout,camera);
   else drawParking(ctx,viewState(parking,occupancy,shoppers),layout,camera);
 }
-function start(mode=selection) {
+function start(mode=selection, configured=false) {
   if(driving) return;
+  if(mode===1&&!configured){openRallySetup();return;}
   menuMusic.sync(false);
   driving = true;
   racing = mode===1;
@@ -257,6 +295,15 @@ function frame(now) {
           }
         }
       }
+    } else if(setup.open){
+      const x=(p?.axes?.[0]??0)+padLevel(p,15)-padLevel(p,14);
+      const y=(p?.axes?.[1]??0)+padLevel(p,13)-padLevel(p,12);
+      const nx=Math.abs(x)>.55?Math.sign(x):0,ny=Math.abs(y)>.55?Math.sign(y):0;
+      if(ny && ny!==setupNavY)setupMove(0,ny);
+      else if(nx && nx!==setupNavX)setupMove(nx,0);
+      setupNavX=nx; setupNavY=ny;
+      if(pressed(1))cancelRallySetup();
+      else if(pressed(0))setupConfirm();
     } else {
       const axes=[p?.axes?.[0]??0,p?.axes?.[1]??0,padLevel(p,15)-padLevel(p,14),padLevel(p,13)-padLevel(p,12)];
       const axis=axes.reduce((a,b)=>Math.abs(a)>=Math.abs(b)?a:b,0);
@@ -281,8 +328,9 @@ entries.forEach((entry,index)=>{
   entry.addEventListener("focus",()=>selectEntry(index));
   entry.addEventListener("click",()=>start(index));
 });
-const initialVehicle=vehicleModes.findIndex(({key})=>key===new URLSearchParams(location.search).get("mode"));
-selectEntry(initialVehicle<0?0:initialVehicle+2);
+const requestedMode=new URLSearchParams(location.search).get("mode");
+const initialVehicle=vehicleModes.findIndex(({key})=>key===requestedMode);
+selectEntry(requestedMode==="rally"?1:initialVehicle<0?0:initialVehicle+2);
 $("#drive-back").addEventListener("click",finish);
 $("#repair").addEventListener("click",newCar);
 $("#touch-toggle").addEventListener("click",toggleVehicle);
@@ -293,6 +341,21 @@ window.addEventListener("keydown",event=>{
   unlockSound(event);
   const {code}=event;
   const onButton=event.target instanceof HTMLElement&&Boolean(event.target.closest("button,a"));
+  if(setup.open){
+    if(code==="Escape"||code===K.circle){event.preventDefault();if(!event.repeat)cancelRallySetup();}
+    else if(code===K.cross){event.preventDefault();if(!event.repeat)setupConfirm();}
+    else if(movement.includes(code)){
+      event.preventDefault();
+      setupMove(code===K.left?-1:code===K.right?1:0,code===K.up?-1:code===K.down?1:0);
+    }
+    else if(document.activeElement?.tagName==="SELECT"&&(code==="ArrowLeft"||code==="ArrowRight")){
+      event.preventDefault();setupMove(code==="ArrowLeft"?-1:1,0);
+    }
+    else if(code==="ArrowUp"||code==="ArrowDown"){
+      event.preventDefault();setupMove(0,code==="ArrowUp"?-1:1);
+    }
+    return;
+  }
   if(!driving){
     if(code==="Escape"||code===K.circle){event.preventDefault();backToMap();}
     else if(movement.includes(code)){
@@ -371,6 +434,6 @@ requestAnimationFrame(frame);
 for(const game of vehicles){
   const thumbnail=$("#"+game.mode.key+"-preview").getContext("2d");
   const cover=createVehicle(game.mode);
-  for(let i=0;i<104;i++)cover.step(1/60,{steer:game.mode.key==="motoscafo"?.52:.22,throttle:.87,pitch:.42});
+  for(let i=0;i<104;i++)cover.step(1/60,{steer:.52,throttle:.87});
   drawVehicle(thumbnail,cover,cover.state);
 }

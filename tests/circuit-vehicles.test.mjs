@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {bikeSurface, boatWater, createVehicle, vehicleModes, seaSurface, wakeHeight, wakeWidth} from "../public/circuito/vehicles.js";
+import {boatWater, createVehicle, vehicleModes, seaSurface, wakeHeight, wakeWidth} from "../public/circuito/vehicles.js";
 
 const mode = key => vehicleModes.find(x=>x.key===key);
 const speed = ({vx,vy}) => Math.hypot(vx,vy);
@@ -8,32 +8,18 @@ const advance = (game, seconds, controls = {}, fps = 60) => {
   for (let n=0;n<Math.round(seconds*fps);n++) game.step(1/fps,controls);
   return game.state;
 };
-test("Moto inclines under steering load and pitches forward as speed falls under braking",()=>{
-  const game=createVehicle(mode("moto"));
-  assert.equal(bikeSurface(game.state.x,game.state.y),"asfalto");
-  advance(game,1,{throttle:1});
-  assert.ok(speed(game.state)>60);
-  advance(game,.75,{throttle:1,steer:.65});
-  const turningSpeed=speed(game.state);
-  assert.ok(game.state.lean>.4&&game.state.yaw>.5);
-  advance(game,.5,{brake:1});
-  assert.ok(game.state.transfer>.65);
-  assert.ok(speed(game.state)<turningSpeed-.3*turningSpeed);
+test("Motoscafo retains a short physics trail and resets it",()=>{
+  const game=createVehicle(mode("motoscafo"));
+  advance(game,2,{throttle:1,steer:.21});
+  assert.ok(game.trace.length>8);
+  assert.ok(game.trace.every((point,i,array)=>!i||point.t>array[i-1].t));
+  game.reset();
+  assert.equal(game.trace.length,0);
+  assert.equal(game.state.x,game.mode.x);
+  assert.equal(speed(game.state),0);
 });
-test("Moto and Motoscafo preserve an independent short physics trail and reset it",()=>{
-  for(const key of ["moto","motoscafo"]){
-    const game=createVehicle(mode(key));
-    advance(game,2,{throttle:1,steer:.21});
-    assert.ok(game.trace.length>8);
-    assert.ok(game.trace.every((point,i,array)=>!i||point.t>array[i-1].t));
-    game.reset();
-    assert.equal(game.trace.length,0);
-    assert.equal(game.state.x,game.mode.x);
-    assert.equal(speed(game.state),0);
-  }
-});
-test("Circuito keeps only the motorcycle and motorboat experiments",()=>{
-  assert.deepEqual(vehicleModes.map(x=>x.key),["moto","motoscafo"]);
+test("Circuito retains the motorboat, not the motorcycle or helicopter",()=>{
+  assert.deepEqual(vehicleModes.map(x=>x.key),["motoscafo"]);
 });
 test("Open water has traveling high crests, but the near shore is sheltered",()=>{
   const heights=(x,y)=>Array.from({length:120},(_,i)=>seaSurface(x,y,i/15).z);

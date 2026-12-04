@@ -4,7 +4,7 @@ const clamp=(a,b,c)=>Math.min(c,Math.max(b,a));
 const z0=(v,d=0)=>Number.isFinite(v)?v:d;
 const memo=new WeakMap();
 const grass=["#607b56","#667e59","#526c50","#69815b","#6a815d","#728760","#586f53"];
-const tread=["#82674d","#967452","#9e8059","#a0825b","#ae8f61","#9a7854"];
+const tread=["#554538","#635140","#6d5845","#74604c","#826b52","#765d4a"];
 const water=["#385e60","#3e6668","#477577","#548281","#6b9590"];
 const P=(o)=>Array.isArray(o)?{x:o[0],y:o[1]}:o;
 const pathFor=lot=>lot.path??lot.track??lot.centerline??lot.points??[];
@@ -87,7 +87,7 @@ function strip(g,edge,color,expand,offset=0){
 }
 function road(g,d){
   const edges=d.edges.filter(({a,b,w})=>near(g,(a.x+b.x)/2,(a.y+b.y)/2,Math.hypot(a.x-b.x,a.y-b.y)/2+w+14));
-  for(const [color,padding] of [["#72694f",6],["#a28158",2],["#9c7d56",0]]){
+  for(const [color,padding] of [["#5d5945",6],["#876c50",2],["#6d5644",0]]){
     for(const s of edges)strip(g,s,color,padding);
     for(const p of d.points){
       const w=z0(p.halfWidth,z0(p.width,d.half*2)/2)+padding;
@@ -98,9 +98,13 @@ function road(g,d){
     const {w,a,b,nx,ny}=s;
     for(const side of [-1,1]){
       const f=side*w*.43;
-      g.line(a.x+nx*f,a.y+ny*f,b.x+nx*f,b.y+ny*f,"#90714e",2);
+      const wet=.5+.3*Math.sin(a.x*.041+a.y*.077)+.19*Math.sin(a.y*.11-a.x*.072);
+      g.line(a.x+nx*f,a.y+ny*f,b.x+nx*f,b.y+ny*f,wet>.46?"#514337":"#5e493a",5);
+      if(wet>.62)g.line(a.x+nx*f,a.y+ny*f,b.x+nx*f,b.y+ny*f,"#7f7961");
+      const berm=f+side*3.1;
+      g.line(a.x+nx*berm,a.y+ny*berm,b.x+nx*berm,b.y+ny*berm,"#866b50");
       const verge=side*(w-1.6);
-      g.line(a.x+nx*verge,a.y+ny*verge,b.x+nx*verge,b.y+ny*verge,"#b29563");
+      g.line(a.x+nx*verge,a.y+ny*verge,b.x+nx*verge,b.y+ny*verge,"#987c57");
     }
   }
 }
@@ -112,7 +116,7 @@ function texture(g,d,b,lot,t){
       if(basinAt(b,x,y,1))continue;
       if(dist<-1){
         if(n%7<4)g.rect(x,y,1+(n%4),1,tread[n%tread.length]);
-        if(n%53===1){g.rect(x,y,3,2,"#a99473");g.rect(x,y,2,1,"#b8a47a");}
+        if(n%13===1){g.rect(x,y,4,2,"#4d4036");g.rect(x,y,2,1,"#94826c");}
       } else {
         g.rect(x,y,1+(n%3),1,grass[n%grass.length]);
         if(dist>1 && (n%11===2||dist<7&&n%4===0))tintBlades(g,x,y,n%4+2,dist<15?"#788452":"#4f7050");
@@ -257,18 +261,19 @@ export function drawRallyObstacle(g,o){
 }
 
 export function paintRallyMotion(g,state){
-  const paintPuffs=(motes,waterSource)=>{
+  const paintPuffs=motes=>{
     for(const p of motes){
       if(!near(g,p.x,p.y,12))continue;
       const age=z0(p.age),life=Math.max(.01,z0(p.life,.5)),f=clamp(age/life,0,.99);
-      const watery=p.kind==="water"||p.kind==="spray"||(waterSource&&p.kind!=="dust");
-      const paint=watery?["#c7dfd0","#9ebeb2","#71998f","#567d79"]:["#d2b88a","#c7a77b","#ab8a63","#a0825a"];
+      const watery=p.kind==="water"||p.kind==="spray";
+      const muddy=p.kind==="mud";
+      const paint=watery?["#c7dfd0","#9ebeb2","#71998f","#567d79"]:muddy?["#9b795a","#806046","#644d3e","#5c4b38"]:["#d2b88a","#c7a77b","#ab8a63","#a0825a"];
       const c=paint[Math.floor(f*4)],z=Math.max(0,z0(p.z));
-      const lifted=z>0?z*.85:Math.max(0,(watery?13:7)*Math.sin(f*Math.PI));
-      g.rect(p.x,p.y-lifted,f<.4?2:1,1,c);
+      const lifted=z>0?z*.85:Math.max(0,(watery?13:muddy?10:7)*Math.sin(f*Math.PI));
+      g.rect(p.x,p.y-lifted,f<.4?2:1,muddy&&f<.55?2:1,c);
       if(f<.25)g.line(p.x-z0(p.vx)*.04,p.y-lifted-z0(p.vy)*.04,p.x,p.y-lifted,paint[1]);
     }
   };
-  paintPuffs(state.spray??state.splashes??[],true);
-  paintPuffs(state.dust??[],false);
+  paintPuffs(state.spray??state.splashes??[]);
+  paintPuffs(state.dust??[]);
 }
