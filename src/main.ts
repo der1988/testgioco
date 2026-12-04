@@ -1114,8 +1114,8 @@ function selectCard(index: number, focus = false) {
   } else if (athletics && currentPlate!==athleticsSaveKey) {
     currentPlate=athleticsSaveKey;
     selectionName.textContent=miniReadout.textContent=labAthletics.name;
-    selectionGoal.textContent="Sei prove di pista, sei su neve e ghiaccio e beach volley 2 contro 2.";
-    selectionBio.textContent="Uno stadio separato dal calcio, per provare ritmo, peso e slancio.";
+    selectionGoal.textContent="Trampolino, pattinaggio libero, beach volley, surf e skate libero.";
+    selectionBio.textContent="Un padiglione separato dal calcio, tra neve, ghiaccio, mare e cemento.";
     selectionControls.textContent="✕ per entrare nello Stadio Atletica.";
     selectionAlternate.textContent="Invio o Avvia. I controlli della disciplina sono sempre in basso.";
     alternateGuide.hidden=false;

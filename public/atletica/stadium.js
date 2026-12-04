@@ -1,12 +1,15 @@
-import { track } from "./track.js";
-import { winter } from "./winter.js";
+import { ice } from "./ice.js";
+import { jump } from "./jump.js";
+import { surf } from "./surf.js";
+import { skate } from "./skate.js";
 import { volley } from "./volley.js";
+import { createSportSound } from "./sport-sound.js";
 import { createSectionMenuMusic } from "../section-menu-music.js";
 
 const areas = [
-  ["track", "Pista", track],
-  ["winter", "Neve e ghiaccio", winter],
-  ["beach", "Spiaggia", volley],
+  ["winter", "Neve e ghiaccio", [jump,ice]],
+  ["beach", "Costa", [...volley,surf]],
+  ["park", "Skatepark", [skate]],
 ];
 const $ = id => document.getElementById(id);
 const menu = $("ath-menu"), play = $("ath-play"), canvas = $("ath-screen");
@@ -14,6 +17,7 @@ const status = $("ath-status");
 const ctx = canvas.getContext("2d", {alpha:false});
 ctx.imageSmoothingEnabled = false;
 const music = createSectionMenuMusic();
+const sound = createSportSound();
 const cards = [];
 let chosen = 0, descriptor, game;
 let previous = {};
@@ -47,6 +51,7 @@ function clearTouch() {
 function start(entry) {
   clearTouch();
   descriptor = entry;
+  sound.select(entry.id);
   reset();
   menu.hidden = true;
   play.hidden = false;
@@ -70,6 +75,7 @@ function back() {
   if (!descriptor) return;
   descriptor=undefined;
   game=undefined;
+  sound.select();
   clearTouch();
   play.hidden=true;
   menu.hidden=false;
@@ -159,7 +165,7 @@ window.addEventListener("keydown",event=>{
 });
 window.addEventListener("keyup",event=>held.delete(event.code));
 window.addEventListener("blur",()=>{held.clear();clearTouch()});
-document.addEventListener("visibilitychange",()=>{if(document.hidden){held.clear();clearTouch();accumulator=0;lastStamp=undefined}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){held.clear();clearTouch();sound.update(0);accumulator=0;lastStamp=undefined}});
 function updateTouch(node,event) {
   const kind=node.dataset.stick,key=node.dataset.press;
   const r=node.getBoundingClientRect();
@@ -236,6 +242,7 @@ function frame(stamp) {
         input.ap=input.bp=false;
         accumulator-=1/120;
       }
+      sound.update(game.sensation?.() || 0);
       draw();
     }
   } else {
