@@ -4,19 +4,19 @@ import { collectionEntries, collectionAnimals, retiredCollections } from "../pub
 import { specimens, specimenKinds } from "../public/insect/specimens.js";
 
 const sourceIDs = [118, 134, 144];
-const liveIDs = [118, 144];
+const liveIDs = [118];
 const canonical = value => String(value).normalize("NFKC").trim().toLocaleLowerCase("it-IT");
 
-test("Natura merges the two retained experiments into its single habitat catalog", () => {
+test("Natura merges the retained experiment into its single habitat catalog", () => {
   assert.deepEqual(retiredCollections, ["mammiferi", "insetti", "rettili", "micro", "funghi"]);
   assert.deepEqual(collectionEntries.map(({id}) => id), sourceIDs);
   assert.deepEqual(Object.keys(collectionAnimals).map(Number), sourceIDs);
-  assert.equal(specimenKinds.length, 30);
-  assert.equal(specimens.length, 30);
-  assert.deepEqual(specimenKinds.slice(-2), liveIDs);
-  assert.deepEqual(specimens.slice(-2).map(([name]) => name), ["Zanzara", "Fungo a nido d’uccello"]);
+  assert.equal(specimenKinds.length, 20);
+  assert.equal(specimens.length, 20);
+  assert.deepEqual(specimenKinds.slice(-liveIDs.length), liveIDs);
+  assert.deepEqual(specimens.slice(-liveIDs.length).map(([name]) => name), ["Zanzara"]);
   for (const id of [134, 136, 137, 139]) assert(!specimenKinds.includes(id));
-  const names = new Set(specimens.slice(0, -2).map(s => canonical(s[0])));
+  const names = new Set(specimens.slice(0, -liveIDs.length).map(s => canonical(s[0])));
   for (const entry of collectionEntries.filter(({id}) => liveIDs.includes(id))) {
     const {id, specimen, animal} = entry;
     assert.equal(specimenKinds.filter(kind => kind === id).length, 1, `room id ${id} appears exactly once`);
@@ -31,17 +31,20 @@ test("Natura merges the two retained experiments into its single habitat catalog
   }
 });
 
-test("the eleven archived games are not selectable by catalog entry or room ID", () => {
+test("the archived games are not selectable by catalog entry or room ID", () => {
   const archived = [
     [15, "Chiocciola"], [18, "Geco"], [31, "Girino"], [20, "Polpo piccolo"],
     [50, "Rotifero"], [38, "Granchio decoratore"], [44, "La pozza delle maree"],
     [39, "Planaria"], [37, "Ragno palombaro"], [33, "Vongola"], [134, "Batterio luminoso marino"],
+    [19, "Lombrico"], [24, "Termite"], [46, "La stanza al buio"], [49, "Larva luminosa"],
+    [5, "Insetto stecco"], [26, "Mantide"], [21, "Farfalla"], [16, "Libellula"],
+    [13, "Paguro"], [144, "Fungo a nido d’uccello"],
   ];
   for (const [id, label] of archived) {
     assert(!specimenKinds.includes(id), label);
     assert(!specimens.some(([title]) => title === label), label);
   }
-  for (const [id, label] of [[0, "Ragno"], [13, "Paguro"], [36, "Reef Ambush"], [46, "La stanza al buio"]])
+  for (const [id, label] of [[0, "Ragno"], [36, "Reef Ambush"], [23, "Pipistrello"], [118, "Zanzara"]])
     assert.equal(specimens[specimenKinds.indexOf(id)][0], label);
 });
 
