@@ -879,30 +879,22 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
 /* The unused brass recess under the worktop is a newswire, not another menu. */
 #lab-wire {
   position:absolute; z-index:4; inset:82.2% 25.9% 5.2% 28.1%;
-  display:grid; grid-template-columns:clamp(41px,8cqw,114px) minmax(0,1fr);
+  display:grid; grid-template-columns:clamp(19px,2.4cqw,36px) minmax(0,1fr);
   align-items:stretch; gap:0; transform:rotate(.18deg);
   border:clamp(2px,.40cqw,6px) solid #55392d; border-radius:4px;
   background:#251b20;
   box-shadow:inset 0 1px #cf945b,0 1px #a36642,0 3px 4px #1a111bc9,0 0 7px #c4642c35;
 }
-.wire-plate {
-  position:relative; min-width:0; display:grid; align-content:center; justify-items:start;
-  padding-inline:9% 2%; gap:.22em; padding-right:21%;
-  background:linear-gradient(148deg,#8a5838,#58362b 64%,#3e2a2a);
-  box-shadow:inset 0 1px #c49562,inset -1px 0 #271a1d,inset 0 -1px #382627;
-  font:900 clamp(6px,.78cqw,12px)/1 ui-monospace,Consolas,monospace;
-  color:#ffe3a2; white-space:nowrap; text-shadow:0 1px #311b20;
+.wire-pause {
+  display:grid; place-items:center; min-width:0; border:0; padding:0;
+  background:linear-gradient(148deg,#765039,#3e2a2a); color:#ffe6a1;
+  box-shadow:inset 0 1px #c49562,inset -1px 0 #271a1d;
+  font:900 clamp(9px,.86cqw,13px)/1 monospace;
 }
-.wire-plate small { font-size:.78em; letter-spacing:.075em; color:#f7bd83; }
-.wire-plate button {
-  position:absolute; top:50%; right:2%; transform:translateY(-50%);
-  display:grid; place-items:center; width:19%; min-width:10px; height:88%; border:0;
-  padding:0; background:none; color:#ffe6a1; font:900 clamp(8px,.86cqw,13px)/1 monospace;
-}
-.wire-plate button::before { content:"Ⅱ"; }
-.wire-plate button[data-paused=yes]::before { content:"▸"; }
-.wire-plate button:hover { color:white; background:#fff0aa22; }
-.wire-plate button:focus-visible { z-index:1; outline-offset:0; }
+.wire-pause::before { content:"Ⅱ"; }
+.wire-pause[aria-pressed=true]::before { content:"▸"; }
+.wire-pause:hover { color:white; background:#795134; }
+.wire-pause:focus-visible { z-index:1; outline-offset:0; }
 .wire-window {
   position:relative; overflow:hidden; min-width:0; display:flex; align-items:center;
   border:1px solid #21161a; background:
@@ -915,14 +907,21 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   background:linear-gradient(90deg,#1b1115 0%,transparent 4%,transparent 96%,#1b1115),
     repeating-linear-gradient(0deg,#28111533 0 1px,transparent 1px 3px);
 }
+.wire-track { flex:none; display:flex; width:max-content; will-change:transform; }
 .wire-line {
-  flex:none; margin:0; white-space:nowrap; padding-inline:6px; text-transform:uppercase;
+  display:flex; flex:none; align-items:center; margin:0; white-space:nowrap; padding-inline:6px; text-transform:uppercase;
   font:800 clamp(9px,1.35cqw,21px)/1.16 ui-monospace,Consolas,monospace;
   letter-spacing:.045em; color:#ffc281; text-shadow:0 0 .30em #f67a40ba;
 }
+.wire-line::after {
+  content:""; flex:none; width:.34em; height:.34em; margin-inline:clamp(11px,1.3cqw,20px);
+  background:#e4874d; box-shadow:0 0 .30em #f67a40ba;
+}
 @media (prefers-reduced-motion:reduce) {
+  .wire-track { width:100%; will-change:auto; }
+  .wire-line::after { display:none; }
   .wire-line {
-    white-space:normal; flex:1; font-size:clamp(7px,1.03cqw,15px);
+    display:block; white-space:normal; flex:1; font-size:clamp(7px,1.03cqw,15px);
     letter-spacing:0; line-height:1.04; text-wrap:pretty;
   }
 }

@@ -76,40 +76,75 @@ export function createWire(random = Math.random) {
 
 export function mountLabWire(root:HTMLElement, motion:MediaQueryList) {
   const button = root.querySelector<HTMLButtonElement>("button")!;
-  const window = root.querySelector<HTMLElement>(".wire-window")!;
-  const line = root.querySelector<HTMLElement>(".wire-line")!;
+  const viewport = root.querySelector<HTMLElement>(".wire-window")!;
+  const track = root.querySelector<HTMLElement>(".wire-track")!;
   const next = createWire();
-  let elapsed=0, paused=false, width=0, length=0, visible=true;
-  const reduced = () => motion.matches;
-  const measure = () => {width=window.clientWidth; length=line.offsetWidth;};
-  const paint = () => {
-    const speed=Math.max(42,width*.19);
-    const start=Math.min(width*.26,56);
-    const distance=(elapsed/1000)*speed;
-    line.style.transform=reduced()?"none":`translate3d(${Math.round(start-distance)}px,0,0)`;
-    return (reduced()?elapsed>=12000:distance>=start+length+28);
-  };
-  const displayNext = () => {
-    line.textContent=next();
+  const items: { el: HTMLParagraphElement; width: number }[] = [];
+  let elapsed=0, paused=false, width=0, x=0, span=0, visible=true;
+  const itemWidth = (el:HTMLElement) => parseFloat(getComputedStyle(el).width)||0;
+  function append(text = next()) {
+    const el = document.createElement("p");
+    el.className="wire-line";
+    el.textContent=text;
+    track.append(el);
+    const item={el,width:itemWidth(el)};
+    items.push(item);
+    span+=item.width;
+  }
+  function fill() {
+    // Preload the following headlines beyond the right edge, so the stream
+    // doesn't wait for the leading headline to leave before showing the next.
+    while (width>0 && span>0 && x+span<width+120) append();
+  }
+  function measure() {
+    const w=viewport.clientWidth;
+    if(!w) { width=0; return; }
+    if(!width && !span) x=w;
+    width=w;
+    span=0;
+    for(const item of items) {
+      item.width=itemWidth(item.el);
+      span+=item.width;
+    }
+    if(!motion.matches) fill();
+  }
+  function reset(text?:string) {
+    track.replaceChildren();
+    items.length=0;
+    span=0;
     elapsed=0;
-    measure();
-    paint();
-  };
+    width=viewport.clientWidth;
+    x=width;
+    append(text);
+    if(!motion.matches) fill();
+    track.style.transform=motion.matches?"none":`translate3d(${x}px,0,0)`;
+  }
   button.addEventListener("click",()=>{
     paused=!paused;
     button.setAttribute("aria-pressed",String(paused));
-    button.dataset.paused=paused?"yes":"no";
     button.title=paused?"Resume news ticker":"Pause news ticker";
   });
   const visibility=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;});
   visibility.observe(root);
-  new ResizeObserver(()=>{measure();paint();}).observe(window);
-  motion.addEventListener("change",()=>{elapsed=0;measure();paint();});
-  displayNext();
+  new ResizeObserver(measure).observe(viewport);
+  motion.addEventListener("change",()=>reset(items[0]?.el.textContent??undefined));
+  reset();
   return (dt:number) => {
-    if (!paused && visible && width>0 && !document.hidden) {
+    if (paused || !visible || !width || document.hidden) return;
+    if (motion.matches) {
       elapsed+=Math.max(0,dt);
-      if (paint()) displayNext();
+      if(elapsed>=12000) reset();
+      return;
     }
+    x-=Math.max(0,dt)/1000*Math.max(44,Math.min(96,width*.16));
+    while(items.length>1 && x+items[0].width<=0) {
+      // Removing an off-screen item must not move any remaining headline.
+      const expired=items.shift()!;
+      x+=expired.width;
+      span-=expired.width;
+      expired.el.remove();
+    }
+    fill();
+    track.style.transform=`translate3d(${x.toFixed(3)}px,0,0)`;
   };
 }
