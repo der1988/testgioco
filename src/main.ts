@@ -1,4 +1,4 @@
-import { renderWorkshop, workshopMonitor, workshopStations } from "./lab-workshop";
+import { attic, atticMonitor, atticStations, atticCurios, atticTabNames } from "./lab-attic";
 import { drawLabCurio, labCurios } from "./lab-curios";
 import { circuitLandmark, drawLabCircuit } from "./lab-circuito";
 import { groupLabCatalog, type LabCatalogSection } from "./lab-catalog";
@@ -38,7 +38,7 @@ d.c.setTransform(1920 / 320, 0, 0, 1080 / 180, 0, 0);
 const catalogScreen = document.querySelector<HTMLElement>("#catalog-screen")!;
 const gameGrid = document.querySelector<HTMLElement>("#game-grid")!;
 const gameStage = document.querySelector<HTMLElement>("#stage")!;
-const roomLayer = document.querySelector<HTMLCanvasElement>("#workshop-art")!;
+const roomLayer = document.querySelector<HTMLImageElement>("#workshop-art")!;
 const scientistLayer = document.querySelector<HTMLCanvasElement>("#lab-scientist")!;
 const brothersLayer = document.querySelector<HTMLCanvasElement>("#lab-brothers")!;
 const banterCaption = document.querySelector<HTMLElement>("#lab-banter")!;
@@ -55,10 +55,12 @@ const channelLabel = document.querySelector<HTMLElement>("#lab-channel")!;
 const monitor = document.querySelector<HTMLElement>("#catalog-detail")!;
 const monitorCopy = document.querySelector<HTMLElement>(".monitor-copy")!;
 const workshopStyle=monitor.parentElement!.style;
-workshopStyle.setProperty("--crt-left",`${(workshopMonitor.x-workshopMonitor.width/2)/4.8}%`);
-workshopStyle.setProperty("--crt-top",`${(workshopMonitor.y-workshopMonitor.height/2)/2.7}%`);
-workshopStyle.setProperty("--crt-width",`${workshopMonitor.width/4.8}%`);
-workshopStyle.setProperty("--crt-height",`${workshopMonitor.height/2.7}%`);
+workshopStyle.setProperty("--crt-left",`${(atticMonitor.x-atticMonitor.width/2)/4.8}%`);
+workshopStyle.setProperty("--crt-top",`${(atticMonitor.y-atticMonitor.height/2)/attic.visibleHeight*100}%`);
+workshopStyle.setProperty("--crt-height",`${atticMonitor.height/attic.visibleHeight*100}%`);
+workshopStyle.setProperty("--crt-width",`${atticMonitor.width/4.8}%`);
+workshopStyle.setProperty("--glass-top",`${(atticMonitor.y-atticMonitor.height/2)/2.7}%`);
+workshopStyle.setProperty("--glass-height",`${atticMonitor.height/2.7}%`);
 const miniReadout = document.querySelector<HTMLElement>("#mini-readout")!;
 const expandMonitor = document.querySelector<HTMLButtonElement>("#monitor-expand")!;
 function setMonitorExpanded(expanded:boolean) {
@@ -76,6 +78,8 @@ const selectionBio = document.querySelector<HTMLElement>("#selected-inspiration"
 const alternateGuide = document.querySelector<HTMLDetailsElement>("#alternate-guide")!;
 const selectionAlternate = document.querySelector<HTMLElement>("#selected-alternate")!;
 const stationList = document.querySelector<HTMLElement>("#workshop-stations")!;
+const tabBar = document.querySelector<HTMLElement>("#workshop-tabs")!;
+const tabs=new Map<keyof typeof atticStations,HTMLButtonElement>();
 const curioList = document.querySelector<HTMLElement>("#workshop-curios")!;
 const pointerElement = document.querySelector<HTMLElement>("#workshop-pointer")!;
 const pointerName = document.querySelector<HTMLElement>("#workshop-pointer-name")!;
@@ -177,13 +181,13 @@ const circuitSaveKey="lab:circuit";
 const circuitName="Circuito";
 const athleticsSelection=()=>entries.length+2;
 const athleticsSaveKey="lab:atletica";
-type StationKey = keyof typeof workshopStations;
+type StationKey = keyof typeof atticStations;
 type Curio = (typeof labCurios)[number];
 type BenchBox = {x:number;y:number;width:number;height:number};
-const curioSpots:readonly BenchBox[] = [30,79,127,353,403,450].map(x=>({x,y:218,width:28,height:24}));
+const curioSpots:readonly BenchBox[] = atticCurios;
 type BenchTarget = {box:BenchBox;label:string;el:HTMLButtonElement;station?:StationKey;curio?:Curio};
 const benchTargets:BenchTarget[]=[];
-let pointer = {x:240,y:178};
+let pointer = {x:214,y:184};
 let benchMode = false;
 let benchHot:BenchTarget|undefined;
 let activeCurio:Curio|undefined;
@@ -216,6 +220,7 @@ function moveBenchCursor(now:number,rx:number,ry:number) {
   lastBenchMove=now;
   if(!mapStickActive(rx,ry))return;
   pointer=advanceMapCursor(pointer,rx,ry,dt);
+  pointer.y=Math.min(attic.visibleHeight-5,pointer.y);
   benchHot=benchTargets.find(({box})=>Math.abs(pointer.x-box.x)<=box.width/2&&Math.abs(pointer.y-box.y)<=box.height/2);
   if(!benchMode)setBenchMode(true);
   else paintBenchPointer();
@@ -1083,6 +1088,7 @@ function selectCard(index: number, focus = false) {
     playButton.hidden=false; closeCurio.hidden=true;
   }
   const section=sectionOf(index);
+  for(const [key,tab] of tabs)tab.setAttribute("aria-pressed",String(key===section?.key));
   for(const target of benchTargets)target.el.toggleAttribute("data-selected",target.station===section?.key);
   channelLabel.textContent=section?.label??"Esperimenti";
   positionText.textContent = `${catalogOrder.indexOf(index) + 1} / ${catalogOrder.length}`;
@@ -1174,15 +1180,21 @@ function moveRailCard(direction:"left"|"right"|"up"|"down") {
 function mountBench() {
   if(benchTargets.length)return;
   for(const {key,label} of catalogSections) {
-    const station=key, box=workshopStations[station];
+    const station=key, box=atticStations[station];
     if(!box)continue;
     const el=document.createElement("button"), name=document.createElement("span");
     el.type="button"; el.className="workshop-station"; el.dataset.station=station;
     el.setAttribute("aria-label",`Macchinario: ${label}`);
-    name.textContent=label; el.append(name);
+    name.textContent=atticTabNames[station]; el.append(name);
     placeBenchElement(el,box);
     el.addEventListener("click",()=>selectStation(station));
     stationList.append(el); benchTargets.push({box,label,el,station});
+    const tab=document.createElement("button");
+    tab.type="button"; tab.textContent=atticTabNames[station]; tab.dataset.channel=station;
+    tab.setAttribute("aria-controls","catalog-section-"+station);
+    tab.addEventListener("click",()=>selectStation(station));
+    tabs.set(station,tab);
+    tabBar.append(tab);
   }
   for(const [index,curio] of labCurios.entries()) {
     const box=curioSpots[index]; if(!box)continue;
@@ -1212,7 +1224,7 @@ function catalog(stamp:number) {
       card.append(icon,heading);
       card.addEventListener("focus", () => selectCard(index));
       card.addEventListener("click", () => chooseCard(index));
-      card.addEventListener("dblclick", launchSelected);
+      card.addEventListener("dblclick",()=>{if(canHover.matches)launchSelected();});
       return card;
     });
     for(const landmark of [
@@ -1230,7 +1242,7 @@ function catalog(stamp:number) {
       card.append(icon,title);
       card.addEventListener("focus",()=>selectCard(landmark.index()));
       card.addEventListener("click",()=>chooseCard(landmark.index()));
-      card.addEventListener("dblclick",launchSelected);
+      card.addEventListener("dblclick",()=>{if(canHover.matches)launchSelected();});
       cards.push(card);
     }
     gameGrid.replaceChildren(...catalogSections.map(({key,label,indices})=>{
@@ -1258,7 +1270,6 @@ function catalog(stamp:number) {
   if (stamp - lastWorkshopPaint >= 90) {
     lastWorkshopPaint=stamp;
     const t=reduceMotion.matches?0:stamp/1000;
-    renderWorkshop(roomLayer,t,sectionOf(selection)?.key);
     if(!reduceMotion.matches)for(const {curio,el} of benchTargets){
       if(curio)drawLabCurio(el.querySelector("canvas")!,curio.id,t);
     }
@@ -1280,8 +1291,8 @@ function catalog(stamp:number) {
         banterCaption.textContent=quote.line[1];
       }
     } else banterCaption.hidden=!quote;
-    renderLabBrothers(brothersLayer,stamp/1000,quote?.line[0],reduceMotion.matches);
-    renderLabScientist(scientistLayer,2.1 + stamp / 1000,reduceMotion.matches);
+    renderLabBrothers(brothersLayer,stamp/1000,quote?.line[0],reduceMotion.matches,true);
+    renderLabScientist(scientistLayer,3.55 + stamp / 1000,reduceMotion.matches);
   }
 }
 

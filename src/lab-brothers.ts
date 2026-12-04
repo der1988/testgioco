@@ -150,25 +150,34 @@ function toolsAndHands(p:Pen,f:number,reduced:boolean){
   p(242,228,"#aab18f",6,1);
   p(294,230,"#68585d",12,2);p(295,229,"#b19b7f",10);p(297,229,"#eee0ad",4);
 }
-export function renderLabBrothers(canvas:HTMLCanvasElement,timeSeconds:number,speaker?:LabBrother,reducedMotion=false):void{
+export function renderLabBrothers(canvas:HTMLCanvasElement,timeSeconds:number,speaker?:LabBrother,reducedMotion=false,attic=false):void{
   const w=480,h=270;
   if(canvas.width!==w)canvas.width=w;
   if(canvas.height!==h)canvas.height=h;
   const g=canvas.getContext("2d");if(!g)return;
   g.imageSmoothingEnabled=false;
   g.clearRect(0,0,w,h);
-  const p:Pen=(x,y,c,n=1,m=1)=>{
+  const pixel:Pen=(x,y,c,n=1,m=1)=>{
     if(n<=0||m<=0)return;
     const px=Math.round(x),py=Math.round(y),x0=Math.max(0,px),y0=Math.max(0,py);
     const x1=Math.min(w,px+Math.max(1,Math.round(n))),y1=Math.min(h,py+Math.max(1,Math.round(m)));
     if(x1<=x0||y1<=y0)return;
     g.fillStyle=c;g.fillRect(x0,y0,x1-x0,y1-y0);
   };
+  // Same portraits and typing loop, positioned behind the painted attic desk.
+  // Leave the lower body and the old table out of this overlay.
+  const p:Pen=attic?(x,y,c,n=1,m=1)=>{
+    if(y>=231)return;
+    const projectX=(v:number)=>351+(v-155)*.58;
+    const projectY=(v:number)=>79+(v-196)*.76;
+    const nx=Math.round(projectX(x)),ny=Math.round(projectY(y));
+    pixel(nx,ny,c,Math.max(1,Math.round(projectX(x+n))-nx),
+      Math.max(1,Math.round(projectY(Math.min(231,y+m)))-ny));
+  }:pixel;
   const f=reducedMotion?0:Math.floor(Math.max(0,Number.isFinite(timeSeconds)?timeSeconds:0)*8)%984;
   const sa=!reducedMotion&&speaker==="simone"&&f%5===1?-1:0;
   const ma=!reducedMotion&&speaker==="marco"&&f%6===1?-1:0;
-  legs(p,194,246,false);legs(p,285,246,true);
-  tableStructure(p);
+  if(!attic){legs(p,194,246,false);legs(p,285,246,true);tableStructure(p);}
   display(p,165,201,false,f);display(p,314,201,true,f+4);
   backTorso(p,194,213,false,sa);backTorso(p,285,213,true,ma);
   simoneHead(p,194,215,f,speaker==="simone"&&!reducedMotion,sa);

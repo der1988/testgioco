@@ -1,50 +1,56 @@
 /** A small, original adventure-game sprite for the foreground of the Lab. */
 export const scientistLayer = {width:480,height:270} as const;
-const loopLength=13.8;
 const smooth=(t:number)=>t*t*(3-2*t);
 const fade=(x:number)=>smooth(Math.max(0,Math.min(1,x)));
 type Point=readonly [number,number];
 type Pen=(x:number,y:number,color:string,w?:number,h?:number)=>void;
+type Action="rest"|"walk"|"hop"|"climb"|"inspect";
+type Stop={t:number;x:number;y:number;facing:1|-1;action:Action;grip?:Point};
 
-function stagePose(t:number,still:boolean){
-  if(still)return {x:244,y:258,facing:1,motion:0,stride:0,lift:0,squash:0,props:.75,blink:0,time:0,peek:.1};
-  const u=((t%loopLength)+loopLength)%loopLength;
-  let x=154,facing=1,motion=0,stride=0,lift=0,squash=0,props=0,peek=0;
-  if(u<1.6){
-    peek=.7*fade(u*2)*fade((1.6-u)*3);
-  }else if(u<4.2){
-    const j=(u-1.6)/2.6;
-    x=154+100*smooth(j);motion=fade(j*8)*fade((1-j)*7);stride=j*16;
-    const h=(j-.4)/.31;
-    if(h>0&&h<1)lift=50*h*(1-h);
-    else if(h>=1&&h<1.38)squash=Math.sin(Math.PI*(h-1)/.38)*3.1*fade(1-j+.8);
-  }else if(u<7.7){
-    const j=u-4.2;x=254;
-    props=fade(j*2.7)*fade((3.5-j)*2.8);
-    peek=Math.sin(j*3)*.65*props;
-    if(j>.8&&j<1.23){const k=(j-.8)/.43;lift=33*k*(1-k);}
-    if(j>1.23&&j<1.43)squash=Math.sin((j-1.23)/.2*Math.PI)*2.6;
-  }else if(u<9.3){
-    const j=(u-7.7)/1.6;x=254+88*smooth(j);
-    motion=fade(j*8)*fade((1-j)*7);stride=j*15;
-    peek=fade((j-.7)*7);
-  }else if(u<10.15){
-    x=342;facing=u<9.75?1:-1;peek=.85*Math.sin((u-9.3)/.85*Math.PI);
-    const k=(u-9.57)/.37;
-    if(k>0&&k<1)lift=32*k*(1-k);
-  }else if(u<13.25){
-    const j=(u-10.15)/3.1;
-    facing=-1;x=342-188*smooth(j);motion=fade(j*8)*fade((1-j)*7);stride=j*28;
-    const h=(j-.49)/.29;
-    if(h>0&&h<1)lift=49*h*(1-h);
-    else if(h>=1&&h<1.34)squash=Math.sin(Math.PI*(h-1)/.34)*3.2;
-  }else{
-    facing=u<13.60?-1:1;
-    peek=.25*fade((u-13.25)*5);
-  }
-  squash+=Math.max(0,Math.sin(stride*2))*.8*motion;
-  const blink=(u>.72&&u<.83)||(u>5.84&&u<5.96)||(u>11.05&&u<11.15)?1:0;
-  return {x,y:258,facing,motion,stride,lift,squash,props,blink,time:u,peek};
+// The feet are positioned in the same 480×270 coordinates as the painted set.
+// Each action describes the path UP TO the next stop. The left cabinet and the
+// right pipe are approached from opposite sides, not by walking through props.
+const pathStops:readonly Stop[]=[
+  {t:0,x:62,y:193,facing:1,action:"rest"},
+  {t:1.55,x:62,y:193,facing:1,action:"walk"},
+  {t:2.55,x:76,y:191,facing:1,action:"hop"},
+  {t:3.18,x:89,y:159,facing:1,action:"climb",grip:[113,131]},
+  {t:4.20,x:97,y:154,facing:1,action:"climb",grip:[114,110]},
+  {t:5.25,x:100,y:134,facing:1,action:"inspect",grip:[114,108]},
+  {t:7.18,x:100,y:134,facing:1,action:"climb",grip:[114,113]},
+  {t:8.08,x:95,y:151,facing:1,action:"climb",grip:[113,130]},
+  {t:8.98,x:89,y:159,facing:1,action:"hop"},
+  {t:9.66,x:117,y:197,facing:1,action:"walk"},
+  {t:13.18,x:422,y:195,facing:1,action:"hop"},
+  {t:13.72,x:435,y:180,facing:1,action:"climb",grip:[451,154]},
+  {t:14.62,x:443,y:170,facing:1,action:"climb",grip:[452,132]},
+  {t:15.57,x:447,y:153,facing:1,action:"inspect",grip:[453,124]},
+  {t:18.12,x:447,y:153,facing:1,action:"climb",grip:[453,132]},
+  {t:19.09,x:442,y:168,facing:1,action:"climb",grip:[451,150]},
+  {t:20.10,x:435,y:180,facing:1,action:"rest"},
+  {t:20.47,x:435,y:180,facing:-1,action:"hop"},
+  {t:21.08,x:416,y:197,facing:-1,action:"walk"},
+  {t:24.83,x:62,y:193,facing:-1,action:"rest"},
+  {t:25.04,x:62,y:193,facing:1,action:"inspect"},
+  {t:27.3,x:62,y:193,facing:1,action:"rest"},
+];
+export const scientistLoop=pathStops.at(-1)!.t;
+export function scientistPose(t:number,still=false){
+  if(still)return {x:62,y:193,facing:1,motion:0,stride:0,lift:0,squash:0,props:.83,blink:0,time:0,peek:.1,climb:0,grip:undefined};
+  const u=((t%scientistLoop)+scientistLoop)%scientistLoop;
+  const i=pathStops.findIndex(p=>p.t>u);
+  const a=pathStops[i-1],b=pathStops[i],s=(u-a.t)/(b.t-a.t);
+  const q=smooth(s),moving=fade(s*6)*fade((1-s)*6);
+  const x=a.x+(b.x-a.x)*q,y=a.y+(b.y-a.y)*q;
+  const walk=a.action==="walk",climbing=a.action==="climb",hop=a.action==="hop";
+  const lift=hop?9*Math.sin(s*Math.PI):walk?1.4*Math.abs(Math.sin(q*(b.x-a.x)*.22)):0;
+  const squat=hop&&s>.82?1.5*Math.sin(Math.PI*(s-.82)/.18):0;
+  const climb=climbing ? .74+.26*moving:a.grip?1:0;
+  const grip=a.grip; // stays planted in world space while the body follows
+  return {x,y,facing:a.facing,motion:walk?moving:0,stride:walk?q*Math.abs(b.x-a.x)*.23:climbing?s*Math.PI*2:0,
+    lift,squash:squat,props:a.action==="inspect"&&!grip ? .83*moving:0,
+    blink:(u+.15)%3.73>.76&&(u+.15)%3.73<.87?1:0,time:u,
+    peek:a.action==="inspect"?Math.sin(s*Math.PI)*.7:0,climb,grip};
 }
 
 function line(p:Pen,from:Point,to:Point,color:string,w=1){
@@ -74,12 +80,12 @@ const bl="#202e32",shoe="#464546",boot="#666565",fluff="#7c706d",mane="#91817b",
   coatShadow="#acaa97",coatFold="#c5b8a0",glasses="#5a9b97",shine="#b5ddca",
   snout="#a16f68",nose="#614955",tongue="#d49b86";
 
-function scientist(p:Pen,s:ReturnType<typeof stagePose>){
+function scientist(p:Pen,s:ReturnType<typeof scientistPose>){
   const k=s.motion, cycle=Math.sin(s.stride);
   const F=s.lift>0?.75:s.lift;
   const push=s.lift>0?Math.sin(s.lift*.2)*2:0;
   const stance=s.squash, bob=Math.sin(s.stride*2)*.75*k;
-  const d=stance+bob;
+  const d=stance+bob + s.climb*1.5;
   const H=s.peek*1.35;
   const local:Pen=(x,y,c,w=1,h=1)=>p(s.x+x*s.facing-(s.facing<0?w-1:0),s.y-s.lift+y,c,w,h);
   // Long kinked tail behind the coat. It swings from inertia on a running footfall.
@@ -92,8 +98,8 @@ function scientist(p:Pen,s:ReturnType<typeof stagePose>){
   }
   // Alternate a planted shoe and a lifted swing foot, and tuck both in a hop.
   for(const z of [-1,1]){
-    const pace=cycle*z*k,dx=(z*3)+8*pace+push*z;
-    const sole=-Math.max(0,pace)*4-(s.lift>0?Math.abs(z+1)*1.6:0);
+    const pace=cycle*z*k,dx=(z*3)+8*pace+push*z+s.climb*(z*2+2);
+    const sole=-Math.max(0,pace)*4-(s.lift>0?Math.abs(z+1)*1.6:0)-s.climb*(z<0?5:1)-s.climb*Math.max(0,Math.sin(s.stride)*z)*4;
     const knee=[z*4.1+dx*.27,-8+d+F] as const;
     line(local,[z*4,-13+d],knee,bl,4);
     line(local,knee,[dx,sole-3],z<0?shoe:boot,4);
@@ -114,9 +120,11 @@ function scientist(p:Pen,s:ReturnType<typeof stagePose>){
   local(-6,-20+d,sun,3,2);local(-5,-19+d,"#85a196",2,1);
   // Far arm brushes the coat, the near one carries a coloured flask on a beat.
   const far=-3+cycle*4*k;
-  path(local,coatFold,C(-5,-25),C(-9,-21),C(-8+far,-18));
-  local(-9+far,-18+d,fur,3,2);
-  const bend=4+cycle*5*k+s.props*8, yHand=-20-s.props*6+cycle*2*k;
+  const reach=s.climb>0?10+s.climb*7:0;
+  path(local,coatFold,C(-5,-25),C(-9+s.climb*5,-21-s.climb*5),C(-8+far+reach,-18-reach*.7));
+  local(-9+far+reach,-18+d-reach*.7,fur,3,2);
+  const bend=s.grip?(s.grip[0]-s.x)*s.facing-8:4+cycle*5*k+s.props*8;
+  const yHand=s.grip?s.grip[1]-s.y-d:-20-s.props*6+cycle*2*k;
   line(local,C(6,-26),C(9,-21),bl,5);
   line(local,C(9,-21),C(6+bend,yHand),bl,4);
   line(local,C(6,-26),C(8,-21),sun,3);
@@ -182,9 +190,9 @@ export function renderLabScientist(canvas:HTMLCanvasElement,timeSeconds:number,r
     if(x1<=x0||y1<=y0)return;
     context.fillStyle=c;context.fillRect(x0,y0,x1-x0,y1-y0);
   };
-  const s=stagePose(Number.isFinite(timeSeconds)?timeSeconds:0,reducedMotion);
+  const s=scientistPose(Number.isFinite(timeSeconds)?timeSeconds:0,reducedMotion);
   const shadow=14-s.lift*.37;
-  for(let y=-2;y<=2;y++){
+  for(let y=-2;!s.climb&&y<=2;y++){
     const dx=Math.sqrt(1-(y/3)**2)*shadow;
     pen(s.x-dx,s.y+1+y,s.lift>4?"#202a2d42":"#202a2d70",dx*2+1);
   }
