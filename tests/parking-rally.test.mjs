@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createParking } from "../public/circuito/physics.js";
-import { createRally, rallyLayout } from "../public/circuito/rally.js";
+import { createRally, rallyDifficulties, rallyLayout } from "../public/circuito/rally.js";
 
 const drive = (sim, n, input = {}) => {
   for (let i = 0; i < n; i++) sim.step(1 / 60, input);
@@ -154,6 +154,62 @@ test("wet rear grip makes a smoother, bigger slide that countersteering can catc
     return { peak, end: slip(), speed: c.speed };
   }
   const wet = exercise(mud), neutral = exercise({ ...mud, rearGrip: 1, drift: 1 });
-  assert.ok(wet.peak > .22 && wet.peak > neutral.peak + .1);
-  assert.ok(wet.end < .18 && wet.speed > 68);
+  assert.ok(wet.peak > .10 && wet.peak > neutral.peak + .025);
+  assert.ok(wet.end < .12 && wet.speed > 68);
+});
+
+
+test("a fast Rally turn does not spin up under ordinary steering and power", () => {
+  const mud = rallyLayout.surfaceAt(197, 112);
+  for (const [steer, speed] of [[.42, 105], [1, 105], [-1, 105], [1, 130]]) {
+    const sim = createParking({ ...rallyLayout, spawn: { type: "sport", x: 310, y: 260 },
+      obstacles: [], surfaceAt: () => mud });
+    const c = sim.state.car;
+    Object.assign(c, { vx: speed, speed });
+    let worst = 0;
+    for (let i = 0; i < 62; i++) {
+      sim.step(1/60, { steer, throttle: 1 });
+      worst = Math.max(worst, slipAngle(c));
+    }
+    assert.ok(worst < .35 && c.speed > 75, "no spin or stall");
+    assert.ok(Math.abs(c.angle) > .65, "the car still turns decisively");
+  }
+});
+
+function slipAngle(c) {
+  return Math.abs(Math.atan2(c.vy * Math.cos(c.angle) - c.vx * Math.sin(c.angle),
+    c.vx * Math.cos(c.angle) + c.vy * Math.sin(c.angle)));
+}
+
+test("hard handbrake still drifts on mud and countersteer regains grip after release", () => {
+  const mud = rallyLayout.surfaceAt(197, 112);
+  const sim = createParking({ ...rallyLayout, spawn: { type: "sport", x: 310, y: 260 },
+    obstacles: [], surfaceAt: () => mud });
+  const c = sim.state.car;
+  Object.assign(c, { vx: 78, speed: 78 });
+  drive(sim, 19, { steer: .85, throttle: .84, handbrake: .95 });
+  let peak = slipAngle(c);
+  for (let i = 0; i < 41; i++) {
+    sim.step(1/60, { steer: -.65, throttle: .55 });
+    peak = Math.max(peak, slipAngle(c));
+  }
+  assert.ok(peak > .3, "the deliberate handbrake turn still puts the car sideways");
+  assert.ok(slipAngle(c) < .18 && c.speed > 65);
+});
+
+test("in Difficilissimo the same three rivals finish with a quicker pace than on Facile", () => {
+  assert.deepEqual(rallyDifficulties.map(d => d.label), ["Facile", "Normale", "Difficile", "Difficilissimo"]);
+  const results = [];
+  for (const level of rallyDifficulties) {
+    const race = createRally({ laps: 1, difficulty: level.key });
+    for (let i = 0; i < 60 * 68 && !race.state.standings.every(e => e.finished); i++) {
+      race.step(1/60, race.guide());
+    }
+    assert.ok(race.state.standings.every(e => e.finished));
+    results.push(race.state.standings.filter(e => e.id !== race.state.car.id).map(e => e.finishTime));
+    race.reset();
+    assert.deepEqual(race.state.settings, { laps: 1, difficulty: level.key });
+  }
+  assert.ok(results.every((times, i) => !i || times[0] < results[i - 1][0]));
+  assert.ok(results.at(-1).at(-1) < results[0][0] - 4);
 });

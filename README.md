@@ -80,7 +80,7 @@ Grasshopper jump now uses a right-stick slingshot in the playable terrarium: pul
 ## Circuito
 
 Da **Motori → Circuito** si entra in **Parcheggio** (guida libera, cambio auto a
-piedi con △) o in **Rally sterrato** (da uno a dieci giri contro tre auto, a difficoltà selezionabile). Il rally
+piedi con △) o in **Rally sterrato** (da uno a dieci giri contro tre auto, con difficoltà da Facile a Difficilissimo). Il rally
 riutilizza lo stesso modello di assetto, aderenza, collisioni e danni del
 parcheggio; aggiunge sterrato, guadi e dossi fisici. Il giro conta solo dopo i
 checkpoint in ordine. Il footer mostra il giro e la posizione.
@@ -99,4 +99,4 @@ Il banco del Lab separa le cartucce in **Animali e organismi**, **Calcio**, **At
 
 Nel catalogo Natura, **Idra** usa R1 per cambiare presa e R2 per aspirare; **Millepiedi** si solleva gradualmente con R2 e può trasferirsi sui rami; **Onisco** si appallottola nel suo habitat originale. **Scarabeo stercorario** è una gara su un circuito a otto: i due corpi e le due palle si urtano e si spostano fra loro; **Cane pastore** usa R2 per girare attorno al recinto, e ✕ per abbaiare, anche contro il lupo. **Pulce** può esplorare il terreno in entrambe le direzioni e usare R1 per aggrapparsi alle zampe degli scarabei o ai sirfidi in volo. Vai in su per salire sul loro dorso e salta verso gli uccelli con R2: la camera sale con te, senza un soffitto. Gli uccelli seguono traiettorie e quote indipendenti, variate a ogni partita.
 
-Parcheggio e Rally condividono la stessa fisica: l’aderenza laterale delle ruote cambia con il trasferimento di peso, la coppia e il terreno. Il freno a mano libera soprattutto il retrotreno; gas dosato e controsterzo aiutano a recuperare la derapata. Le auto mantengono pesi, trazione, danni e risposte distinte.
+Parcheggio e Rally condividono la stessa fisica: l’aderenza laterale delle ruote cambia con il trasferimento di peso, la coppia e il terreno. Il freno a mano libera soprattutto il retrotreno; gas dosato e controsterzo aiutano a recuperare la derapata. Sul Rally lo sterzo è più progressivo in velocità e il retrotreno recupera aderenza quando si rilascia il freno a mano. Le auto mantengono pesi, trazione, danni e risposte distinte.

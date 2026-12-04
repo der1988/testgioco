@@ -1,4 +1,4 @@
-import { createParking } from "./physics.js";
+import { createParking } from "./physics.js?v=rally2";
 
 const TAU = Math.PI * 2;
 const WIDTH = 760, HEIGHT = 540, roadWidth = 52;
@@ -69,9 +69,10 @@ const water = [
   { x: 219, y: 443, rx: 33, ry: 16 },
 ];
 export const rallyDifficulties = [
-  { key: "facile", label: "Facile", speed: .78 },
-  { key: "normale", label: "Normale", speed: 1 },
-  { key: "difficile", label: "Difficile", speed: 1.12 },
+  { key: "facile", label: "Facile", speed: .78, line: 1.04, note: "Ritmo tranquillo e più margine in curva." },
+  { key: "normale", label: "Normale", speed: 1, line: .77, note: "Ritmo regolare e traiettorie più strette." },
+  { key: "difficile", label: "Difficile", speed: 1.13, line: .57, note: "Più velocità in uscita e meno tempo per recuperare." },
+  { key: "difficilissimo", label: "Difficilissimo", speed: 1.30, line: .28, anticipation: 6, note: "Frenate anticipate, traiettorie pulite e più ritmo in uscita." },
 ];
 export const rallyLapRange = Object.freeze({ min: 1, max: 10 });
 const mudBands = Array.from({ length: 10 }, (_, i) => ({
@@ -117,6 +118,7 @@ const rocks = [
 export const rallyLayout = {
   width: WIDTH, height: HEIGHT, spawn: driver, obstacles: [...rocks, ...rivals],
   track, roadWidth, start, checkpoints, ramps, water, surfaceAt, circuitLength,
+  handling: "rally",
   inputResponse: { steer: 10.5, throttle: 8.7, brake: 14.5, handbrake: 11.6 },
 };
 
@@ -164,10 +166,10 @@ function rankAt(c, entry, time, dt, totalLaps) {
   entry.x = c.x; entry.y = c.y;
 }
 
-function ai(racer, lane, vigor) {
+function ai(racer, lane, vigor, anticipation = 0) {
   const closeness = nearest(racer.x, racer.y), speed = racer.speed;
   const look = 17 + speed * .28;
-  const near = at(closeness.arc + 6), mid = at(closeness.arc + look), far = at(closeness.arc + look + 35);
+  const near = at(closeness.arc + 6), mid = at(closeness.arc + look), far = at(closeness.arc + look + 35 + anticipation);
   const bend = Math.max(Math.abs(delta(mid.angle, near.angle)), Math.abs(delta(far.angle, mid.angle)));
   const line = lane * (1 - clamp(bend / 2, 0, .66));
   const tx = mid.x - Math.sin(mid.angle) * line, ty = mid.y + Math.cos(mid.angle) * line;
@@ -189,11 +191,11 @@ export function createRally(options = {}) {
   const parking = createParking(rallyLayout);
   const { state } = parking;
   const roster = new Map(), splashedAt = new Map();
-  let seed = 0xbb3f6b3;
+  let seed = 0xbb3f6b3, difficulty = rallyDifficulties[1];
   function reset(settings = state.settings ?? options) {
     const totalLaps = Number.isFinite(settings.laps) ?
       clamp(Math.round(settings.laps), rallyLapRange.min, rallyLapRange.max) : 3;
-    const difficulty = rallyDifficulties.find(item => item.key === settings.difficulty) ?? rallyDifficulties[1];
+    difficulty = rallyDifficulties.find(item => item.key === settings.difficulty) ?? rallyDifficulties[1];
     parking.reset();
     roster.clear(); splashedAt.clear(); seed = 0xbb3f6b3;
     for (const c of state.vehicles) {
@@ -240,9 +242,8 @@ export function createRally(options = {}) {
     const c = state.vehicles.find(v => v.id === id);
     if (!c || roster.get(id)?.finished) return { brake: 1 };
     const [lane, pace] = tactics[id] ?? [0, 100];
-    const factor = c === state.car ? 1 :
-      rallyDifficulties.find(item => item.key === state.settings.difficulty).speed;
-    return ai(c, lane / Math.max(1, factor * 1.3), pace * factor);
+    if (c === state.car) return ai(c, lane, pace);
+    return ai(c, lane * difficulty.line, pace * difficulty.speed, difficulty.anticipation);
   }
   function step(dt, input = {}) {
     if (!Number.isFinite(dt) || dt <= 0) return;

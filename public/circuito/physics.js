@@ -139,6 +139,7 @@ export function createParking(layout) {
     time: 0, car: vehicles[0], inCar: true, vehicles, parts: [], sparks: [], tracks: [], events: [],
   };
   let collisionBoxes = staticBoxes;
+  const rallyHandling = layout.handling === "rally";
   let timers = new WeakMap(), seed = 0xa127acdd;
   const surfaceAt = typeof layout.surfaceAt === "function" ? layout.surfaceAt : null;
   function clock(c) {
@@ -357,7 +358,13 @@ export function createParking(layout) {
     const opposed = Math.sign(u) * Math.min(Math.abs(u) / dt,
       Math.abs(u) * drag * resistance + rolling + (effectiveBrake * 228 + c.handbrake * 46) * traction / Math.sqrt(profile.mass));
     const longitudinal = gas - opposed;
-    const steerAngle = c.steer * profile.steering * (.66 - .29 * amount(Math.abs(u) / (115 * ratio)));
+    const speedSteer = rallyHandling ? amount((over - 33) / 88) : 0;
+    const correcting = Math.max(amount((-c.yaw * c.steer - .06) / .70),
+      amount((v * c.steer - 1.5) / 12));
+    // Keep the low-speed lock, with less road-wheel angle for a fast input.
+    // Leave room for deliberate countersteer and a turn on the handbrake.
+    const steerLimit = 1 - speedSteer * (.52 - correcting * .31) * (1 - c.handbrake * .65);
+    const steerAngle = c.steer * profile.steering * (.66 - .29 * amount(Math.abs(u) / (115 * ratio))) * steerLimit;
     const axle = c.length * (6.4 / CAR_SIZE.length);
     // Slip is measured separately at each contact patch. Longitudinal
     // acceleration moves load rearward, braking forward; using that patch
@@ -376,18 +383,24 @@ export function createParking(layout) {
     const powerSlide = amount((driveDemand * rearMix - .18 / drift) * 2.45 * drift) * turnDemand * rollingSpeed;
     const frontLimit = 126 * grip * (1 - transfer) *
       (1 - brakeShare * .55 - Math.min(.13, driveDemand * (1 - rearMix) * .17));
+    const driftRelease = rallyHandling && planted ? (1 - c.handbrake) ** 2 : 0;
     const rearLimit = 115 * grip * (planted ? surface.rearGrip ?? 1 : 1) * (1 + transfer) *
-      (1 - c.handbrake * .92) * (1 - brakeShare - powerSlide * .77);
+      (1 - c.handbrake * .92) * (1 - brakeShare - powerSlide * (.77 - driftRelease * .30));
     const catching = v * c.steer > 0 && rearSlip * c.yaw > 0 ? amount((Math.abs(v) - 9) / 24) : 0;
     const counter = c.yaw * c.steer < 0 ? amount((Math.abs(c.steer) - .07) / .64) : 0;
     const recovery = (drift - 1) * (1 - c.handbrake) * Math.max(catching, counter);
+    // A drive slide or a wet landing should build and then recover its lateral
+    // force progressively. Nothing snaps the car's angle or velocity.
+    const loose = amount((Math.abs(v) / Math.max(34, over) - .105) / .42);
+    const regain = driftRelease * (.24 + loose * .29);
     const frontWheel = tyreForce(frontSlip, 13, frontLimit * (1 + catching * .24 * drift), .14);
     const front = frontWheel * cosSteer;
-    const rear = tyreForce(rearSlip, 10.1 - c.handbrake * 7.8, rearLimit * (1 + recovery * .61),
-      .26 + powerSlide * .24 + (drift - 1) * .17 - recovery * .19);
+    const rear = tyreForce(rearSlip, 10.1 - c.handbrake * 7.8, rearLimit * (1 + recovery * .61 + regain),
+      .26 + powerSlide * .24 + (drift - 1) * .17 - recovery * .19 - driftRelease * .13);
     const lat = front + rear;
     const cornerScrub = -frontWheel * sinSteer * .42;
-    c.yaw += ((front - rear) * axle / (48 * profile.inertia) - c.yaw * (planted ? 1.36 + Math.max(0, 1 - grip) * 3.8 + (drift - 1) * .88 + recovery * 3.2 : .39)) * dt;
+    const stabilize = driftRelease * (1.48 + speedSteer * 1.85 + loose * 3.8 + correcting * .55);
+    c.yaw += ((front - rear) * axle / (48 * profile.inertia) - c.yaw * (planted ? 1.36 + Math.max(0, 1 - grip) * 3.8 + (drift - 1) * .88 + recovery * 3.2 + stabilize : .39)) * dt;
     c.yaw = clamp(c.yaw, -6.4, 6.4);
     if (over < 1.4 && Math.abs(gas) < 3) {
       c.vx *= Math.exp(-dt * 11); c.vy *= Math.exp(-dt * 11);

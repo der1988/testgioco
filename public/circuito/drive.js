@@ -1,11 +1,11 @@
 import { keyboard as K, movement } from "../keyboard-layout.js";
 import { layout } from "./lot.js";
-import { createParking } from "./physics.js";
+import { createParking } from "./physics.js?v=rally2";
 import { drawParking } from "./render.js";
 import { createParkingAudio } from "./audio.js";
 import { createOccupancy } from "./occupancy.js";
 import { createShoppers } from "./shoppers.js";
-import { rallyLayout, createRally, rallyDifficulties, rallyLapRange } from "./rally.js";
+import { rallyLayout, createRally, rallyDifficulties, rallyLapRange } from "./rally.js?v=rally2";
 import { createSectionMenuMusic } from "../section-menu-music.js";
 
 const $ = selector => document.querySelector(selector);
@@ -20,14 +20,20 @@ menuMusic.sync(true);
 const rally = createRally(), rallyCover = createRally();
 const setup = $("#rally-setup"), form = $("#rally-form");
 const difficulty = $("#rally-difficulty"), laps = $("#rally-laps");
+const difficultyNote = $("#rally-difficulty-note");
 const setupRows = [difficulty, laps, $("#rally-launch"), $("#rally-cancel")];
 rallyDifficulties.forEach(item=>difficulty.add(new Option(item.label,item.key)));
 for(let n=rallyLapRange.min;n<=rallyLapRange.max;n++)laps.add(new Option(String(n),String(n)));
 let setupNavX=0,setupNavY=0;
+function describeDifficulty(){
+  difficultyNote.textContent=rallyDifficulties[difficulty.selectedIndex]?.note??"";
+}
+difficulty.addEventListener("change",describeDifficulty);
 function openRallySetup(){
   if(setup.open)return;
   difficulty.value=rally.state.settings.difficulty;
   laps.value=rally.state.settings.laps;
+  describeDifficulty();
   setupNavX=setupNavY=0;
   setup.showModal();
   difficulty.focus({preventScroll:true});
@@ -42,6 +48,7 @@ function setupMove(x,y){
   else if(x && row>=0 && row<2){
     const select=setupRows[row];
     select.selectedIndex=clamp(select.selectedIndex+x,0,select.length-1);
+    if(select===difficulty)describeDifficulty();
   } else if(x) setupRows[row===2?3:2].focus();
 }
 function setupConfirm(){

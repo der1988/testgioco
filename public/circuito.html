@@ -44,7 +44,8 @@
         <h2 id="rally-setup-title">Rally sterrato</h2>
         <p class="rally-note">Tre avversari. Pista bagnata, tenuta variabile.</p>
         <label for="rally-difficulty">Difficoltà avversari</label>
-        <select id="rally-difficulty"></select>
+        <select id="rally-difficulty" aria-describedby="rally-difficulty-note"></select>
+        <p id="rally-difficulty-note" class="rally-note"></p>
         <label for="rally-laps">Numero di giri</label>
         <select id="rally-laps"></select>
         <div class="rally-setup-actions">
@@ -79,6 +80,6 @@
       </footer>
     </section>
   </main>
-  <script type="module" src="./circuito/drive.js"></script>
+  <script type="module" src="./circuito/drive.js?v=rally2"></script>
 </body>
 </html>
