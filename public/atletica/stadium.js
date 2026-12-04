@@ -1,7 +1,7 @@
 import { keyboard as K, navigation } from "../keyboard-layout.js";
 import { climb } from "./climb.js";
 import { ice } from "./ice.js?v=atterraggio1";
-import { volley } from "./volley.js?v=squadra1";
+import { volley } from "./volley.js?v=salto-lento1";
 import { createVolleyMusic } from "./volley-music.js?v=sabbia1";
 import { createSportSound } from "./sport-sound.js?v=atletica3";
 import { createSectionMenuMusic } from "../section-menu-music.js";

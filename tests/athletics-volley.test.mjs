@@ -203,3 +203,50 @@ test("after a switch, CPU handles the first contact and the new human can play t
   assert.equal(s.call,"Palleggio");
   assert.equal(s.expected,0);
 });
+
+test("the controlled jump smoothly slows the rally and the stick still aims on the next step",()=>{
+  const game=fixture({contacts:2,z:53,vz:6}),s=game.state;
+  const [p]=s.players;
+  const neutralGame=fixture({contacts:2,z:53,vz:6}), regular=neutralGame.state;
+  // A ball high over our court, away from any automatic contact.
+  Object.assign(s.ball,{x:-70,vx:15});
+  Object.assign(regular.ball,{x:-70,vx:15});
+  for(let n=0;n<36;n++){
+    game.step(tick,{...neutral,r2:n===0?1:0});
+    neutralGame.step(tick,neutral);
+  }
+  assert(p.z>9);
+  assert(s.timeScale>=.80&&s.timeScale<.81);
+  assert.equal(regular.timeScale,1);
+  assert(s.ball.x<regular.ball.x-.5);
+  game.step(tick,{...neutral,rx:-1,ry:.3});
+  const aimY=s.aim.y;
+  game.step(tick,{...neutral,rx:-1,ry:-.3});
+  assert(s.aim.y>aimY+10,"aim updates on the very next real input step");
+  for(let n=0;n<250&&(p.z>0||s.timeScale<.999);n++){
+    Object.assign(s.ball,{x:-70,z:53,vz:6});
+    game.step(tick,neutral);
+  }
+  assert.equal(p.z,0);
+  assert.equal(s.timeScale,1);
+});
+
+test("CPU jumps do not slow play and an airborne switch or point clears the effect",()=>{
+  const game=fixture({contacts:2,z:53,vz:6}),s=game.state;
+  const [first,second,,opponent]=s.players;
+  Object.assign(opponent,{z:12,jv:30});
+  game.step(tick,neutral);
+  assert.equal(s.timeScale,1);
+  for(let n=0;n<31;n++)game.step(tick,{...neutral,r2:1});
+  assert(first.z>0&&s.timeScale<.83);
+  game.step(tick,{...neutral,l2:1});
+  assert.equal(s.controlled,1);
+  assert.equal(second.z,0);
+  assert.equal(s.timeScale,1);
+  for(let n=0;n<30;n++)game.step(tick,{...neutral,r2:1});
+  assert(second.z>0&&s.timeScale<.83);
+  Object.assign(s.ball,{z:.02,vz:-50});
+  game.step(tick,neutral);
+  assert.equal(s.phase,"point");
+  assert.equal(s.timeScale,1);
+});

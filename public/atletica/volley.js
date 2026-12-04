@@ -33,7 +33,7 @@ function createVolley() {
   const ball={x:0,y:0,z:0,vx:0,vy:0,vz:0};
   const state={
     players,ball,phase:"serve",score:[0,0],receiving:1,contacts:0,expected:2,
-    server:0,controlled:0,t:0,pointTimer:0,call:"RS ↑ · Batti",last:null,
+    server:0,controlled:0,timeScale:1,t:0,pointTimer:0,call:"RS ↑ · Batti",last:null,
     spark:[],tracks:[],lastHit:-1,spin:0
   };
   let armedJump=true, armedSwitch=true, buffer=null, gesture=null, serveReady=false, boost=0, lock=0, cpuServe=1.5, reaction=0, humanAttack=false, airMode=false;
@@ -80,7 +80,7 @@ function createVolley() {
   }
   function point(winner,reason) {
     state.score[winner]++;
-    state.phase="point";airMode=false;state.last={winner,reason};
+    state.phase="point";state.timeScale=1;airMode=false;state.last={winner,reason};
     state.server=winner===0?human.id:2;
     state.expected=winner===0?2:human.id;
     state.rallyEnd=2.1;
@@ -91,7 +91,7 @@ function createVolley() {
     } else announce(reason+" · "+(winner===0?"Punto blu":"Punto rosso"),2.1);
   }
   function begin() {
-    state.phase="serve";state.contacts=0;state.lastHit=-1; airMode=false; lock=0;
+    state.phase="serve";state.timeScale=1;state.contacts=0;state.lastHit=-1; airMode=false; lock=0;
     resetPlayers();
     if(players[state.server].team===0)state.server=human.id;
     const p=players[state.server];
@@ -105,7 +105,7 @@ function createVolley() {
     old.human=false;
     human=players[old.id^1];
     human.human=true;
-    state.controlled=human.id;
+    state.controlled=human.id;state.timeScale=1;
     gesture=null;buffer=null;boost=0;
     state.wind=null;state.aim=null;
     if(state.phase==="serve"&&state.server===old.id){
@@ -216,16 +216,25 @@ function createVolley() {
     p.poseTime=Math.max(0,p.poseTime-dt);
   }
   function step(dt,i) {
-    dt=clamp(dt,0,.05);
-    state.t+=dt;
+    const inputDt=clamp(dt,0,.05);
     const switchInput=i.l2||0;
     if(switchInput<.12)armedSwitch=true;
     else if(switchInput>=.24&&armedSwitch){armedSwitch=false;switchPlayer();}
+    if (i.r2<.35) armedJump=true;
+    if (i.r2>.56 && armedJump && state.phase==="rally") {armedJump=false;jump(human,i.r2);}
+    // Use one physical clock for the ball, bodies and effects. The sticks
+    // are still sampled each real frame, not sampled at the slowed rate.
+    const jumping=state.phase==="rally"&&(human.z>0||human.jv>0);
+    const wanted=jumping?.80:1;
+    state.timeScale=lerp(state.timeScale,wanted,1-Math.exp(-inputDt/(jumping?.052:.070)));
+    if(Math.abs(state.timeScale-wanted)<.001)state.timeScale=wanted;
+    dt=inputDt*state.timeScale;
+    state.t+=dt;
     while(state.tracks.length&&state.t-state.tracks[0].t>TRACK_LIFE)state.tracks.shift();
     const ax=i.rx||0,ay=i.ry||0;
     state.aim=null;state.wind=null;
     const radial=Math.min(1,Math.hypot(ax,ay));
-    state.pointTimer=Math.max(0,state.pointTimer-dt);
+    state.pointTimer=Math.max(0,state.pointTimer-inputDt);
     for(const s of state.spark){s.x+=s.vx*dt;s.z=Math.max(0,s.z+s.vz*dt);s.vz-=50*dt;s.t-=dt;}
     state.spark=state.spark.filter(s=>s.t>0);
     if(state.phase==="match"){
@@ -237,8 +246,6 @@ function createVolley() {
       if(state.rallyEnd<=0||i.ap)begin();
       return;
     }
-    if (i.r2<.35) armedJump=true;
-    if (i.r2>.56 && armedJump && state.phase==="rally") {armedJump=false;jump(human,i.r2);}
     if(human.jv>0&&boost>0&&i.r2>.40){
       const thrust=Math.min(boost,dt);
       human.jv+=thrust*43*i.r2;boost-=thrust;
@@ -281,7 +288,7 @@ function createVolley() {
         else gesture={kind:inputKind,ax,ay,held:0,peak:0,power:0};
       }
       if(gesture){
-        gesture.held+=dt;
+        gesture.held+=inputDt;
         gesture.peak=Math.max(gesture.peak,radial);
         if(gesture.kind==="spike"){
           // The pull is the opposite of the shot, and angle is independent of power.
@@ -293,7 +300,7 @@ function createVolley() {
         }
       }
     }else if(gesture&&(radial<.16||!inAir&&gesture.kind==="spike")){
-      if((gesture.kind!=="spike"||inAir)&&gesture.held>=dt*.9)buffer={...gesture,t:gesture.kind==="spike"?.28:.16};
+      if((gesture.kind!=="spike"||inAir)&&gesture.held>=inputDt*.9)buffer={...gesture,t:gesture.kind==="spike"?.28:.16};
       gesture=null;
     }
     const candidate=buffer??gesture;
