@@ -2,13 +2,26 @@
 const players=(rows,side)=>rows.map(([number,name,role,ratings,look],i)=>({
   id:side*100+i,number,name,role,ratings,look,
 }));
+const playStyles=[
+  ["Pressing a zona","Linee vicine, baricentro alto e uscita in diagonale."],
+  ["Ampiezza e quinti","I quinti si alzano per allargare il gioco e servire le due punte."],
+  ["Attacco sulle fasce","Gli esterni spingono e cercano in fretta il tridente."],
+  ["Costruzione a tre","Una base di tre difensori e appoggi corti nei corridoi interni."],
+  ["Tiki-taka","Triangoli stretti, passaggi corti, falso nove e pressione dopo aver perso palla."],
+  ["Blocco basso e contropiede","Chiude il centro, aspetta e attacca la profondità appena recupera."],
+  ["Ripartenze in ampiezza","Cerca le fasce e gli inserimenti lunghi non appena si apre un varco."],
+  ["Blocco e verticalizzazioni","Si ricompatta, poi cerca le punte con una giocata verticale."],
+  ["Libertà al numero dieci","Il trequartista viene incontro e diventa il riferimento della manovra."],
+  ["Rifinitura e due punte","I quinti danno larghezza, il trequartista lavora dietro due punte."],
+];
+const playStyle=index=>({style:index,styleLabel:playStyles[index][0],styleNote:playStyles[index][1]});
 const club=(index,label,edition,coach,crest,code,color,kit,formation,source,rows)=>({
-  label,edition,coach,crest,code,color,kit,formation,source,
+  label,edition,coach,crest,code,color,kit,formation,source,...playStyle(index),
   starters:Array.from({length:11},(_,i)=>i),roster:players(rows,index),
 });
 export const clubs=[
   {
-    label:"Milan", edition:"1988/89", coach:"Arrigo Sacchi", crest:"milan", code:"MIL", kit:0, color:"#e34f55", formation:0,
+    label:"Milan", edition:"1988/89", coach:"Arrigo Sacchi", ...playStyle(0), crest:"milan", code:"MIL", kit:0, color:"#e34f55", formation:0,
     source:"https://www.acmilan.com/it/archivio-rosa/prima-squadra-maschile/rosa-milan-1988",
     starters:[0,1,2,3,4,5,6,7,8,9,10],
     roster:players([
@@ -33,7 +46,7 @@ export const clubs=[
     ],0),
   },
   {
-    label:"Inter", edition:"2026/27", coach:"Cristian Chivu", crest:"inter", code:"INT", kit:1, color:"#77a8ff", formation:2,
+    label:"Inter", edition:"2026/27", coach:"Cristian Chivu", ...playStyle(1), crest:"inter", code:"INT", kit:1, color:"#77a8ff", formation:2,
     source:"https://www.inter.it/en/news/lineups-official-inter-genoa-serie-a-2026-27",
     starters:[0,1,2,3,4,5,6,7,8,9,10],
     roster:players([

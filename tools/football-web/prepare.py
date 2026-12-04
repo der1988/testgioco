@@ -58,7 +58,12 @@ switch_pressed = 'game_controller_state->current[GAME_CONTROL_SWITCH_PLAYER].dig
 selection = replace_once(selection, switch_pressed,
                          switch_pressed + '\n'
                          '\t\t\t\t!football_lab_give_go_guards_switch(game_state, human_player, game_controller_state) &&')
-(out/'system_player_selection.c').write_text('#include "football_lab_give_go.h"\n' + selection)
+selection = replace_once(selection,
+    'void system_player_selection(struct game_state *game_state)\n{',
+    'void system_player_selection(struct game_state *game_state)\n{\n'
+    '\tif (football_lab_direction_holds(game_state)) return;')
+(out/'system_player_selection.c').write_text('#include "football_lab_give_go.h"\n'
+    'int football_lab_direction_holds(struct game_state *);\n' + selection)
 g = '#include "football_lab_match.h"\n' + g
 g = replace_once(g, 'game_state->accumulator += frame_time;',
     'game_state->accumulator += (game_state->gameplay.mode==GPM_MATCH ? fmin(frame_time, 0.05) * lab_match_time_scale(game_state) : frame_time);')

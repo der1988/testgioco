@@ -1,7 +1,7 @@
 import { keyboard as K, directions, movement, navigation } from "../keyboard-layout.js";
 import { createSectionMenuMusic } from "../section-menu-music.js";
 
-import { matchUI } from "./match-ui.js?v=amichevole1";
+import { matchUI } from "./match-ui.js?v=amichevole2";
 
 const menuMusic = createSectionMenuMusic();
 menuMusic.sync(true);
@@ -23,7 +23,9 @@ let current = 0, mode = null, version = 0, engine, enginePromise;
 let seed = 0, started = false, previousOutcome = 0, playingConfig=null;
 let inSetup=false, settingIndex=0;
 let paused=false, pauseIndex=0, frameTime=0, scrub=null, padScrubReady=false;
-const timeKeys=new Set();
+const timeKeys=new Set(), switchKeys=new Set();
+const switchArrows=new Set([K.aimLeft,K.aimRight,K.aimUp,K.aimDown]);
+let directionReady=false;
 let preferences={home:5,away:2,difficulty:0};
 let triggerReady = false, crossReady = false, previousPad = {cross:false,circle:false,options:false}, nextDirection = 0;
 const held = new Set(), touchButtons = new Map(), touchLatches = new Set();
@@ -56,7 +58,7 @@ function displayStatus(label) {
   status.hidden=!label;
 }
 function clearInputs() {
-  held.clear();touchButtons.clear();touchLatches.clear();
+  held.clear();touchButtons.clear();touchLatches.clear();switchKeys.clear();directionReady=false;
   touch.id=null;touch.x=touch.y=0;
   stick.style.setProperty("--mx","0%");stick.style.setProperty("--my","0%");
   document.querySelectorAll("#touch-controls .held").forEach(button=>button.classList.remove("held"));
@@ -124,7 +126,7 @@ function loadEngine() {
     const timeout=setTimeout(()=>finish(new Error("Tempo di caricamento superato")),30000);
     window.Module={
       canvas,
-      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=amichevole1":name,dir).href,
+      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=amichevole2":name,dir).href,
       onRuntimeInitialized(){
         const module=window.Module;
         if(!["_football_lab_start","_football_lab_input","_football_lab_frame","_football_lab_outcome"]
@@ -141,7 +143,7 @@ function loadEngine() {
       },
     };
     const script=document.createElement("script"); script.async=true;
-    script.src=new URL("football-engine.js?v=amichevole1",dir).href;
+    script.src=new URL("football-engine.js?v=amichevole2",dir).href;
     script.addEventListener("error",()=>finish(new Error("Impossibile caricare il motore")));
     document.head.append(script);
   });
@@ -204,8 +206,19 @@ function feed(pad){
   for(const [buttonIndex,bit] of [[2,1],[0,2],[3,4],[1,8],[4,16],[5,32]])if(button(pad,buttonIndex)&&(buttonIndex!==0||crossReady))bits|=bit;
   engine._football_lab_input(previousOutcome?0:v.x/magnitude,previousOutcome?0:v.y/magnitude,previousOutcome?0:bits);
 }
+function aimSwitch(pad){
+  const kx=Number(switchKeys.has(K.aimRight))-Number(switchKeys.has(K.aimLeft));
+  const ky=Number(switchKeys.has(K.aimDown))-Number(switchKeys.has(K.aimUp));
+  const x=kx||ky?kx:pad?.axes?.[2]??0, y=kx||ky?ky:pad?.axes?.[3]??0;
+  const length=Math.hypot(x,y);
+  if(length<.33){directionReady=true;return;}
+  if(length<.59||!directionReady)return;
+  directionReady=false;
+  engine._football_lab_match_switch(x,y);
+}
 function configureModeUI(n){
   attackBar.hidden=n!==5;
+  $("#match-switch-guide").hidden=n!==6;
 }
 function refreshModeBar(){
   if(mode===5){
@@ -309,6 +322,7 @@ function frame(now) {
   if(!started||!engine||document.hidden)return;
   try {
     feed(pad);
+    if(mode===6)aimSwitch(pad);
     engine._football_lab_frame();
     refreshModeBar();
     if(mode===6)matchUI.animate();
@@ -401,6 +415,8 @@ window.addEventListener("keydown",event=>{
     if(["Escape",K.circle,K.l2,K.r2].includes(code)){mapExit();return;}
     if(code==="Enter"||code===K.cross){if(!event.repeat)openCard(current);return;}
     menuSelect(current+([K.right,K.down].includes(code)?1:-1),true);
+  }else if(!paused&&mode===6&&started&&switchArrows.has(code)){
+    event.preventDefault();switchKeys.add(code);return;
   }else if(!paused&&mode===3&&started&&[K.aimLeft,K.aimRight].includes(code)&&scrub?.kind!=="touch"){
     event.preventDefault();timeKeys.add(code);return;
   }else if(scrub){
@@ -424,7 +440,7 @@ window.addEventListener("keydown",event=>{
     held.add(code);
   }
 });
-window.addEventListener("keyup",event=>{held.delete(event.code);timeKeys.delete(event.code);});
+window.addEventListener("keyup",event=>{held.delete(event.code);timeKeys.delete(event.code);switchKeys.delete(event.code);});
 function lostFocus(){
   clearInputs();timeKeys.clear();padScrubReady=false;
   if(scrub&&scrub.kind!=="touch")endScrub(true);

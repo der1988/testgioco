@@ -1,7 +1,7 @@
-import { createFieldRadar } from "./match-field-radar.js";
-import { createMatchPointer } from "./match-pointer.js?v=amichevole1";
-import { clubs as catalog, roles, formations, clubPlayer } from "./match-rosters.js?v=amichevole1";
-import { createMatchAudio } from "./match-audio.js?v=amichevole1";
+import { createFieldRadar } from "./match-field-radar.js?v=amichevole2";
+import { createMatchPointer } from "./match-pointer.js?v=amichevole2";
+import { clubs as catalog, roles, formations, clubPlayer } from "./match-rosters.js?v=amichevole2";
+import { createMatchAudio } from "./match-audio.js?v=amichevole2";
 
 const $=s=>document.querySelector(s);
 const fill=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
@@ -13,7 +13,7 @@ const crest=club=>'<img alt="" src="./football/match/'+club.crest+'.svg">';
 const audio=createMatchAudio();
 const setup=$("#match-setup"), tv=$("#match-scoreboard"), end=$("#match-fulltime"), banner=$("#match-call");
 const teams=$("#match-team-toggle"), pitch=$("#match-tactical"), scout=$("#match-scout"), roster=$("#match-roster");
-const formation=$("#match-formation"), tactic=$("#match-tactic");
+const formation=$("#match-formation"), tactic=$("#match-tactic"), difficulty=$("#match-difficulty");
 const radarCanvas=$("#match-pitch-radar"), liveStamina=$("#match-stamina"), meter=$("#match-stamina-meter");
 const radar=createFieldRadar(radarCanvas), pointer=createMatchPointer($("#match-pointer"),$("#match-pointer-options"),setup);
 const teamSelects=[$("#match-home-club"),$("#match-away-club")], speed=$("#match-speed");
@@ -110,9 +110,10 @@ function redraw(){
     el.setAttribute("aria-pressed",i===team);
     const img=el.querySelector("img");img.src="./football/match/"+c.crest+".svg";
     fill(el.querySelector("strong"),name);
-    fill(el.querySelector("small"),(i===0?"TU":"CPU")+" · "+c.coach);
+    fill(el.querySelector("small"),(i===0?"TU":"CPU")+" · "+c.coach+(c.styleLabel?" · "+c.styleLabel:""));
   });
   formation.value=String(shapes[team]);
+  fill($("#match-style-note"),clubs[team].styleNote??"");
   pitchDraw();scoutDraw();
 }
 teams.innerHTML=clubs.map((c,i)=>'<button type="button" class="match-club" data-team="'+i+'" aria-pressed="false">'+crest(c)+
@@ -168,6 +169,7 @@ function open(inGame=false){
     document.body.dataset.matchEdit="";
     teams.children[1].hidden=true;
     teamSelects.forEach(select=>select.disabled=true);
+    difficulty.disabled=true;$("#match-difficulty-control").hidden=true;
   }
   fill($("#match-setup-title"),inGame?"Formazione":"Spogliatoio");
   fill($("#match-setup-kicker"),inGame?"IN PAUSA · "+fullName(clubs[0]):"STADIO · AMICHEVOLE");
@@ -196,11 +198,12 @@ function close(apply=false){
     if(!apply){speed.value=saved.pace;speedLabel();}
     tactic.value=saved.plan;saved=null;
     teamSelects.forEach(select=>select.disabled=false);
+    difficulty.disabled=false;$("#match-difficulty-control").hidden=false;
     editing=false;live=null;teams.children[1].hidden=false;
     delete document.body.dataset.matchEdit;
   }
 }
-function options(){return [$("#match-back"),...teamSelects,speed,...teams.children,formation,tactic,...pitch.querySelectorAll("button"),roster,$("#match-start")].filter(el=>!el.hidden&&!el.disabled);}
+function options(){return [$("#match-back"),...teamSelects,speed,...teams.children,formation,difficulty,tactic,...pitch.querySelectorAll("button"),roster,$("#match-start")].filter(el=>!el.hidden&&!el.disabled);}
 function navigate(delta,change){
   pointer.reset();
   const els=options(), focused=document.activeElement;
@@ -221,7 +224,9 @@ function accept(){
   if(el.tagName==="BUTTON")el.click();
 }
 function configure(engine){
-  if(typeof engine._football_lab_match_speed!=="function"||typeof engine._football_lab_match_kits!=="function")return false;
+  if(typeof engine._football_lab_match_speed!=="function"||typeof engine._football_lab_match_kits!=="function"||
+     typeof engine._football_lab_match_style!=="function"||typeof engine._football_lab_match_switch!=="function")return false;
+  engine._football_lab_match_style(clubs[0].style,clubs[1].style,+difficulty.value);
   engine._football_lab_match_speed(speedTenths());
   engine._football_lab_match_kits(...kits());
   engine._football_lab_match_config(...shapes,+tactic.value);

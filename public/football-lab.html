@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111d1d">
   <title>Stadio · Moonybaboon Lab</title>
   <link rel="stylesheet" href="./football/section.css">
-  <link rel="stylesheet" href="./football/match.css?v=amichevole1">
+  <link rel="stylesheet" href="./football/match.css?v=amichevole2">
 </head>
 <body>
   <main id="football" class="shell">
@@ -67,8 +67,10 @@
         <div class="match-lineup">
           <div class="match-selects">
             <label>Modulo <select id="match-formation"></select></label>
+            <label id="match-difficulty-control">Difficoltà avversaria <select id="match-difficulty"><option value="0">Facile</option><option value="1" selected>Normale</option><option value="2">Difficile</option></select></label>
             <label>Tattica della tua squadra <select id="match-tactic"><option value="0">Equilibrata</option><option value="1">Pressing alto</option><option value="2">Blocco compatto</option></select></label>
           </div>
+          <p class="match-ratings-note" id="match-style-note"></p>
           <div id="match-tactical" class="match-pitch" aria-label="Formazione titolare"></div>
         </div>
         <div class="match-dossier">
@@ -120,7 +122,11 @@
           <span class="match-time"><output id="match-clock">0:00</output><small id="match-period">1° TEMPO</small></span>
           <span class="match-side match-score-away"><strong id="match-away-score">0</strong><b>INT</b><img src="./football/match/inter.svg" alt=""></span>
         </div>
-        <canvas id="match-pitch-radar" width="120" height="144" role="img" aria-label="Radar: posizione dei giocatori e del pallone in tutto il campo" hidden></canvas>
+        <canvas id="match-pitch-radar" width="224" height="112" role="img" aria-label="Radar orizzontale: posizione dei giocatori e del pallone in tutto il campo" hidden></canvas>
+        <div class="match-player-panel">
+          <span id="match-live-player" class="match-live-player"></span>
+          <label id="match-stamina" class="match-stamina" hidden><span>STAMINA</span><meter id="match-stamina-meter" min="0" max="100" low="38" high="68" optimum="100" value="100" aria-label="Stamina del giocatore controllato"></meter><output id="match-stamina-value">100%</output></label>
+        </div>
         <div id="match-change-call" class="match-change-call" role="status" hidden></div>
         <div id="match-call" class="match-call" role="status" hidden><strong id="match-call-title"></strong><small id="match-call-note"></small></div>
         <section id="match-fulltime" class="match-fulltime" aria-labelledby="match-full-title" hidden>
@@ -133,8 +139,7 @@
       </div>
       <footer class="game-footer">
         <div class="field-heading">
-          <h2 id="drill-name"></h2><span id="match-live-player" class="match-live-player"></span>
-          <label id="match-stamina" class="match-stamina" hidden><span>STAMINA</span><meter id="match-stamina-meter" min="0" max="100" low="38" high="68" optimum="100" value="100" aria-label="Stamina del giocatore controllato"></meter><output id="match-stamina-value">100%</output></label>
+          <h2 id="drill-name"></h2>
           <div id="drill-outcome" class="outcome" role="status" hidden>
             <strong id="drill-result"></strong><button id="result-reset" type="button" class="pixel-button">RIPROVA</button>
           </div>
@@ -187,6 +192,7 @@
           <span><kbd>○</kbd> Lungo / scivolata <small>J</small></span>
           <span><kbd>L1 / R1</kbd> Cambia / ferma <small>Z / C</small></span>
           </span>
+          <span id="match-switch-guide" hidden><kbd>RS</kbd> Cambio direzionale <small>Frecce</small></span>
           <span><kbd>OPTIONS</kbd> <b id="option-label">Esercizi</b> <small>Esc</small></span>
           <button type="button" id="drill-reset" class="guide-reset">RESET</button>
         </div>
@@ -194,6 +200,6 @@
     </section>
   </main>
 
-  <script type="module" src="./football/section.js?v=amichevole1"></script>
+  <script type="module" src="./football/section.js?v=amichevole2"></script>
 </body>
 </html>

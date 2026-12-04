@@ -1,5 +1,8 @@
 #include "game.h"
 #include "football_lab_match.h"
+#include "football_lab_direction.h"
+#include "entity_player.h"
+#include "input.h"
 #include "football_lab_history.h"
 #include "football_lab_scenarios.h"
 #include "football_lab_attack.h"
@@ -20,7 +23,7 @@ static memory_arena_handle_t *pool, *scene;
 enum { LAB_TRAINING = 3, LAB_ATTACK = 5, LAB_MATCH = 6 };
 static int scenario, input_buttons, challenge_outcome, attack_transition;
 static float axis_x, axis_y;
-static double last_frame, attack_pause;
+static double last_frame, attack_pause, direction_until;
 static unsigned run_seed;
 static struct football_lab_attack_progress attack;
 
@@ -93,6 +96,7 @@ static int prepare_video(void) {
 }
 
 static int restart_world(void) {
+    direction_until=0;
     if (!prepare_video()) return 0;
     if (game) game_play_destroy(game);
     memory_arena_reset(scene);
@@ -133,6 +137,7 @@ EMSCRIPTEN_KEEPALIVE void football_lab_frame(void) {
     const float dt = fmaxf(0,fminf(.05,(float)(now - last_frame)));
     last_frame = now;
     if(scenario==LAB_MATCH && !lab_match_frame(game,dt,axis_x,axis_y,input_buttons)){
+        direction_until=0;
         game->current_time=now;
         game->accumulator=0;
         football_lab_draw(game);
@@ -196,6 +201,45 @@ EMSCRIPTEN_KEEPALIVE void football_lab_resume(void) {
     }
 }
 
+// A directional switch takes precedence over ball-nearest auto-selection long
+// enough to move the chosen player. The native pass and L1 logic is otherwise unchanged.
+int football_lab_direction_holds(struct game_state *state) {
+    if(!lab_match_is_running(state)||state->time>=direction_until) return 0;
+    if(input_buttons&16){direction_until=0;return 0;}
+    struct entity *p=entity_get(state->entity_repository,state->human_players[0].controlled_player.entity_id);
+    if(!p||!p->header.alive||p->player.state_machine.current_state==PS_FALL||p->player.kicked_ball){
+        direction_until=0;return 0;
+    }
+    return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE int football_lab_match_switch(float x,float y) {
+    if(!game||scenario!=LAB_MATCH||!lab_match_is_running(game)) return 0;
+    x=unit_axis(x);y=unit_axis(y);
+    struct human_player *human=&game->human_players[0];
+    struct entity *from=entity_get(game->entity_repository,human->controlled_player.entity_id);
+    if(!from||!from->header.alive) return 0;
+    struct lab_switch_pick score={0};
+    struct entity *best=NULL;
+    FOR_EACH_ENTITY(p,game->entity_repository){
+        if(p==from||!entity_is_alive_and_has_components(p,3,C_PLAYER,C_TRANSFORM,C_PHYSICS)||
+           p->player.team_side!=human->team_side)continue;
+        if(p->player.state_machine.current_state!=PS_NORMAL&&
+           !(entity_player_is_goalie(p)&&p->goalie.state_machine.current_state==GS_HOLD_BALL))continue;
+        const struct lab_switch_pick next=lab_switch_score(
+            p->transform.position.x-from->transform.position.x,
+            p->transform.position.y-from->transform.position.y,x,y);
+        if(lab_switch_better(next,score)){score=next;best=p;}
+    }
+    if(!best)return 0;
+    input_reset(&game->input_manager->game_controllers[human->game_controller_id]);
+    human->controlled_player.entity_id=best->header.id;
+    human->controlled_player.last_switch_time=game->time;
+    human->controlled_player.is_manually_selected=true;
+    direction_until=game->time+1.25f*lab_match_time_scale(game);
+    return 1;
+}
+
 EMSCRIPTEN_KEEPALIVE int football_lab_match_selected(void){
     return game && scenario==LAB_MATCH ? lab_match_selected(game) : -1;
 }
@@ -211,6 +255,28 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_selected_slot(void) {
 void lab_match_qa(struct game_state *, int);
 EMSCRIPTEN_KEEPALIVE int football_lab_match_qa_ticks(void) {
     return game && scenario==LAB_MATCH ? game->physics_updates : 0;
+}
+EMSCRIPTEN_KEEPALIVE void football_lab_match_qa_switch_setup(void){
+    if(!game||scenario!=LAB_MATCH||!lab_match_is_running(game))return;
+    const v2 mid=game->vars.pitch.midfield_spot;
+    struct human_player *human=&game->human_players[0];
+    direction_until=game->time+1.25f*lab_match_time_scale(game);
+    FOR_EACH_ENTITY(p,game->entity_repository){
+        if(!p->header.alive||p->header.type!=ET_PLAYER||p->player.team_side!=human->team_side||
+           entity_player_is_goalie(p))continue;
+        const int i=p->player.team_formation_position_idx+1;
+        switch(i){
+        case 10: p->transform.position=mid; human->controlled_player.entity_id=p->header.id;break;
+        case 8: p->transform.position=(v2){mid.x+68,mid.y};break;
+        case 7: p->transform.position=(v2){mid.x+111,mid.y};break;
+        case 6: p->transform.position=(v2){mid.x+36,mid.y+15};break;
+        default: p->transform.position=(v2){mid.x-190-i*6,mid.y+55};break;
+        }
+        p->player.state_machine.current_state=PS_NORMAL;
+        p->player.kicked_ball=false;
+        p->physics.velocity=(v2){0};p->physics.accel=(v2){0};
+    }
+    human->controlled_player.is_manually_selected=true;
 }
 EMSCRIPTEN_KEEPALIVE void football_lab_match_qa(int code) {
     if(game&&scenario==LAB_MATCH)lab_match_qa(game,code);
