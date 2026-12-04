@@ -1,0 +1,92 @@
+/** Ambient English dialogue. It is not required for operating the Lab. */
+export type Brother = "simone" | "marco";
+export type BanterLine = readonly [Brother, string];
+export const exchanges = [
+  [
+    ["simone", "What if we made an elephant simulator, but just the legs?"],
+    ["marco", "I can make each foot take the weight when it hits the ground. What about the rest of the elephant?"],
+    ["simone", "Offscreen. We can’t afford it."],
+  ],
+  [
+    ["simone", "I have a brilliant idea."],
+    ["marco", "Go on."],
+    ["simone", "Soccer. But instead of players, we use cars."],
+    ["marco", "Great idea. If it were 2015."],
+  ],
+  [
+    ["marco", "I stole some blueprints from CERN to get the curl on free kicks right."],
+    ["simone", "Do we really need a particle accelerator for that?"],
+    ["marco", "I don’t know. It’s the only way I know how to do it."],
+  ],
+  [
+    ["marco", "I gave the worm one stick per end."],
+    ["simone", "What if I pull them in opposite directions?"],
+    ["marco", "Finally, a co-op game where you fight yourself."],
+  ],
+  [
+    ["simone", "Can you make the car feel heavier?"],
+    ["marco", "I doubled its mass."],
+    ["simone", "It still feels cheap."],
+    ["marco", "I can double the price."],
+  ],
+  [
+    ["marco", "The goalkeeper was too good. He could read the controller."],
+    ["simone", "So what did you change?"],
+    ["marco", "Now he reads the wrong controller."],
+  ],
+  [
+    ["simone", "What if the right stick controls the wind?"],
+    ["marco", "And the left stick?"],
+    ["simone", "The hat."],
+    ["marco", "Finally, a game where I can lose to my own hat."],
+  ],
+  [
+    ["marco", "I fixed the car door."],
+    ["simone", "Oh, good. It opens now?"],
+    ["marco", "No, but it shuts beautifully."],
+  ],
+  [
+    ["simone", "Could we put yesterday’s goalkeeper in goal?"],
+    ["marco", "The older build?"],
+    ["simone", "No, the same guy. Just before he knew what offside was."],
+  ],
+  [
+    ["marco", "Your moth has found the lamp."],
+    ["simone", "Is it going round it?"],
+    ["marco", "No. It’s just sitting there. I think we made a moth."],
+  ],
+  [
+    ["simone", "Can the training cones react if you hit them?"],
+    ["marco", "I gave them rigid-body physics."],
+    ["simone", "I meant take it personally."],
+  ],
+  [
+    ["marco", "I made a five-minute tutorial for the parking brake."],
+    ["simone", "What happens if I skip it?"],
+    ["marco", "You can skip it. The car can’t."],
+  ],
+] as const satisfies readonly (readonly BanterLine[])[];
+
+type Cue = { start:number; end:number; line:BanterLine; exchange:number };
+const introMs=1700, gapMs=160;
+const holdMs=(text:string)=>Math.min(5300,Math.max(1350,780+text.length*48));
+let start=0;
+const cues:Cue[]=[];
+export const banterStarts=exchanges.map((lines,exchange)=>{
+  let t=start;
+  for(const line of lines){
+    const end=t+holdMs(line[1]);
+    cues.push({start:t,end,line,exchange});
+    t=end+gapMs;
+  }
+  const current=start;
+  start+=Math.min(15000,Math.max(10800 + (exchange%4)*820,t-current+1000));
+  return current;
+});
+export const banterCycleMs=start;
+
+export function banterAt(elapsedMs:number){
+  if(!Number.isFinite(elapsedMs)||elapsedMs<introMs)return undefined;
+  const time=(elapsedMs-introMs)%banterCycleMs;
+  return cues.find(cue=>time>=cue.start&&time<cue.end);
+}

@@ -431,7 +431,7 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   position:relative; height:auto; aspect-ratio:16/9;
   background:#281d30; width:100%; overflow:hidden; box-shadow:0 0 18px #130e1c;
 }
-:is(#workshop-art,#lab-scientist) {
+:is(#workshop-art,#lab-brothers,#lab-scientist) {
   position:absolute; inset:0; width:100%; height:100%; display:block;
   image-rendering:pixelated; pointer-events:none; object-fit:fill;
 }
@@ -636,4 +636,20 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   #catalog-detail #catalog-play { min-height:28px; }
   #catalog-detail[data-expanded] { inset:auto; width:auto; height:auto; }
   #catalog-detail[data-expanded] .monitor-content { height:auto; min-height:115px; max-height:50dvh; }
+}
+
+/* Background workshop chatter: one voiced-by-text line at a time, never an input target. */
+#lab-brothers { z-index:2; }
+#lab-banter {
+  --speech-x:39.6%;
+  position:absolute; z-index:6; bottom:27%; left:var(--speech-x); transform:translateX(-50%);
+  width:max-content; max-width:min(42%,520px); margin:0; text-align:center;
+  font:900 clamp(10px,1.48cqw,20px)/1.13 ui-monospace,SFMono-Regular,Consolas,monospace;
+  color:#ffe39a; text-wrap:balance; letter-spacing:-.02em;
+  text-shadow:1px 2px #1f1928,-1px -1px #20182a,1px -1px #20182a,-1px 1px #20182a,2px 3px #20182a;
+  pointer-events:none; user-select:none;
+}
+#lab-banter[data-speaker=marco] { --speech-x:60.4%; color:#abe1f0; }
+@media (max-width:680px) {
+  #lab-banter { max-width:57%; font-size:clamp(10px,1.85cqw,14px); }
 }

@@ -3,6 +3,8 @@ import { drawLabCurio, labCurios } from "./lab-curios";
 import { circuitLandmark, drawLabCircuit } from "./lab-circuito";
 import { groupLabCatalog, type LabCatalogSection } from "./lab-catalog";
 import { drawLabStadium, footballStadium, footballTriggerEdge } from "./lab-stadium";
+import { banterAt } from "./lab-banter";
+import { renderLabBrothers } from "./lab-brothers";
 import { renderLabScientist } from "./lab-scientist";
 import { createMenuMusic } from "./menu-music";
 import {
@@ -38,7 +40,12 @@ const gameGrid = document.querySelector<HTMLElement>("#game-grid")!;
 const gameStage = document.querySelector<HTMLElement>("#stage")!;
 const roomLayer = document.querySelector<HTMLCanvasElement>("#workshop-art")!;
 const scientistLayer = document.querySelector<HTMLCanvasElement>("#lab-scientist")!;
+const brothersLayer = document.querySelector<HTMLCanvasElement>("#lab-brothers")!;
+const banterCaption = document.querySelector<HTMLElement>("#lab-banter")!;
+let banterElapsed=0, lastBanterStamp=0;
+let savedBanter:ReturnType<typeof banterAt>;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const canHover = matchMedia("(hover: hover)");
 const menuMusic = createMenuMusic(document.querySelector<HTMLAudioElement>("#menu-theme")!);
 let lastScientistPaint = -Infinity;
 const channelLabel = document.querySelector<HTMLElement>("#lab-channel")!;
@@ -481,6 +488,8 @@ function view(next: Scene) {
   if (scene === "catalog" && next !== "catalog") {
     storedScroll=catalogScreen.scrollTop;
     setMonitorExpanded(false);
+    lastBanterStamp=0;
+    banterCaption.hidden=true;
   }
   audio.setScene(!document.hidden && (next === "play" || next === "result"));
   const returning = scene !== "catalog" && next === "catalog";
@@ -1223,6 +1232,21 @@ function catalog(stamp:number) {
   }
   if (stamp - lastScientistPaint >= 31) {
     lastScientistPaint = stamp;
+    const detailsInUse=monitor.matches(":focus-within,[data-expanded],[data-curio]")||(canHover.matches&&monitor.matches(":hover"));
+    const pauseBanter=document.hidden||detailsInUse||benchMode||catalogScreen.scrollTop>roomLayer.clientHeight*.46;
+    const dt=lastBanterStamp?Math.min(stamp-lastBanterStamp,100):0;
+    lastBanterStamp=stamp;
+    if(!pauseBanter)banterElapsed+=dt;
+    const quote=pauseBanter?undefined:banterAt(banterElapsed);
+    if(quote!==savedBanter){
+      savedBanter=quote;
+      banterCaption.hidden=!quote;
+      if(quote){
+        banterCaption.dataset.speaker=quote.line[0];
+        banterCaption.textContent=quote.line[1];
+      }
+    } else banterCaption.hidden=!quote;
+    renderLabBrothers(brothersLayer,stamp/1000,quote?.line[0],reduceMotion.matches);
     renderLabScientist(scientistLayer,2.1 + stamp / 1000,reduceMotion.matches);
   }
 }
