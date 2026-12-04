@@ -26,7 +26,7 @@ import {
   type Tone,
   type Controls,
 } from "./kit";
-import { catalog as fullCatalog, powerLabel, type Entry } from "./catalog";
+import { birdEntries, catalog as fullCatalog, powerLabel, type Entry } from "./catalog";
 import { mountTouchControls, touchLayout } from "./touch";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#screen")!;
@@ -340,7 +340,11 @@ function syncTouchUI() {
       : running
         ? { axis: "both", aim: "ARMS", a: "GRAB" }
         : scene === "play"
-          ? ["CHAIN", "GRAVITY", "REEF AMBUSH"].includes(currentCart().name)
+          ? currentCart().name === "BLACKBIRD"
+            ? { axis:"both", aim:"VOLA", a:"CORRI", pressure:true }
+            : currentCart().name === "FLOCK"
+            ? { axis:"both", aim:"PROFONDITÀ", a:"STORMO" }
+            : ["CHAIN", "GRAVITY", "REEF AMBUSH"].includes(currentCart().name)
             ? currentCart().name === "CHAIN"
               ? { axis: "horizontal", aim: "ARM", a: "EXTEND", b: "FIX" }
               : currentCart().name === "REEF AMBUSH"
@@ -655,7 +659,7 @@ async function startCatalog() {
     link.textContent = "Apri Insect Lab";
     stationList.append(link);
   }
-  entries = [...terrariums, ...fullCatalog.filter(entry=>Object.hasOwn(fieldGames,entry.name))]
+  entries = [...terrariums, ...fullCatalog.filter(entry=>Object.hasOwn(fieldGames,entry.name)), ...birdEntries]
     .sort((a,b)=>collator.compare(titleOf(a),titleOf(b)));
   habitats = entries.map(entry=>isTerrarium(entry)?habitatOf(entry.terrarium):fieldGames[entry.name].habitat);
   catalogSections=groupLabCatalog(entries.map((entry,i)=>({title:titleOf(entry),habitat:habitats[i]})),habitatLabels);
@@ -979,7 +983,8 @@ function update(dt: number) {
   };
   const lightOrbit = currentCart().name === "ORBITA DI LUCE";
   const microcosm = currentCart().name === "GRAVITY";
-  const analogMove = lightOrbit || microcosm || currentCart().name === "SHEEPDOG";
+  const blackbird = currentCart().name === "BLACKBIRD";
+  const analogMove = lightOrbit || microcosm || blackbird || ["SHEEPDOG","FLOCK"].includes(currentCart().name);
   const input: Controls = {
     held: isHeld,
     pressed: (key) => pending.has(key) || touch.pressed.has(key),
@@ -1000,7 +1005,7 @@ function update(dt: number) {
       ? Math.max(padAxes.left, touch.pressure.b, Number(held.has("s")))
       : Math.max(padAxes.left, Number(isHeld("a"))),
     rightTrigger:
-      lightOrbit || microcosm ? Math.max(padAxes.right, touch.pressure.a, Number(held.has("a")))
+      lightOrbit || microcosm || blackbird ? Math.max(padAxes.right, touch.pressure.a, Number(held.has("a")))
       : Math.max(padAxes.right, Number(isHeld("s"))),
   };
   game.step(dt, input);

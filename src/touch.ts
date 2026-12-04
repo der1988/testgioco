@@ -94,18 +94,17 @@ export function mountTouchControls(onChange: () => void) {
   let layout: Layout | undefined;
 
   function change() {
-    if (!layout?.aim || layout.aim === "ARM") {
-      const { x, y } = state.move;
-      const keys = [
-        Math.abs(x) > 0.22 && (x < 0 ? "left" : "right"),
-        Math.abs(y) > 0.22 && (y < 0 ? "up" : "down"),
-        state.a && "a",
-        state.b && "s",
-      ].filter((key): key is string => Boolean(key));
-      for (const key of keys) if (!held.has(key)) pressed.add(key);
-      held.clear();
-      for (const key of keys) held.add(key);
-    }
+    const { x, y } = state.move;
+    const digitalMove = !layout?.aim || layout.aim === "ARM";
+    const keys = [
+      digitalMove && Math.abs(x) > 0.22 && (x < 0 ? "left" : "right"),
+      digitalMove && Math.abs(y) > 0.22 && (y < 0 ? "up" : "down"),
+      state.a && "a",
+      state.b && "s",
+    ].filter((key): key is string => Boolean(key));
+    for (const key of keys) if (!held.has(key)) pressed.add(key);
+    held.clear();
+    for (const key of keys) held.add(key);
     onChange();
   }
 

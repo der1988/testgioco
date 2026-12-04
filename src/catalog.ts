@@ -6,6 +6,8 @@ import { terrainGames } from "./oddities/terrain";
 import { influenceGames } from "./oddities/influence";
 import { arrangementGames } from "./oddities/arrangements";
 import { environmentGames } from "./oddities/environments";
+import { blackbird } from "./games/blackbird";
+import { flock } from "./games/flock";
 import type { Cartridge } from "./kit";
 
 type Card = Pick<Cartridge, "name" | "goal" | "palette" | "preview"> & {
@@ -144,6 +146,11 @@ export const catalog: Entry[] = [
   },
   entry(sheepdog, "FLOCK HERDING"),
   entry(orbitaLuce, "INDIRECT LIGHT STEERING"),
+];
+
+export const birdEntries: Entry[] = [
+  entry(blackbird, "HOP, RUN AND PERCH"),
+  entry(flock, "THREE-DIMENSIONAL FLOCKING"),
 ];
 
 export const powerLabel: Record<string, string> = {

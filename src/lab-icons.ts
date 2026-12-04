@@ -296,6 +296,20 @@ const atlas:Record<string,Plate>={
     g.p(10,12,gold,2);g.p(14,13,"#e2bc8c",2);g.chain(blue,[8,7],[9,3],[10,7]);g.p(9,7,pale);
     g.glint(16,7,amber);g.p(19,5,sand);
   }],
+  BLACKBIRD:[temperate,g=>{
+    g.p(3,18,"#606559",17,3);g.p(5,20,"#8a8064",4);g.p(17,17,sand,2);
+    g.poly("#191f28",[2,9],[8,11],[11,8],[17,9],[18,12],[13,15],[8,14],[4,12]);
+    g.oval(16,8,4,4,"#242b32");g.oval(11,11,5,3,"#424650");
+    g.poly(amber,[18,8],[22,9],[18,10]);g.p(17,7,gold);g.p(17,7,"#efd99b");
+    g.chain(amber,[10,13],[10,17],[12,17]);g.chain(brown,[14,13],[15,16],[17,16]);
+  }],
+  FLOCK:["#486378",g=>{
+    g.oval(16,16,5,2,"#8faeb0");g.oval(13,17,5,2,"#b5c5b8");g.p(12,18,pale,8);
+    for(const [x,y,c] of [[6,6,pale],[10,9,"#f1e3bd"],[15,5,blue],[18,10,pale],[5,13,blue],[13,13,ink],[20,7,"#cae0dd"]] as const){
+      g.chain(c,[x-2,y-1],[x,y],[x+2,y-1]);
+    }
+    g.p(9,11,gold);g.p(16,8,"#f1eee0");
+  }],
   GRAVITY:[micro,g=>{
     g.p(3,10,"#225453",18,11);
     wave(g,"#a3c4a0",10);wave(g,"#62958d",19);

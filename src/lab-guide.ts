@@ -21,6 +21,20 @@ export const habitatOf = (id:number):HabitatKey => (
 
 type Guide = { title:string; habitat:HabitatKey; goal:string; bio:string; pad:string; alternate:string };
 export const fieldGames: Record<string,Guide> = {
+  BLACKBIRD:{
+    title:"Merlo", habitat:"suolo",
+    goal:"Becca le briciole, schiva le auto e riposati sui rami dei due alberi. Le briciole raccolte ricompaiono.",
+    bio:"A terra il merlo alterna saltelli e corsa. In aria lo guidi separatamente dalle zampe.",
+    pad:"Levetta sinistra: saltella. Tieni R2 per correre inclinando il corpo. Muovi la levetta destra per decollare e volare. Rilasciala vicino a un ramo per posarti.",
+    alternate:"Frecce per i saltelli, A tenuto per correre, I/J/K/O per volare. Su touch: due levette e Corri.",
+  },
+  FLOCK:{
+    title:"Stormo", habitat:"prato",
+    goal:"Raduna gli uccelli e disegna curve a tre dimensioni. Poi sciogli lo stormo e guardali riprendere ciascuno il proprio volo.",
+    bio:"Un cielo ispirato alle nuvole di storni: le variazioni di direzione si propagano tra vicini.",
+    pad:"Levetta sinistra: guida nel piano. Levetta destra su/giù: allontanati o avvicinati. Premi ✕ per radunare lo stormo; premi di nuovo per scioglierlo.",
+    alternate:"Frecce per guidare, I/K per la profondità, A per radunare o sciogliere. Su touch: due levette e Stormo.",
+  },
   "PARITY OAR":{
     title:"Coleottero rematore", habitat:"stagno",
     goal:"Attraversa lo stagno con due remate indipendenti e raggiungi le increspature lungo il percorso.",
