@@ -8,13 +8,13 @@ type Motion = Pick<Controls, "x" | "y" | "rx" | "ry" | "rightTrigger">;
 type Ink = Pick<Pixels, "rect">;
 type Branch = { a: Point; b: Point; z: number };
 const branches: Branch[] = [
-  { a: { x: 37, y: 62 }, b: { x: 118, y: 70 }, z: 31 },
-  { a: { x: 294, y: 140 }, b: { x: 202, y: 134 }, z: 38 },
+  { a: { x: 50, y: 82 }, b: { x: 116, y: 91 }, z: 31 },
+  { a: { x: 266, y: 135 }, b: { x: 203, y: 127 }, z: 38 },
 ];
-const road = { start: 82, end: 121 };
+export const blackbirdRoad = { left: 127, right: 193, center: 160 } as const;
+const road = blackbirdRoad;
 const mod = (x: number, n: number) => ((x % n) + n) % n;
 const ease = (a: number, b: number, rate: number, dt: number) => b + (a - b) * Math.exp(-rate * dt);
-const screenX = (x: number, y: number) => x + (y - 100) * .19;
 
 function onBranch(p: Point, b: Branch) {
   const x = b.b.x - b.a.x, y = b.b.y - b.a.y;
@@ -24,16 +24,16 @@ function onBranch(p: Point, b: Branch) {
 }
 
 const food = [
-  [70,139],[91,145],[115,143],[139,155],[177,132],[216,148],
-  [252,155],[85,72],[126,62],[150,70],[188,57],[228,67],[261,73],
-  [88,90],[131,106],[181,96],[217,113],[255,91],
+  [42,140],[51,125],[70,124],[92,146],[105,76],[84,52],[53,57],
+  [215,44],[246,62],[283,73],[212,117],[247,156],[281,154],
+  [137,39],[155,70],[172,106],[184,145],[152,146],
 ];
 const traffic = [
-  { start: 53, y: 92, speed: 73, color: "#b78369", variant: 0 },
-  { start: 235, y: 91, speed: 73, color: "#829b99", variant: 1 },
-  { start: 371, y: 93, speed: 73, color: "#a9a27c", variant: 0 },
-  { start: 107, y: 111, speed: -63, color: "#969890", variant: 1 },
-  { start: 278, y: 111, speed: -63, color: "#a66e66", variant: 0 },
+  { start: 12, x: 177, speed: 59, color: "#b78369", variant: 0 },
+  { start: 94, x: 177, speed: 59, color: "#829b99", variant: 1 },
+  { start: 176, x: 177, speed: 59, color: "#a9a27c", variant: 0 },
+  { start: 61, x: 143, speed: -54, color: "#969890", variant: 1 },
+  { start: 181, x: 143, speed: -54, color: "#a66e66", variant: 0 },
 ];
 type Mode = "ground" | "fly" | "settle" | "perch" | "startle";
 type Crumb = Point & { cool: number; index: number };
@@ -45,11 +45,11 @@ type Bird = Point & {
   branch: number; landing: number; perchT: number; sideBump: number; startles: number;
   nibble: number; mode: Mode;
 };
-const carsAt = (t: number) => traffic.map(c => ({ ...c, x: -47 + mod(c.start + c.speed*t + 47, 414) }));
+const carsAt = (t: number) => traffic.map(c => ({ ...c, y: -30 + mod(c.start + c.speed*t + 30, 240) }));
 
 export function createBlackbird(fx: Services = quiet) {
   const bird: Bird = {
-    x: 105,y: 142,z: 0,vx: 0,vy: 0,vz: 0,facing: 1,
+    x: 58,y: 123,z: 0,vx: 0,vy: 0,vz: 0,facing: 1,
     phase: 0,lean: 0,running: 0,wing: 0,peck: 0,sprint: 0,hop: 0,hopPhase: 0,branch: -1,
     landing: -1,perchT: 0,sideBump: 0,startles: 0,nibble: 0,mode: "ground",
   };
@@ -149,10 +149,10 @@ export function createBlackbird(fx: Services = quiet) {
     state.time+=dt;
     state.cars=carsAt(state.time);
     if(s.mode==="ground" && s.sideBump<=0) {
-      const car = state.cars.find(c=>Math.abs(s.x-c.x)<15 && Math.abs(s.y-c.y)<5.5);
+      const car = state.cars.find(c=>Math.abs(s.x-c.x)<8 && Math.abs(s.y-c.y)<15);
       if(car) {
         s.startles++;s.sideBump=.82;s.mode="startle";
-        s.vx=car.speed*.17;s.vy=car.y<(road.start+road.end)/2?-60:60;s.vz=55;s.z=1;
+        s.vx=car.x<road.center?-60:60;s.vy=car.speed*.17;s.vz=55;s.z=1;
         s.landing=-1;s.wing=0;
         fx.sound("flutter", .85);
       }
@@ -201,57 +201,58 @@ function blade(g:Ink,x:number,y:number,h:number,t:number,shaded=false) {
   }
 }
 function backdrop(g:Ink,t:number) {
-  g.rect(0,0,W,H,"#758263");
+  g.rect(0,0,W,H,"#71805f");
   for(let y=0;y<H;y++){
-    const q=.6+Math.sin(y*.08)*.33;
-    const edge=111+Math.sin(y*.044)*36;
-    g.rect(0,y,edge,1,y<82?"#75825f":"#7f8863");
-    g.rect(edge,y,W-edge,1,y<82?"#68775a":"#6d7f5a");
-    if(y>=road.start-6&&y<road.start||y>road.end&&y<=road.end+7) {
-      g.rect(0,y,W,1,q>.65?"#a8a994":"#969a85");
-    }
-    if(y>=road.start&&y<=road.end)g.rect(0,y,W,1,y<91?"#737d78":y>112?"#68736f":"#6f7974");
+    const edge=76+Math.sin(y*.044)*25;
+    g.rect(0,y,edge,1,y<85?"#768462":"#838b63");
+    g.rect(204,y,W-204,1,y<85?"#68775a":"#6c7f5a");
   }
+  g.rect(road.left-8,0,8,H,"#9c9e8a");
+  g.rect(road.right,0,8,H,"#a4a491");
+  g.rect(road.left,0,road.right-road.left,H,"#6e7974");
+  g.rect(road.left+2,0,12,H,"#6a7571");
+  g.rect(road.right-9,0,7,H,"#77807a");
   for(let i=0;i<148;i++){
     const y=4+i*43%172,x=5+i*79%313;
-    if(y>=road.start-7&&y<=road.end+8){
+    if(x>=road.left&&x<road.right){
       if(i%3===0)g.rect(x,y,1+i%3,1,"#818986");
-      if(i%7===0)g.rect(x+2,y,3,1,"#646d69");
-    }else{
+      if(i%7===0)g.rect(x,y+2,1,3,"#646d69");
+    }else if(x<road.left-8||x>=road.right+8){
       g.rect(x,y,1+i%3,1,i%4?"#849066":"#9ea477");
       if(i%5===0)g.rect(x+3,y+1,2,1,"#6b8058");
     }
   }
-  g.rect(0,road.start-1,W,1,"#b8b39a");g.rect(0,road.end+1,W,1,"#b8b39b");
-  g.rect(0,road.start,W,1,"#5c655d");g.rect(0,road.end,W,1,"#4f5d53");
-  for(let i=-1;i<12;i++){
-    const x=i*31;
-    g.rect(x,101,12,1,"#a4a58c");g.rect(x+1,102,9,1,"#939781");
+  g.rect(road.left-2,0,1,H,"#bab59b");g.rect(road.right+1,0,1,H,"#b8b39b");
+  g.rect(road.left,0,1,H,"#5c655d");g.rect(road.right-1,0,1,H,"#4f5d53");
+  for(let y=-7;y<H;y+=25){
+    g.rect(road.center-1,y,2,11,"#aaa992");
+    g.rect(road.center+1,y+1,1,9,"#939781");
   }
-  for(let i=0;i<6;i++) {
-    const x=18+i*54;
-    stroke(g,x,77,x+2,81,"#8d917c");
-    stroke(g,x+21,123,x+23,128,"#8b8e78");
+  for(let i=0;i<9;i++){
+    const y=5+i*21;
+    stroke(g,road.left-8,y,road.left-3,y+1,"#858974");
+    stroke(g,road.right+3,y+7,road.right+8,y+8,"#91927d");
   }
-  for(const [x,y,a] of [[47,154,16],[153,164,13],[230,152,19],[285,50,12],[178,64,15],[22,62,11]]){
+  for(const [x,y,a] of [[43,151,16],[91,163,13],[230,150,19],[285,50,12],[220,66,15],[22,92,11]]){
     oval(g,x,y,a,2.4,"#71866b");oval(g,x-1,y-1,a-3,1.7,"#91a293");
     g.rect(x-a*.45+Math.sin(t*.61+x)*2,y-2,a*.45,1,"#a4ab91");
   }
   for(const [x,y,h] of [[21,72,8],[42,163,10],[112,159,8],[245,167,10],[300,154,10],
-    [169,49,10],[214,66,8],[265,53,10],[194,159,9],[66,67,7]])blade(g,x,y,h,t);
-  for(const [x,y] of [[57,131],[84,164],[105,51],[126,73],[232,133],[232,53],[279,159]]){
+    [98,49,10],[214,66,8],[265,53,10],[209,159,9],[66,67,7]])blade(g,x,y,h,t);
+  for(const [x,y] of [[57,131],[84,164],[105,51],[112,74],[232,133],[232,53],[279,159]]){
     g.rect(x,y,3,1,"#a69b68");g.rect(x+1,y-1,2,1,"#abb07a");
   }
-  // Old low wall and wild growth at the rear edge.
-  g.rect(0,22,W,13,"#687665");g.rect(0,22,W,3,"#869080");
-  for(let i=-1;i<16;i++){
-    const x=i*23;
-    g.rect(x+1,26,20,1,"#7d8977");g.rect(x+9,27,1,7,"#586859");
-    g.rect(x+12,32,8,1,"#768477");
+  // The old retaining wall ends at the sidewalks; it never cuts across the street.
+  for(const [x,w] of [[0,road.left-9],[road.right+9,W-road.right-9]]){
+    g.rect(x,22,w,13,"#687665");g.rect(x,22,w,3,"#869080");
+    for(let i=1;i+10<w;i+=17){
+      g.rect(x+i,26,10,1,"#7d8977");g.rect(x+i+7,27,1,7,"#586859");
+      g.rect(x+i,32,8,1,"#768477");
+    }
   }
 }
 function tree(g:Ink,b:Branch,key:number,t:number) {
-  const x=screenX(b.a.x,b.a.y),base=b.a.y,s=key===0?1:-1;
+  const x=b.a.x,base=b.a.y,s=key===0?1:-1;
   oval(g,x+7*s,base+3,18,6,"#596e53");
   for(let j=0;j<52;j++){
     const sh=j/52,w=7-sh*4,px=x+Math.sin(sh*2.7)*6*s;
@@ -260,7 +261,7 @@ function tree(g:Ink,b:Branch,key:number,t:number) {
     if(j%8===0)g.rect(px+1,base-j,2,1,"#4e493e");
   }
   const up=base-b.z;
-  const alt=screenX(b.b.x,b.b.y), end=b.b.y-b.z;
+  const alt=b.b.x, end=b.b.y-b.z;
   for(let i=0;i<3;i++)stroke(g,x,up+i,alt,end+i,i===0?"#998b61":i===1?"#71654b":"#564e3e");
   for(let i=1;i<=5;i++){
     const xx=x+(alt-x)*i/7,yy=up+(end-up)*i/7,h=8+i%3*3;
@@ -287,25 +288,29 @@ function tree(g:Ink,b:Branch,key:number,t:number) {
   }
 }
 function automobile(g:Ink, c: ReturnType<typeof carsAt>[number]) {
-  const x=screenX(c.x,c.y), y=c.y,s=Math.sign(c.speed),wide=c.variant===1?30:26;
-  if(x<-22||x>343)return;
-  oval(g,x+2,y+2,wide*.58,4.4,"#53615b");
-  g.rect(x-wide/2+2,y-3,wide-3,8,"#434b45");
-  g.rect(x-wide/2,y-3,wide,5,c.color);
-  g.rect(x-wide/2+2,y-4,wide-3,1,"#c9b396");
-  g.rect(x-wide*.26,y-7,wide*.51,4,"#4b6967");
-  g.rect(x-wide*.2,y-7,wide*.32,1,"#a4b7a3");
-  g.rect(x-wide*.1,y-6,1,2,"#c0bd9e");
-  g.rect(x+s*(wide*.5-2),y-2,2,2,"#efc18d");
-  g.rect(x-s*(wide*.5-1),y-1,2,1,"#c37f74");
-  for(const l of [-1,1]){
-    g.rect(x+wide*.26*l-2,y+2,4,3,"#333d37");
-    g.rect(x+wide*.26*l-1,y+3,2,1,"#718077");
+  const {x,y}=c, direction=Math.sign(c.speed), length=c.variant===1?27:24;
+  if(y<-20||y>H+20)return;
+  const half=length/2;
+  oval(g,x+3,y+2,8.2,half+.8,"#53615b");
+  const part=(offset:number,w:number,h:number,color:string)=>
+    g.rect(x-w/2,y+offset*direction-h/2,w,h,color);
+  part(0,13,length-3,"#3d4742");
+  part(0,11,length,c.color);
+  part(0,11,length-6,c.color);
+  part(4.5,8,3,"#4b6967");
+  part(3.5,7,1,"#9db1a5");
+  part(-.3,8,6,"#9caa98");
+  part(-4.3,8,2,"#5d7773");
+  for(const side of [-1,1]){
+    g.rect(x+side*5.2-1,y-6,2,4,"#303a37");
+    g.rect(x+side*5.2-1,y+4,2,4,"#303a37");
+    g.rect(x+side*3.1-1,y+direction*(half-1),2,1,"#efc18d");
+    g.rect(x+side*3.1-1,y-direction*(half-1),2,1,"#bf665b");
   }
 }
 
 function blackbirdSprite(g:Ink,s:Bird,t:number) {
-  const sx=screenX(s.x,s.y), ground=s.y;
+  const sx=s.x, ground=s.y;
   const x=sx, feet=ground-s.z-s.hop;
   const fly=s.mode==="fly"||s.mode==="settle"||s.mode==="startle";
   const run=fly?0:s.running, f=s.facing;
@@ -374,16 +379,16 @@ function drawScene(g:Ink,state:Scene) {
   for(const c of state.cars) automobile(g,c);
   for(const [key,b] of branches.entries())tree(g,b,key,t);
   for(const crumb of state.crumbs) if(crumb.cool<=0){
-    const x=screenX(crumb.x,crumb.y),y=crumb.y;
+    const {x,y}=crumb;
     g.rect(x-1,y+1,3,1,"#677655");
     g.rect(x,y,2,2,"#d8b381");
     g.rect(x+1,y-1,1,1,"#ead1a0");
     if(crumb.index%3===0)g.rect(x+3,y+1,1,1,"#dcbe88");
   }
-  for(const p of state.scatter)g.rect(screenX(p.x,p.y),p.y-p.z,1,1,"#ecd197");
-  const x=screenX(s.x,s.y), alt=s.z+s.hop;
+  for(const p of state.scatter)g.rect(p.x,p.y-p.z,1,1,"#ecd197");
+  const x=s.x, alt=s.z+s.hop;
   oval(g,x+1+alt*.18,s.y+2,Math.max(3,7-alt*.08),Math.max(1.15,2.7-alt*.03),
-    s.y>road.start&&s.y<road.end?"#566460":"#637653");
+    s.x>road.left&&s.x<road.right?"#566460":"#637653");
   blackbirdSprite(g,s,t);
   g.rect(0,0,W,4,"#404f44");g.rect(0,H-4,W,4,"#455647");
   g.rect(0,0,4,H,"#435448");g.rect(W-4,0,4,H,"#435448");
@@ -399,17 +404,17 @@ export const blackbird: Cartridge = {
   },
   preview(g,t) {
     g.rect(0,0,60,34,"#718260");
-    g.rect(0,15,60,11,"#79817a");
-    g.rect(0,15,60,1,"#a9a991");g.rect(0,25,60,1,"#989d89");
-    for(let i=0;i<8;i++)g.rect(i*9,20,3,1,"#afb196");
-    const a=mod(t*11,69)-8,b=60-mod(t*6+19,68);
-    g.rect(a,16,8,3,"#b88769");g.rect(a+2,15,4,1,"#5e7973");
-    g.rect(b,21,9,3,"#849b99");g.rect(b+2,20,4,1,"#546e66");
+    g.rect(22,0,16,34,"#79817a");
+    g.rect(21,0,1,34,"#a9a991");g.rect(38,0,1,34,"#989d89");
+    for(let i=0;i<6;i++)g.rect(30,i*7,1,3,"#afb196");
+    const a=mod(t*11,43)-5,b=34-mod(t*6+19,44);
+    g.rect(33,a,3,7,"#b88769");g.rect(33,a+3,3,1,"#5e7973");
+    g.rect(24,b,3,8,"#849b99");g.rect(24,b+3,3,1,"#546e66");
     g.rect(7,3,2,13,"#69614b");stroke(g,7,9,19,11,"#9f956b");
     g.rect(53,15,2,17,"#71654d");stroke(g,54,23,41,20,"#a09167");
     oval(g,8,4,9,3.5,"#677f53");oval(g,11,5,7,2.7,"#88965e");
     oval(g,53,15,9,3.7,"#728855");oval(g,57,14,6,2.8,"#88955e");
-    const x=25+Math.sin(t*1.35)*5,y=28-Math.abs(Math.sin(t*4.5))*2.5;
+    const x=14+Math.sin(t*1.35)*3,y=28-Math.abs(Math.sin(t*4.5))*2.5;
     oval(g,x,y+2,4,1.1,"#586a53");oval(g,x,y,3.7,2,"#303932");
     g.rect(x-5,y-1,4,1,"#3d483b");g.rect(x+2,y-2,3,3,"#29342d");
     g.rect(x+5,y-1,2,1,"#e4ad55");g.rect(x-1,y+1,1,2,"#a98c65");
