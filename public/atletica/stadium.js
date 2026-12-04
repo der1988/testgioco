@@ -2,7 +2,7 @@ import { keyboard as K, navigation } from "../keyboard-layout.js";
 import { climb } from "./climb.js";
 import { ice } from "./ice.js?v=postura1";
 import { jump } from "./jump.js?v=sci3";
-import { volley } from "./volley.js?v=gesti1";
+import { volley } from "./volley.js?v=squadra1";
 import { createVolleyMusic } from "./volley-music.js?v=sabbia1";
 import { createSportSound } from "./sport-sound.js";
 import { createSectionMenuMusic } from "../section-menu-music.js";
@@ -63,7 +63,8 @@ function start(entry) {
   $("ath-key-guide").textContent=entry===ice
     ?"LS: WASD · RS: ↓/↑, piega e distendi · L2: Q, ruota a sinistra · R2: E, ruota a destra · □: G, riparti"
     :"LS: WASD · RS: frecce · L2: Q · R2: E · ✕: H · ○: J · □: G";
-  if(entry===volley[0]) $("ath-key-guide").textContent="WASD muovi · Frecce: ↓ bagher, ↑ alzata/battuta; combina ←/→ per la direzione · E salta · Rilascia le frecce in aria per schiacciare · G riparti";
+  if(entry===volley[0]) $("ath-key-guide").textContent="WASD muovi · Frecce: ↓ bagher, ↑ alzata/battuta; combina ←/→ per la direzione · Q cambia giocatore · E salta · Rilascia le frecce in aria per schiacciare · G riparti";
+  document.querySelector('[data-press="l2"]').setAttribute("aria-label",entry===volley[0]?"Cambia giocatore":"Grilletto sinistro");
   $("ath-controls").textContent=entry.controls;
   $("ath-key-guide").hidden=true;
   $("ath-keys").setAttribute("aria-expanded","false");
@@ -186,7 +187,8 @@ function updateTouch(node,event) {
     axes[kind]=[x,y];
     node.style.setProperty("--sx",x*r.width*.29+"px");
     node.style.setProperty("--sy",y*r.height*.29+"px");
-  } else buttons[key]=key==="l2" || key==="r2" ? clamp(.25+.75*(1-(event.clientY-r.top)/r.height),.25,1) : 1;
+  } else if(key==="l2"&&descriptor===volley[0])buttons[key]=1;
+  else buttons[key]=key==="l2" || key==="r2" ? clamp(.25+.75*(1-(event.clientY-r.top)/r.height),.25,1) : 1;
 }
 for(const node of document.querySelectorAll("[data-stick],[data-press]")) {
   node.addEventListener("contextmenu",event=>event.preventDefault());
@@ -197,7 +199,7 @@ for(const node of document.querySelectorAll("[data-stick],[data-press]")) {
     node.setPointerCapture(event.pointerId);
     node.setAttribute("data-held","");
     updateTouch(node,event);
-    if(["a","b"].includes(node.dataset.press)) taps.add(node.dataset.press);
+    if(["a","b"].includes(node.dataset.press)||node.dataset.press==="l2"&&descriptor===volley[0]) taps.add(node.dataset.press);
   });
   node.addEventListener("pointermove",event=>{if(pointers.get(event.pointerId)?.node===node)updateTouch(node,event)});
   for(const name of ["pointerup","pointercancel","lostpointercapture"]) node.addEventListener(name,event=>{
@@ -238,7 +240,7 @@ function frame(stamp) {
         y:combine(axes.left[1],1,keyAxis(K.down,K.up)),
         rx:combine(axes.right[0],2,keyAxis(K.aimRight,K.aimLeft)),
         ry:combine(axes.right[1],3,keyAxis(K.aimDown,K.aimUp)),
-        l2:Math.max(buttons.l2,button(6),Number(held.has(K.l2))),
+        l2:Math.max(buttons.l2,button(6),Number(held.has(K.l2)),Number(taps.has("l2"))),
         r2:Math.max(buttons.r2,button(7),Number(held.has(K.r2))),
         a:now.a||!!buttons.a||held.has(K.cross),
         b:now.b||!!buttons.b||held.has(K.circle),

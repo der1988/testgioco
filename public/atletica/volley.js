@@ -29,13 +29,14 @@ function createVolley() {
     {x:62,y:16,homeX:64,homeY:17,team:1,human:false},
     {x:30,y:-15,homeX:30,homeY:-16,team:1,human:false},
   ].map((p,id)=>({...p,id,z:0,jv:0,dx:0,dy:0,phase:0,pose:"idle",poseTime:0,face:p.team?-1:1,toStep:STRIDE*.65,foot:id%2?1:-1}));
-  const human=players[0], ball={x:0,y:0,z:0,vx:0,vy:0,vz:0};
+  let human=players[0];
+  const ball={x:0,y:0,z:0,vx:0,vy:0,vz:0};
   const state={
     players,ball,phase:"serve",score:[0,0],receiving:1,contacts:0,expected:2,
-    server:0,t:0,pointTimer:0,call:"RS ↑ · Batti",last:null,
+    server:0,controlled:0,t:0,pointTimer:0,call:"RS ↑ · Batti",last:null,
     spark:[],tracks:[],lastHit:-1,spin:0
   };
-  let armedJump=true, buffer=null, gesture=null, serveReady=false, boost=0, lock=0, cpuServe=1.5, reaction=0, airMode=false;
+  let armedJump=true, armedSwitch=true, buffer=null, gesture=null, serveReady=false, boost=0, lock=0, cpuServe=1.5, reaction=0, humanAttack=false, airMode=false;
   const teamSign=t=>t===0?-1:1;
   const resetPlayers=()=>{
     for(const p of players) Object.assign(p,{x:p.homeX,y:p.homeY,z:0,jv:0,phase:0,poseTime:0,dx:0,dy:0,toStep:STRIDE*.65});
@@ -64,9 +65,9 @@ function createVolley() {
   }
   function serve(ax=0,ay=0) {
     const p=players[state.server], defending=1-p.team;
-    const target=players[defending===0?0:2];
+    const target=defending===0?human:players[2];
     state.receiving=defending; state.expected=target.id; state.contacts=0;
-    state.lastHit=p.id;state.phase="rally";lock=.1;reaction=.08;
+    state.lastHit=p.id;state.phase="rally";lock=.1;reaction=.08;humanAttack=p.human;
     p.pose="spike";p.poseTime=.38;
     const stick=aim(ax,ay);
     const dir=teamSign(defending);
@@ -80,8 +81,8 @@ function createVolley() {
   function point(winner,reason) {
     state.score[winner]++;
     state.phase="point";airMode=false;state.last={winner,reason};
-    state.server=winner===0?0:2;
-    state.expected=winner===0?2:0;
+    state.server=winner===0?human.id:2;
+    state.expected=winner===0?2:human.id;
     state.rallyEnd=2.1;
     let [a,b]=state.score;
     if(Math.max(a,b)>=11 && Math.abs(a-b)>=2) {
@@ -92,11 +93,28 @@ function createVolley() {
   function begin() {
     state.phase="serve";state.contacts=0;state.lastHit=-1; airMode=false; lock=0;
     resetPlayers();
+    if(players[state.server].team===0)state.server=human.id;
     const p=players[state.server];
     p.x=teamSign(p.team)*(BASE+3);p.y=9;
     cpuServe=1.4;buffer=null;gesture=null;serveReady=false;boost=0;state.wind=null;
     serveBall();
     announce(p.human?"RS ↑ · Batti":"RS ↓ · Ricevi la battuta",Infinity);
+  }
+  function switchPlayer() {
+    const old=human;
+    old.human=false;
+    human=players[old.id^1];
+    human.human=true;
+    state.controlled=human.id;
+    gesture=null;buffer=null;boost=0;
+    state.wind=null;state.aim=null;
+    if(state.phase==="serve"&&state.server===old.id){
+      Object.assign(human,{x:old.x,y:old.y,dx:0,dy:0});
+      Object.assign(old,{x:old.homeX,y:old.homeY,dx:0,dy:0});
+      state.server=human.id;
+      serveReady=false;
+      serveBall();
+    }
   }
   function overNet(x, endZ, seconds) {
     const f=-ball.x/(x-ball.x);
@@ -149,7 +167,7 @@ function createVolley() {
     const target=contactTarget(p,kind,ax,ay,power);
     p.hitPower=power;
     p.hitDir=ay;
-    p.pose=kind;p.poseTime=.35;state.lastHit=p.id;lock=.21;reaction=.11;
+    p.pose=kind;p.poseTime=.35;state.lastHit=p.id;lock=.21;reaction=.11;humanAttack=p.human;
     for(let i=0;i<5;i++) state.spark.push({x:ball.x,y:ball.y,z:ball.z,vx:(rand()-.5)*35,vz:(rand()-.2)*25,t:.21});
     launch(target.x,target.y,target.endZ,target.seconds);
     state.expected=target.receiver.id;
@@ -200,6 +218,9 @@ function createVolley() {
   function step(dt,i) {
     dt=clamp(dt,0,.05);
     state.t+=dt;
+    const switchInput=i.l2||0;
+    if(switchInput<.12)armedSwitch=true;
+    else if(switchInput>=.24&&armedSwitch){armedSwitch=false;switchPlayer();}
     while(state.tracks.length&&state.t-state.tracks[0].t>TRACK_LIFE)state.tracks.shift();
     const ax=i.rx||0,ay=i.ry||0;
     state.aim=null;state.wind=null;
@@ -225,8 +246,8 @@ function createVolley() {
     move(human,i.x,i.y,dt);
     if(state.phase==="serve"){
       if(radial<.19)serveReady=true;
-      if(state.server===0 && serveReady && ay<-.42) serve(ax,ay*.25);
-      else if(state.server!==0&&(cpuServe-=dt)<=0) serve();
+      if(state.server===human.id && serveReady && ay<-.42) serve(ax,ay*.25);
+      else if(state.server!==human.id&&(cpuServe-=dt)<=0) serve();
       else serveBall();
       return;
     }
@@ -237,18 +258,19 @@ function createVolley() {
     // The automatic teammate only takes a human reception if the human is clearly out of position.
     let handler=players[state.expected];
     if(playableX&&handler.human&&state.contacts===0&&loc.t<.70&&
-       distance(human,loc)>46&&distance(defenders[1],loc)<36) handler=defenders[1];
-    for(const p of players.slice(1)){
+       distance(human,loc)>46&&distance(defenders.find(p=>p!==human),loc)<36) handler=defenders.find(p=>p!==human);
+    for(const p of players){
+      if(p===human)continue;
       const assigned=p===handler && playableX && reaction===0;
       const startX=p.team===0?-21:21;
       const getFront=state.contacts===2 && p.team===state.receiving && p!==handler;
       const tx=assigned?loc.x:getFront?startX:p.homeX;
       const ty=assigned?loc.y:getFront?clamp(loc.y,-29,29):p.homeY;
-      move(p,clamp((tx-p.x)/12,-1,1),clamp((ty-p.y)/12,-1,1),dt,assigned?(state.lastHit===0&&state.contacts===0?54:82):36);
+      move(p,clamp((tx-p.x)/12,-1,1),clamp((ty-p.y)/12,-1,1),dt,assigned?(humanAttack&&state.contacts===0?54:82):36);
       if(assigned&&state.contacts===2 && ball.vz<0 && ball.z<36 && ball.z>16 && distance(p,ball)<21 && !p.jv && p.z===0) jump(p,.78);
     }
     const inAir=human.z>3||human.jv>18;
-    const available=state.receiving===0&&state.lastHit!==0;
+    const available=state.receiving===0&&state.lastHit!==human.id;
     const groundChoice=ay>.25?"bump":ay<-.25?"set":null;
     const inputKind=inAir?"spike":groundChoice;
     if(buffer){buffer.t-=dt;if(buffer.t<=0||!available)buffer=null;}
@@ -429,7 +451,7 @@ function createVolley() {
       const bent=p.poseTime>0 && p.pose==="bump"?3:0;
       const tension=p.human?state.wind:null;
       const swung=p.pose==="spike"&&p.poseTime>.12&&p.z>1;
-      const lean=tension?-Math.round(1+tension.power*5):swung?Math.round(1+(p.hitPower||0)*5):0;
+      const lean=tension?-Math.round(1+tension.power*2):swung?Math.round(1+(p.hitPower||0)*2):0;
       const poseX=x+s*lean;
       const up=p.z>1||p.poseTime>0&&(p.pose==="set"||p.pose==="spike"||p.pose==="block");
       line(c,skin,x-2,y-7,x-3-stride-(tension?3:0),y-(tension?4:1),2);
@@ -439,17 +461,23 @@ function createVolley() {
       ink(c,light,poseX+s*2-1,y-14+bent,2,4);
       ink(c,skin,poseX+s-2,y-21+bent,6,6);ink(c,p.id===2?"#b17f4b":"#564544",poseX+s-2,y-22+bent,6,2);
       ink(c,"#5e4d4a",poseX+s*3,y-19+bent,1,1);
+      // Two fixed-length segments. Power changes body lean, not reach.
+      function arm(shoulder,sy,upper,lower,width){
+        const ex=shoulder+s*Math.cos(upper)*5,ey=sy+Math.sin(upper)*5;
+        const hx=ex+s*Math.cos(lower)*4,hy=ey+Math.sin(lower)*4;
+        line(c,skin,shoulder,sy,ex,ey,width);
+        line(c,skin,ex,ey,hx,hy,1);
+      }
       if(tension){
-        const elbow=poseX-s*Math.round(6+tension.power*4), ey=y-17+Math.round(tension.ay*2);
-        line(c,skin,poseX-s*2,y-14,elbow,ey,2);line(c,skin,elbow,ey,elbow+s*2,ey-7,2);
-        line(c,skin,poseX+s*2,y-14,poseX+s*8,y-22,1);
+        arm(poseX-s*2,y-14,-2.62,-1.30,2);
+        arm(poseX+s*2,y-14,-.96,-1.20,1);
       }else if(swung){
-        const reach=Math.round(9+(p.hitPower||0)*7);
-        line(c,skin,poseX+s*2,y-15,poseX+s*reach,y-23+Math.round((p.hitDir||0)*3),2);
-        line(c,skin,poseX-s*2,y-14,poseX-s*4,y-8,1);
+        const a=-.70+clamp(p.hitDir||0,-1,1)*.21;
+        arm(poseX+s*2,y-15,a-.10,a+.19,2);
+        arm(poseX-s*2,y-14,1.90,1.15,1);
       }else{
-        line(c,skin,poseX+s*3,y-13+bent,poseX+s*(up?5:6),y-(up?23:bent?9:10),2);
-        line(c,skin,poseX-s*2,y-13+bent,poseX+s*(up?1:4),y-(up?22:bent?9:8),1);
+        arm(poseX+s*3,y-13+bent,up?-1.35:bent?.24:1.04,up?-1.43:bent?.12:.42,2);
+        arm(poseX-s*2,y-13+bent,up?-1.78:bent?.81:1.78,up?-1.15:bent?.27:.45,1);
       }
       if(p.human) {ink(c,"#fff3c9",x-2,y-30,5,1);ink(c,"#fff3c9",x-1,y-29,3,1);ink(c,"#fff3c9",x,y-28,1,1);}
     };
@@ -473,6 +501,6 @@ function createVolley() {
 export const volley = [{
   id:"beach-volley",title:"Beach volley",
   description:"Due contro due al tramonto. Disegna il passaggio, cerca le righe o piazza la schiacciata appena oltre la rete.",
-  controls:"LS muovi · RS ↓ bagher (tieni per alzare), ↑ alzata/battuta · R2 salto · In aria: tira RS dalla parte opposta alla mira, poi rilascia",
+  controls:"LS muovi · L2 cambia giocatore · RS ↓ bagher (tieni per alzare), ↑ alzata/battuta · R2 salto · In aria: tira RS dalla parte opposta alla mira, poi rilascia",
   create:createVolley,
 }];

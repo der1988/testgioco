@@ -163,3 +163,43 @@ test("the normal 2v2 drill supports a complete bagher, set and charged spike wit
   assert(s.score[0]>0);
   for(const name of ["Bagher","Palleggio","Schiacciata"])assert(calls.has(name),name);
 });
+
+test("L2 changes blue player once per press and transfers serve, motion and jump",()=>{
+  const game=volley[0].create(),s=game.state;
+  const [first,second]=s.players;
+  const baseline=first.x;
+  game.step(tick,{...neutral,l2:.25});
+  assert.equal(s.controlled,1);
+  assert.deepEqual(s.players.map(p=>p.human),[false,true,false,false]);
+  assert.equal(s.server,1);
+  assert.equal(second.x,baseline);
+  const x=second.x;
+  for(let n=0;n<40;n++)game.step(tick,{...neutral,l2:1,x:1});
+  assert.equal(s.controlled,1);
+  assert(second.x>x+5);
+  assert.equal(first.x,first.homeX);
+  game.step(tick,{...neutral,ry:-1});
+  assert.equal(s.phase,"rally");
+  assert.equal(s.lastHit,1);
+  game.step(tick,{...neutral,r2:1});
+  assert(second.z>0);
+  assert.equal(first.z,0);
+  game.step(tick,{...neutral,l2:1});
+  assert.equal(s.controlled,0);
+});
+
+test("after a switch, CPU handles the first contact and the new human can play the second",()=>{
+  const game=fixture(),s=game.state;
+  game.step(tick,{...neutral,l2:1});
+  assert.equal(s.controlled,1);
+  assert.equal(s.lastHit,0);
+  assert.equal(s.expected,1);
+  assert.equal(s.contacts,1);
+  const second=s.players[1];
+  for(let n=0;n<30;n++)game.step(tick,neutral);
+  Object.assign(s.ball,{x:second.x,y:second.y,z:16,vx:0,vy:0,vz:-4});
+  game.step(tick,{...neutral,ry:-1});
+  assert.equal(s.lastHit,1);
+  assert.equal(s.call,"Palleggio");
+  assert.equal(s.expected,0);
+});
