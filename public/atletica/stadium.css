@@ -62,3 +62,14 @@ body[data-playing=arrampicata] .ath-virtual :is([data-press=a],[data-press=b]){d
 /* Beach contacts belong to the right stick. Keep the cross only for a rematch. */
 body[data-playing="beach-volley"] [data-press="b"],
 body[data-playing="beach-volley"]:not([data-match-over]) [data-press="a"] { display:none; }
+
+
+#climb-hud {
+  display:flex; align-items:center; flex-wrap:wrap; gap:5px 11px;
+  color:#f1ddba; font-size:clamp(9px,1.3vw,12px); font-weight:700;
+}
+#climb-hud label { display:inline-flex; gap:4px; align-items:center; white-space:nowrap; }
+#climb-hud label span { min-width:4ch; text-align:right; }
+#climb-hud progress { width:clamp(28px,6vw,78px); height:7px; accent-color:#e4a775; }
+#climb-hud label:nth-child(2) progress { accent-color:#accdd2; }
+#climb-altitude { color:#fff1b6; white-space:nowrap; }

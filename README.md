@@ -96,6 +96,12 @@ R1 per il freno a mano. Su tastiera: A/D per sterzare, Q/E per freno e gas, C pe
 
 Dal catalogo, **Atletica → Stadio Atletica** apre un padiglione indipendente da Calcio e Circuito. Tre giochi: Pattinaggio libero, Beach volley 2 contro 2 e Arrampicata. Trampolino, Skate libero, Surf e le vecchie prove di pista e neve non sono più nel menu: i relativi moduli rimangono nel repository.
 
+In **Arrampicata** la vetta è a 1.000 m, con un checkpoint ogni 100 m.
+Ogni braccio ha stamina e forza indipendenti: a fine tratto contano movimenti
+e tempo sui grilletti. Le cenge consentono di recuperare e fermano le cadute;
+la magnesite ricarica solo la mano che la afferra. Vicino alla parete si possono
+scacciare gli uccelli agitando una mano libera, e i sassi in caduta hanno un preavviso.
+
 I comandi sono nel footer: WASD e frecce per le levette, Q/E per i grilletti, H/J per croce e cerchio. Su touch, levette e grilletti a schermo. Start / Esc torna al padiglione e □ / G azzera la prova.
 
 Il banco del Lab separa le cartucce in **Animali e organismi**, **Calcio**, **Atletica**, **Motori** e **Altro**. **Burattino**, **Ceramista**, **Giocoliere** e **Pattinatore da ufficio** sono in Altro. Gli esperimenti archiviati restano nel codice, fuori dal catalogo navigabile.

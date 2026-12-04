@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#14252e">
   <title>Stadio Atletica · Moonybaboon LAB</title>
   <link rel="stylesheet" href="./play-controls.css">
-  <link rel="stylesheet" href="./atletica/stadium.css?v=atletica3">
+  <link rel="stylesheet" href="./atletica/stadium.css?v=vetta1">
 </head>
 <body>
   <main>
@@ -16,7 +16,7 @@
         <div><p>MOONYBABOON LAB / SPORT</p><h1>STADIO ATLETICA</h1></div>
         <span class="sign">PROVA<br>LIBERA</span>
       </header>
-      <p class="intro">Neve, ghiaccio, mare e roccia. Quattro modi di muoversi, senza qualificazioni.</p>
+      <p class="intro">Ghiaccio, spiaggia e roccia. Tre modi di muoversi.</p>
       <div id="ath-disciplines"></div>
       <p class="menu-guide">Levetta sinistra / WASD: scegli · ✕ / H / Invio: entra · ○ / J / Esc: Lab</p>
     </section>
@@ -34,6 +34,11 @@
       </div>
       <footer class="play-controls">
         <p class="play-controls-copy"><strong id="ath-title"></strong> · <span id="ath-controls"></span></p>
+        <div id="climb-hud" hidden>
+          <label>SX <progress id="climb-left" max="100" value="100" aria-label="Stamina braccio sinistro"></progress><span id="climb-left-value">100%</span></label>
+          <label>DX <progress id="climb-right" max="100" value="100" aria-label="Stamina braccio destro"></progress><span id="climb-right-value">100%</span></label>
+          <span id="climb-altitude">0 m · 0/10</span>
+        </div>
         <output id="ath-status" aria-live="polite" hidden></output>
         <div class="play-controls-actions">
           <button type="button" id="ath-keys" aria-controls="ath-key-guide" aria-expanded="false">Tastiera</button>
@@ -44,6 +49,6 @@
       </footer>
     </section>
   </main>
-  <script type="module" src="./atletica/stadium.js?v=salto-lento1"></script>
+  <script type="module" src="./atletica/stadium.js?v=vetta1"></script>
 </body>
 </html>

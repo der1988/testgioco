@@ -1,5 +1,5 @@
 import { keyboard as K, navigation } from "../keyboard-layout.js";
-import { climb } from "./climb.js";
+import { climb } from "./climb.js?v=vetta1";
 import { ice } from "./ice.js?v=atterraggio1";
 import { volley } from "./volley.js?v=salto-lento1";
 import { createVolleyMusic } from "./volley-music.js?v=sabbia1";
@@ -13,7 +13,8 @@ const areas = [
 ];
 const $ = id => document.getElementById(id);
 const menu = $("ath-menu"), play = $("ath-play"), canvas = $("ath-screen");
-const status = $("ath-status");
+const status = $("ath-status"), climbHud=$("climb-hud"), climbAltitude=$("climb-altitude");
+const climbBars=["left","right"].map(side=>[$("climb-"+side),$("climb-"+side+"-value")]);
 const ctx = canvas.getContext("2d", {alpha:false});
 ctx.imageSmoothingEnabled = false;
 const music = createSectionMenuMusic();
@@ -62,6 +63,8 @@ function start(entry) {
   $("ath-key-guide").textContent=entry===ice
     ?"LS: WASD · RS: ↓/↑, piega e distendi · L2: Q, ruota a sinistra · R2: E, ruota a destra · Atterra in asse · □: G, riparti"
     :"LS: WASD · RS: frecce · L2: Q · R2: E · ✕: H · ○: J · □: G";
+  if(entry===climb) $("ath-key-guide").textContent="WASD: mano SX · Frecce: mano DX · Q/E: presa. Afferra la magnesite con il braccio stanco; agita la mano libera se si avvicina un uccello.";
+  climbHud.hidden=entry!==climb;
   if(entry===volley[0]) $("ath-key-guide").textContent="WASD muovi · Frecce: ↓ bagher, ↑ alzata/battuta; combina ←/→ per la direzione · Q cambia giocatore · E salta · Rilascia le frecce in aria per schiacciare · G riparti";
   document.querySelector('[data-press="l2"]').setAttribute("aria-label",entry===volley[0]?"Cambia giocatore":"Grilletto sinistro");
   $("ath-controls").textContent=entry.controls;
@@ -86,6 +89,7 @@ function back() {
   sound.select();
   clearTouch();
   play.hidden=true;
+  climbHud.hidden=true;
   menu.hidden=false;
   delete document.body.dataset.playing;
   music.sync(true);
@@ -94,6 +98,15 @@ function back() {
 function draw() {
   ctx.save();
   try { game.draw(ctx); } finally { ctx.restore(); }
+  if(descriptor===climb){
+    game.state.hands.forEach((hand,i)=>{
+      const [bar,value]=climbBars[i], n=Math.round(hand.stamina);
+      if(bar.value!==n)bar.value=n;
+      if(value.textContent!==n+"%")value.textContent=n+"%";
+    });
+    const text=game.state.metres.toLocaleString("it-IT")+" m · "+game.state.checkpoint+"/10";
+    if(climbAltitude.textContent!==text)climbAltitude.textContent=text;
+  }
   const note=game.status?.()||"";
   document.body.toggleAttribute("data-match-over",descriptor===volley[0]&&game.state?.phase==="match");
   if(note!==status.textContent) status.textContent=note;
