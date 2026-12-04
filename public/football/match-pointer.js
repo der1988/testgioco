@@ -94,7 +94,7 @@ export function createMatchPointer(cursor,popup,scope) {
       n.focus({preventScroll:true});n.dispatchEvent(new Event("input",{bubbles:true}));return true;
     }
     if(!popup.contains(n))dismiss();
-    n.focus({preventScroll:true});n.click();mark();return true;
+    n.focus({preventScroll:true});n.click();if(active)mark();return true;
   }
   scope.addEventListener("pointerdown",e=>{
     if(e.pointerType!=="")hide();

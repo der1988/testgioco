@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./football/section.css">
   <link rel="stylesheet" href="./football/match.css?v=movimento1">
   <link rel="stylesheet" href="./football/front-menu.css?v=provincia1">
-  <link rel="stylesheet" href="./football/setup-menu.css?v=riprese1">
+  <link rel="stylesheet" href="./football/setup-menu.css?v=squadre2">
 </head>
 <body>
   <main id="football" class="shell">
@@ -69,15 +69,15 @@
         <button id="match-back" class="pixel-button" type="button">← STADIO</button>
       </div>
       <div id="match-team-pick" class="match-team-pick">
-        <p class="match-step-note">Scegli una squadra per lato. Puoi cambiare anche l’avversaria.</p>
-        <div class="match-fixture">
+        <p class="match-step-note" id="match-step-note">Scegli la tua squadra per continuare.</p>
+        <div class="match-fixture match-fixture-step">
           <div class="team-picker" data-picker="0">
             <h3>La tua squadra</h3>
             <div class="team-picker-selected"></div>
             <div class="team-picker-grid" role="group" aria-label="Scegli la tua squadra"></div>
             <label class="picker-fallback"><span>Elenco</span><select id="match-home-club"></select></label>
           </div>
-          <div class="team-picker" data-picker="1">
+          <div class="team-picker" data-picker="1" hidden>
             <h3>Avversaria</h3>
             <div class="team-picker-selected"></div>
             <div class="team-picker-grid" role="group" aria-label="Scegli la squadra avversaria"></div>
@@ -252,6 +252,6 @@
     <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=movimento1"></script>
+  <script type="module" src="./football/section.js?v=squadre2"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 import { createFieldRadar } from "./match-field-radar.js?v=amichevole2";
-import { createMatchPointer } from "./match-pointer.js?v=lineup1";
+import { createMatchPointer } from "./match-pointer.js?v=squadre2";
 import { clubs as catalog, roles, formations, clubPlayer } from "./match-rosters.js?v=amichevole2";
 import { createMatchAudio } from "./match-audio.js?v=amichevole2";
 
@@ -18,8 +18,9 @@ const rules=$("#match-rules"), duration=$("#match-duration");
 const radarCanvas=$("#match-pitch-radar"), liveStamina=$("#match-stamina"), meter=$("#match-stamina-meter");
 const cpuPanel=$("#match-cpu-panel"), cpuName=$("#match-cpu-player");
 const radar=createFieldRadar(radarCanvas), pointer=createMatchPointer($("#match-pointer"),$("#match-pointer-options"),$("#football"));
-const teamPick=$("#match-team-pick"), formationStep=$("#match-formation-step"), eleven=$("#match-eleven"), otherSide=$("#match-other-side");
+const teamPick=$("#match-team-pick"), nextTeam=$("#match-team-next"), formationStep=$("#match-formation-step"), eleven=$("#match-eleven"), otherSide=$("#match-other-side");
 const grouping=[0,2,3,5,1,4,6,7,8,9];
+let setupStep="home";
 const teamSelects=[$("#match-home-club"),$("#match-away-club")], speed=$("#match-speed");
 const fullName=c=>c.label+" "+c.edition;
 const clubs=[catalog[0],catalog[1]];
@@ -160,9 +161,17 @@ teamSelects.forEach((select,side)=>{
   select.addEventListener("change",()=>{
     if(editing)return;
     const c=catalog[Number(select.value)];
-    if(!c||c===clubs[side])return;
-    clubs[side]=c;elevens[side]=[...c.starters];shapes[side]=c.formation;team=side;slot=10;
-    redraw();
+    if(!c)return;
+    if(c!==clubs[side]){
+      clubs[side]=c;elevens[side]=[...c.starters];shapes[side]=c.formation;team=side;slot=10;
+    }
+    if(!setup.hidden&&setupStep===(side===0?"home":"away")){
+      if(side===0)stage("away");
+      else{
+        redraw();pointer.reset();
+        nextTeam.focus({preventScroll:true});
+      }
+    }else redraw();
   });
 });
 speedLabel();
@@ -210,26 +219,34 @@ function open(inGame=false){
   fill($("#match-start"),inGame?"✓ CONFERMA":"▶ ENTRA IN CAMPO");
   if(!inGame)fill($("#match-setup-hint"),"Scegli un giocatore sul campo o nella lista per vedere valori e panchina.");
   setup.hidden=false;
-  stage(inGame?"formation":"teams");
+  stage(inGame?"formation":"home");
 }
 function stage(which){
-  pointer.reset();
-  const choosing=which==="teams";
+  pointer.reset();setupStep=which;
+  const choosing=which!=="formation", away=which==="away";
   teamPick.hidden=!choosing;
   formationStep.hidden=choosing;
-  fill($("#match-setup-title"),choosing?"Scelta squadre":"Formazioni");
-  fill($("#match-setup-kicker"),editing?"IN PAUSA · "+fullName(clubs[0]):"AMICHEVOLE · "+(choosing?"01 / 02":"02 / 02"));
-  fill($("#match-back"),editing?"← PAUSA":choosing?"← MENU":"← SQUADRE");
+  for(const picker of teamPick.querySelectorAll(".team-picker"))picker.hidden=!choosing||Number(picker.dataset.picker)!==Number(away);
+  const title=away?"Squadra avversaria":choosing?"La tua squadra":"Formazioni";
+  fill($("#match-setup-title"),title);
+  const step=away?"02":choosing?"01":"03";
+  fill($("#match-setup-kicker"),editing?"IN PAUSA · "+fullName(clubs[0]):"AMICHEVOLE · "+step+" / 03");
+  fill($("#match-back"),editing?"← PAUSA":away?"← LA TUA SQUADRA":choosing?"← MENU":"← AVVERSARIA");
+  fill($("#match-step-note"),away?"Tu: "+fullName(clubs[0])+" · Scegli chi affrontare.":"Scegli la tua squadra per continuare.");
+  fill(nextTeam,away?"FORMAZIONI ▶":"AVVERSARIA ▶");
   redraw();
   window.scrollTo(0,0);
   if(editing)eleven.querySelector('[data-slot="'+slot+'"]').focus({preventScroll:true});
-  else if(choosing)teamPick.querySelector('[data-picker="0"] [aria-pressed="true"]')?.focus({preventScroll:true});
+  else if(choosing)teamPick.querySelector('[data-picker="'+Number(away)+'"] [aria-pressed="true"]')?.focus({preventScroll:true});
   else teams.children[0].focus({preventScroll:true});
 }
 function enterFormation(){
   team=0;slot=10;stage("formation");
 }
-$("#match-team-next").addEventListener("click",enterFormation);
+nextTeam.addEventListener("click",()=>{
+  if(setupStep==="home")stage("away");
+  else if(setupStep==="away")enterFormation();
+});
 function close(apply=false){
   pointer.reset();setup.hidden=true;
   if(editing){
@@ -268,6 +285,7 @@ function navigate(delta,change){
     speed.value=String((speedTenths()+delta)/10);speedLabel();return;
   }
   if(change&&focused.tagName==="SELECT"){
+    if(teamSelects.includes(focused)){pointer.open(focused);return;}
     focused.selectedIndex=(focused.selectedIndex+delta+focused.options.length)%focused.options.length;
     focused.dispatchEvent(new Event("change",{bubbles:true}));return;
   }
@@ -385,6 +403,6 @@ function animate(){
   previous=phase;
 }
 export const matchUI={open,close,navigate,accept,advance,configure,show,animate,pause,pointer,
-  returnToTeams:()=>{if(editing||!teamPick.hidden)return false;stage("teams");return true;},
+  returnToTeams:()=>{if(editing||setupStep==="home")return false;stage(setupStep==="formation"?"away":"home");return true;},
   get editing(){return editing;},finished:()=>previous===10,
   get isOpen(){return !setup.hidden;},audio};
