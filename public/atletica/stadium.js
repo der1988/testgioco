@@ -2,7 +2,8 @@ import { keyboard as K, navigation } from "../keyboard-layout.js";
 import { climb } from "./climb.js";
 import { ice } from "./ice.js?v=postura1";
 import { jump } from "./jump.js?v=sci3";
-import { volley } from "./volley.js";
+import { volley } from "./volley.js?v=sabbia1";
+import { createVolleyMusic } from "./volley-music.js?v=sabbia1";
 import { createSportSound } from "./sport-sound.js";
 import { createSectionMenuMusic } from "../section-menu-music.js";
 
@@ -17,6 +18,7 @@ const status = $("ath-status");
 const ctx = canvas.getContext("2d", {alpha:false});
 ctx.imageSmoothingEnabled = false;
 const music = createSectionMenuMusic();
+const volleyballMusic = createVolleyMusic();
 const sound = createSportSound();
 const cards = [];
 let chosen = 0, descriptor, game;
@@ -65,6 +67,7 @@ function start(entry) {
   $("ath-key-guide").hidden=true;
   $("ath-keys").setAttribute("aria-expanded","false");
   music.sync(false);
+  volleyballMusic.setActive(entry===volley[0]);
   canvas.focus({preventScroll:true});
   draw();
 }
@@ -76,6 +79,7 @@ function reset() {
 }
 function back() {
   if (!descriptor) return;
+  volleyballMusic.setActive(false);
   descriptor=undefined;
   game=undefined;
   sound.select();

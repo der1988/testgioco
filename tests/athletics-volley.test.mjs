@@ -44,3 +44,65 @@ test("pressing R2 on a near-net return blocks with the raised hand",()=>{
   game.step(1/60,{...neutral,r2:1});
   assert.equal(s.call,"Muro");assert.equal(s.receiving,1);assert.equal(s.lastHit,0);
 });
+
+function contactFixture({contacts=2,x=-23,y=0,z=36,air=12}={}){
+  const game=volley[0].create(),s=game.state;
+  game.step(1/120,{...neutral,ap:true});
+  for(let n=0;n<27;n++)game.step(1/120,neutral);
+  Object.assign(s,{phase:"rally",receiving:0,expected:0,contacts,lastHit:1});
+  Object.assign(s.players[0],{x,y,z:air,jv:0,dx:0,dy:0});
+  Object.assign(s.ball,{x,y,z,vx:0,vy:0,vz:-4});
+  return game;
+}
+const floor=b=>{
+  const seconds=(b.vz+Math.sqrt(b.vz*b.vz+252*b.z))/126;
+  return {x:b.x+b.vx*seconds,y:b.y+b.vy*seconds};
+};
+
+test("right stick separates short, deep and both aimed spike corners",()=>{
+  function spike(rx,ry){
+    const game=contactFixture();
+    game.step(1/120,{...neutral,ap:true,rx,ry});
+    assert.equal(game.state.call,"Schiacciata");
+    const result=floor(game.state.ball);
+    for(let i=0;i<42;i++)game.step(1/120,neutral);
+    assert.notEqual(game.state.last?.reason,"Rete");
+    return result;
+  }
+  const short=spike(-1,0),deep=spike(1,0);
+  assert(short.x<30 && deep.x>88);
+  assert(spike(1,-1).y<-39);
+  assert(spike(1,1).y>39);
+});
+
+test("aimed sets traverse the player's half and preserve the direction of a buffered press",()=>{
+  const game=contactFixture({contacts:0,x:-57,y:0,z:25,air:0});
+  game.step(1/120,{...neutral,bp:true,rx:-.8,ry:1});
+  assert.equal(game.state.lastHit,1,"the ball is still above contact height");
+  for(let n=0;n<26&&game.state.lastHit!==0;n++)game.step(1/120,neutral);
+  assert.equal(game.state.call,"Palleggio");
+  assert.equal(game.state.receiving,0);
+  assert.equal(game.state.expected,1);
+  const ball=game.state.ball,t=(ball.vz+Math.sqrt(ball.vz**2+252*(ball.z-21)))/126;
+  assert(ball.x+ball.vx*t<-90);
+  assert(ball.y+ball.vy*t>40);
+});
+
+test("sand keeps alternating grounded prints, leaves a pair on landing, and fades",()=>{
+  const game=volley[0].create(),s=game.state;
+  for(let n=0;n<80;n++)game.step(1/120,{...neutral,x:1});
+  assert(s.tracks.length>=3);
+  assert(s.tracks[0].y!==s.tracks[1].y);
+  const count=s.tracks.length;
+  const p=s.players[0];Object.assign(p,{z:8,jv:8,dx:0,dy:0});
+  for(let n=0;n<10;n++)game.step(1/120,{...neutral,x:1});
+  assert.equal(s.tracks.length,count);
+  for(let n=0;n<120&&p.z>0;n++)game.step(1/120,neutral);
+  assert.equal(s.tracks.filter(f=>f.landed).length,2);
+  let fillStyles=new Set();
+  const ctx=new Proxy({},{get:(target,key)=>target[key]??(()=>{}),set:(target,key,value)=>{if(key==="fillStyle")fillStyles.add(value);target[key]=value;return true;}});
+  game.draw(ctx);
+  assert(fillStyles.has("#98704d"));
+  for(let n=0;n<420;n++)game.step(1/20,neutral);
+  assert.equal(s.tracks.length,0);
+});
