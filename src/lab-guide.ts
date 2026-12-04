@@ -46,7 +46,7 @@ export const fieldGames: Record<string,Guide> = {
     title:"Stormo", habitat:"prato",
     goal:"Raduna gli uccelli sopra il mare al tramonto. Vira tra le nuvole: lo stormo si allunga, si stringe e cambia forma.",
     bio:"Come nelle nuvole di storni: ogni uccello tiene la distanza, si allinea e si avvicina ai suoi vicini.",
-    pad:"Levetta sinistra: guida nel piano. Levetta destra su/giù: allontanati o avvicinati. Premi ✕ per radunare lo stormo; premi di nuovo per scioglierlo.",
+    pad:"Levetta sinistra: guida e sali oltre le nuvole. Levetta destra su/giù: allontanati o avvicinati. Premi ✕ per radunare lo stormo; premi di nuovo per scioglierlo.",
     alternate:"Frecce per guidare, I/K per la profondità, A per radunare o sciogliere. Su touch: due levette e Stormo.",
   },
   "PARITY OAR":{

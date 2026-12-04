@@ -37,9 +37,12 @@ function blend(a:string,b:string,opacity:number) {
   return hex([aa[0]*u+bb[0]*opacity,aa[1]*u+bb[1]*opacity,aa[2]*u+bb[2]*opacity]);
 }
 const skyColor = (y:number,horizon:number) =>
-  dusk[clamp(Math.round(y/(horizon-1)*(dusk.length-1)),0,dusk.length-1)];
+  dusk[clamp(Math.round(y/(Math.min(290,horizon)-1)*(dusk.length-1)),0,dusk.length-1)];
 export function sunsetFrame(camera: SkyCamera) {
-  const horizon = 135 - Math.round(Math.atan(camera.y / 340) * 5);
+  // The camera follows the bird into open sky, not a backdrop pinned to the screen.
+  // Leave the sea in frame at low altitude; on ascent it drops out of view entirely.
+  const climb=Math.max(0,-camera.y);
+  const horizon = 135 + Math.round(climb*.235) - Math.round(Math.atan(Math.max(0,camera.y)/340)*5);
   return {horizon, sunX: 207 - Math.round(Math.atan(camera.x / 440) * 43), sunY:horizon-21};
 }
 export function mirrorY(y:number,horizon:number) {
@@ -65,6 +68,7 @@ function reflectedTone(color:string,under:string,opacity:number) {
 }
 // Draw a compressed, tinted mirror of exactly the visible silhouettes.
 export function makeReflection(d:Art,horizon:number,opacity:number):Art {
+  if(horizon>=H)return {rect(){}};
   const rows=waterRows(horizon);
   return {rect(x,y,w,h,color){
     for(let screenY=mirrorY(Math.min(horizon-1,y+h-1),horizon);
@@ -77,11 +81,13 @@ export function makeReflection(d:Art,horizon:number,opacity:number):Art {
 
 export function paintSunset(d: Art, _time: number, camera: SkyCamera) {
   const {horizon, sunX, sunY} = sunsetFrame(camera);
-  for(let y=0;y<horizon;y++) d.rect(0,y,W,1,skyColor(y,horizon));
-  for(const [row,color] of waterRows(horizon).entries())d.rect(0,horizon+row,W,1,color);
+  for(let y=0;y<Math.min(horizon,H);y++)d.rect(0,y,W,1,skyColor(y,horizon));
+  if(sunY-15>=H)return;
+  if(horizon<H)for(const [row,color] of waterRows(horizon).entries())d.rect(0,horizon+row,W,1,color);
   const mirror=makeReflection(d,horizon,.62);
   for(let y=-15;y<=15;y++){
     const sy=sunY+y;
+    if(sy>=H)break;
     for(let i=0;i<4;i++){
       const radius=23-i*3,h=16-i*2;
       if(Math.abs(y)>=h)continue;
@@ -96,6 +102,7 @@ export function paintSunset(d: Art, _time: number, camera: SkyCamera) {
     d.rect(sunX-r,sy,2*r+1,1,ink);
     mirror.rect(sunX-r,sy,2*r+1,1,ink);
   }
+  if(horizon>=H)return;
   d.rect(0,horizon,W,1,"#e6b29a");
   // Low silhouettes at the ends leave the mirror uninterrupted in the center.
   for(let x=0;x<W;x++){
@@ -142,8 +149,11 @@ function cloud(seed: number, width: number, height: number, colors: readonly str
 export const sunsetClouds = [
   {z:255, x:-80, y:92, motion:.09, art:cloud(99,204,21,["#bd9aaf","#cba0ae","#d9a1a7","#efb1a1"],.28)},
   {z:231, x:151, y:99, motion:.12, art:cloud(81,171,17,["#dcabb3","#e6afb0","#efb8aa","#fbbea1"],.37)},
+  {z:220, x:139, y:-83, motion:.16, art:cloud(244,152,16,["#747fa4","#8891b3","#a3a2bf","#b2a7c0"],.56)},
   {z:195, x:31, y:46, motion:.19, art:cloud(146,205,27,["#8892b4","#9998b9","#ac9ebc","#c5a5bb"],.37)},
+  {z:167, x:-75, y:-147, motion:.24, art:cloud(22,197,22,["#6279a5","#7a8ab0","#9196b6","#a9a0be"],.46)},
   {z:147, x:259, y:63, motion:.28, art:cloud(65,151,23,["#a49abd","#b19bbb","#cba3ba","#dfaebb"],.29)},
+  {z:103, x:198, y:-258, motion:.38, art:cloud(19,185,26,["#61719f","#7484ac","#8993b8","#a0a1c4"],.52)},
   {z:82, x:-124, y:9, motion:.43, art:cloud(26,186,29,["#566c99","#6f7aa5","#8584ac","#a38bb0"],.18)},
   {z:38, x:239, y:-6, motion:.66, art:cloud(7,193,38,["#495f8c","#546a97","#6978a2","#907fa9"],.17)},
 ] as const;
@@ -153,7 +163,8 @@ export function cloudPose(layer: Cloud, _time: number, camera: SkyCamera, depth:
   return {
     scale,
     x:layer.x-camera.x*layer.motion+(layer.x-160)*(scale-1),
-    y:layer.y-Math.atan(camera.y/80)*18*layer.motion+(layer.y-36)*(scale-1),
+    y:layer.y+Math.max(0,-camera.y)*(.105+layer.motion*.16)
+      -Math.atan(Math.max(0,camera.y)/80)*18*layer.motion+(layer.y-36)*(scale-1),
   };
 }
 export function paintCloud(d: Art, layer: Cloud, t: number, camera: SkyCamera, depth: number) {
@@ -162,7 +173,7 @@ export function paintCloud(d: Art, layer: Cloud, t: number, camera: SkyCamera, d
   const x=wrap(box.x+155,515)-155;
   const y=Math.min(box.y,sunsetFrame(camera).horizon-4-layer.art.height*box.scale);
   const {scale}=box, {width,height,spans}=layer.art;
-  const limit=sunsetFrame(camera).horizon-2;
+  const limit=Math.min(H,sunsetFrame(camera).horizon-2);
   for(const ox of [x-515,x,x+515]){
     const oy=y;
     if(ox>=W||ox+width*scale<=0||oy>=limit||oy+height*scale<=0)continue;

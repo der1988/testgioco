@@ -142,30 +142,39 @@ export function createFlockSimulation(seed = Math.random() * 10000) {
   return { state, step };
 }
 
-function bird(d: Pick<Pixels,"rect">, b: Bird, t: number, camera: typeof origin, horizon: number, lead = false, follow = false) {
-  const { x, y: projectedY, scale } = projectFlock(b, camera), flap = Math.sin(t * (6.6 + Math.sin(b.phase) * 1.8) + b.phase * 3);
+/** Use an expressive size curve independent of camera tracking and boid physics. */
+export function flockBirdScale(z:number) {
+  return 1.65/(1+Math.max(0,z)*.0145);
+}
+
+export function paintFlockBird(d: Pick<Pixels,"rect">, b: Bird, t: number, camera: typeof origin, horizon: number, lead = false, follow = false) {
+  const { x, y: projectedY } = projectFlock(b, camera), flap = Math.sin(t * (6.6 + Math.sin(b.phase) * 1.8) + b.phase * 3);
   const y = Math.min(projectedY - 9,horizon - 3);
   if (x < -5 || x > 325 || y < -5 || y > 185) return;
-  const c = lead ? "#211f38" : b.z < 92 ? "#302940" : b.z < 148 ? "#40344d" : "#584359";
-  const wing = (lead ? 2.6 : 1.45) * scale;
+  const scale=flockBirdScale(b.z);
+  const c = lead ? "#211f38" : b.z < 68 ? "#302940" : b.z < 140 ? "#40344d" : "#584359";
+  const wing = (lead ? 2.85 : 2.18) * scale;
   const roll = clamp(b.vy * .08, -1.2, 1.2);
   const reach = wing * (.54 + .46 * Math.abs(flap));
   const lift = flap * Math.min(2.4, wing * .72);
   if (lead) {
     const glow = follow ? "#fff1af" : "#f9d6a6";
-    d.rect(x - 1, y + 1, 3, 1, glow);
-    d.rect(x, y - 1, 1, 1, glow);
+    const rim=scale>.87?1:0;
+    d.rect(x-rim,y+1,1+2*rim,1,glow);
+    if(scale>.87)d.rect(x,y-1,1,1,glow);
   }
   // At distance a starling resolves to a moving dot; some flashes
   // briefly show wing tips when their wingbeat is at full extension.
-  const pixels = !lead && scale < .57 && Math.abs(flap) < .82 ? 0
+  const pixels = !lead && scale < .60 && Math.abs(flap) < .90 ? 0
     : Math.max(0, Math.round(reach));
   for (let i = 1; i <= pixels; i++) {
     const f = i / Math.max(1, wing);
     d.rect(x - i, y + (lift - roll) * f, 1, 1, c);
     d.rect(x + i, y + (lift + roll) * f, 1, 1, c);
   }
-  d.rect(x, y, 1, 1, c);
+  const thick=scale>1.17;
+  d.rect(x-(thick?.5:0),y,thick?2:1,1,c);
+  if(thick)d.rect(x,y+1,1,1,c);
 }
 
 type FlightState = ReturnType<typeof createFlockSimulation>["state"];
@@ -187,13 +196,13 @@ function draw(d: Pixels, state: FlightState, wake: ReturnType<typeof createFlock
   let i = 0;
   for (const layer of sunsetClouds) {
     while (i < order.length && order[i].z >= layer.z) {
-      bird(mirroredBird, order[i++], t, camera, horizon);
+      paintFlockBird(mirroredBird, order[i++], t, camera, horizon);
     }
     paintCloud(mirroredCloud,layer,t,camera,state.leader.z);
   }
-  while (i < order.length) bird(mirroredBird, order[i++], t, camera, horizon);
+  while (i < order.length) paintFlockBird(mirroredBird, order[i++], t, camera, horizon);
   wake.draw(d,camera,horizon);
-  bird(mirroredBird, state.leader, t, camera, horizon, true, state.follow);
+  paintFlockBird(mirroredBird, state.leader, t, camera, horizon, true, state.follow);
 }
 
 const preview = createFlockSimulation();

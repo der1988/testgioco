@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "vite";
 
 const v = await createServer({ server: { middlewareMode: true }, appType: "custom" });
-const { flock, createFlockSimulation, projectFlock } = await v.ssrLoadModule("/src/games/flock.ts");
+const { flock, createFlockSimulation, projectFlock, paintFlockBird } = await v.ssrLoadModule("/src/games/flock.ts");
 await v.close();
 const neutral = { x: 0, y: 0, ry: 0, held: () => false, pressed: () => false };
 const toggle = { ...neutral, pressed: (key) => key === "a" };
@@ -141,4 +141,21 @@ test("scattered birds rejoin a moving player without snaps or unbounded speed", 
     assert(sim.state.birds.every(b => Math.hypot(b.vx, b.vy, b.vz) <= 104.001));
   }
   assert(spread(sim.state) < scattered * .56, `${spread(sim.state)} / ${scattered}`);
+});
+
+
+test("depth visibly changes the footprint of both the player and other birds",()=>{
+  function size(z,leader){
+    const marks=[];
+    const d={rect(x,y,w,h){marks.push([Math.round(x),Math.round(y),w,h]);}};
+    // Full wings for both views, with the same pose and apparent screen center.
+    paintFlockBird(d,{x:0,y:0,z,vx:0,vy:0,vz:0,phase:0,trust:1},Math.PI/13.2,{x:0,y:0},135,leader);
+    const left=Math.min(...marks.map(([x])=>x)), right=Math.max(...marks.map(([x,,w])=>x+w));
+    return right-left;
+  }
+  for(const lead of [false,true]){
+    assert(size(3,lead)>=7);
+    assert(size(3,lead)>=size(184,lead)*2);
+    assert(size(45,lead)>size(184,lead));
+  }
 });

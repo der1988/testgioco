@@ -46,7 +46,7 @@ test("clouds are world-fixed with depth parallax, never cycling through the hori
       paintCloud(a,layer,98,camera,120);
       paintCloud(b,layer,400,camera,120);
     }
-    assert(a.calls.length > 0);
+    if(y>=-800)assert(a.calls.length > 0);
     assert.deepEqual(a.calls,b.calls);
     assert(a.calls.every(([,y,,h])=>y>=0&&y+h<=sunsetFrame(camera).horizon-2));
   }
@@ -66,4 +66,22 @@ test("only fast low passes lift the water; ripples rise and subside locally",()=
   assert(ripples.every(([x])=>Math.abs(x-160)<13));
   wake.step(.54,fly,27);
   assert.equal(get().length,0);
+});
+
+
+test("on ascent the horizon and the sea leave the view; higher cloud banks enter from above",()=>{
+  const sea={x:0,y:0}, above={x:0,y:-250}, high={x:0,y:-750}, extreme={x:0,y:-100000};
+  assert(sunsetFrame(sea).horizon<180);
+  assert(sunsetFrame(above).horizon>180);
+  assert(sunsetFrame(high).horizon>sunsetFrame(above).horizon);
+  const a=record();paintSunset(a,0,extreme);
+  assert.equal(a.calls.length,180,"clear sky, no extended loops or mirrored water");
+  assert(a.calls.every(([x,y,w,h])=>x===0&&y>=0&&y+h<=180&&w===320));
+  const upper=sunsetClouds.find(layer=>layer.y===-83);
+  const b=record(),c=record();
+  paintCloud(b,upper,0,sea,43);
+  paintCloud(c,upper,0,high,43);
+  assert.equal(b.calls.length,0);
+  assert(c.calls.length>20);
+  assert(c.calls.every(([,y,,h])=>y>=0&&y+h<=180));
 });
