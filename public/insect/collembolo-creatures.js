@@ -43,23 +43,50 @@ function flyer(q,t){
   return {id:q.id,kind:"fly",x,y,v,vy,heading:v<0?-1:1,points,wing:Math.sin(t*34+q.phase),loop:true,dorsal:7};
 }
 
-function bird(q,t,level){
-  const u=t*.43+q.phase+level*.13;
-  const x=q.base+Math.sin(u)*(q.amp-7)+Math.sin(t*.8+level)*5;
-  const y=-13-level*77+Math.sin(t*.81+q.phase+level*.6)*7;
-  const v=Math.cos(u)*(q.amp-7)*.43+Math.cos(t*.8+level)*4;
-  const vy=Math.cos(t*.81+q.phase+level*.6)*5.67,dir=v<0?-1:1;
-  const foot=(n)=>Math.sin(t*4.4+n+level)*2;
-  const points=[[x+27,y+4],[x+20,y+10],[x+12,y+17+foot(0)],[x+2,y+20+foot(1)],[x-10,y+17+foot(2)],
-    [x-19,y+10],[x-28,y+3],[x-24,y-6],[x-12,y-11],[x+12,y-11],[x+23,y-7],[x+27,y+4]];
-  return {id:q.id+"-bird-"+level,kind:"bird",x,y,v,vy,heading:dir,points,wing:Math.sin(t*8.6+level*.8),loop:true,dorsal:8,level};
+const SKY_SPACING=68;
+const TAU=Math.PI*2;
+function randomLane(key){
+  let h=key|0;
+  h=Math.imul(h^(h>>>16),0x7feb352d);
+  h=Math.imul(h^(h>>>15),0x846ca68b);
+  return ((h^(h>>>16))>>>0)/4294967296;
 }
 
-export function ridesAt(t,ground,altitude=140){
+function wingAndWind(key,t,rate,phase){
+  const u=t*rate+phase,j=Math.floor(u),f=u-j;
+  const a=randomLane(key+Math.imul(j,6856717))*2-1;
+  const b=randomLane(key+Math.imul(j+1,6856717))*2-1;
+  return {value:lerp(a,b,f*f*(3-2*f)),speed:(b-a)*6*f*(1-f)*rate};
+}
+
+function bird(q,t,level,seed){
+  const key=(seed^Math.imul(q.base,9683191)^Math.imul(level+1,1274126177))|0;
+  const rand=(n)=>randomLane(key+Math.imul(n,0x9e3779b1));
+  const crossRate=.29+.38*rand(1),span=26+30*rand(2),dx=(rand(3)-.5)*67;
+  const u=t*crossRate+rand(4)*TAU;
+  const drift=wingAndWind(key+1889,t,.34+rand(5)*.24,rand(6)*8);
+  const draft=wingAndWind(key+3577,t,.29+rand(7)*.38,rand(8)*8);
+  const yRate=.52+.65*rand(9),vphase=t*yRate+rand(10)*TAU,ySpan=7+rand(11)*5;
+  // The lowest bird sometimes shadows a hoverfly's foraging area. Higher
+  // birds meander independently within overlapping flight ranges, never a stack.
+  const approach=level===0?.61:0;
+  const flyPhase=t*.43+q.phase;
+  const x=lerp(q.base+dx+Math.sin(u)*span+drift.value*17,q.base+Math.sin(flyPhase)*q.amp,approach);
+  const v=lerp(Math.cos(u)*span*crossRate+drift.speed*17,Math.cos(flyPhase)*q.amp*.43,approach);
+  const y=-13-level*SKY_SPACING+(rand(12)-.5)*20+Math.sin(vphase)*ySpan+draft.value*8;
+  const vy=Math.cos(vphase)*yRate*ySpan+draft.speed*8,dir=v<0?-1:1;
+  const foot=(n)=>Math.sin(t*4.4+n+rand(13)*TAU)*2;
+  const points=[[x+27,y+4],[x+20,y+10],[x+12,y+17+foot(0)],[x+2,y+20+foot(1)],[x-10,y+17+foot(2)],
+    [x-19,y+10],[x-28,y+3],[x-24,y-6],[x-12,y-11],[x+12,y-11],[x+23,y-7],[x+27,y+4]];
+  const wing=Math.sin(t*(7.6+rand(14)*3.2)+rand(15)*TAU);
+  return {id:q.id+"-bird-"+level,kind:"bird",x,y,v,vy,heading:dir,points,wing,loop:true,dorsal:8,level};
+}
+
+export function ridesAt(t,ground,altitude=140,seed=0x5ca7ac){
   const rides=[...walkers.map(w=>walker(w,t,ground)),...flyers.map(f=>flyer(f,t))];
-  const low=Math.max(0,Math.floor((-altitude-163)/77));
-  const high=Math.max(1,Math.ceil((-altitude+150)/77));
-  for(let level=low;level<=high;level++)for(const f of flyers)rides.push(bird(f,t,level));
+  const low=Math.max(0,Math.floor((-altitude-163)/SKY_SPACING));
+  const high=Math.max(1,Math.ceil((-altitude+150)/SKY_SPACING));
+  for(let level=low;level<=high;level++)for(const f of flyers)rides.push(bird(f,t,level,seed));
   return rides;
 }
 

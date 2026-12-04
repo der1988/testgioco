@@ -1,3 +1,4 @@
+import {ridesAt} from "../public/insect/collembolo-creatures.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCollembolo, drawCollemboloPreview } from "../public/insect/collembolo.js";
@@ -135,7 +136,7 @@ test("R2 jumps to the winged insect, and a second charge jumps from its undersid
 });
 
 test("the springtail can climb over a hoverfly and reach two successively higher birds",()=>{
-  const w=createCollembolo(),s=w.state,dt=1/120;
+  const w=createCollembolo(0x5ca7ac),s=w.state,dt=1/120;
   const n=(frames,input)=>{for(let f=0;f<frames;f++)w.step(dt,input);};
   n(34,{pressure:1});n(35,{});n(22,{fix:true});
   assert.equal(s.ride?.kind,"fly");
@@ -164,4 +165,22 @@ test("there is no upper collision plane or vertical camera ceiling",()=>{
   }
   assert(s.y<-235&&s.cameraY<-274);
   assert(s.rides.some(r=>r.kind==="bird"&&r.level>=3));
+});
+
+
+test("birds follow independent smooth flights and a new seed changes the layout",()=>{
+  const seed=0x5ca7ac, ground=()=>155;
+  const pair=(t,key=seed)=>ridesAt(t,ground,0,key).filter(r=>r.id==="hoverfly-near-bird-0"||r.id==="hoverfly-near-bird-1");
+  const frames=Array.from({length:160},(_,i)=>pair(i*.17));
+  const cross=frames.map(([a,b])=>a.x-b.x);
+  const height=frames.map(([a,b])=>a.y-b.y);
+  assert(cross.filter(dx=>Math.abs(dx)<9).length<frames.length/3,"birds do not remain in a column");
+  assert(Math.min(...cross)<-27&&Math.max(...cross)>27,"birds cross laterally in both directions");
+  assert(Math.max(...height)-Math.min(...height)>24,"vertical spacing also changes");
+  assert(Math.max(...height)<113,"adjacent altitudes can still be bridged at useful moments");
+  assert.notDeepEqual(pair(4,seed),pair(4,seed+1));
+  assert.deepEqual(pair(4),pair(4),"visibility or replay does not reroll a bird mid-flight");
+  const t=3.48,dt=.001,[left]=pair(t-dt),[right]=pair(t+dt),[bird]=pair(t);
+  assert(Math.abs((right.x-left.x)/(2*dt)-bird.v)<.01);
+  assert(Math.abs((right.y-left.y)/(2*dt)-bird.vy)<.01);
 });

@@ -153,12 +153,12 @@ function leaveRide(state, p, kick=0, x=0){
   }
 }
 
-export function createCollembolo() {
+export function createCollembolo(skySeed=(Math.random()*0x100000000)>>>0) {
   const state = {
     x: 0, y: 0, vx: 0, vy: 0, angle: 0, contact: 0, stepAlong: 0,
     facing: 1, charge: 0, hold: 0, held: false, spring: 0,
     launches: [], stride: 0, camera: 0, cameraY:0, time: 0, climbDir:0,
-    ride: null, hint: null, rides: ridesAt(0,groundY), gripHeld: false, gripBlocked: false,
+    ride: null, hint: null, rides: ridesAt(0,groundY,140,skySeed), gripHeld: false, gripBlocked: false,
   };
   sit(state, 1, 15);
   return {
@@ -166,7 +166,7 @@ export function createCollembolo() {
     step(dt, { x = 0, y = 0, pressure = 0, action = false, fix = false } = {}) {
       dt = clamp(dt, 0, 0.06);
       state.time+=dt;
-      state.rides=ridesAt(state.time,groundY,state.y);
+      state.rides=ridesAt(state.time,groundY,state.y,skySeed);
       const tap=fix&&!state.gripHeld;
       state.gripHeld=fix;
       if(!fix)state.gripBlocked=false;
