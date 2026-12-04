@@ -1,6 +1,7 @@
 #include "football_lab_match.h"
 #include "football_lab_tactical.h"
 #include "football_lab_decisions.h"
+#include "football_lab_body.h"
 #include "ai.h"
 #include "entity_ball.h"
 #include "sprite.h"
@@ -37,7 +38,7 @@ EMSCRIPTEN_KEEPALIVE void football_lab_match_duration(int seconds){
     (void)seconds;
 #endif
 }
-static struct match_profile { int id, pace, strength, shot, defense, technique, iq, skin, hair, style; } profile[2][SLOTS];
+static struct match_profile { int id, pace, strength, shot, defense, technique, iq, skin, hair, style, height, build; } profile[2][SLOTS];
 static int formation[2]={0,2}, tactic, kits[2]={0,1};
 static int styles[2]={LAB_SACCHI,LAB_CHIVU}, difficulty=1;
 EMSCRIPTEN_KEEPALIVE void football_lab_match_style(int home,int away,int level){
@@ -89,7 +90,7 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_half_seconds(void){
 }
 static int active(struct game_state *g) { return g->gameplay.mode==GPM_MATCH; }
 int lab_match_is_running(struct game_state *g){ return active(g)&&m.phase==RUN; }
-static int slot(struct entity *p) { return entity_player_is_goalie(p) ? 0 : p->player.team_formation_position_idx+1; }
+static int slot(const struct entity *p) { return p->goalie.header.enabled ? 0 : p->player.team_formation_position_idx+1; }
 static struct entity *find(struct game_state *g, entity_id_t id) {
     return id==EID_NOT_VALID ? NULL : entity_get(g->entity_repository,id);
 }
@@ -102,17 +103,18 @@ EMSCRIPTEN_KEEPALIVE void football_lab_match_config(int home, int away, int plan
     formation[1]=away>=0&&away<LAB_SHAPES?away:2;
     tactic=Clamp(plan,0,2);
 }
-static struct match_profile rated(int id,int pace,int strength,int shot,int defense,int technique,int iq,int skin,int hair,int style){
+static struct match_profile rated(int id,int pace,int strength,int shot,int defense,int technique,int iq,int skin,int hair,int style,int height,int build){
     return (struct match_profile){id,(int)Clamp(pace,1,99),(int)Clamp(strength,1,99),
         (int)Clamp(shot,1,99),(int)Clamp(defense,1,99),(int)Clamp(technique,1,99),(int)Clamp(iq,1,99),
-        (int)Clamp(skin,0,5),(int)Clamp(hair,0,5),(int)Clamp(style,0,5)};
+        (int)Clamp(skin,0,5),(int)Clamp(hair,0,5),(int)Clamp(style,0,5),
+        (int)lab_body_level(height),(int)lab_body_level(build)};
 }
-EMSCRIPTEN_KEEPALIVE void football_lab_match_player(int team,int i,int id,int pace,int strength,int shot,int defense,int technique,int iq,int skin,int hair,int style) {
+EMSCRIPTEN_KEEPALIVE void football_lab_match_player(int team,int i,int id,int pace,int strength,int shot,int defense,int technique,int iq,int skin,int hair,int style,int height,int build) {
     if(team<0||team>1||i<0||i>=SLOTS)return;
-    profile[team][i]=rated(id,pace,strength,shot,defense,technique,iq,skin,hair,style);
+    profile[team][i]=rated(id,pace,strength,shot,defense,technique,iq,skin,hair,style,height,build);
 }
 EMSCRIPTEN_KEEPALIVE void football_lab_match_clear_queue(void){m.queued=0;}
-EMSCRIPTEN_KEEPALIVE int football_lab_match_queue(int i,int id,int pace,int strength,int shot,int defense,int technique,int iq,int skin,int hair,int style){
+EMSCRIPTEN_KEEPALIVE int football_lab_match_queue(int i,int id,int pace,int strength,int shot,int defense,int technique,int iq,int skin,int hair,int style,int height,int build){
     if(i<0||i>=SLOTS||!player_bit(id)||m.phase==FULL||(m.used&player_bit(id)))return 0;
     int count=m.substitutions;
     for(int j=0;j<SLOTS;j++)if(j!=i&&(m.queued&(1u<<j))){
@@ -120,7 +122,7 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_queue(int i,int id,int pace,int stre
         count++;
     }
     if(count>=5)return 0;
-    m.bench[i]=rated(id,pace,strength,shot,defense,technique,iq,skin,hair,style);
+    m.bench[i]=rated(id,pace,strength,shot,defense,technique,iq,skin,hair,style,height,build);
     m.queued|=1u<<i;
     return 1;
 }
@@ -616,6 +618,20 @@ static void apply_profile(struct game_state *g,int t,int i){
     p->player.characteristics=(struct player_characteristics){rating(c->pace),
         rating((c->pace+c->technique)/2),rating(c->strength),rating(c->strength)};
     entity_player_recompute_constants(p,g);
+    const struct lab_body body=lab_body_profile(c->height,c->build);
+    struct player_constants *physical=&p->player.constants;
+    const float new_mass=Clamp(physical->mass*body.mass,46,116);
+    const float mass_ratio=new_mass/physical->mass;
+    physical->mass=p->physics.mass=new_mass;
+    // Maintain identical maximum speed for identical pace ratings; the
+    // change is felt when starting, braking and changing direction.
+    physical->movement_force*=mass_ratio*body.turn;
+    physical->drag*=mass_ratio*body.turn;
+    physical->accel_ramp_up*=body.turn;
+    physical->decel_ramp_down*=body.turn;
+    physical->control_height*=1.f+.024f*c->height;
+    p->collider.colliders[PCT_BODY].props.circle.radius=PLAYER_COLLIDER_BODY_RADIUS*body.radius;
+    p->collider.colliders[PCT_HEADER].props.circle.radius=PLAYER_COLLIDER_HEADER_RADIUS*(1.f+.035f*c->height);
     p->player.constants.control_radius*=.76f+c->technique*.0035f;
     p->player.constants.reaction_time*=1.28f-c->iq*.006f;
     p->player.constants.goalie_reaction_time*=1.28f-c->defense*.006f;
@@ -1121,6 +1137,17 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_get(int k,int i){
     }
     if(k==27&&i>=0&&i<2*SLOTS)return m.players[i/SLOTS][i%SLOTS]->sprite.frame_id;
     if(k==28&&i>=0&&i<2*SLOTS)return (int)Vector2Length(m.players[i/SLOTS][i%SLOTS]->physics.velocity);
+    if(i>=0&&i<2*SLOTS&&k>=29&&k<=34){
+        const struct entity *p=m.players[i/SLOTS][i%SLOTS];
+        const struct match_profile *c=&profile[i/SLOTS][i%SLOTS];
+        const struct lab_body body=lab_body_profile(c->height,c->build);
+        if(k==29)return (int)roundf(100*body.tall);
+        if(k==30)return (int)roundf(100*body.wide);
+        if(k==31)return (int)roundf(p->physics.mass*10);
+        if(k==32)return (int)roundf(p->player.constants.accel_ramp_up*10);
+        if(k==33)return (int)roundf(p->collider.colliders[PCT_BODY].props.circle.radius*100);
+        if(k==34)return (int)roundf(p->player.constants.run_max_velocity*10);
+    }
 #endif
     return -1;
 }
@@ -1168,6 +1195,21 @@ int lab_match_selected_slot(struct game_state *g){
     if(!active(g))return -1;
     struct entity *p=find(g,g->human_players[0].controlled_player.entity_id);
     return p?p->player.team_side*SLOTS+slot(p):-1;
+}
+void lab_match_sprite_scale(const struct game_state *g,const struct entity *p,v2 *scale){
+    if(g->gameplay.mode!=GPM_MATCH||p->header.type!=ET_PLAYER)return;
+    const struct match_profile *c=&profile[p->player.team_side][slot(p)];
+    const struct lab_body body=lab_body_profile(c->height,c->build);
+    const int horizontal=p->player.state_machine.current_state==PS_FALL||
+        (p->player.state_machine.current_state==PS_GOALIE&&p->goalie.state_machine.current_state==GS_DIVE);
+    if(horizontal){
+        scale->x*=body.tall*(.45f+.55f*body.wide);
+        scale->y*=.48f+.52f*body.wide;
+    }else{
+        // render_sprite_placement scales the atlas pivot with the frame;
+        // the feet do not drift from the collider as the silhouette changes.
+        scale->x*=body.wide;scale->y*=body.tall;
+    }
 }
 static void swatch(u32 *p, int index, int r,int g,int b) {
     p[index*4]=r; p[index*4+1]=g; p[index*4+2]=b;
@@ -1364,6 +1406,23 @@ void lab_match_qa(struct game_state *g, int code){
         opponent->physics.velocity=(v2){91,0};
         entity_player_tackled(fallen,opponent,1.f,g);
         restart(g,FREEKICK,TS_HOME,point);
+    }else if(code==19){
+        const v2 mid=g->vars.pitch.midfield_spot;
+        for(int t=0;t<2;t++)for(int i=0;i<SLOTS;i++)set_pos(m.players[t][i],(v2){mid.x-315+i*61,mid.y+(t?158:-148)});
+        for(int i=9;i<=10;i++){
+            struct entity *p=m.players[TS_HOME][i];
+            const int size=i==9?-2:2;
+            profile[TS_HOME][i]=rated(i,76,76,76,76,76,76,1,1,0,size,size);
+            apply_profile(g,TS_HOME,i);
+            set_pos(p,(v2){mid.x+(i==9?-51:51),mid.y+30});
+            p->player.state_machine.current_state=PS_NORMAL;
+            p->sprite.orientation=SO_DOWN;
+            p->sprite.frame_id=g->gfx.player.stand_frames[SO_DOWN];
+        }
+        m.phase=FULL;g->vars.camera_entity->transform.position=mid;
+        g->vars.camera_entity->physics.velocity=(v2){0};
+        g->virtual_camera.zoom=1.0f;
+
     }
 }
 #endif

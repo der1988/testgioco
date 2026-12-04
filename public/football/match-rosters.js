@@ -1,6 +1,64 @@
 // Matchday and season selections. Ratings and sprite appearance are original Lab tuning.
+// Discrete silhouette choices for the Lab, not real measurements. Keep a
+// player's own silhouette stable when he appears in two seasonal editions.
+const signatureBodies=new Map(Object.entries({
+  "Giovanni Galli":[1,0], "Paolo Maldini":[1,0], "Franco Baresi":[-1,0],
+  "Alessandro Costacurta":[0,-1], "Mauro Tassotti":[0,-1], "Roberto Donadoni":[-1,-1],
+  "Frank Rijkaard":[2,1], "Carlo Ancelotti":[0,1], "Ruud Gullit":[2,2],
+  "Marco van Basten":[2,-1], "Alberico Evani":[-2,-1], "Daniele Massaro":[0,1],
+  "Ivan Provedel":[2,0], "Yann Bisseck":[2,2], "Manuel Akanji":[1,1],
+  "Federico Dimarco":[-1,1], "Nicolò Barella":[-2,0], "Marcus Thuram":[2,1],
+  "Lautaro Martínez":[-1,2], "Benjamin Pavard":[1,-1], "John Stones":[1,-1],
+  "Pio Esposito":[2,1], "Djed Spence":[1,-1],
+  "Christian Abbiati":[2,1], "Sebastiano Rossi":[2,1], "Roberto Ayala":[-1,1],
+  "Oliver Bierhoff":[2,1], "George Weah":[1,2], "Leonardo Nascimento":[-1,-1],
+  "Ibrahim Ba":[1,-2], "Zvonimir Boban":[1,-1],
+  "Mike Maignan":[1,1], "Lorenzo Torriani":[2,-1], "Omari Hutchinson":[-2,-1],
+  "Christian Pulisic":[-1,-1], "Adrien Rabiot":[2,-1], "Fikayo Tomori":[0,1],
+  "Diego Moreira":[-1,-1], "Pervis Estupiñán":[0,1], "Francesco Camarda":[0,-1],
+  "Víctor Valdés":[1,0], "Éric Abidal":[1,-1], "Javier Mascherano":[-1,1],
+  "Gerard Piqué":[2,1], "Dani Alves":[-2,1], "Andrés Iniesta":[-2,-1],
+  "Sergio Busquets":[2,-2], "Xavi Hernández":[-2,0], "David Villa":[-1,0],
+  "Lionel Messi":[-2,0], "Pedro Rodríguez":[-2,-1], "Carles Puyol":[0,2],
+  "Bojan Krkić":[-2,-1], "Seydou Keita":[1,1],
+  "Júlio César":[1,0], "Walter Samuel":[1,2], "Lúcio Ferreira":[2,2],
+  "Maicon Douglas":[1,1], "Esteban Cambiasso":[1,1], "Wesley Sneijder":[-2,1],
+  "Samuel Eto’o":[0,-1], "Francesco Toldo":[2,1], "Iván Córdoba":[-2,1],
+  "Marco Materazzi":[2,-1], "Mario Balotelli":[2,2],
+  "Keylor Navas":[0,-1], "Marcelo Vieira":[-1,1], "Sergio Ramos":[1,1],
+  "Raphaël Varane":[2,-2], "Dani Carvajal":[-2,1], "Toni Kroos":[0,0],
+  "Casemiro Silva":[1,2], "Luka Modrić":[-2,-2], "Isco Alarcón":[-1,1],
+  "Cristiano Ronaldo":[1,1], "Karim Benzema":[1,1], "Gareth Bale":[1,1],
+  "Gianluigi Buffon":[2,0], "Patrice Evra":[-2,0], "Leonardo Bonucci":[2,0],
+  "Andrea Barzagli":[1,2], "Paul Pogba":[2,-1], "Andrea Pirlo":[-1,-1],
+  "Claudio Marchisio":[0,-1], "Carlos Tévez":[-2,2], "Álvaro Morata":[2,-1],
+  "Giorgio Chiellini":[1,2], "Kingsley Coman":[0,-2], "Fernando Llorente":[2,1],
+  "Claudio Garella":[1,2], "Giuseppe Bruscolotti":[0,2], "Fernando De Napoli":[0,-1],
+  "Diego Armando Maradona":[-2,2], "Andrea Carnevale":[1,2], "Bruno Giordano":[0,0],
+  "Ciro Ferrara":[0,1], "Giuseppe Taglialatela":[1,-1],
+  "Francesco Antonioli":[1,1], "Antônio Carlos Zago":[1,1], "Jonathan Zebina":[2,-1],
+  "Vincent Candela":[1,-1], "Emerson Ferreira":[1,1], "Marcos Cafu":[0,-1],
+  "Francesco Totti":[0,1], "Gabriel Batistuta":[1,2], "Vincenzo Montella":[-1,-1],
+  "Aldair Santos":[1,1], "Hidetoshi Nakata":[-1,0], "Marco Delvecchio":[2,-1],
+}));
+const clampBody=n=>Math.max(-2,Math.min(2,n));
+function bodyFor(name,role,ratings){
+  const signature=signatureBodies.get(name);
+  if(signature)return [...signature];
+  // Small stable variation for reserves and less recognizable silhouettes.
+  const hash=Array.from(name).reduce((n,c)=>(Math.imul(n,33)+c.codePointAt(0))>>>0,5381);
+  const heightBias=role==="POR"||role==="DC"?1:/^[EA][SD]$/.test(role)?-1:0;
+  const force=ratings[1];
+  const buildBias=force>=89?2:force>=82?1:force<=70?-2:force<=76?-1:0;
+  return [clampBody(heightBias+hash%3-1),clampBody(buildBias+(hash>>>5)%3-1)];
+}
+export function bodyLabel([height,build]){
+  const heights=["Molto basso","Basso","Statura media","Alto","Molto alto"];
+  const builds=["Molto slanciato","Slanciato","Corporatura media","Robusto","Molto robusto"];
+  return heights[height+2]+" · "+builds[build+2];
+}
 const players=(rows,side)=>rows.map(([number,name,role,ratings,look],i)=>({
-  id:side*100+i,number,name,role,ratings,look,
+  id:side*100+i,number,name,role,ratings,look,body:bodyFor(name,role,ratings),
 }));
 const playStyles=[
   ["Pressing a zona","Linee vicine, baricentro alto e uscita in diagonale."],

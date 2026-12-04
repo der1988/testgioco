@@ -24,6 +24,7 @@ int lab_match_press(struct game_state *g, struct entity *p);
 struct player_ai_decision;
 int lab_match_on_ball(struct game_state *g, struct entity *p, v2 goal, struct player_ai_decision *out);
 int lab_match_position(struct game_state *g, struct entity *p, v2 *target);
+void lab_match_sprite_scale(const struct game_state *g,const struct entity *p,v2 *scale);
 void lab_match_palette(struct game_state *g, struct entity *p, u32 *palette, Shader shader);
 float lab_match_shot(struct game_state *g, entity_id_t player);
 

@@ -29,6 +29,10 @@ Lo Stadio riusa il motore del gioco originale:
   tattica. `match-rosters.js` contiene le dieci squadre selezionabili.
   I valori sono di gioco: agiscono sull'inerzia, sulle capacità di corsa,
   di contrasto, di controllo e sulla risposta dei singoli calciatori.
+  Altezza e corporatura del Lab cambiano silhouette, inerzia e ingombro:
+  a parità di velocità, un giocatore compatto riparte e frena prima, uno
+  robusto mantiene più slancio nei contatti. Le corporature appartengono
+  ai singoli anche dopo le sostituzioni.
   `football_lab_match.c` aggiunge ingresso in campo, cronometro,
   cambi di campo, riprese senza fuorigioco e tabellino. Il motore
   originale risolve i contatti, le parate e il superamento della linea.
@@ -92,7 +96,8 @@ Non pubblicare questi binari: solo il build QA esporta
 I codici 10/11, 12/13, 14/15 e 16/17 schierano rispettivamente punizione,
 angolo, rimessa e calcio d’inizio (casa/trasferta); il 7 porta all’ultimo
 secondo del tempo selezionato. Il 18 riproduce una caduta nativa e il
-rallentamento di due giocatori prima di una punizione.
+rallentamento di due giocatori prima di una punizione. Il 19 confronta
+due corporature agli estremi con gli stessi attributi tecnici.
 
 Il test deterministico di orientamento e tattica non richiede Raylib:
 
