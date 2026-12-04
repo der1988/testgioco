@@ -1,5 +1,5 @@
 import { createFieldRadar } from "./match-field-radar.js?v=amichevole2";
-import { createMatchPointer } from "./match-pointer.js?v=amichevole2";
+import { createMatchPointer } from "./match-pointer.js?v=lineup1";
 import { clubs as catalog, roles, formations, clubPlayer } from "./match-rosters.js?v=amichevole2";
 import { createMatchAudio } from "./match-audio.js?v=amichevole2";
 
@@ -15,7 +15,9 @@ const setup=$("#match-setup"), tv=$("#match-scoreboard"), end=$("#match-fulltime
 const teams=$("#match-team-toggle"), pitch=$("#match-tactical"), scout=$("#match-scout"), roster=$("#match-roster");
 const formation=$("#match-formation"), tactic=$("#match-tactic"), difficulty=$("#match-difficulty");
 const radarCanvas=$("#match-pitch-radar"), liveStamina=$("#match-stamina"), meter=$("#match-stamina-meter");
-const radar=createFieldRadar(radarCanvas), pointer=createMatchPointer($("#match-pointer"),$("#match-pointer-options"),setup);
+const radar=createFieldRadar(radarCanvas), pointer=createMatchPointer($("#match-pointer"),$("#match-pointer-options"),$("#football"));
+const teamPick=$("#match-team-pick"), formationStep=$("#match-formation-step"), eleven=$("#match-eleven"), otherSide=$("#match-other-side");
+const grouping=[0,2,3,5,1,4,6,7,8,9];
 const teamSelects=[$("#match-home-club"),$("#match-away-club")], speed=$("#match-speed");
 const fullName=c=>c.label+" "+c.edition;
 const clubs=[catalog[0],catalog[1]];
@@ -44,16 +46,14 @@ function svgRadar(p,color){
   const poly=(r)=>Array.from({length:6},(_,i)=>vertices(r,i).join(",")).join(" ");
   const points=p.ratings.map((n,i)=>vertices(n*radius/99,i).join(",")).join(" ");
   return '<svg class="match-radar" viewBox="0 0 196 166" aria-label="Esagono delle caratteristiche" role="img">'+
-    [radius,radius*.75,radius*.50,radius*.25].map(r=>'<polygon points="'+poly(r)+'" fill="none" stroke="#394a54"/>').join("")+
+    [radius,radius*.75,radius*.50,radius*.25].map(r=>'<polygon points="'+poly(r)+'" fill="none" stroke="#795638"/>').join("")+
     Array.from({length:6},(_,i)=>{const [x,y]=vertices(radius,i),[X,Y]=vertices(radius+14,i);
-      return '<path d="M98 83L'+x+' '+y+'" stroke="#394a54"/><text x="'+X+'" y="'+(Y+4)+'" text-anchor="middle" fill="#eedec2" font-size="12">'+p.ratings[i]+'</text>';
+      return '<path d="M98 83L'+x+' '+y+'" stroke="#795638"/><text x="'+X+'" y="'+(Y+4)+'" text-anchor="middle" fill="#eedec2" font-size="12">'+p.ratings[i]+'</text>';
     }).join("")+'<polygon points="'+points+'" fill="'+color+'" fill-opacity=".29" stroke="'+color+'" stroke-width="2"/>'+
     p.ratings.map((n,i)=>{const [x,y]=vertices(n*radius/99,i);return '<circle cx="'+x+'" cy="'+y+'" r="2.5" fill="'+color+'"/>';}).join("")+'</svg>';
 }
-function pitchDraw(){
-  pitch.style.setProperty("--team",clubs[team].color);
-  const shape=shapes[team], lineup=formations[shape].lines;
-  const down=editing?Boolean(controller._football_lab_match_get(21,team)):team===1;
+function formationTokens(side){
+  const lineup=formations[shapes[side]].lines;
   const tokens=[[.5,.9]];
   lineup.forEach((count,row)=>{
     for(let i=0;i<count;i++){
@@ -63,16 +63,32 @@ function pitchDraw(){
       tokens.push([lane,.69-row*(lineup.length===4?.175:.24)]);
     }
   });
-  const selected=document.activeElement?.dataset.slot;
-  pitch.innerHTML='<i class="match-pitch-lines"></i><b class="match-attack-direction">ATTACCO '+(down?"↓":"↑")+'</b>'+tokens.map(([x0,y0],i)=>{
-    const x=down?1-x0:x0, y=down?1-y0:y0;
+  const down=editing?Boolean(controller._football_lab_match_get(21,side)):side===1;
+  return {down,points:tokens.map(([x,y])=>down?[1-x,1-y]:[x,y])};
+}
+function pitchDraw(){
+  pitch.style.setProperty("--team",clubs[team].color);
+  const {down,points}=formationTokens(team);
+  const focus=document.activeElement?.closest("#match-eleven,#match-tactical"), selected=document.activeElement?.dataset.slot;
+  pitch.innerHTML='<i class="match-pitch-lines"></i><b class="match-attack-direction">ATTACCO '+(down?"↓":"↑")+'</b>'+points.map(([x,y],i)=>{
     const p=clubs[team].roster[elevens[team][i]], surname=p.name.split(" ").slice(1).join(" ")||p.name;
     const fitness=staminaFor(i), wait=editing&&live[i]!==elevens[0][i];
     const bar=fitness===null?"":'<em title="'+fitness+'%"><i style="width:'+fitness+'%"></i></em>';
     return '<button data-keeper="'+(i===0)+'" data-tired="'+(fitness!==null&&fitness<48)+'" data-pending="'+wait+'" aria-label="'+p.name+'" type="button" class="match-shirt" data-slot="'+i+'" style="left:'+x*100+'%;top:'+y*100+'%" aria-pressed="'+(i===slot)+'"><span>'+p.number+'</span><small>'+surname+'</small>'+bar+'</button>';
   }).join("");
-  if(selected!==undefined)pitch.querySelector('[data-slot="'+selected+'"]')?.focus({preventScroll:true});
+  eleven.innerHTML=elevens[team].map((id,i)=>{
+    const p=clubs[team].roster[id], fitness=staminaFor(i);
+    return '<button type="button" aria-pressed="'+(i===slot)+'" data-slot="'+i+'"><b>'+p.number+'</b><span>'+p.name+'</span><small>'+p.role+(editing?" · "+fitness+"%":"")+'</small></button>';
+  }).join("");
+  if(selected!==undefined)focus?.querySelector('[data-slot="'+selected+'"]')?.focus({preventScroll:true});
+  const rival=1-team, c=clubs[rival], mini=otherSide.querySelector(".match-mini-pitch");
+  otherSide.querySelector("figcaption").innerHTML=crest(c)+'<span>'+fullName(c)+'</span><b>'+formations[shapes[rival]].name+'</b>';
+  const {points:other}=formationTokens(rival);
+  mini.style.setProperty("--team",c.color);
+  mini.setAttribute("aria-label","Disposizione di "+fullName(c));
+  mini.innerHTML='<i class="match-mini-lines"></i>'+other.map(([x,y])=>'<i class="match-mini-marker" style="left:'+y*100+'%;top:'+x*100+'%"></i>').join("");
 }
+
 function scoutDraw(){
   const club=clubs[team], p=club.roster[elevens[team][slot]];
   scout.innerHTML='<div class="match-scout-name"><div><span class="kicker">'+p.role+' · SCOUTING</span><h3>'+p.name+'</h3></div><b style="color:'+club.color+'">'+p.number+'</b></div>'+
@@ -104,7 +120,15 @@ function scoutDraw(){
     return fits?'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+p.role+' · '+p.name+(i!==selected?(onField?' (scambia)':' (panchina)'):'')+'</option>':"";
   }).join("");
 }
+function paintPickers(){
+  for(const [side,host] of [...teamPick.querySelectorAll(".team-picker")].entries()){
+    const c=clubs[side];
+    host.querySelector(".team-picker-selected").innerHTML=crest(c)+'<div><strong>'+fullName(c)+'</strong><small>'+c.coach+' · '+c.styleLabel+'</small></div>';
+    for(const button of host.querySelectorAll("[data-club]"))button.setAttribute("aria-pressed",Number(button.dataset.club)===Number(teamSelects[side].value));
+  }
+}
 function redraw(){
+  if(!teamPick.hidden)paintPickers();
   Array.from(teams.children).forEach((el,i)=>{
     const c=clubs[i], name=fullName(c);
     el.setAttribute("aria-pressed",i===team);
@@ -119,7 +143,13 @@ function redraw(){
 teams.innerHTML=clubs.map((c,i)=>'<button type="button" class="match-club" data-team="'+i+'" aria-pressed="false">'+crest(c)+
   '<span><strong></strong><small></small></span></button>').join("");
 teamSelects.forEach((select,side)=>{
-  const grouping=[0,2,3,5,1,4,6,7,8,9];
+  const host=teamPick.querySelector('[data-picker="'+side+'"] .team-picker-grid');
+  host.innerHTML=grouping.map(i=>{const c=catalog[i];return '<button type="button" data-club="'+i+'" aria-label="'+fullName(c)+'">'+crest(c)+'<span>'+c.label+'</span><small>'+c.edition+'</small></button>';}).join("");
+  host.addEventListener("click",event=>{
+    const button=event.target.closest("[data-club]");
+    if(!button)return;
+    select.value=button.dataset.club;select.dispatchEvent(new Event("change",{bubbles:true}));
+  });
   select.innerHTML=grouping.map(i=>'<option value="'+i+'">'+fullName(catalog[i])+' · '+catalog[i].coach+'</option>').join("");
   select.value=String(side);
   select.addEventListener("change",()=>{
@@ -133,7 +163,8 @@ teamSelects.forEach((select,side)=>{
 speedLabel();
 formation.innerHTML=formations.map((f,i)=>'<option value="'+i+'">'+f.name+'</option>').join("");
 teams.addEventListener("click",e=>{const b=e.target.closest("[data-team]");if(b){team=Number(b.dataset.team);redraw();}});
-pitch.addEventListener("click",e=>{const b=e.target.closest("[data-slot]");if(!b)return;
+for(const board of [pitch,eleven]) board.addEventListener("click",e=>{
+  const b=e.target.closest("[data-slot]");if(!b)return;
   slot=Number(b.dataset.slot);redraw();
 });
 formation.addEventListener("change",()=>{shapes[team]=Number(formation.value);pitchDraw();});
@@ -171,15 +202,29 @@ function open(inGame=false){
     teamSelects.forEach(select=>select.disabled=true);
     difficulty.disabled=true;$("#match-difficulty-control").hidden=true;
   }
-  fill($("#match-setup-title"),inGame?"Formazione":"Spogliatoio");
-  fill($("#match-setup-kicker"),inGame?"IN PAUSA · "+fullName(clubs[0]):"STADIO · AMICHEVOLE");
-  fill($("#match-back"),inGame?"← PAUSA":"← STADIO");
   fill($("#match-start"),inGame?"✓ CONFERMA":"▶ ENTRA IN CAMPO");
-  if(!inGame)fill($("#match-setup-hint"),"Scegli i due undici. Due tempi da 3 minuti, a qualsiasi velocità.");
-  setup.hidden=false;redraw();
-  if(inGame)pitch.querySelector('[data-slot="'+slot+'"]').focus({preventScroll:true});
-  else teamSelects[team].focus({preventScroll:true});
+  if(!inGame)fill($("#match-setup-hint"),"Scegli un giocatore sul campo o nella lista per vedere valori e panchina.");
+  setup.hidden=false;
+  stage(inGame?"formation":"teams");
 }
+function stage(which){
+  pointer.reset();
+  const choosing=which==="teams";
+  teamPick.hidden=!choosing;
+  formationStep.hidden=choosing;
+  fill($("#match-setup-title"),choosing?"Scelta squadre":"Formazioni");
+  fill($("#match-setup-kicker"),editing?"IN PAUSA · "+fullName(clubs[0]):"AMICHEVOLE · "+(choosing?"01 / 02":"02 / 02"));
+  fill($("#match-back"),editing?"← PAUSA":choosing?"← MENU":"← SQUADRE");
+  redraw();
+  window.scrollTo(0,0);
+  if(editing)eleven.querySelector('[data-slot="'+slot+'"]').focus({preventScroll:true});
+  else if(choosing)teamPick.querySelector('[data-picker="0"] [aria-pressed="true"]')?.focus({preventScroll:true});
+  else teams.children[0].focus({preventScroll:true});
+}
+function enterFormation(){
+  team=0;slot=10;stage("formation");
+}
+$("#match-team-next").addEventListener("click",enterFormation);
 function close(apply=false){
   pointer.reset();setup.hidden=true;
   if(editing){
@@ -203,11 +248,17 @@ function close(apply=false){
     delete document.body.dataset.matchEdit;
   }
 }
-function options(){return [$("#match-back"),...teamSelects,speed,...teams.children,formation,difficulty,tactic,...pitch.querySelectorAll("button"),roster,$("#match-start")].filter(el=>!el.hidden&&!el.disabled);}
+function options(){
+  const controls=teamPick.hidden
+    ?[...teams.children,formation,difficulty,tactic,speed,...eleven.querySelectorAll("button"),roster,$("#match-start")]
+    :[...teamPick.querySelectorAll(".team-picker-grid button,select"),$("#match-team-next")];
+  return [$("#match-back"),...controls].filter(el=>el?.getClientRects().length&&!el.disabled);
+}
 function navigate(delta,change){
-  pointer.reset();
+  if(pointer.navigatePopup(delta))return;
+  pointer.hide();
   const els=options(), focused=document.activeElement;
-  let i=els.indexOf(focused);
+  const i=els.indexOf(focused);
   if(change&&focused===speed){
     speed.value=String((speedTenths()+delta)/10);speedLabel();return;
   }
@@ -215,14 +266,20 @@ function navigate(delta,change){
     focused.selectedIndex=(focused.selectedIndex+delta+focused.options.length)%focused.options.length;
     focused.dispatchEvent(new Event("change",{bubbles:true}));return;
   }
-  els[(Math.max(0,i)+delta+els.length)%els.length].focus({preventScroll:false});
+  const grid=focused.closest(".team-picker-grid");
+  const increment=!change&&grid?getComputedStyle(grid).gridTemplateColumns.split(" ").length:1;
+  els[(Math.max(0,i)+delta*increment+els.length)%els.length]?.focus({preventScroll:false});
 }
 function accept(){
   if(pointer.accept())return;
   const el=document.activeElement;
-  if(el.tagName==="SELECT"){navigate(1,true);return;}
+  if(el.tagName==="SELECT"){pointer.open(el);return;}
   if(el.tagName==="BUTTON")el.click();
 }
+function advance(){
+  (teamPick.hidden?$("#match-start"):$("#match-team-next")).click();
+}
+
 function configure(engine){
   if(typeof engine._football_lab_match_speed!=="function"||typeof engine._football_lab_match_kits!=="function"||
      typeof engine._football_lab_match_style!=="function"||typeof engine._football_lab_match_switch!=="function")return false;
@@ -316,6 +373,7 @@ function animate(){
   }
   previous=phase;
 }
-export const matchUI={open,close,navigate,accept,configure,show,animate,pause,pointer,
+export const matchUI={open,close,navigate,accept,advance,configure,show,animate,pause,pointer,
+  returnToTeams:()=>{if(editing||!teamPick.hidden)return false;stage("teams");return true;},
   get editing(){return editing;},finished:()=>previous===10,
   get isOpen(){return !setup.hidden;},audio};

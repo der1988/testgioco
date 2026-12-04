@@ -7,7 +7,8 @@
   <title>Football Game · Moonybaboon Lab</title>
   <link rel="stylesheet" href="./football/section.css">
   <link rel="stylesheet" href="./football/match.css?v=amichevole2">
-  <link rel="stylesheet" href="./football/front-menu.css?v=kickoff1">
+  <link rel="stylesheet" href="./football/front-menu.css?v=kickoff2">
+  <link rel="stylesheet" href="./football/setup-menu.css?v=lineup1">
 </head>
 <body>
   <main id="football" class="shell">
@@ -22,20 +23,17 @@
 
     <section id="drill-list" aria-labelledby="drill-list-title">
       <div class="football-art" aria-hidden="true">
-        <svg viewBox="0 0 640 540" preserveAspectRatio="xMidYMid slice" focusable="false">
-          <g transform="translate(375 284) rotate(-23)" fill="none" stroke="currentColor">
-            <circle r="188" opacity=".8" stroke-width="2"/>
-            <circle r="207" opacity=".37" stroke-width="6" stroke-dasharray="2 8"/>
-            <circle r="184" opacity=".47" stroke-width="14" stroke-dasharray="152 190 44 380"/>
-            <circle r="135" opacity=".17" stroke-width="1"/>
-            <path d="M-284 0H280 M0 -245V245" opacity=".45"/>
-            <circle cy="-188" r="4" fill="currentColor"/>
-            <circle cx="-188" r="3" fill="currentColor"/>
+        <svg viewBox="0 0 800 540" preserveAspectRatio="xMidYMid slice" focusable="false" shape-rendering="crispEdges">
+          <!-- Angular floodlight sweep and the stadium's pixel tactical board. -->
+          <path fill="#ed943f" opacity=".16" d="M800 14H719v18h-79v20h-83v24h-89v23h-84v27h-84v25h-86v26h-92v24H34v26H0v19h106v-24h91v-25h88v-24h91v-23h90v-22h77v-21h96V87h84V66h77z"/>
+          <path fill="#ffdd86" opacity=".22" d="M800 41h-75v17h-57v18h-67v18h-62v19h-60v19h-65v18h-63v20h-63v18h-67v20h-58v20h-63v20H36v14h78v-18h61v-18h62v-18h61v-18h65v-17h63v-19h63v-19h66v-16h64v-18h65V78h56V63h60z"/>
+          <g fill="none" stroke="currentColor">
+            <path opacity=".60" stroke-width="3" d="M372 165h36v-28h41v-21h62v-11h86v11h65v21h37v26h28v36h21v50h12v86h-11v53h-24v34h-28v28h-42v21h-62v12h-88v-12h-60v-20h-41v-26h-32v-37h-21v-49h-12v-91h10v-51h23z"/>
+            <path opacity=".37" stroke-width="6" stroke-dasharray="3 9" d="M380 152h21v-25h42v-22h63V94h93v10h63v20h43v27h25v42h22v52h11v94h-11v54h-22v37h-26v30h-42v22h-63v10h-93v-11h-61v-21h-40v-27h-35v-44h-22v-51h-12v-94h12v-51h22v-40z"/>
+            <path opacity=".28" stroke-width="3" d="M557 77v435m-241-217h466M477 110h-8v99h-77v173h77v99h8"/>
+            <path opacity=".16" stroke-width="4" d="M115 392h651v105H115zm301 0v105m-301-81h92v56h-92m651-56h-92v56h92"/>
           </g>
-          <g transform="translate(55 385) rotate(-12)" fill="none" stroke="currentColor" opacity=".23">
-            <path d="M0 0h720v310H0zM360 0v310M0 80h105v150H0m0-118h40v86H0m616-118h104m-104 0v150h104"/>
-            <circle cx="360" cy="155" r="49"/>
-          </g>
+          <path fill="currentColor" opacity=".82" d="M506 101h7v7h-7zM756 291h8v8h-8zM368 387h9v9h-9zM446 425h4v4h-4zM690 147h4v4h-4zM748 388h4v4h-4z"/>
         </svg>
       </div>
       <header class="football-front-head">
@@ -51,17 +49,17 @@
           <div class="football-modes">
             <button type="button" class="drill-card is-current" data-mode="6" tabindex="0">
               <span class="mode-number" aria-hidden="true">01</span>
-              <span class="card-copy"><strong>Amichevole</strong><span>Dieci squadre di epoche diverse. Scegli i tuoi undici, l’avversario e il ritmo della partita.</span></span>
+              <span class="card-copy"><strong>Amichevole</strong><span>Scegli fra dieci squadre e schiera i tuoi undici.</span></span>
               <span class="card-enter" aria-hidden="true">›</span>
             </button>
             <button type="button" class="drill-card" data-mode="3" tabindex="-1">
               <span class="mode-number" aria-hidden="true">02</span>
-              <span class="card-copy"><strong>Allenamento libero</strong><span>Imposta le squadre e la difficoltà. Riavvolgi l’azione per riprovare lo stesso passaggio o tiro.</span></span>
+              <span class="card-copy"><strong>Allenamento libero</strong><span>Imposta le squadre e riavvolgi l’azione per riprovare.</span></span>
               <span class="card-enter" aria-hidden="true">›</span>
             </button>
             <button type="button" class="drill-card" data-mode="5" tabindex="-1">
               <span class="mode-number" aria-hidden="true">03</span>
-              <span class="card-copy"><strong>Attack</strong><span>Sette sfide davanti alla porta, dal 5 contro 1 all’1 contro 2. Hai 30 secondi per segnare.</span></span>
+              <span class="card-copy"><strong>Attack</strong><span>Sette sfide, dal 5 contro 1 all’1 contro 2. Segna in 30 s.</span></span>
               <span class="card-enter" aria-hidden="true">›</span>
             </button>
           </div>
@@ -69,7 +67,8 @@
         <div class="football-player-stage" aria-hidden="true"><canvas id="football-menu-player" width="320" height="310"></canvas></div>
       </div>
       <footer class="guide menu-guide" aria-label="Comandi del menu">
-        <span><kbd>LS / ✚</kbd> Seleziona <small>WASD</small></span>
+        <span><kbd>LS / ✚</kbd> Seleziona <small>WASD</small>
+        </span><span><kbd>RS</kbd> Freccia</span>
         <span><kbd>×</kbd> Inizia <small>H / Invio</small></span>
         <span><kbd>L2 / R2</kbd> Lab <small>Q / E / Esc</small></span>
       </footer>
@@ -80,10 +79,28 @@
         <div><p class="kicker" id="match-setup-kicker">STADIO · AMICHEVOLE</p><h2 id="match-setup-title">Spogliatoio</h2></div>
         <button id="match-back" class="pixel-button" type="button">← STADIO</button>
       </div>
-      <div class="match-fixture">
-        <label>La tua squadra <select id="match-home-club"></select></label>
-        <label>Avversaria <select id="match-away-club"></select></label>
+      <div id="match-team-pick" class="match-team-pick">
+        <p class="match-step-note">Scegli una squadra per lato. Puoi cambiare anche l’avversaria.</p>
+        <div class="match-fixture">
+          <div class="team-picker" data-picker="0">
+            <h3>La tua squadra</h3>
+            <div class="team-picker-selected"></div>
+            <div class="team-picker-grid" role="group" aria-label="Scegli la tua squadra"></div>
+            <label class="picker-fallback"><span>Elenco</span><select id="match-home-club"></select></label>
+          </div>
+          <div class="team-picker" data-picker="1">
+            <h3>Avversaria</h3>
+            <div class="team-picker-selected"></div>
+            <div class="team-picker-grid" role="group" aria-label="Scegli la squadra avversaria"></div>
+            <label class="picker-fallback"><span>Elenco</span><select id="match-away-club"></select></label>
+          </div>
+        </div>
+        <footer class="match-prep-footer">
+          <small class="match-pointer-hint">Controller: levetta destra sposta la freccia · × clicca</small>
+          <button id="match-team-next" class="pixel-button prominent" type="button">FORMAZIONI ▶</button>
+        </footer>
       </div>
+      <div id="match-formation-step" hidden>
       <label id="match-speed-control" class="match-speed">
         <span>Velocità di gioco <output id="match-speed-value" for="match-speed">1,0</output></span>
         <input id="match-speed" aria-label="Velocità di gioco" type="range" min="0.1" max="2" step="0.1" value="1">
@@ -98,9 +115,15 @@
             <label>Tattica della tua squadra <select id="match-tactic"><option value="0">Equilibrata</option><option value="1">Pressing alto</option><option value="2">Blocco compatto</option></select></label>
           </div>
           <p class="match-ratings-note" id="match-style-note"></p>
-          <div id="match-tactical" class="match-pitch" aria-label="Formazione titolare"></div>
+          <div class="match-lineup-board">
+            <div id="match-tactical" class="match-pitch" aria-label="Formazione sul campo"></div>
+            <div id="match-eleven" class="match-eleven" role="group" aria-label="Undici titolari"></div>
+          </div>
         </div>
         <div class="match-dossier">
+          <figure id="match-other-side" class="match-other-side">
+            <figcaption></figcaption><div class="match-mini-pitch" role="img"></div>
+          </figure>
           <div id="match-scout"></div>
           <label class="match-roster-label"><span id="match-roster-label">Cambia giocatore</span> <select id="match-roster"></select></label>
           <small class="match-ratings-note">Valori di gioco del Lab, non statistiche ufficiali.</small>
@@ -110,10 +133,7 @@
         <div><p id="match-setup-hint"></p><small class="match-pointer-hint">Controller: levetta destra sposta la freccia · × clicca</small></div>
         <button id="match-start" class="pixel-button prominent" type="button">▶ ENTRA IN CAMPO</button>
       </footer>
-      <svg id="match-pointer" viewBox="0 0 24 30" aria-hidden="true" hidden>
-        <path d="M2 2l18 13-9 1-3 10z" fill="#ffe2a6" stroke="#181923" stroke-width="2.4" stroke-linejoin="round"/>
-      </svg>
-      <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
+      </div>
     </section>
 
     <section id="drill-setup" aria-labelledby="setup-title" hidden>
@@ -225,8 +245,13 @@
         </div>
       </footer>
     </section>
+    <svg id="match-pointer" viewBox="0 0 20 24" aria-hidden="true" hidden>
+      <path d="M1 1h3v2h3v2h3v2h3v2h3v2h3v4h-7v4h-2v4H6v-8H1z" fill="#22150f"/>
+      <path d="M3 3h1v2h3v2h3v2h3v2h3v2h-6v4H8v4H7v-8H3z" fill="#ffe1a0"/>
+    </svg>
+    <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=kickoff1"></script>
+  <script type="module" src="./football/section.js?v=lineup1"></script>
 </body>
 </html>

@@ -3,22 +3,26 @@
 const TILE_W = 32, TILE_H = 40, SCALE = 8;
 const BALL = 22;
 const FOOT_L = 2, FOOT_R = 3, KNEE_L = 8, KNEE_R = 9, HEADER = 19;
-// (Time to next touch, contact x/y relative to the hip/ground, loft, curl).
-// Connect contacts, rather than replaying unrelated sprite and ball animations.
+// Each keyed contact provides a single impulse. Between touches the ball follows the
+// same gravity, straight lateral flight, and continuous spin with no position snapping.
+export const JUGGLE_GRAVITY = 400;
 const routine = [
-  { pose: FOOT_L, d: .74, x: -62, y: -56, loft: 69, curl: -13 },
-  { pose: FOOT_R, d: .63, x: 62, y: -56, loft: 59, curl: 9 },
-  { pose: KNEE_L, d: .66, x: -27, y: -62, loft: 53, curl: -20 },
-  { pose: KNEE_R, d: .71, x: 27, y: -62, loft: 54, curl: 15 },
-  { pose: FOOT_R, d: .83, x: 62, y: -56, loft: 87, curl: 35 },
-  { pose: HEADER, d: .76, x: -4, y: -214, loft: 74, curl: -91 },
-  { pose: FOOT_L, d: .57, x: -62, y: -56, loft: 37, curl: -16 },
-  { pose: 6, d: .70, x: 49, y: -36, loft: 65, curl: 26 },
-  { pose: FOOT_R, d: .68, x: 62, y: -56, loft: 57, curl: 11 },
-  { pose: 7, d: .58, x: -49, y: -36, loft: 48, curl: -23 },
+  { pose: FOOT_L, d: .96, x: -64, y: -54, spin: 1.75 },
+  { pose: FOOT_R, d: .81, x: 64, y: -54, spin: -1.6 },
+  { pose: KNEE_L, d: .83, x: -30, y: -58, spin: .8 },
+  { pose: KNEE_R, d: .80, x: 30, y: -58, spin: -.9 },
+  // Flick up the outside of the facing shoulder, then meet the ball with the forehead.
+  { pose: FOOT_R, d: 1.415, x: 64, y: -54, spin: 2 },
+  { pose: HEADER, d: .97, x: -3, y: -211, spin: -.7 },
+  { pose: FOOT_L, d: .76, x: -64, y: -54, spin: 1.7 },
+  { pose: 6, d: .79, x: 54, y: -34, spin: -1.1 },
+  { pose: FOOT_R, d: .81, x: 64, y: -54, spin: -.7 },
+  { pose: 7, d: .82, x: -54, y: -34, spin: 1.1 },
 ];
-const cycle = routine.reduce((n, hit) => n + hit.d, 0);
-const snap = (n, grid = 2) => Math.round(n / grid) * grid;
+export const JUGGLE_CYCLE = routine.reduce((n, hit) => n + hit.d, 0);
+const spinBefore = routine.map((_,i)=>routine.slice(0,i).reduce((n,r)=>n+r.d*r.spin,0));
+const spinClose = (Math.round(spinBefore[9]+routine[9].d*routine[9].spin) -
+  (spinBefore[9]+routine[9].d*routine[9].spin))/JUGGLE_CYCLE;
 
 function anticipation(next, untilHit) {
   switch(next.pose){
@@ -41,26 +45,34 @@ function recovery(pose, sinceHit) {
   return 0;
 }
 export function keepyUppy(time) {
-  let phase = ((time % cycle) + cycle) % cycle;
-  let index = 0;
-  while (phase >= routine[index].d && index < routine.length - 1) phase -= routine[index++].d;
-  const from = routine[index], to = routine[(index + 1) % routine.length];
-  const arrival = from.d - phase;
-  const k = phase / from.d, arc = k * (1 - k);
-  const x = from.x + k * (to.x - from.x) + 4 * arc * from.curl;
-  const y = from.y + k * (to.y - from.y) - 4 * arc * from.loft;
-  let pose = Math.abs(x) > 40 || Math.sin(k * 8) > .3 ? 0 : 1;
-  if (arrival < (to.pose === HEADER ? .22 : .115)) pose = anticipation(to,arrival);
-  if (phase < (from.pose === HEADER ? .19 : .17)) pose = recovery(from.pose,phase);
-  if (phase < .068 || arrival < .012) pose = phase < .068 ? from.pose : to.pose;
-  // A low foot lift rotates the ball faster than a soft header or thigh touch.
-  const roll = Math.floor(k * (from.pose === HEADER ? 5 : 8) + index) % 4;
-  return {x,y,pose,roll};
+  const within = ((time % JUGGLE_CYCLE) + JUGGLE_CYCLE) % JUGGLE_CYCLE;
+  let phase=within, index=0;
+  while (phase >= routine[index].d && index < routine.length - 1) phase-=routine[index++].d;
+  const from=routine[index], to=routine[(index+1)%routine.length], arrival=from.d-phase;
+  const vx=(to.x-from.x)/from.d;
+  const launchY=(to.y-from.y)/from.d - JUGGLE_GRAVITY*from.d/2;
+  const x=from.x+vx*phase;
+  const y=from.y+launchY*phase+JUGGLE_GRAVITY*phase*phase/2;
+  let pose=x>21 ? 9 : 0;
+  if(arrival < (to.pose===HEADER ? .26 : .16)) pose=anticipation(to,arrival);
+  if(phase < (from.pose===HEADER ? .24 : .22)) pose=recovery(from.pose,phase);
+  if(phase < .097 || arrival < .012) pose=phase<.097 ? from.pose : to.pose;
+  // The head is drawn over the ball in projection on its way up behind the shoulder;
+  // the falling contact itself is in front, with the bottom edge just above the forehead.
+  const behind=from.pose===FOOT_R && to.pose===HEADER && launchY+JUGGLE_GRAVITY*phase<0 &&
+    x>22 && y < -129 && y > -171;
+  const spin=spinBefore[index]+phase*from.spin+spinClose*within;
+  const roll=((Math.floor(spin*4)%4)+4)%4;
+  return {x,y,pose,roll,behind,vx,vy:launchY+JUGGLE_GRAVITY*phase};
 }
 
 function drawShadow(ctx, x, y, rx, ry, opacity) {
   ctx.fillStyle = `rgba(34, 19, 20, ${opacity})`;
-  ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,2*Math.PI);ctx.fill();
+  // Stepped screen-space ellipses deliberately keep the same pixel edges as the art.
+  for(let row=-Math.floor(ry/2);row<Math.ceil(ry/2);row++){
+    const dy=(row+.5)*2, width=Math.round(rx*Math.sqrt(Math.max(0,1-(dy/ry)**2))/2)*2;
+    ctx.fillRect(Math.round(x-width),Math.round(y+row*2),width*2,2);
+  }
 }
 
 export function mountMenuPlayer(canvas) {
@@ -73,19 +85,20 @@ export function mountMenuPlayer(canvas) {
   const draw = now => {
     const {width:w,height:h}=canvas;
     // Keep the entire animation in the canvas, including the high falling header.
-    const {x,y,pose,roll}=keepyUppy(motion.matches ? .27 : ((now-start)/1000)+.33);
+    const {x,y,pose,roll,behind}=keepyUppy(motion.matches ? .20 : (now-start)/1000+.17);
     ctx.clearRect(0,0,w,h);
     ctx.save();ctx.scale(w/320,h/310);ctx.imageSmoothingEnabled=false;
-    const ground=278, centre=171, drift=snap(Math.max(-14,Math.min(14,x*.15)));
-    const ox=centre+drift, bx=ox+snap(x), by=ground+snap(y);
+    const ground=278, centre=171, bx=centre+Math.round(x), by=ground+Math.round(y);
     drawShadow(ctx,centre+10,ground+3,46,8,.13);
-    drawShadow(ctx,ox+6,ground+1,36,7,.25);
+    drawShadow(ctx,centre+6,ground+1,36,7,.25);
     drawShadow(ctx,bx+13,ground-1,12+y*.022,3,Math.max(.09,.25+y*.00062));
+    const ball=BALL+roll, size=25;
+    const drawBall=()=>ctx.drawImage(atlas,ball%8*TILE_W,Math.floor(ball/8)*TILE_H,5,5,
+      Math.round(bx-size/2),Math.round(by-size/2),size,size);
+    if(behind)drawBall();
     ctx.drawImage(atlas,pose%8*TILE_W,Math.floor(pose/8)*TILE_H,TILE_W,TILE_H,
-      ox-SCALE*15,ground-SCALE*35,TILE_W*SCALE,TILE_H*SCALE);
-    const ball=BALL+roll, size=30;
-    ctx.drawImage(atlas,ball%8*TILE_W,Math.floor(ball/8)*TILE_H,5,5,
-      bx-size/2,by-size/2,size,size);
+      centre-SCALE*15,ground-SCALE*35,TILE_W*SCALE,TILE_H*SCALE);
+    if(!behind)drawBall();
     ctx.restore();
   };
   const visible=()=>!disposed&&onscreen&&!document.hidden&&Boolean(canvas.getClientRects().length);
