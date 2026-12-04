@@ -13,7 +13,7 @@ import {
   catalogRepeat,
 } from "./catalog-navigation";
 import { controlGuide } from "./control-guide";
-import { fieldGames, puppetGuide } from "./lab-guide";
+import { fieldGames, puppetGuide, jugglerGuide } from "./lab-guide";
 import { drawLabIcon } from "./lab-icons";
 import { advanceMapCursor, drawMapCursor, mapStickActive } from "./lab-pointer";
 import { Pixels } from "./pixels";
@@ -26,7 +26,7 @@ import {
   type Tone,
   type Controls,
 } from "./kit";
-import { birdEntries, puppetEntry, catalog as fullCatalog, powerLabel, type Entry } from "./catalog";
+import { birdEntries, puppetEntry, jugglerEntry, catalog as fullCatalog, powerLabel, type Entry } from "./catalog";
 import { mountTouchControls, touchLayout } from "./touch";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#screen")!;
@@ -261,13 +261,14 @@ drawMapCursor(document.querySelector<HTMLCanvasElement>("#arrow-cursor")!);
 let currentPlate = "";
 let lastWorkshopPaint = -Infinity;
 const collator = new Intl.Collator("it", {sensitivity:"base"});
-const titleOf = (entry:CatalogEntry) => isTerrarium(entry) ? entry.name : entry===puppetEntry?puppetGuide.title:fieldGames[entry.name]?.title ?? entry.name;
+const otherGuides = new Map<CatalogEntry,typeof puppetGuide>([[puppetEntry,puppetGuide],[jugglerEntry,jugglerGuide]]);
+const titleOf = (entry:CatalogEntry) => isTerrarium(entry) ? entry.name : (otherGuides.get(entry) ?? fieldGames[entry.name])?.title ?? entry.name;
 const guideOf = (entry:CatalogEntry) => {
   if (isTerrarium(entry)) return {
     goal:entry.terrarium===0 ? "Arrampicati e tendi un filo. Raggiungi il bozzolo e torna a tessere quando arriva un altro moscerino." : entry.goal, bio:entry.bio, pad:habitatPadGuide(entry.terrarium, entry.controls),
     alternate:entry.controls,
   };
-  return entry===puppetEntry?puppetGuide:fieldGames[entry.name] ?? {goal:entry.goal,bio:"",pad:controlGuide(entry),alternate:""};
+  return otherGuides.get(entry) ?? fieldGames[entry.name] ?? {goal:entry.goal,bio:"",pad:controlGuide(entry),alternate:""};
 };
 function isTerrarium(entry: CatalogEntry): entry is Terrarium {
   return "terrarium" in entry;
@@ -335,8 +336,6 @@ function syncTouchUI() {
   labButton.textContent = scene === "lab" ? "DONE" : "LAB";
   const flying = scene === "classic" && classicTouchScene === "flight";
   const running = scene === "classic" && classicTouchScene === "crowd";
-  document.querySelector<HTMLElement>("#touch-left .touch-caption")!.textContent =
-    scene === "play" && currentCart().name === "PARITY OAR" ? "ZAMPA SINISTRA" : "MUOVI";
   touch.show(
     flying
       ? { axis: "both", aim: "CAMERA", a: "RISE", b: "DIVE" }
@@ -345,6 +344,8 @@ function syncTouchUI() {
         : scene === "play"
           ? currentCart().name === "MARIONETTE"
             ? { axis:"both", aim:"BASCULA", a:"POLSO DX", b:"POLSO SX", pressure:true }
+            : currentCart().name === "JUGGLER"
+            ? { axis:"both", moveLabel:"MANO SX", aim:"MANO DX", a:"+ PALLINA" }
             : currentCart().name === "BLACKBIRD"
             ? { axis:"both", aim:"VOLA", a:"CORRI", pressure:true }
             : currentCart().name === "FLOCK"
@@ -360,7 +361,7 @@ function syncTouchUI() {
               : currentCart().name === "ORBITA DI LUCE"
               ? { axis: "both", a: "ATTIRA", b: "RESPINGI", pressure: true }
               : currentCart().name === "PARITY OAR"
-              ? { axis: "vertical", aim: "ZAMPA DESTRA" }
+              ? { axis: "vertical", moveLabel:"ZAMPA SINISTRA", aim: "ZAMPA DESTRA" }
               : touchLayout(currentCart().controls)
           : undefined,
   );
@@ -664,9 +665,9 @@ async function startCatalog() {
     link.textContent = "Apri Insect Lab";
     stationList.append(link);
   }
-  entries = [...terrariums, ...fullCatalog.filter(entry=>Object.hasOwn(fieldGames,entry.name)), ...birdEntries, puppetEntry]
+  entries = [...terrariums, ...fullCatalog.filter(entry=>Object.hasOwn(fieldGames,entry.name)), ...birdEntries, ...otherGuides.keys()]
     .sort((a,b)=>collator.compare(titleOf(a),titleOf(b)));
-  catalogSections=groupLabCatalog(entries.map(entry=>({title:titleOf(entry),other:entry===puppetEntry})));
+  catalogSections=groupLabCatalog(entries.map(entry=>({title:titleOf(entry),other:otherGuides.has(entry)})));
   catalogOrder=catalogSections.flatMap(section=>section.indices);
   const savedName=read<string>("moonybaboon.micro.selection.v1","");
   const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection():savedName===athleticsSaveKey?athleticsSelection():entries.findIndex(entry=>entry.name===savedName);
@@ -990,7 +991,7 @@ function update(dt: number) {
   const microcosm = currentCart().name === "GRAVITY";
   const blackbird = currentCart().name === "BLACKBIRD";
   const marionette = currentCart().name === "MARIONETTE";
-  const analogMove = lightOrbit || microcosm || blackbird || marionette || ["SHEEPDOG","FLOCK"].includes(currentCart().name);
+  const analogMove = lightOrbit || microcosm || blackbird || marionette || ["SHEEPDOG","FLOCK","JUGGLER"].includes(currentCart().name);
   const input: Controls = {
     held: isHeld,
     pressed: (key) => pending.has(key) || touch.pressed.has(key),
@@ -1112,8 +1113,8 @@ function selectCard(index: number, focus = false) {
   } else if (athletics && currentPlate!==athleticsSaveKey) {
     currentPlate=athleticsSaveKey;
     selectionName.textContent=miniReadout.textContent=labAthletics.name;
-    selectionGoal.textContent="Trampolino, pattinaggio libero, beach volley e skate libero.";
-    selectionBio.textContent="Un padiglione separato dal calcio, tra neve, ghiaccio, mare e cemento.";
+    selectionGoal.textContent="Trampolino, pattinaggio libero, beach volley, skate libero e arrampicata.";
+    selectionBio.textContent="Un padiglione separato dal calcio, tra neve, ghiaccio, mare, cemento e roccia.";
     selectionControls.textContent="✕ per entrare nello Stadio Atletica.";
     selectionAlternate.textContent="Invio o Avvia. I controlli della disciplina sono sempre in basso.";
     alternateGuide.hidden=false;

@@ -1,0 +1,208 @@
+import { clamp, type Cartridge, type Controls, type Point, type Services } from "../kit";
+import type { Pixels } from "../pixels";
+
+const palette=["#251e33","#3d3049","#696080","#b7797d","#f0c797"] as const;
+const balls=[
+  ["#58364f","#d57668","#ffe1a0"],
+  ["#244750","#63aaa6","#d9efbd"],
+  ["#503957","#b48acc","#f2cae4"],
+] as const;
+const gravity=244, floor=149, radius=4.5;
+type Hand = Point & {vx:number;vy:number;armed:boolean;home:number;curl:number;catchFlash:number};
+type Orb = Point & {vx:number;vy:number;hand:number;spin:number;age:number;rest:number;color:number};
+type Motion=Pick<Controls,"x"|"y"|"rx"|"ry"> & Partial<Pick<Controls,"pressed">>;
+const quiet:Services={effect(){},sound(){}};
+const idle={x:0,y:0,rx:0,ry:0};
+const ease=(x:number,y:number,k:number,dt:number)=>y+(x-y)*Math.exp(-k*dt);
+const palm=(home:number):Hand=>({home,x:home,y:111,vx:0,vy:0,armed:false,curl:0,catchFlash:0});
+const rand=(n:number)=>{const a=Math.sin(n*937.13+7.61)*81743.89;return a-Math.floor(a);};
+
+export function createJuggler(fx:Services=quiet){
+  const hands=[palm(115),palm(205)];
+  const orbs:Orb[]=[];
+  const state={hands,orbs,time:0,look:0,bend:0};
+  const heldBy=(n:number)=>orbs.find(b=>b.hand===n);
+  function put(b:Orb,n:number,contact=false){
+    const h=hands[n];
+    b.hand=n;b.x=h.x;b.y=h.y-4;b.vx=0;b.vy=0;b.age=0;b.rest=0;
+    h.armed=false;
+    if(contact){h.catchFlash=1;fx.sound("elastic",.7);}
+  }
+  function add(){
+    if(orbs.length>=3)return;
+    const free=hands.findIndex((_,n)=>!heldBy(n));
+    const b={x:164,y:141,vx:0,vy:-30,hand:-1,spin:0,age:0,rest:0,color:orbs.length};
+    orbs.push(b);
+    if(free!==-1)put(b,free);
+  }
+  add();
+
+  function tick(dt:number,input:Motion,addBall:boolean){
+    state.time+=dt;
+    if(addBall)add();
+    const xs=[input.x,input.rx??0], ys=[input.y,input.ry??0];
+    hands.forEach((h,n)=>{
+      const x=clamp(xs[n],-1,1),y=clamp(ys[n],-1,1);
+      const ox=h.x,oy=h.y;
+      h.x=ease(h.x,h.home+x*45,17,dt);
+      h.y=ease(h.y,111+y*(y<0?27:33),20,dt);
+      h.vx=ease(h.vx,(h.x-ox)/dt,25,dt);
+      h.vy=ease(h.vy,(h.y-oy)/dt,26,dt);
+      h.catchFlash=Math.max(0,h.catchFlash-dt*4);
+      const b=heldBy(n);
+      h.curl=ease(h.curl,b?1:h.catchFlash*.7,15,dt);
+      if(!b){h.armed=false;return;}
+      if(h.y>119&&y>.20)h.armed=true;
+      b.x=h.x;b.y=h.y-4;
+      if(h.armed&&y<-.12&&oy>=111&&h.y<111&&h.vy < -30){
+        // The hand's upward velocity sets apex height. Small natural inward
+        // travel leads toward the other hand; horizontal stick can curve it.
+        const speed=clamp(95-h.vy*.22,104,181);
+        const dst=hands[1-n].home;
+        const inward=n===0?1:-1;
+        b.vx=clamp((dst-h.x)*gravity/(speed*2)+h.vx*.12+x*30,-185,185);
+        b.vy=-speed;b.hand=-1;b.age=0;b.rest=0;
+        b.spin=inward*.2;
+        h.armed=false;
+      }
+    });
+    for(const b of orbs){
+      if(b.hand>=0)continue;
+      b.age+=dt;
+      const oy=b.y, vx=b.vx;
+      b.vy+=gravity*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;
+      b.spin+=vx*dt*.017;
+      if(b.x<66||b.x>254){b.x=clamp(b.x,66,254);b.vx*=-.58;}
+      if(b.vy>-12&&b.age>.18){
+        // Catch while descending into an open palm. Crossing is swept, and
+        // the wider horizontal window makes the gesture legible on a pad.
+        const choices=hands
+          .map((h,n)=>({n,h,dx:Math.abs(h.x-b.x)}))
+          .filter(({n,h,dx})=>!heldBy(n)&&dx<12&&(Math.abs(h.y-5-b.y)<8||(oy<h.y-5&&b.y>=h.y-5)))
+          .sort((a,b)=>a.dx-b.dx);
+        if(choices.length){put(b,choices[0].n,true);continue;}
+      }
+      if(b.y>=floor-radius){
+        b.y=floor-radius;
+        if(b.vy>32){
+          if(b.vy>61)fx.sound("bounce",.45);
+          b.vy*=-.42;b.vx*=.79;
+        }else{
+          b.vy=0;b.vx*=Math.exp(-dt*5.2);
+          if(Math.abs(b.vx)<13)b.rest+=dt;
+        }
+        // Unretrieved balls return once they've visibly finished bouncing.
+        // This is a soft reset; there is no turn limit or failed state.
+        if(b.rest>1.8){
+          const n=hands.findIndex((_,i)=>!heldBy(i));
+          if(n!==-1)put(b,n);
+        }
+      }
+    }
+    const focus=orbs.filter(b=>b.hand<0).sort((a,b)=>a.y-b.y)[0]??orbs[0];
+    state.look=ease(state.look,clamp((focus.x-160)/27,-2,2),9,dt);
+    state.bend=ease(state.bend,clamp((hands[0].y+hands[1].y-222)*.1,-3,3),9,dt);
+  }
+  function step(dt:number,input:Motion){
+    let rest=clamp(dt,0,.1),addBall=Boolean(input.pressed?.("a"));
+    while(rest>1e-8){
+      const h=Math.min(rest,1/120);
+      tick(h,input,addBall);rest-=h;addBall=false;
+    }
+  }
+
+  function draw(d:Pixels){
+    // Municipal theatre at closing time; copper footlights open up the
+    // negative space where the balls fly, while painted rafters stay quiet.
+    d.rect(0,0,320,180,"#231e35");
+    d.rect(42,8,236,136,"#343047");
+    for(let i=0;i<8;i++){
+      const left=48+i*9, top=13+i*5;
+      d.rect(left,top,320-left*2,139-top,["#3b3550","#423953","#473d58","#4c405a","#51445d","#55485e","#594a5e","#5c4c5e"][i]);
+    }
+    for(let r=0;r<5;r++)for(let j=0;j<12;j++){
+      const x=56+j*19+(r%2?7:0), y=29+r*20;
+      d.rect(x,y,11+Math.floor(rand(r*17+j)*5),1,r%2?"#615166":"#473c53");
+    }
+    for(const n of [0,1]){
+      const x=n?256:35;
+      d.rect(x,19,29,116,"#51364d");d.rect(x+3,22,23,110,"#352c44");
+      d.rect(x+6,25,17,103,"#47435e");
+      for(let j=0;j<4;j++)d.rect(x+6,36+j*26,17,2,"#7a5661");
+      d.rect(x+14,25,2,103,"#6e5362");
+      for(let j=0;j<4;j++)d.rect(x+8+(j%2)*8,32+j*26,3,2,j%2?"#bea37d":"#926b73");
+      const side=n?293:0;
+      d.rect(side,4,27,144,"#39263e");
+      for(let j=0;j<8;j++){
+        const a=side+j*3;
+        d.rect(a,5,2,133,j%2?"#53324b":"#492e46");
+        d.rect(a,126+(j%3)*3,2,10,"#6d4255");
+      }
+      d.rect(n?299:7,108,14,2,"#936275");
+    }
+    d.rect(0,0,320,8,"#3d2942");d.rect(0,8,320,2,"#895466");
+    for(let i=0;i<8;i++)d.rect(34+i*36,9,13,2,"#a16a72");
+    d.rect(0,136,320,44,"#694c51");d.rect(0,137,320,2,"#ab7e6a");d.rect(0,149,320,31,"#543d48");
+    d.rect(52,142,216,11,"#875762");d.rect(58,143,204,8,"#a36b6d");d.rect(69,145,182,5,"#9d6366");
+    for(let j=0;j<10;j++){
+      const y=151+j*3;
+      d.rect(0,y,320,1,j%2?"#694a4e":"#493845");
+      for(let i=0;i<8;i++)d.rect((i*47+j*23)%315,y+1,1,2,"#463544");
+    }
+    for(const x of [30,291]){
+      d.rect(x-7,146,14,3,"#392c3f");d.rect(x-4,141,8,5,"#bf8e73");d.rect(x-2,142,4,2,"#ffe2ae");
+    }
+    d.rect(154,147,29,2,"#614350");
+    d.rect(144,146,17,2,"#614350");
+    const shoulderY=100+state.bend, headX=160+state.look, headY=78+state.bend;
+    d.rect(150,129,20,6,"#3f3048");
+    d.line(152,132,150,146,"#332943",6);
+    d.line(167,132,169,146,"#332943",6);
+    d.rect(144,146,12,3,"#2c2538");d.rect(165,146,12,3,"#2c2538");
+    d.rect(149,shoulderY,22,30,"#3f344d");
+    d.rect(152,shoulderY+2,16,24,"#a96871");
+    d.rect(157,shoulderY+2,6,20,"#d39482");
+    d.rect(158,shoulderY-7,5,10,"#de996f");
+    d.rect(headX-8,headY,16,14,"#7d4b52");
+    d.rect(headX-6,headY+1,13,11,"#e3ac81");d.rect(headX-5,headY+10,9,4,"#d38e72");
+    d.rect(headX-8,headY-4,15,6,"#322d46");d.rect(headX-7,headY-5,12,2,"#64506a");
+    d.rect(headX-10,headY+1,20,2,"#3a3047");
+    d.rect(headX-3,headY+6,1,1,"#5d414c");d.rect(headX+4,headY+6,1,1,"#5d414c");
+    d.rect(headX,headY+8,2,1,"#c18169");d.rect(headX-1,headY+11,4,1,"#bd7465");
+    for(let n=0;n<2;n++){
+      const h=hands[n], sx=n?169:151, dy=h.y-shoulderY, dx=h.x-sx;
+      // Elbows pull outward and soften as the hands dip into an incoming ball.
+      const bend=clamp(16-Math.hypot(dx,dy)*.15,4,13), ex=sx+dx*.53+(n?1:-1)*bend*.3,ey=shoulderY+dy*.53+bend;
+      d.line(sx,shoulderY,ex,ey,"#352b42",7);d.line(ex,ey,h.x,h.y,"#352b42",6);
+      d.line(sx,shoulderY-1,ex,ey-1,"#875e7b",5);d.line(ex,ey-1,h.x,h.y-1,"#b57f91",4);
+      d.rect(h.x-5,h.y-1,10,5,"#754854");
+      d.rect(h.x-4,h.y-2,8,4,"#e6ab83");
+      d.rect(h.x-5,h.y-2-2*h.curl,2,3+2*h.curl,"#f2c69a");
+      d.rect(h.x+3,h.y-2-2*h.curl,2,3+2*h.curl,"#f2c69a");
+    }
+    for(const b of orbs){
+      const [dark,col,hi]=balls[b.color];
+      d.disk(b.x,b.y,radius,dark);d.disk(b.x,b.y-1,radius-1,col);
+      d.rect(b.x-2+Math.cos(b.spin)*.9,b.y-3,3,1,hi);
+      d.rect(b.x+1+Math.sin(b.spin),b.y+1,2,1,dark);
+    }
+  }
+  return {state,step,draw};
+}
+
+export const juggler:Cartridge={
+  name:"JUGGLER",
+  controls:"LS / FRECCE MANO SX · RS / IJKO MANO DX · ABBASSA E SOLLEVA PER LANCIARE · A AGGIUNGI PALLINA",
+  goal:"Abbassa una mano e risali con un gesto fluido: la velocità della mano decide l’arco. Accogli la pallina mentre scende; aggiungine altre quando vuoi.",
+  palette,
+  preview(d,time){
+    const g=createJuggler();
+    for(let k=0;k<80;k++)g.step(1/120,k<32?{...idle,y:.8}:{...idle,y:-.62});
+    if(Math.sin(time*1.6)<-.5)g.step(1/120,{...idle});
+    g.draw(d);
+  },
+  create(fx){
+    const {step,draw}=createJuggler(fx);
+    return {step,draw,sandbox:true,hud:()=>"",score:()=>0,outcome:()=>undefined};
+  },
+};

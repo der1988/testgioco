@@ -1,5 +1,5 @@
 type Axis = "both" | "horizontal" | "vertical" | "down" | "none";
-type Layout = { axis: Axis; a?: string; b?: string; aim?: string; pressure?: boolean };
+type Layout = { axis: Axis; a?: string; b?: string; aim?: string; moveLabel?:string; pressure?: boolean };
 type Stick = { x: number; y: number };
 const neutral: Stick = { x: 0, y: 0 };
 
@@ -165,10 +165,10 @@ export function mountTouchControls(onChange: () => void) {
       left.hidden = !next || next.axis === "none";
       right.hidden = !next?.a && !next?.b && !next?.aim;
       move.dataset.axis = next?.axis ?? "none";
-      left.querySelector(".touch-caption")!.textContent = next?.aim === "RIGHT OAR" ? "LEFT OAR" : "MOVE";
+      left.querySelector(".touch-caption")!.textContent = next?.moveLabel ?? (next?.aim === "RIGHT OAR" ? "LEFT OAR" : "MOVE");
       move.setAttribute(
         "aria-label",
-        next?.aim === "RIGHT OAR" ? "Left oar" : next?.aim ? "Move stick" : "Direction pad",
+        next?.moveLabel ?? (next?.aim === "RIGHT OAR" ? "Left oar" : next?.aim ? "Move stick" : "Direction pad"),
       );
       aim.hidden = aimLabel.hidden = !next?.aim;
       aim.setAttribute("aria-label", next?.aim ?? "");

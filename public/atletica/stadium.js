@@ -1,3 +1,4 @@
+import { climb } from "./climb.js";
 import { ice } from "./ice.js";
 import { jump } from "./jump.js";
 import { skate } from "./skate.js";
@@ -9,6 +10,7 @@ const areas = [
   ["winter", "Neve e ghiaccio", [jump,ice]],
   ["beach", "Spiaggia", volley],
   ["park", "Skatepark", [skate]],
+  ["rock", "Roccia", [climb]],
 ];
 const $ = id => document.getElementById(id);
 const menu = $("ath-menu"), play = $("ath-play"), canvas = $("ath-screen");

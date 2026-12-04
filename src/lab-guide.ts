@@ -27,6 +27,13 @@ export const puppetGuide:Omit<Guide,"habitat"> = {
   pad:"Sinistra: sposta e alza o abbassa il bilancino. Destra: oscilla a sinistra/destra per alternare le ginocchia, su/giù per inclinare il busto. L2 e R2 tirano i polsi, uno per lato.",
   alternate:"Frecce per il bilancino, I/J/K/O per la bascula e il busto, S e A per i polsi. Su touch: due levette e due grilletti a pressione.",
 };
+export const jugglerGuide:Omit<Guide,"habitat"> = {
+  title:"Giocoliere",
+  goal:"Prendi una pallina, accompagnala verso il basso e rilanciala. Quando hai trovato il gesto, prova con due o tre.",
+  bio:"Le palline ereditano il movimento delle mani: una spinta corta produce un arco basso, uno slancio più deciso le porta più in alto.",
+  pad:"Una levetta per mano. Abbassa la mano e risali per lanciare; intercetta la pallina mentre scende. ✕ aggiunge una pallina, fino a tre.",
+  alternate:"Frecce per la mano sinistra, I/J/K/O per la destra, A per aggiungere una pallina. Su touch: due levette e + Pallina.",
+};
 export const fieldGames: Record<string,Guide> = {
   BLACKBIRD:{
     title:"Merlo", habitat:"suolo",

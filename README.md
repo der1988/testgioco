@@ -91,10 +91,10 @@ R1 per il freno a mano. Su tastiera: frecce e Spazio. □/R riavvia l'esperiment
 
 ### Stadio Atletica
 
-Dal catalogo, **Atletica → Stadio Atletica** apre un padiglione indipendente da Calcio e Circuito. Quattro giochi: Trampolino, Pattinaggio libero, Beach volley 2 contro 2 e Skate libero. Surf e le vecchie prove di pista e neve non sono più nel menu: i relativi moduli rimangono nel repository.
+Dal catalogo, **Atletica → Stadio Atletica** apre un padiglione indipendente da Calcio e Circuito. Cinque giochi: Trampolino, Pattinaggio libero, Beach volley 2 contro 2, Skate libero e Arrampicata. Surf e le vecchie prove di pista e neve non sono più nel menu: i relativi moduli rimangono nel repository.
 
 Skate: LS per sterzare, tasti frontali per spingere e gesti con RS per i trick, ispirati al [Flick-It di Skate](https://www.ea.com/games/skate/skate/news/get-control). Grafica e simulazioni sono originali.
 
 I comandi sono nel footer. Alternativa tastiera: frecce / WASD, Q / E, Z / X. Su touch, levette e grilletti a schermo. Start / Esc torna al padiglione e □ / R azzera la prova.
 
-Il banco del Lab separa le cartucce in **Animali e organismi**, **Calcio**, **Atletica**, **Motori** e **Altro**. Il **Burattino** è in Altro. Gli esperimenti archiviati restano nel codice, fuori dal catalogo navigabile.
+Il banco del Lab separa le cartucce in **Animali e organismi**, **Calcio**, **Atletica**, **Motori** e **Altro**. **Burattino** e **Giocoliere** sono in Altro. Gli esperimenti archiviati restano nel codice, fuori dal catalogo navigabile.

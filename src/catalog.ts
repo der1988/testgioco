@@ -7,6 +7,7 @@ import { influenceGames } from "./oddities/influence";
 import { arrangementGames } from "./oddities/arrangements";
 import { environmentGames } from "./oddities/environments";
 import { marionette } from "./games/marionette";
+import { juggler } from "./games/juggler";
 import { blackbird } from "./games/blackbird";
 import { flock } from "./games/flock";
 import type { Cartridge } from "./kit";
@@ -150,6 +151,7 @@ export const catalog: Entry[] = [
 ];
 
 export const puppetEntry=entry(marionette,"ANALOG STRING CONTROL");
+export const jugglerEntry=entry(juggler,"DUAL HAND BALLISTIC TOSS");
 
 export const birdEntries: Entry[] = [
   entry(blackbird, "HOP, RUN AND PERCH"),
