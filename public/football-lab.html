@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111d1d">
   <title>Football Game · Moonybaboon Lab</title>
   <link rel="stylesheet" href="./football/section.css">
-  <link rel="stylesheet" href="./football/match.css?v=amichevole2">
+  <link rel="stylesheet" href="./football/match.css?v=movimento1">
   <link rel="stylesheet" href="./football/front-menu.css?v=provincia1">
   <link rel="stylesheet" href="./football/setup-menu.css?v=riprese1">
 </head>
@@ -171,6 +171,9 @@
           <span id="match-live-player" class="match-live-player"></span>
           <label id="match-stamina" class="match-stamina" hidden><span>STAMINA</span><meter id="match-stamina-meter" min="0" max="100" low="38" high="68" optimum="100" value="100" aria-label="Stamina del giocatore controllato"></meter><output id="match-stamina-value">100%</output></label>
         </div>
+        <div id="match-cpu-panel" class="match-player-panel match-cpu-panel" hidden>
+          <span class="match-cpu-label">CPU</span><span id="match-cpu-player" class="match-live-player"></span>
+        </div>
         <div id="match-change-call" class="match-change-call" role="status" hidden></div>
         <div id="match-call" class="match-call" role="status" hidden><strong id="match-call-title"></strong><small id="match-call-note"></small></div>
         <section id="match-fulltime" class="match-fulltime" aria-labelledby="match-full-title" hidden>
@@ -249,6 +252,6 @@
     <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=riprese1"></script>
+  <script type="module" src="./football/section.js?v=movimento1"></script>
 </body>
 </html>

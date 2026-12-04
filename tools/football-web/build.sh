@@ -22,7 +22,7 @@ python3 "$recipe/prepare.py"
 srcs=()
 while IFS= read -r f; do
   case "$f" in
-    src/asset_shader.c|src/ai_player.c|src/gameplay.c|src/entity_player.c|src/football_tactics.c|src/system_player_collisions.c|src/entity_ball.c|src/system_goal.c|src/main.c|src/game_loop.c|src/game_play.c|src/system_player_control_human.c|src/system_player_on_the_ball.c|src/system_player_selection.c|src/debug*.c|src/inspect*.c|src/time_machine.c|src/system_time_machine.c|src/platform*.c|src/video_export.c|src/layer_debug.c|src/football_lab_scenarios.c) continue;;
+    src/asset_shader.c|src/ai_player.c|src/gameplay.c|src/entity_player.c|src/football_tactics.c|src/system_player_physics.c|src/system_player_collisions.c|src/entity_ball.c|src/system_goal.c|src/main.c|src/game_loop.c|src/game_play.c|src/system_player_control_human.c|src/system_player_on_the_ball.c|src/system_player_selection.c|src/debug*.c|src/inspect*.c|src/time_machine.c|src/system_time_machine.c|src/platform*.c|src/video_export.c|src/layer_debug.c|src/football_lab_scenarios.c) continue;;
   esac
   srcs+=("$f")
 done < <(find src -maxdepth 1 -name '*.c' | sort)
@@ -32,7 +32,7 @@ srcs+=(src/libs/cJSON/cJSON.c src/libs/hashmap/hashmap.c "$build/game_play.c"
       "$recipe/football_lab_scenarios.c" "$recipe/football_lab_history.c" "$recipe/football_lab_attack.c"
       "$recipe/football_lab_match.c" "$recipe/web_bridge.c"
       "$build/asset_shader.c" "$build/ai_player.c" "$build/gameplay.c" "$build/entity_player.c" "$build/football_tactics.c"
-      "$build/system_player_collisions.c" "$build/entity_ball.c" "$build/system_goal.c")
+      "$build/system_player_physics.c" "$build/system_player_collisions.c" "$build/entity_ball.c" "$build/system_goal.c")
 
 mkdir -p "$output"
 qa_flags=()

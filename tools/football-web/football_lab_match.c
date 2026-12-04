@@ -4,6 +4,7 @@
 #include "ai.h"
 #include "entity_ball.h"
 #include "sprite.h"
+#include "system.h"
 #include <stdlib.h>
 #include "entity_player.h"
 #include "asset_animation.h"
@@ -75,7 +76,9 @@ static struct match_session {
     struct player_constants base[2][SLOTS];
     struct match_profile bench[SLOTS];
     float release_at, throw_x, throw_y, restart_x, restart_y;
-    int restart_buttons;
+    int restart_buttons, restart_ready, whistle_done, native_settling;
+    float staging_time;
+    v2 staged_positions[2][SLOTS];
     struct entity *foul_offender, *foul_victim;
     int foul_slide, foul_played;
     float foul_rear, foul_impact, foul_miss;
@@ -642,30 +645,158 @@ static void apply_substitutions(struct game_state *g){
     }
     m.queued=0;
 }
+static int finish_live_animation(const struct entity *p){
+    switch(p->player.state_machine.current_state){
+    case PS_HEADER:case PS_TACKLE:case PS_SLIDING_TACKLE:case PS_FALL:case PS_TACKLED_RUN:return 1;
+    case PS_GOALIE:
+        switch(p->goalie.state_machine.current_state){
+        case GS_DIVE:case GS_JUMP:case GS_SMOTHER:case GS_PARRY:case GS_THROW:return 1;
+        default:break;
+        }
+        break;
+    default:break;
+    }
+    return 0;
+}
+int lab_match_skip_native_motion(const struct game_state *g,const struct entity *p){
+    return g->gameplay.mode==GPM_MATCH&&m.native_settling&&!finish_live_animation(p);
+}
+static v2 change_velocity(v2 have,v2 want,float max_delta){
+    v2 d=Vector2Subtract(want,have);
+    float len=Vector2Length(d);
+    return len>max_delta?Vector2Add(have,Vector2Scale(d,max_delta/len)):want;
+}
+static void restart_player_motion(struct game_state *g,int side,int i,float dt){
+    struct entity *p=m.players[side][i];
+    // Their sliding, falling, header or save animates through its native
+    // state, and runs its own friction and recovery before they may get up.
+    if(finish_live_animation(p))return;
+    if(p->player.state_machine.current_state==PS_NORMAL &&
+        p->player.state_machine.state_data.normal.dribble.active &&
+        m.staging_time<.29f){
+        // Keep the last stride/skid pose and let the existing velocity bleed off.
+        p->physics.velocity=change_velocity(p->physics.velocity,(v2){0},dt*280);
+        p->transform.position=Vector2Add(p->transform.position,Vector2Scale(p->physics.velocity,dt));
+        return;
+    }
+    const v2 mark=m.staged_positions[side][i];
+    v2 here=p->transform.position, delta=Vector2Subtract(mark,here);
+    const float d=Vector2Length(delta), v=Vector2Length(p->physics.velocity);
+    const float delay=.31f+.016f*((i*7+side*5)%9);
+    const int walking=m.staging_time>=delay;
+    if(walking&&d<=2.1f&&v<12){
+        set_pos(p,mark);
+    }else{
+        v2 want={0};
+        if(!m.whistle_done){
+            want=Vector2Scale(p->physics.velocity,.86f);
+        }else if(walking){
+            const v2 toward=Vector2Normalize(delta);
+            int allow_bend=d>33 && m.staging_time<5.4f;
+            v2 avoidance={0};
+            if(allow_bend){
+                // Sidestep another player if both routes meet. Fade this out
+                // at the marks so the wall can fully close ranks.
+                const v2 lateral={-toward.y,toward.x};
+                for(int t=0;t<2;t++)for(int j=0;j<SLOTS;j++){
+                    if(t==side&&j==i)continue;
+                    const v2 relative=Vector2Subtract(m.players[t][j]->transform.position,here);
+                    const float gap=Vector2LengthSqr(relative);
+                    const float lead=Vector2DotProduct(toward,relative);
+                    if(gap>29*29||lead<1||lead>23)continue;
+                    float bias=Vector2DotProduct(lateral,relative);
+                    float dodge=fabsf(bias)<2?((i+j+t+side)%2?1.f:-1.f):(bias>=0?-1.f:1.f);
+                    avoidance=Vector2Add(avoidance,Vector2Scale(lateral,dodge*.29f*(1.f-gap/(29*29.f))));
+                }
+            }
+            v2 direction=Vector2Normalize(Vector2Add(toward,avoidance));
+            const float top=Clamp(p->player.constants.run_max_velocity*(d>180?1.18f:.86f),72,131);
+            const float speed=fminf(top,sqrtf(fmaxf(0,(d-1.f)*420.f)));
+            want=Vector2Scale(direction,speed);
+        }
+        const float brake=m.whistle_done?310:90;
+        p->physics.velocity=change_velocity(p->physics.velocity,want,dt*(walking&&Vector2Length(want)>v?205:brake));
+        p->transform.position=Vector2Add(here,Vector2Scale(p->physics.velocity,dt));
+    }
+    const int goalie=i==0;
+    v2 direction=Vector2LengthSqr(p->physics.velocity)>12*12?p->physics.velocity:
+        Vector2Subtract(m.spot,p->transform.position);
+    entity_player_anim_calculate_running_frame(p,
+        goalie?g->gfx.goalie.stand_frames:g->gfx.player.stand_frames,
+        goalie?g->gfx.goalie.run_animations:g->gfx.player.run_animations,direction,10,g);
+}
+static void animate_restart(struct game_state *g,float elapsed){
+    m.staging_time+=elapsed;
+    if(!m.whistle_done&&m.staging_time>=.15f){++m.audio[WHISTLE];m.whistle_done=1;}
+    // Advance the actual player state machines, but not the normal play
+    // systems (AI, collisions, shots and ball ownership are stopped).
+    const float usual_step=g->dt;
+    while(elapsed>0){
+        const float step=fminf(elapsed,1.f/120.f);
+        g->dt=step;g->time+=step;
+        m.native_settling=1;
+        system_player_physics(g);
+        m.native_settling=0;
+        for(int t=0;t<2;t++)for(int i=0;i<SLOTS;i++)restart_player_motion(g,t,i,step);
+        elapsed-=step;
+    }
+    g->dt=usual_step;
+}
+static void finish_restart_staging(struct game_state *g){
+    for(int t=0;t<2;t++)for(int i=0;i<SLOTS;i++){
+        struct entity *p=m.players[t][i];
+        set_pos(p,m.staged_positions[t][i]);
+        if(i==0){
+            p->player.state_machine.current_state=PS_GOALIE;
+            p->goalie.state_machine.current_state=GS_PROTECT_GOAL;
+            memset(&p->goalie.state_machine.state_data,0,sizeof p->goalie.state_machine.state_data);
+        }else{
+            p->player.state_machine.current_state=PS_NORMAL;
+            memset(&p->player.state_machine.state_data,0,sizeof p->player.state_machine.state_data);
+        }
+        v2 facing=Vector2Subtract(m.spot,p->transform.position);
+        if(Vector2LengthSqr(facing)>1)p->sprite.orientation=sprite_calculate_orientation(facing);
+        p->sprite.frame_id=i?g->gfx.player.stand_frames[p->sprite.orientation]:g->gfx.goalie.stand_frames[p->sprite.orientation];
+    }
+    apply_substitutions(g);
+    m.restart_ready=1;m.hold=0;
+    ball_at(g,m.spot,m.phase==THROW?16:4);
+    if(m.side==TS_HOME)g->human_players[0].controlled_player.entity_id=m.taker->header.id;
+    else g->human_players[0].controlled_player.entity_id=closest(TS_HOME,m.spot,0)->header.id;
+}
 static void restart(struct game_state *g,int kind,int side,v2 pos) {
     m.phase=kind; m.side=side; m.spot=pos; m.hold=0;
     m.release_at=0; m.restart_buttons=0;
+    m.staging_time=0;m.restart_ready=0;m.whistle_done=0;
     if(kind==KICKOFF)m.responsible=-1;
-    apply_substitutions(g);
-    line_up(g);
     const struct restart_shape staged=restart_layout(g,kind,side,pos);
     m.restart_camera=staged.camera;
     m.taker=m.players[side][staged.taker];
     m.outlet=staged.outlet?m.players[side][staged.outlet]:NULL;
-    for(int t=0;t<2;t++)for(int i=0;i<SLOTS;i++){
-        struct entity *p=m.players[t][i];
-        const v2 spot=staged.pos[t][i];
-        set_pos(p,spot);
-        v2 facing=Vector2Subtract(pos,spot);
-        if(Vector2LengthSqr(facing)>1)p->sprite.orientation=sprite_calculate_orientation(facing);
-        p->sprite.frame_id=i?g->gfx.player.stand_frames[p->sprite.orientation]:g->gfx.goalie.stand_frames[p->sprite.orientation];
+    memcpy(m.staged_positions,staged.pos,sizeof m.staged_positions);
+    m.shape_ready=0;m.next_shape=0;m.possession=-1;
+    for(int t=0;t<2;t++){
+        m.momentum[t]=.5f;m.runner[t]=m.support[t]=m.support2[t]=0;
+        m.regained[t]=m.lost[t]=g->time-10;
+        for(int i=0;i<SLOTS;i++)memset(&m.players[t][i]->player_controls,0,sizeof m.players[t][i]->player_controls);
     }
-    g->vars.camera_entity->transform.position=staged.camera;
-    g->vars.camera_entity->physics.velocity=(v2){0};
-    ball_at(g,pos,kind==THROW?16:4);
-    if(side==TS_HOME)g->human_players[0].controlled_player.entity_id=m.taker->header.id;
-    else g->human_players[0].controlled_player.entity_id=closest(TS_HOME,pos,0)->header.id;
-    ++m.audio[WHISTLE];
+    for(int i=0;i<MAX_GAME_CONTROLLERS;i++)
+        memset(&g->input_manager->game_controllers[i].charge_lock,0,sizeof g->input_manager->game_controllers[i].charge_lock);
+    // Don't respot it under the taker's feet until they have reached the mark.
+    g->vars.ball.entity->physics3d.velocity=(v3){0};
+    g->vars.ball.entity->physics3d.accel=(v3){0};
+}
+static int prepare_restart_frame(struct game_state *g,float dt){
+    if(m.restart_ready)return 1;
+    animate_restart(g,dt);
+    if(m.staging_time<.43f)return 0;
+    for(int t=0;t<2;t++)for(int i=0;i<SLOTS;i++){
+        const struct entity *p=m.players[t][i];
+        if(finish_live_animation(p)||Vector2DistanceSqr(p->transform.position,m.staged_positions[t][i])>2.2f*2.2f||
+                Vector2LengthSqr(p->physics.velocity)>12*12)return 0;
+    }
+    finish_restart_staging(g);
+    return 0; // one drawn frame with everyone set before accepting a kick
 }
 void lab_match_begin(struct game_state *g) {
     memset(&m,0,sizeof m);
@@ -856,7 +987,7 @@ static void put_in_play(struct game_state *g,int buttons,float x,float y) {
     if(team==TS_HOME&&!shot&&receiver!=m.taker)
         g->human_players[0].controlled_player.entity_id=receiver->header.id;
     m.clock_live=1;
-    m.phase=RUN; m.hold=0; m.taker=NULL; m.outlet=NULL; m.foul_cooldown=.24f;
+    m.phase=RUN; m.hold=0; m.taker=NULL; m.outlet=NULL; m.restart_ready=0; m.foul_cooldown=.24f;
     m.last_kick=g->time; ++m.audio[KICK];
 }
 static void raise_throw(struct game_state *g,int frame){
@@ -929,10 +1060,13 @@ int lab_match_frame(struct game_state *g,float dt,float x,float y,int buttons) {
         else return 1; // keep the original net physics and celebration
     }else if(m.phase!=FULL){
         if(!m.taker)restart(g,m.phase,m.side,m.spot);
-        else if(m.queued)apply_substitutions(g);
         if(m.side==TS_HOME&&(edge&15)&&m.release_at==0){
             m.restart_buttons=edge&15;m.restart_x=x;m.restart_y=y;
         }
+        const v2 camera_goal=m.whistle_done?m.restart_camera:g->vars.camera_entity->transform.position;
+        g->vars.camera_entity->transform.position=Vector2Lerp(g->vars.camera_entity->transform.position,camera_goal,timed(dt*3.1f));
+        if(!prepare_restart_frame(g,dt))return 0;
+        if(m.queued)apply_substitutions(g);
         const int call=m.hold>.60f&&(m.restart_buttons||m.hold>(m.side==TS_HOME?14:1.55f));
         const float ax=m.restart_buttons?m.restart_x:0,ay=m.restart_buttons?m.restart_y:0;
         if(m.phase==THROW){
@@ -950,7 +1084,6 @@ int lab_match_frame(struct game_state *g,float dt,float x,float y,int buttons) {
             put_in_play(g,m.side==TS_HOME?m.restart_buttons:cpu_shot,ax,ay);
             return 1;
         }
-        g->vars.camera_entity->transform.position=Vector2Lerp(g->vars.camera_entity->transform.position,m.restart_camera,timed(dt*5));
     }
     return 0;
 }
@@ -977,10 +1110,17 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_get(int k,int i){
     if(k==19)return m.last_in;
     if(k==20)return m.last_out;
     if(k==21)return m.half==1?(i==1):(i==0);
+    if(k==25)return m.restart_ready;
 
 #ifdef LAB_MATCH_QA
     if(k==23&&i>=0&&i<2)return styles[i];
     if(k==24)return difficulty;
+    if(k==26&&i>=0&&i<2*SLOTS){
+        const struct entity *p=m.players[i/SLOTS][i%SLOTS];
+        return p->player.state_machine.current_state==PS_FALL;
+    }
+    if(k==27&&i>=0&&i<2*SLOTS)return m.players[i/SLOTS][i%SLOTS]->sprite.frame_id;
+    if(k==28&&i>=0&&i<2*SLOTS)return (int)Vector2Length(m.players[i/SLOTS][i%SLOTS]->physics.velocity);
 #endif
     return -1;
 }
@@ -988,6 +1128,29 @@ int lab_match_selected(struct game_state *g){
     if(!active(g))return -1;
     struct entity *p=find(g,g->human_players[0].controlled_player.entity_id);
     return p?profile[p->player.team_side][slot(p)].id:-1;
+}
+
+int lab_match_cpu_player(struct game_state *g){
+    if(!active(g)||m.phase==ENTRY||m.phase==HALF||m.phase==FULL)return -1;
+    struct entity *p=NULL;
+    if(m.phase!=RUN){
+        if(m.side==TS_AWAY)p=m.taker;
+    }else{
+        struct entity *ball=g->vars.ball.entity;
+        struct entity *holder=find(g,entity_ball_player_in_possession(ball,g).entity_id);
+        const struct team_play_context *ctx=&g->vars.teams[TS_AWAY].play_context;
+        if(holder&&holder->player.team_side==TS_AWAY)p=holder;
+        else if(holder){
+            p=find(g,ctx->player_nearest_to_the_ball);
+            if(!p||!lab_match_press(g,p))p=NULL;
+        }else{
+            p=find(g,ball->ball.pass_target_entity_id);
+            if(!p||p->player.team_side!=TS_AWAY)p=find(g,ctx->first_to_the_ball.entity_id);
+            if(!p)p=find(g,ctx->player_nearest_to_the_ball);
+        }
+    }
+    return p&&p->header.alive&&p->player.team_side==TS_AWAY?
+        profile[TS_AWAY][slot(p)].id:-1;
 }
 
 int lab_match_radar(struct game_state *g,int i){
@@ -1183,7 +1346,24 @@ void lab_match_qa(struct game_state *g, int code){
             kind==CORNER?(v2){f.x+(attending?f.width-5:5),goal.y-dir*5}:
             kind==THROW?(v2){f.x+(attending?f.width-2:2),mid.y-dir*65}:mid;
         restart(g,kind,attending,spot);
-
+    }else if(code==18){
+        // A genuine native knockdown plus two runners arriving at a foul.
+        struct entity *fallen=m.players[TS_HOME][10],*opponent=m.players[TS_AWAY][4];
+        const Rectangle f=g->vars.pitch.field;
+        const v2 mid=g->vars.pitch.midfield_spot;
+        const v2 point={mid.x-52,g->vars.pitch.goal[g->vars.teams[TS_AWAY].play_context.pitch_side].center.y+
+            (attack_south(g,TS_HOME)?-255:255)};
+        ball_at(g,point,4);
+        set_pos(fallen,point);
+        set_pos(opponent,Vector2Add(point,(v2){11,4}));
+        set_pos(m.players[TS_HOME][9],(v2){f.x+90,mid.y+52});
+        fallen->player.state_machine.current_state=PS_NORMAL;
+        fallen->sprite.orientation=SO_UP;
+        fallen->physics.velocity=(v2){64,-28};
+        m.players[TS_HOME][9]->physics.velocity=(v2){-91,-13};
+        opponent->physics.velocity=(v2){91,0};
+        entity_player_tackled(fallen,opponent,1.f,g);
+        restart(g,FREEKICK,TS_HOME,point);
     }
 }
 #endif

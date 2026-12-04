@@ -34,7 +34,9 @@ Lo Stadio riusa il motore del gioco originale:
   originale risolve i contatti, le parate e il superamento della linea.
   Prima di ogni ripresa le squadre si dispongono per la situazione:
   due sul cerchio al calcio d’inizio, barriera per la punizione, appoggi
-  marcati alla rimessa e giocatori in area per l’angolo.
+  marcati alla rimessa e giocatori in area per l’angolo. Le animazioni
+  di contatto terminano senza tagli; dopo il fischio i giocatori frenano
+  e si spostano alle posizioni prima che la ripresa sia giocabile.
   × serve il compagno al calcio d’inizio, lancia la rimessa o crossa
   dall’angolo. In punizione × passa, □ tira e ○ alza la palla.
   Il radar mostra tutti i giocatori, il pallone e la zona inquadrata.
@@ -89,7 +91,8 @@ Non pubblicare questi binari: solo il build QA esporta
 `_football_lab_match_qa` per impostare il pallone e il cronometro.
 I codici 10/11, 12/13, 14/15 e 16/17 schierano rispettivamente punizione,
 angolo, rimessa e calcio d’inizio (casa/trasferta); il 7 porta all’ultimo
-secondo del tempo selezionato.
+secondo del tempo selezionato. Il 18 riproduce una caduta nativa e il
+rallentamento di due giocatori prima di una punizione.
 
 Il test deterministico di orientamento e tattica non richiede Raylib:
 

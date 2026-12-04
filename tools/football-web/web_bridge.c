@@ -244,6 +244,10 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_selected(void){
     return game && scenario==LAB_MATCH ? lab_match_selected(game) : -1;
 }
 
+EMSCRIPTEN_KEEPALIVE int football_lab_match_cpu_player(void) {
+    return game && scenario==LAB_MATCH ? lab_match_cpu_player(game) : -1;
+}
+
 EMSCRIPTEN_KEEPALIVE int football_lab_match_radar(int i) {
     return game && scenario==LAB_MATCH ? lab_match_radar(game,i) : -1;
 }

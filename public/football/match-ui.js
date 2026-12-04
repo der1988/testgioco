@@ -16,6 +16,7 @@ const teams=$("#match-team-toggle"), pitch=$("#match-tactical"), scout=$("#match
 const formation=$("#match-formation"), tactic=$("#match-tactic"), difficulty=$("#match-difficulty");
 const rules=$("#match-rules"), duration=$("#match-duration");
 const radarCanvas=$("#match-pitch-radar"), liveStamina=$("#match-stamina"), meter=$("#match-stamina-meter");
+const cpuPanel=$("#match-cpu-panel"), cpuName=$("#match-cpu-player");
 const radar=createFieldRadar(radarCanvas), pointer=createMatchPointer($("#match-pointer"),$("#match-pointer-options"),$("#football"));
 const teamPick=$("#match-team-pick"), formationStep=$("#match-formation-step"), eleven=$("#match-eleven"), otherSide=$("#match-other-side");
 const grouping=[0,2,3,5,1,4,6,7,8,9];
@@ -314,7 +315,7 @@ function configure(engine){
 }
 function show(isMatch){
   tv.hidden=!isMatch;banner.hidden=true;end.hidden=true;
-  radarCanvas.hidden=liveStamina.hidden=changeCall.hidden=true;
+  radarCanvas.hidden=liveStamina.hidden=changeCall.hidden=cpuPanel.hidden=true;
   if(!isMatch){close(false);audio.stop();controller=null;}
 }
 function pause(paused){
@@ -339,6 +340,9 @@ function animate(){
     const value=read(14,n);
     meter.value=value;fill($("#match-stamina-value"),value+"%");
   }
+  const cpu=clubPlayer(controller._football_lab_match_cpu_player?.()??-1);
+  fill(cpuName,cpu?cpu.number+" · "+cpu.name:"");
+  cpuPanel.hidden=!cpu||phase===1||phase===9||phase===10;
   const currentSubs=read(17,0);
   if(currentSubs!==previousSubs){
     noticeUntil=now+3800;
@@ -356,7 +360,8 @@ function animate(){
   if(phase===9)message=home+" : "+away+" · Cambio campo";
   if(phase===2||phase>=4&&phase<=8){
     message=fullName(clubs[owner])+(cause?" · Fallo di "+cause.name:"");
-    if(owner===0)message+=phase===2?" · × Passaggio al compagno":phase===4?" · × Lancia":phase===5?" · × Cross":" · × Batti / □ Tira / ○ Alza";
+    if(read(25,0)===0)message+=" · I giocatori si schierano…";
+    else if(owner===0)message+=phase===2?" · × Passaggio al compagno":phase===4?" · × Lancia":phase===5?" · × Cross":" · × Batti / □ Tira / ○ Alza";
   }
   fill($("#match-call-title"),text);fill($("#match-call-note"),message);
   for(let i=0;i<4;i++){const value=read(9,i);if(value!==prevAudio[i])audio.event(i);prevAudio[i]=value;}

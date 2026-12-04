@@ -110,3 +110,18 @@ body[data-match-edit] .match-fixture{display:none}
   .match-side strong{font-size:1.04rem}
   .match-time{min-width:51px;padding-inline:5px;font-size:.92rem}
 }
+
+/* Keep both player indicators clear of the centered radar. */
+.match-player-panel{gap:5px;padding:6px 9px;border-color:#d5c192b3}
+.match-live-player{font-size:clamp(11px,1.66vw,16px);color:#fff1d2}
+.match-stamina{gap:5px;font-size:clamp(8px,1.35vw,11px);color:#e1ebc9}
+.match-stamina meter{width:clamp(36px,9vw,112px);max-width:100%;height:10px}
+.match-cpu-panel{left:auto;right:var(--match-hud-x);justify-items:end;text-align:right;background:#203d62eb;border-color:#8fb4e6af}
+.match-cpu-label{font-size:clamp(8px,1.08vw,10px);line-height:1;color:#c5dcff;font-weight:800;letter-spacing:.08em}
+@media (orientation:landscape) and (any-pointer:coarse){
+  .match-cpu-panel{--player-hud-x:var(--match-hud-x);bottom:calc(var(--match-hud-y) + 52px)}
+}
+@media(max-width:480px){
+  .match-player-panel{padding:4px 5px;gap:3px}
+  .match-stamina meter{width:clamp(27px,11vw,64px);height:8px}
+}

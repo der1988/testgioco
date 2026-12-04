@@ -104,6 +104,10 @@ patch_file('system_goal.c', [('if (collision.woodwork != GW_NONE) {',
  'if (collision.woodwork != GW_NONE) {\n\t\t\tlab_match_woodwork(game_state);')])
 patch_file('entity_ball.c', [('shot_force = game_state->constants.ball_shot_force * power;',
  'shot_force = game_state->constants.ball_shot_force * power * lab_match_shot(game_state, kicker_entity_id);')])
+patch_file('system_player_physics.c', [
+ ('DECLARE_ENTITY_COMPONENT(entity, transform);',
+  'if (lab_match_skip_native_motion(game_state, entity)) continue;\n\t\tDECLARE_ENTITY_COMPONENT(entity, transform);'),
+])
 patch_file('system_player_collisions.c', [
  ('entity_player_update_colliders(entity);',
   'entity_player_update_colliders(entity);\n\t\t\tlab_match_collider(game_state, entity);'),
