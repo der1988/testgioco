@@ -20,6 +20,13 @@ export const habitatOf = (id:number):HabitatKey => (
 );
 
 type Guide = { title:string; habitat:HabitatKey; goal:string; bio:string; pad:string; alternate:string };
+export const theaterGuide:Omit<Guide,"habitat"> = {
+  title:"Marionetta",
+  goal:"Fai due passi, saluta o prova a spingere la pallina sul palco. Non c’è un numero da eseguire.",
+  bio:"Una marionetta di legno appesa a un bilancino. I fili tirano quando si tendono; quando si allentano, è il peso a far ricadere gli arti.",
+  pad:"Sinistra: sposta e alza o abbassa il bilancino. Destra: oscilla a sinistra/destra per alternare le ginocchia, su/giù per inclinare il busto. L2 e R2 tirano i polsi, uno per lato.",
+  alternate:"Frecce per il bilancino, I/J/K/O per la bascula e il busto, S e A per i polsi. Su touch: due levette e due grilletti a pressione.",
+};
 export const fieldGames: Record<string,Guide> = {
   BLACKBIRD:{
     title:"Merlo", habitat:"suolo",

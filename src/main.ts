@@ -1,7 +1,7 @@
 import { renderWorkshop, workshopMonitor, workshopStations } from "./lab-workshop";
 import { drawLabCurio, labCurios } from "./lab-curios";
 import { circuitLandmark, drawLabCircuit } from "./lab-circuito";
-import { groupLabCatalog, type LabCatalogSection } from "./lab-catalog";
+import { groupLabCatalog, type LabCatalogSection, type LabCatalogHabitat } from "./lab-catalog";
 import { drawLabStadium, footballStadium, footballTriggerEdge } from "./lab-stadium";
 import { banterAt } from "./lab-banter";
 import { renderLabBrothers } from "./lab-brothers";
@@ -12,8 +12,7 @@ import {
   catalogRepeat,
 } from "./catalog-navigation";
 import { controlGuide } from "./control-guide";
-import type { HabitatKey } from "./lab-map";
-import { fieldGames, habitatOf, habitatLabels } from "./lab-guide";
+import { fieldGames, habitatOf, habitatLabels, theaterGuide } from "./lab-guide";
 import { drawLabIcon } from "./lab-icons";
 import { advanceMapCursor, drawMapCursor, mapStickActive } from "./lab-pointer";
 import { Pixels } from "./pixels";
@@ -26,7 +25,7 @@ import {
   type Tone,
   type Controls,
 } from "./kit";
-import { birdEntries, catalog as fullCatalog, powerLabel, type Entry } from "./catalog";
+import { birdEntries, theaterEntry, catalog as fullCatalog, powerLabel, type Entry } from "./catalog";
 import { mountTouchControls, touchLayout } from "./touch";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#screen")!;
@@ -161,7 +160,7 @@ type Terrarium = Pick<Entry, "name" | "goal" | "palette" | "preview"> & {
 };
 type CatalogEntry = Entry | Terrarium;
 let entries: CatalogEntry[] = [];
-let habitats: HabitatKey[] = [];
+let habitats: LabCatalogHabitat[] = [];
 let catalogSections:LabCatalogSection[]=[];
 let catalogOrder:number[]=[];
 const stadiumSelection=()=>entries.length;
@@ -258,13 +257,13 @@ drawMapCursor(document.querySelector<HTMLCanvasElement>("#arrow-cursor")!);
 let currentPlate = "";
 let lastWorkshopPaint = -Infinity;
 const collator = new Intl.Collator("it", {sensitivity:"base"});
-const titleOf = (entry:CatalogEntry) => isTerrarium(entry) ? entry.name : fieldGames[entry.name]?.title ?? entry.name;
+const titleOf = (entry:CatalogEntry) => isTerrarium(entry) ? entry.name : entry===theaterEntry?theaterGuide.title:fieldGames[entry.name]?.title ?? entry.name;
 const guideOf = (entry:CatalogEntry) => {
   if (isTerrarium(entry)) return {
     goal:entry.terrarium===0 ? "Arrampicati e tendi un filo. Raggiungi il bozzolo e torna a tessere quando arriva un altro moscerino." : entry.goal, bio:entry.bio, pad:habitatPadGuide(entry.terrarium, entry.controls),
     alternate:entry.controls,
   };
-  return fieldGames[entry.name] ?? {goal:entry.goal,bio:"",pad:controlGuide(entry),alternate:""};
+  return entry===theaterEntry?theaterGuide:fieldGames[entry.name] ?? {goal:entry.goal,bio:"",pad:controlGuide(entry),alternate:""};
 };
 function isTerrarium(entry: CatalogEntry): entry is Terrarium {
   return "terrarium" in entry;
@@ -340,7 +339,9 @@ function syncTouchUI() {
       : running
         ? { axis: "both", aim: "ARMS", a: "GRAB" }
         : scene === "play"
-          ? currentCart().name === "BLACKBIRD"
+          ? currentCart().name === "MARIONETTE"
+            ? { axis:"both", aim:"BASCULA", a:"POLSO DX", b:"POLSO SX", pressure:true }
+            : currentCart().name === "BLACKBIRD"
             ? { axis:"both", aim:"VOLA", a:"CORRI", pressure:true }
             : currentCart().name === "FLOCK"
             ? { axis:"both", aim:"PROFONDITÀ", a:"STORMO" }
@@ -659,9 +660,9 @@ async function startCatalog() {
     link.textContent = "Apri Insect Lab";
     stationList.append(link);
   }
-  entries = [...terrariums, ...fullCatalog.filter(entry=>Object.hasOwn(fieldGames,entry.name)), ...birdEntries]
+  entries = [...terrariums, ...fullCatalog.filter(entry=>Object.hasOwn(fieldGames,entry.name)), ...birdEntries, theaterEntry]
     .sort((a,b)=>collator.compare(titleOf(a),titleOf(b)));
-  habitats = entries.map(entry=>isTerrarium(entry)?habitatOf(entry.terrarium):fieldGames[entry.name].habitat);
+  habitats = entries.map(entry=>isTerrarium(entry)?habitatOf(entry.terrarium):entry===theaterEntry?"teatro":fieldGames[entry.name].habitat);
   catalogSections=groupLabCatalog(entries.map((entry,i)=>({title:titleOf(entry),habitat:habitats[i]})),habitatLabels);
   catalogOrder=catalogSections.flatMap(section=>section.indices);
   const savedName=read<string>("moonybaboon.micro.selection.v1","");
@@ -984,7 +985,8 @@ function update(dt: number) {
   const lightOrbit = currentCart().name === "ORBITA DI LUCE";
   const microcosm = currentCart().name === "GRAVITY";
   const blackbird = currentCart().name === "BLACKBIRD";
-  const analogMove = lightOrbit || microcosm || blackbird || ["SHEEPDOG","FLOCK"].includes(currentCart().name);
+  const marionette = currentCart().name === "MARIONETTE";
+  const analogMove = lightOrbit || microcosm || blackbird || marionette || ["SHEEPDOG","FLOCK"].includes(currentCart().name);
   const input: Controls = {
     held: isHeld,
     pressed: (key) => pending.has(key) || touch.pressed.has(key),
@@ -1001,11 +1003,11 @@ function update(dt: number) {
       touch.state.aim.y ||
       padAxes.ry ||
       Number(held.has("aimDown")) - Number(held.has("aimUp")),
-    leftTrigger: lightOrbit || microcosm
+    leftTrigger: lightOrbit || microcosm || marionette
       ? Math.max(padAxes.left, touch.pressure.b, Number(held.has("s")))
       : Math.max(padAxes.left, Number(isHeld("a"))),
     rightTrigger:
-      lightOrbit || microcosm || blackbird ? Math.max(padAxes.right, touch.pressure.a, Number(held.has("a")))
+      lightOrbit || microcosm || blackbird || marionette ? Math.max(padAxes.right, touch.pressure.a, Number(held.has("a")))
       : Math.max(padAxes.right, Number(isHeld("s"))),
   };
   game.step(dt, input);

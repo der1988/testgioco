@@ -6,6 +6,7 @@ import { terrainGames } from "./oddities/terrain";
 import { influenceGames } from "./oddities/influence";
 import { arrangementGames } from "./oddities/arrangements";
 import { environmentGames } from "./oddities/environments";
+import { marionette } from "./games/marionette";
 import { blackbird } from "./games/blackbird";
 import { flock } from "./games/flock";
 import type { Cartridge } from "./kit";
@@ -147,6 +148,8 @@ export const catalog: Entry[] = [
   entry(sheepdog, "FLOCK HERDING"),
   entry(orbitaLuce, "INDIRECT LIGHT STEERING"),
 ];
+
+export const theaterEntry=entry(marionette,"ANALOG STRING CONTROL");
 
 export const birdEntries: Entry[] = [
   entry(blackbird, "HOP, RUN AND PERCH"),

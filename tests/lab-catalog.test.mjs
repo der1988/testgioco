@@ -31,3 +31,11 @@ test("directional navigation respects heading rows and incomplete four-column se
   assert.equal(moveLabSection(10,"up",grouped,4),9);
   assert.equal(moveLabSection(7,"left",grouped,4),7);
 });
+
+test("Teatro has its own rail bank without moving the habitat keys",()=>{
+  const entries=[{title:"Marionetta",habitat:"teatro"},{title:"Ragno",habitat:"grotta"}];
+  const sections=groupLabCatalog(entries,habitatLabels);
+  assert.deepEqual(sections.map(s=>[s.key,s.label,s.indices]),[
+    ["terra","Terra",[1]],["teatro","Teatro",[0]],["calcio","Calcio",[2]],["motori","Motori",[3]],
+  ]);
+});

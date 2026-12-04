@@ -552,6 +552,11 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
 .catalog-section[data-channel=stagno] { grid-column:span 4; }
 .catalog-section[data-channel=notte] { grid-column:span 5; }
 .catalog-section[data-channel=calcio],.catalog-section[data-channel=motori] { grid-column:span 2; }
+.catalog-section[data-channel=teatro] { grid-column:span 3; }
+@media (min-width:801px) {
+  .catalog-section[data-channel=notte] { grid-column:span 4; }
+  .catalog-section[data-channel=micro],.catalog-section[data-channel=teatro] { grid-column:span 2; }
+}
 .catalog-section-title {
   color:#f2d5a5; font:800 clamp(9px,1vw,13px)/1.1 ui-monospace,monospace;
   letter-spacing:.05em; text-transform:uppercase; margin:0; padding:2px 3px 4px;
@@ -599,7 +604,7 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   .catalog-section[data-channel=terra],.catalog-section[data-channel=stagno],.catalog-section[data-channel=acqua] { grid-column:span 12; }
   .catalog-section[data-channel=acqua] .catalog-section-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
   .catalog-section[data-channel=notte] { grid-column:span 8; }
-  .catalog-section[data-channel=calcio],.catalog-section[data-channel=motori] { grid-column:span 6; }
+  .catalog-section[data-channel=calcio],.catalog-section[data-channel=motori],.catalog-section[data-channel=teatro] { grid-column:span 6; }
   .game-card { height:72px; }
   .game-card strong { font-size:9px; }
   .rail-heading { flex-wrap:wrap; }

@@ -1,20 +1,21 @@
 import type { HabitatKey } from "./lab-map";
 
-type LabCatalogTitle = { title:string;habitat:HabitatKey };
+export type LabCatalogHabitat=HabitatKey|"teatro";
+type LabCatalogTitle = { title:string;habitat:LabCatalogHabitat };
 type LandHabitat = "prato"|"suolo"|"montagna"|"grotta";
-type CatalogHabitat = Exclude<HabitatKey,LandHabitat>|"terra";
+type CatalogHabitat = Exclude<LabCatalogHabitat,LandHabitat>|"terra";
 export type LabCatalogSection={key:CatalogHabitat|"calcio"|"motori";label:string;indices:number[]};
 
 const land:ReadonlySet<HabitatKey> = new Set(["prato","suolo","montagna","grotta"]);
-const sectionOrder:readonly CatalogHabitat[]=["terra","stagno","acqua","notte","micro"];
+const sectionOrder:readonly CatalogHabitat[]=["terra","stagno","acqua","notte","micro","teatro"];
 const nameOrder=new Intl.Collator("it", {sensitivity:"base"});
 
 /** Group screen cards while leaving the underlying title and map-pin indices unchanged. */
 export function groupLabCatalog(titles:readonly LabCatalogTitle[],labels:Record<HabitatKey,string>):LabCatalogSection[] {
   const groups:LabCatalogSection[]=sectionOrder.flatMap(key=>{
-    const indices=titles.flatMap(({habitat},i)=>(key==="terra"?land.has(habitat):habitat===key)?[i]:[])
+    const indices=titles.flatMap(({habitat},i)=>(key==="terra"?habitat!=="teatro"&&land.has(habitat):habitat===key)?[i]:[])
       .sort((a,b)=>nameOrder.compare(titles[a].title,titles[b].title));
-    return indices.length?[{key,label:key==="terra"?"Terra":labels[key],indices}]:[];
+    return indices.length?[{key,label:key==="terra"?"Terra":key==="teatro"?"Teatro":labels[key],indices}]:[];
   });
   return [...groups,{key:"calcio",label:"Calcio",indices:[titles.length]},
     {key:"motori",label:"Motori",indices:[titles.length+1]}];
