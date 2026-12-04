@@ -73,6 +73,36 @@ test("two active workshop toys and the archived bicycle remain untimed sandboxes
       assert.equal(nails.length,10);
       assert.equal(new Set(nails.map(([x,y])=>Math.round(x)+":"+Math.round(y))).size,10);
     });
+    await t.test("potter starts from a larger solid lump, raises a hollow rim and keeps fingers on the contour",()=>{
+      const g=createPotter(), original=Array.from({length:15},(_,j)=>{
+        const u=j/14, radius=18+3.1*Math.sin(u*2.7)-u**12*5.7;
+        return radius*radius*3.1;
+      }).reduce((a,b)=>a+b,0);
+      assert(g.state.volume>original*2);
+      assert(g.state.rings.every(r=>r.inner===0));
+      const rawWidth=Math.max(...g.surface().map(row=>row.r))*2;
+      assert(rawWidth>60);
+      step(g,240,{rightTrigger:.65,x:.52,rx:-.52,y:-.04,ry:-.04});
+      for(let j=0;j<90;j++)step(g,1,{rightTrigger:.65,x:.53,rx:-.53,y:-.05-j*.006,ry:-.05-j*.006});
+      assert(g.state.height>70);
+      assert(g.state.rings.at(-1).inner>2.5);
+      assert.equal(g.state.rings.reduce((n,r)=>n+r.area,0),g.state.volume);
+      const offsets=[-5,-1,3,7], rows=g.surface();
+      for(const [j,h] of g.state.hands.entries()){
+        const side=j===0?-1:1;
+        assert(h.force>.65);
+        for(const [i,dy] of offsets.entries()){
+          const y=h.y+dy, k=rows.findIndex(row=>y>=row.y);
+          if(k<=0)continue;
+          const a=rows[k-1],b=rows[k],f=(a.y-y)/(a.y-b.y);
+          const tangent=(a.c+side*a.r)*(1-f)+(b.c+side*b.r)*f;
+          assert(side*(h.x+side*h.tips[i]-tangent)>=.60);
+        }
+      }
+      step(g,1,{pressed:key=>key==="d"});
+      assert(g.state.rings.every(r=>r.inner===0));
+      assert.equal(g.state.spin,0);
+    });
     await t.test("valid render geometry in motion and no scoring UI",()=>{
       const output=[];
       const pix=new Proxy({},{

@@ -29,9 +29,9 @@ export const puppetGuide:Omit<Guide,"habitat"> = {
 };
 export const jugglerGuide:Omit<Guide,"habitat"> = {
   title:"Giocoliere",
-  goal:"Prendi una pallina, accompagnala verso il basso e rilanciala. Quando hai trovato il gesto, prova con due o tre.",
+  goal:"Accompagna le palline e rilanciale. Puoi tenerne due per mano e, se cadono, raccoglierle da terra.",
   bio:"Le palline ereditano il movimento delle mani: una spinta corta produce un arco basso, uno slancio più deciso le porta più in alto.",
-  pad:"Una levetta per mano. Abbassa la mano e risali per lanciare; intercetta la pallina mentre scende. ✕ aggiunge una pallina, fino a tre.",
+  pad:"Una levetta per mano. Abbassa il palmo fino al pavimento per raccogliere. Risali con uno slancio per lanciare una pallina. ✕ ne aggiunge una, fino a quattro.",
   alternate:"WASD per la mano sinistra, frecce per la destra, H per aggiungere una pallina. Su touch: due levette e + Pallina.",
 };
 export const workshopToyGuides:Record<string,Omit<Guide,"habitat">> = {
@@ -45,7 +45,7 @@ export const workshopToyGuides:Record<string,Omit<Guide,"habitat">> = {
   POTTER:{
     title:"Ceramista",
     goal:"Centra l’argilla, stringila e accompagnala verso l’alto. Non c’è un vaso da finire.",
-    bio:"Sul tornio la pressione delle due mani stringe la parete e sposta argilla, mentre toccare solo da un lato può farla oscillare.",
+    bio:"Parti da un blocco grezzo. Le dita seguono il contorno: stringi e risali con entrambe le mani per tirare su la parete; una mano sola può far oscillare l’argilla.",
     pad:"Una levetta per mano. R2: dosa la velocità del tornio. L2: inumidisci le mani. □: argilla nuova.",
     alternate:"WASD e frecce per le mani, E per il tornio, Q per inumidire, G per ricominciare.",
   },

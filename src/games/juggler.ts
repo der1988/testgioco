@@ -6,6 +6,7 @@ const balls=[
   ["#58364f","#d57668","#ffe1a0"],
   ["#244750","#63aaa6","#d9efbd"],
   ["#503957","#b48acc","#f2cae4"],
+  ["#62503c","#d9a158","#ffeea5"],
 ] as const;
 const gravity=244, floor=149, radius=4.5;
 type Hand = Point & {vx:number;vy:number;armed:boolean;home:number;curl:number;catchFlash:number};
@@ -21,19 +22,26 @@ export function createJuggler(fx:Services=quiet){
   const hands=[palm(115),palm(205)];
   const orbs:Orb[]=[];
   const state={hands,orbs,time:0,look:0,bend:0,weight:0,glance:0};
-  const heldBy=(n:number)=>orbs.find(b=>b.hand===n);
+  const heldBy=(n:number)=>orbs.filter(b=>b.hand===n);
+  function arrange(n:number){
+    const h=hands[n], held=heldBy(n);
+    held.forEach((b,j)=>{
+      b.x=h.x+(held.length===2?(j===0?-4.5:4.5)*(n===0?1:-1):0);
+      b.y=h.y-4-(held.length===2&&j===0?1:0);
+    });
+  }
   function put(b:Orb,n:number,contact=false){
     const h=hands[n];
     b.hand=n;b.x=h.x;b.y=h.y-4;b.vx=0;b.vy=0;b.age=0;b.rest=0;
-    h.armed=false;
+    h.armed=false;arrange(n);
     if(contact){h.catchFlash=1;fx.sound("elastic",.7);}
   }
   function add(){
-    if(orbs.length>=3)return;
-    const free=hands.findIndex((_,n)=>!heldBy(n));
+    if(orbs.length>=4)return;
+    const free=heldBy(0).length<=heldBy(1).length?0:1;
     const b={x:164,y:141,vx:0,vy:-30,hand:-1,spin:0,age:0,rest:0,color:orbs.length};
     orbs.push(b);
-    if(free!==-1)put(b,free);
+    put(b,free);
   }
   add();
 
@@ -44,16 +52,17 @@ export function createJuggler(fx:Services=quiet){
     hands.forEach((h,n)=>{
       const x=clamp(xs[n],-1,1),y=clamp(ys[n],-1,1);
       const ox=h.x,oy=h.y;
-      h.x=ease(h.x,h.home+x*45,17,dt);
-      h.y=ease(h.y,111+y*(y<0?27:33),20,dt);
+      h.x=ease(h.x,h.home+x*50,17,dt);
+      h.y=ease(h.y,111+y*(y<0?27:37),20,dt);
       h.vx=ease(h.vx,(h.x-ox)/dt,25,dt);
       h.vy=ease(h.vy,(h.y-oy)/dt,26,dt);
       h.catchFlash=Math.max(0,h.catchFlash-dt*4);
-      const b=heldBy(n);
-      h.curl=ease(h.curl,b?1:h.catchFlash*.7,15,dt);
+      const held=heldBy(n), b=held.at(-1);
+      const palmShape=held.length===2?.52:held.length===1?1:h.catchFlash*.7;
+      h.curl=ease(h.curl,palmShape,15,dt);
       if(!b){h.armed=false;return;}
       if(h.y>119&&y>.20)h.armed=true;
-      b.x=h.x;b.y=h.y-4;
+      arrange(n);
       if(h.armed&&y<-.12&&oy>=111&&h.y<111&&h.vy < -30){
         // The hand's upward velocity sets apex height. Small natural inward
         // travel leads toward the other hand; horizontal stick can curve it.
@@ -63,7 +72,7 @@ export function createJuggler(fx:Services=quiet){
         b.vx=clamp((dst-h.x)*gravity/(speed*2)+h.vx*.12+x*30,-185,185);
         b.vy=-speed;b.hand=-1;b.age=0;b.rest=0;
         b.spin=inward*.2;
-        h.armed=false;
+        h.armed=false;arrange(n);
       }
     });
     for(const b of orbs){
@@ -78,7 +87,13 @@ export function createJuggler(fx:Services=quiet){
         // the wider horizontal window makes the gesture legible on a pad.
         const choices=hands
           .map((h,n)=>({n,h,dx:Math.abs(h.x-b.x)}))
-          .filter(({n,h,dx})=>!heldBy(n)&&dx<12&&(Math.abs(h.y-5-b.y)<8||(oy<h.y-5&&b.y>=h.y-5)))
+          .filter(({n,h,dx})=>{
+            if(heldBy(n).length>=2)return false;
+            if(b.y>=floor-radius-1.6){
+              return ys[n]>.6&&h.y>floor-8&&dx<10&&Math.abs(h.y-4-b.y)<5;
+            }
+            return dx<12&&(Math.abs(h.y-5-b.y)<8||(oy<h.y-5&&b.y>=h.y-5));
+          })
           .sort((a,b)=>a.dx-b.dx);
         if(choices.length){put(b,choices[0].n,true);continue;}
       }
@@ -91,17 +106,12 @@ export function createJuggler(fx:Services=quiet){
           b.vy=0;b.vx*=Math.exp(-dt*5.2);
           if(Math.abs(b.vx)<13)b.rest+=dt;
         }
-        // Unretrieved balls return once they've visibly finished bouncing.
-        // This is a soft reset; there is no turn limit or failed state.
-        if(b.rest>1.8){
-          const n=hands.findIndex((_,i)=>!heldBy(i));
-          if(n!==-1)put(b,n);
-        }
+
       }
     }
     const focus=orbs.filter(b=>b.hand<0).sort((a,b)=>a.y-b.y)[0]??orbs[0];
     state.look=ease(state.look,clamp((focus.x-160)/27,-2,2),9,dt);
-    state.bend=ease(state.bend,clamp((hands[0].y+hands[1].y-222)*.09,-2,5),9,dt);
+    state.bend=ease(state.bend,clamp((Math.max(...hands.map(h=>h.y))-111)*.22,-2,8),9,dt);
     state.weight=ease(state.weight,clamp((hands[0].x+hands[1].x-320)*.11+(hands[0].y-hands[1].y)*.055,-6,6),4.8,dt);
     state.glance=ease(state.glance,clamp((focus.y-93)*.12,-4,2),7,dt);
   }
@@ -196,10 +206,11 @@ export function createJuggler(fx:Services=quiet){
       d.line(sx+1,sy-3,ex+1,ey-3,"#ac7f91",1);
       const cuffX=ex+(h.x-ex)*.83,cuffY=ey+(h.y-ey)*.83;
       d.line(cuffX,cuffY,h.x,h.y,"#eab489",3);
-      d.rect(h.x-5,h.y-1,10,5,"#754854");
-      d.rect(h.x-4,h.y-2,8,4,"#e6ab83");
-      d.rect(h.x-5,h.y-2-2*h.curl,2,3+2*h.curl,"#f2c69a");
-      d.rect(h.x+3,h.y-2-2*h.curl,2,3+2*h.curl,"#f2c69a");
+      const extra=heldBy(n).length===2?3:0;
+      d.rect(h.x-5-extra,h.y-1,10+extra*2,5,"#754854");
+      d.rect(h.x-4-extra,h.y-2,8+extra*2,4,"#e6ab83");
+      d.rect(h.x-5-extra,h.y-2-2*h.curl,2,3+2*h.curl,"#f2c69a");
+      d.rect(h.x+3+extra,h.y-2-2*h.curl,2,3+2*h.curl,"#f2c69a");
       d.rect(h.x-2+side,h.y+1,3,1,"#b77768");
       if(h.catchFlash>0.15)d.rect(h.x-2,h.y-2,4,1,"#ffdab2");
     }
@@ -217,8 +228,8 @@ export function createJuggler(fx:Services=quiet){
 
 export const juggler:Cartridge={
   name:"JUGGLER",
-  controls:"LS / WASD MANO SX · RS / FRECCE MANO DX · ABBASSA E SOLLEVA PER LANCIARE · H AGGIUNGI PALLINA",
-  goal:"Abbassa una mano e risali con un gesto fluido: la velocità della mano decide l’arco. Accogli la pallina mentre scende; aggiungine altre quando vuoi.",
+  controls:"LS / WASD MANO SX · RS / FRECCE MANO DX · ABBASSA E SOLLEVA PER LANCIARE · ABBASSA PER RACCOGLIERE · H AGGIUNGI PALLINA",
+  goal:"Abbassa una mano e risali con un gesto fluido: la velocità della mano decide l’arco. Intercetta le palline in volo o raccoglile da terra abbassando la mano. Puoi tenerne due per mano, fino a quattro in tutto.",
   palette,
   preview(d,time){
     const g=createJuggler();

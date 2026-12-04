@@ -42,15 +42,52 @@ test("Giocoliere sandbox, catches and gesture-driven throws",async t=>{
       assert.equal(b.hand,-1);
       step(g,220);assert.equal(b.hand,0);
     });
-    await t.test("a miss bounces and returns; optional balls cap at three",()=>{
-      let sound=[];
+    await t.test("a miss bounces and stays on the floor until the hand collects it",()=>{
+      const sound=[];
       const g=createJuggler({effect(){},sound(k){sound.push(k);}});
+      const b=g.state.orbs[0];
       step(g,32,{y:.8});step(g,12,{x:-1,y:-.88});step(g,240,{x:-1,rx:-1,ry:-1});
       assert(sound.includes("bounce"));
-      step(g,460);assert(g.state.orbs[0].hand>=0);
-      for(let i=0;i<9;i++)step(g,1,{pressed:key=>key==="a"});
-      assert.equal(g.state.orbs.length,3);
+      step(g,460);
+      assert.equal(b.hand,-1);
+      assert.equal(b.y,144.5);
+      if(b.x<=160)step(g,100,{x:(b.x-115)/50,y:1});
+      else step(g,100,{rx:(b.x-205)/50,ry:1});
+      assert.equal(b.hand,b.x<=160?0:1);
+      assert(sound.includes("elastic"));
       assert(juggler.create({effect(){},sound(){}}).sandbox);
+    });
+    await t.test("four balls split between palms; each upswing throws just one",()=>{
+      const g=createJuggler();
+      for(let i=0;i<9;i++)step(g,1,{pressed:key=>key==="a"});
+      const count=n=>g.state.orbs.filter(b=>b.hand===n).length;
+      assert.equal(g.state.orbs.length,4);
+      assert.equal(count(0),2);
+      assert.equal(count(1),2);
+      const leftBalls=g.state.orbs.filter(b=>b.hand===0);
+      assert(Math.abs(leftBalls[0].x-leftBalls[1].x)>=8);
+      step(g,32,{y:.8});step(g,17,{y:-1});
+      assert.equal(count(0),1);
+      assert.equal(count(1),2);
+      assert.equal(count(-1),1);
+    });
+    await t.test("both outer edges are reachable and a hand can collect its second ball, never its third",()=>{
+      for(const [side,x] of [[0,66],[1,254]]){
+        const g=createJuggler();
+        for(let i=0;i<3;i++)step(g,1,{pressed:key=>key==="a"});
+        const owned=g.state.orbs.filter(b=>b.hand===side);
+        const low=side===0?{x:-1,y:1}:{rx:1,ry:1};
+        const floorAt=b=>Object.assign(b,{hand:-1,x,y:144.5,vx:0,vy:0,age:1,rest:1});
+        floorAt(owned[1]);
+        step(g,60);
+        assert.equal(owned[1].hand,-1);
+        step(g,80,low);
+        assert.equal(owned[1].hand,side);
+        const other=g.state.orbs.find(b=>b.hand!==side);
+        floorAt(other);
+        step(g,80,low);
+        assert.equal(other.hand,-1);
+      }
     });
     await t.test("full frame renders without invalid geometry",()=>{
       const box=[];
