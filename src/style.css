@@ -452,13 +452,6 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   display:grid; place-items:end center; background:transparent; color:var(--paper); pointer-events:auto;
   cursor:pointer; touch-action:manipulation; border-radius:3px;
 }
-.workshop-station>span {
-  font:750 clamp(7px,1.0cqw,14px)/1.15 ui-monospace,monospace; text-transform:uppercase;
-  display:block; max-width:96%; padding:2px 6px; white-space:normal;
-  color:#eddaaa; border:1px solid #8a685a; background:#291f32ee;
-  box-shadow:1px 2px #1c1824;
-}
-.workshop-station[data-selected]>span { background:#dbe399; color:#26352c; border-color:#fff1b1; }
 .workshop-station:is(:hover,[data-hot],:focus-visible) { border-color:#e8c879be; box-shadow:inset 0 0 14px #e6d58b23; }
 .workshop-curio { display:grid; place-items:center; }
 .workshop-curio canvas {
@@ -688,39 +681,22 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   border-radius:6px; border:2px solid #aa8064; padding:1.55%;
   box-shadow:0 0 0 6px #392936,0 13px 28px #100c17dd;
 }
-.workshop-station>span {
-  border-color:#ba906d; background:#271a24ec; color:#f8dfa9;
-  opacity:.86;
-}
-.workshop-station[data-selected]>span { background:#f0db9d; color:#3e2d25; opacity:1; }
 .workshop-curio canvas { max-width:76%; max-height:76%; }
 .workshop-curio:is([data-curio="banana-meter"],[data-curio="waste-in-space"]) canvas { opacity:0; }
 .workshop-curio:is([data-curio="banana-meter"],[data-curio="waste-in-space"]) { border-color:#e8c87924; }
 #lab-banter {
-  --speech-x:78%;
-  bottom:auto; top:13.6%; max-width:27%;
-  font-size:clamp(9px,1.33cqw,19px);
+  --speech-x:79%;
+  bottom:auto; top:14%; max-width:29%; padding:3px 6px;
+  color:#fff1b7; background:#1b1721f5; border:1px solid #b28a63;
+  box-shadow:1px 2px #15111a; border-radius:3px;
+  font-size:clamp(10px,1.33cqw,19px);
 }
-#lab-banter[data-speaker=marco] { --speech-x:87%; }
+#lab-banter[data-speaker=marco] { --speech-x:86.5%; color:#c8f3ff; border-color:#81a6a7; }
 .workshop-rail {
   position:relative; border-top:3px solid #c08959; border-inline:1px solid #745147;
   padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));
   color:#efd3a7; background:linear-gradient(110deg,#3b272d,#4e302c 51%,#39242c);
   box-shadow:inset 0 4px #673c31,0 10px 24px #120f19;
-}
-#workshop-tabs {
-  display:flex; flex-wrap:wrap; justify-content:center; gap:5px;
-  padding:9px 5px 6px; border-bottom:1px solid #885e4e;
-}
-#workshop-tabs button {
-  min-height:30px; min-width:min(17%,135px); padding:3px 9px;
-  background:#8d6450; color:#291d26; border:1px solid #b78a64;
-  box-shadow:inset 0 2px #ad8260,0 3px #241923; border-radius:3px 4px 2px 2px;
-  font:800 clamp(10px,1.12vw,15px)/1.1 ui-monospace,monospace;
-  cursor:pointer;
-}
-#workshop-tabs button:is(:hover,[aria-pressed=true]) {
-  color:#2a3b2a; background:#f1d89b; border-color:#ffe8b3; box-shadow:inset 0 2px #fff0bc,0 3px #281623;
 }
 .catalog-section { background:#291e29; border-color:#876655; }
 .game-card {
@@ -733,7 +709,7 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   #catalog-detail { border-radius:0; padding:0 8px; border-top:1px solid #63826b; }
   #catalog-detail h2 { font-size:14px; }
   #catalog-detail[data-expanded] { padding:0 8px; border-radius:0; box-shadow:none; }
-  #lab-banter { font-size:clamp(7px,2.1cqw,11px); max-width:26%; }
+  #lab-banter { font-size:clamp(9px,2.35cqw,12px); max-width:31%; left:81%; }
 }
 @media (orientation:landscape) and (max-height:465px) {
   #catalog-detail { padding-top:1.4%; padding-bottom:.9%; }
@@ -746,11 +722,7 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   background: url("/lab/soffitta.webp") center bottom / 100% auto no-repeat;
   pointer-events:none; opacity:.87;
 }
-#workshop-tabs,.rail-heading,#grid-scroll { position:relative; }
-#workshop-tabs {
-  background:transparent; border:0; width:min(100%, max(58%, 390px)); margin-inline:auto;
-  padding-top:10px; padding-bottom:7px;
-}
+.rail-heading,#grid-scroll { position:relative; }
 .rail-heading { border-top:1px solid #aa7a58; background:#392633eb; }
 #catalog-detail { padding-top:1.55%; padding-inline:1.95%; }
 @media (orientation:portrait) and (max-width:680px) {
@@ -762,4 +734,42 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   #catalog-detail .monitor-signal,#catalog-detail #catalog-play small { display:none; }
   #catalog-detail .monitor-actions button { min-height:20px; white-space:nowrap; padding-inline:4px; }
   #catalog-detail .monitor-bar { letter-spacing:.03em; }
+}
+
+
+/* The CRT previews the selected game, not the label of its cabinet. */
+.monitor-bar {
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0;
+}
+#catalog-detail { grid-template-rows:minmax(0,1fr) auto; }
+#catalog-detail .monitor-content {
+  grid-template-columns:minmax(0,1.52fr) minmax(0,1fr);
+  align-items:stretch; align-content:stretch; gap:clamp(5px,.8cqw,12px);
+  padding-top:clamp(3px,.7cqw,9px); padding-bottom:clamp(3px,.55cqw,7px);
+}
+#selected-preview {
+  width:100%; height:100%; max-height:none; aspect-ratio:auto; align-self:stretch;
+  object-fit:contain; object-position:center; background:#112820; border-color:#75927b;
+}
+#catalog-detail .monitor-copy { color:#f0f7df; }
+#catalog-detail p { color:#eef6df; }
+#catalog-detail .detail-label,#alternate-guide { color:#eff6cb; }
+#catalog-detail[data-expanded] .monitor-content { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); }
+#catalog-detail[data-curio] .monitor-content { grid-template-columns:minmax(0,.85fr) minmax(0,1fr); }
+@media (orientation:portrait) and (max-width:680px) {
+  #catalog-detail { min-height:149px; }
+  #catalog-detail .monitor-content { height:126px; }
+}
+
+/* Put captions in the clear pocket beside the title, not across the sign. */
+#lab-banter,#lab-banter[data-speaker=marco] {
+  top:auto; bottom:67%; left:auto; right:1.65%;
+  transform:none; max-width:25.5%;
+}
+@media (orientation:portrait) and (max-width:680px),
+       (orientation:landscape) and (max-height:465px) {
+  #lab-banter,#lab-banter[data-speaker=marco] {
+    bottom:9%; right:2%; max-width:37%;
+  }
 }

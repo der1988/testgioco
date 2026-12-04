@@ -1,4 +1,5 @@
-import { attic, atticMonitor, atticStations, atticCurios, atticTabNames } from "./lab-attic";
+import { attic, atticMonitor, atticStations, atticCurios } from "./lab-attic";
+import { monitorFrames, monitorFrameSize } from "./lab-monitor-frames";
 import { drawLabCurio, labCurios } from "./lab-curios";
 import { circuitLandmark, drawLabCircuit } from "./lab-circuito";
 import { groupLabCatalog, type LabCatalogSection } from "./lab-catalog";
@@ -74,12 +75,24 @@ expandMonitor.addEventListener("click",()=>{
 });
 const previewCanvas = document.querySelector<HTMLCanvasElement>("#selected-preview")!;
 const previewPixels = new Pixels(previewCanvas.getContext("2d", {alpha:false})!);
+const recordedScreens = new Image();
+function paintRecordedScreen() {
+  const name=previewCanvas.dataset.entry;
+  if (!name || monitor.hasAttribute("data-curio") || !recordedScreens.naturalWidth || previewCanvas.dataset.recorded===name) return;
+  const offset=monitorFrames.get(name);
+  if (!offset) return;
+  const {w,h}=monitorFrameSize;
+  previewPixels.c.imageSmoothingEnabled=false;
+  previewPixels.c.drawImage(recordedScreens,offset[0],offset[1],w,h,0,0,320,180);
+  previewCanvas.dataset.recorded=name;
+  previewCanvas.setAttribute("aria-label",`Schermata di gioco: ${selectionName.textContent}`);
+}
+recordedScreens.addEventListener("load",paintRecordedScreen);
+recordedScreens.src=new URL("./lab/anteprime.webp",document.baseURI).href;
 const selectionBio = document.querySelector<HTMLElement>("#selected-inspiration")!;
 const alternateGuide = document.querySelector<HTMLDetailsElement>("#alternate-guide")!;
 const selectionAlternate = document.querySelector<HTMLElement>("#selected-alternate")!;
 const stationList = document.querySelector<HTMLElement>("#workshop-stations")!;
-const tabBar = document.querySelector<HTMLElement>("#workshop-tabs")!;
-const tabs=new Map<keyof typeof atticStations,HTMLButtonElement>();
 const curioList = document.querySelector<HTMLElement>("#workshop-curios")!;
 const pointerElement = document.querySelector<HTMLElement>("#workshop-pointer")!;
 const pointerName = document.querySelector<HTMLElement>("#workshop-pointer-name")!;
@@ -207,7 +220,7 @@ function paintBenchPointer() {
   pointerElement.dataset.side=pointer.x>390?"right":"left";
   for(const target of benchTargets)target.el.toggleAttribute("data-hot",target===benchHot);
   pointerName.textContent=benchHot?.label??"";
-  pointerName.hidden=!benchHot;
+  pointerName.hidden=!benchHot?.curio;
 }
 function setBenchMode(active:boolean) {
   benchMode=active;
@@ -254,6 +267,8 @@ function showCurio(curio:Curio) {
   selectionBio.textContent="";
   selectionControls.textContent="";
   alternateGuide.hidden=true;
+  delete previewCanvas.dataset.recorded;
+  delete previewCanvas.dataset.entry;
   previewCanvas.setAttribute("aria-label",curio.label);
   previewPixels.rect(0,0,320,180,"#1e322f");
   const sample=document.createElement("canvas");
@@ -1088,7 +1103,6 @@ function selectCard(index: number, focus = false) {
     playButton.hidden=false; closeCurio.hidden=true;
   }
   const section=sectionOf(index);
-  for(const [key,tab] of tabs)tab.setAttribute("aria-pressed",String(key===section?.key));
   for(const target of benchTargets)target.el.toggleAttribute("data-selected",target.station===section?.key);
   channelLabel.textContent=section?.label??"Esperimenti";
   positionText.textContent = `${catalogOrder.indexOf(index) + 1} / ${catalogOrder.length}`;
@@ -1102,6 +1116,7 @@ function selectCard(index: number, focus = false) {
     alternateGuide.hidden=false;
     alternateGuide.open=false;
     previewCanvas.setAttribute("aria-label","Anteprima dello stadio");
+    delete previewCanvas.dataset.recorded;
     previewCanvas.dataset.entry=stadiumName;
     previewPixels.rect(0,0,320,180,"#263d35");
     previewPixels.c.imageSmoothingEnabled=false;
@@ -1111,12 +1126,13 @@ function selectCard(index: number, focus = false) {
     currentPlate=circuitSaveKey;
     selectionName.textContent=miniReadout.textContent=circuitName;
     selectionGoal.textContent="Parcheggio e Rally sterrato.";
-    selectionBio.textContent="Un banco prova per sentire peso, inerzia e aderenza su strada e in acqua.";
+    selectionBio.textContent="Un banco prova per sentire peso, inerzia e aderenza su asfalto e fango.";
     selectionControls.textContent="✕ per entrare nella sezione Motori.";
     selectionAlternate.textContent="H / Invio per entrare. Su touch, seleziona la cartuccia Circuito e premi Avvia.";
     alternateGuide.hidden=false;
     alternateGuide.open=false;
     previewCanvas.setAttribute("aria-label","Anteprima del circuito");
+    delete previewCanvas.dataset.recorded;
     previewCanvas.dataset.entry=circuitName;
     previewPixels.rect(0,0,320,180,"#3d4641");
     previewPixels.c.imageSmoothingEnabled=false;
@@ -1132,6 +1148,7 @@ function selectCard(index: number, focus = false) {
     alternateGuide.hidden=false;
     alternateGuide.open=false;
     previewCanvas.setAttribute("aria-label","Anteprima dello Stadio Atletica");
+    delete previewCanvas.dataset.recorded;
     previewCanvas.dataset.entry=labAthletics.name;
     previewPixels.rect(0,0,320,180,"#263944");
     previewPixels.c.imageSmoothingEnabled=false;
@@ -1148,12 +1165,14 @@ function selectCard(index: number, focus = false) {
     alternateGuide.hidden = !guide.alternate;
     alternateGuide.open = false;
     previewCanvas.setAttribute("aria-label", `Anteprima giocabile: ${title}`);
+    delete previewCanvas.dataset.recorded;
     previewCanvas.dataset.entry = entry.name;
     previewPixels.rect(0,0,320,180,entry.palette[0]);
     if (entry.cart) entry.cart.create({effect(){},sound(){}}).draw(previewPixels);
     else entry.preview(previewPixels, .7);
     monitorCopy.scrollTop=0;
   }
+  paintRecordedScreen();
   selectionRecord.hidden = true;
   if (changed) store("moonybaboon.micro.selection.v1",stadium ? stadiumSaveKey : circuit ? circuitSaveKey : athletics ? athleticsSaveKey : entry.name);
   if (focus) {
@@ -1182,19 +1201,13 @@ function mountBench() {
   for(const {key,label} of catalogSections) {
     const station=key, box=atticStations[station];
     if(!box)continue;
-    const el=document.createElement("button"), name=document.createElement("span");
+    const el=document.createElement("button");
     el.type="button"; el.className="workshop-station"; el.dataset.station=station;
     el.setAttribute("aria-label",`Macchinario: ${label}`);
-    name.textContent=atticTabNames[station]; el.append(name);
     placeBenchElement(el,box);
     el.addEventListener("click",()=>selectStation(station));
     stationList.append(el); benchTargets.push({box,label,el,station});
-    const tab=document.createElement("button");
-    tab.type="button"; tab.textContent=atticTabNames[station]; tab.dataset.channel=station;
-    tab.setAttribute("aria-controls","catalog-section-"+station);
-    tab.addEventListener("click",()=>selectStation(station));
-    tabs.set(station,tab);
-    tabBar.append(tab);
+
   }
   for(const [index,curio] of labCurios.entries()) {
     const box=curioSpots[index]; if(!box)continue;

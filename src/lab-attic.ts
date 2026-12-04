@@ -13,6 +13,3 @@ export const atticCurios = [
   {x:170,y:175,width:19,height:17}, {x:69,y:204,width:26,height:24},
   {x:400,y:195,width:21,height:20}, {x:471,y:120,width:17,height:20},
 ] as const;
-export const atticTabNames = {
-  animali:"Natura", calcio:"Calcio", atletica:"Atletica", motori:"Motori", altro:"Altro",
-} as const;

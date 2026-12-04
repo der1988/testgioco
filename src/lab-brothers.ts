@@ -164,23 +164,45 @@ export function renderLabBrothers(canvas:HTMLCanvasElement,timeSeconds:number,sp
     if(x1<=x0||y1<=y0)return;
     g.fillStyle=c;g.fillRect(x0,y0,x1-x0,y1-y0);
   };
-  // Same portraits and typing loop, positioned behind the painted attic desk.
-  // Leave the lower body and the old table out of this overlay.
-  const p:Pen=attic?(x,y,c,n=1,m=1)=>{
-    if(y>=231)return;
-    const projectX=(v:number)=>351+(v-155)*.58;
-    const projectY=(v:number)=>79+(v-196)*.76;
-    const nx=Math.round(projectX(x)),ny=Math.round(projectY(y));
-    pixel(nx,ny,c,Math.max(1,Math.round(projectX(x+n))-nx),
-      Math.max(1,Math.round(projectY(Math.min(231,y+m)))-ny));
-  }:pixel;
   const f=reducedMotion?0:Math.floor(Math.max(0,Number.isFinite(timeSeconds)?timeSeconds:0)*8)%984;
   const sa=!reducedMotion&&speaker==="simone"&&f%5===1?-1:0;
   const ma=!reducedMotion&&speaker==="marco"&&f%6===1?-1:0;
-  if(!attic){legs(p,194,246,false);legs(p,285,246,true);tableStructure(p);}
-  display(p,165,201,false,f);display(p,314,201,true,f+4);
-  backTorso(p,194,213,false,sa);backTorso(p,285,213,true,ma);
-  simoneHead(p,194,215,f,speaker==="simone"&&!reducedMotion,sa);
-  marcoHead(p,285,215,f,speaker==="marco"&&!reducedMotion,ma);
-  toolsAndHands(p,f,reducedMotion);
+  if(attic){
+    // Larger independent portraits behind the painted desk. Do not stretch
+    // the whole old scene: that would move the right monitor off the canvas.
+    const desk=108;
+    const warm:Record<string,string>={
+      "#e0bfa4":"#ffd8b1","#ae8d82":"#c9937b","#ebceb0":"#ffe3bd",
+      "#d4b09a":"#edbd93","#debaa0":"#f5c99f","#b99582":"#ce9c7d",
+      "#8c7c97":"#a59ab8","#8b9690":"#aab8a0","#eacbaa":"#ffdeb4",
+    };
+    const actor=(originalX:number,x:number):Pen=>(u,y,c,n=1,m=1)=>{
+      const xx=Math.round(x+(u-originalX)*1.13),yy=Math.round(87+(y-215)*1.06);
+      if(yy>=desk)return;
+      pixel(xx,yy,warm[c]??c,Math.max(1,Math.round(n*1.13)),Math.min(desk-yy,Math.max(1,Math.round(m*1.06))));
+    };
+    const sp=actor(194,383),mp=actor(285,429);
+    backTorso(sp,194,213,false,sa);backTorso(mp,285,213,true,ma);
+    simoneHead(sp,194,215,f,speaker==="simone"&&!reducedMotion,sa);
+    marcoHead(mp,285,215,f,speaker==="marco"&&!reducedMotion,ma);
+    // Keep the hands and tools in the lit foreground, below both faces.
+    poly(pixel,"#293349",[[390,101],[401,102],[407,107],[392,107]]);
+    ln(pixel,"#81b5a8",[393,102],[401,104]);
+    poly(pixel,"#353240",[[432,103],[450,103],[454,107],[432,107]]);
+    for(let i=0;i<8;i++)pixel(434+2*i,105,i===(f>>1)%8?"#edd4a7":"#aaa0a4");
+    const pen=reducedMotion?0:Math.round(Math.sin(f*.54)*1.5);
+    ln(pixel,"#9194ab",[386,99],[394+pen,104],2);
+    pixel(394+pen,103,"#f1bf99",3,2);
+    ln(pixel,"#ddd1a9",[395+pen,104],[399+pen,105]);
+    const finger=reducedMotion?0:f%3;
+    ln(pixel,"#83948c",[428,99],[436+finger,103],2);
+    pixel(436+finger,103,"#eab393",3,2);
+    return;
+  }
+  legs(pixel,194,246,false);legs(pixel,285,246,true);tableStructure(pixel);
+  display(pixel,165,201,false,f);display(pixel,314,201,true,f+4);
+  backTorso(pixel,194,213,false,sa);backTorso(pixel,285,213,true,ma);
+  simoneHead(pixel,194,215,f,speaker==="simone"&&!reducedMotion,sa);
+  marcoHead(pixel,285,215,f,speaker==="marco"&&!reducedMotion,ma);
+  toolsAndHands(pixel,f,reducedMotion);
 }
