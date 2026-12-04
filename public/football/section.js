@@ -1,14 +1,16 @@
 import { keyboard as K, directions, movement, navigation } from "../keyboard-layout.js";
-import { createSectionMenuMusic } from "../section-menu-music.js";
+import { createFootballMenuAudio } from "./menu-audio.js?v=kickoff1";
+import { mountMenuPlayer } from "./menu-player.js?v=kickoff1";
 
 import { matchUI } from "./match-ui.js?v=amichevole2";
 
-const menuMusic = createSectionMenuMusic();
-menuMusic.sync(true);
+const menuAudio = createFootballMenuAudio();
+menuAudio.setMenuActive(true);
 const $ = selector => document.querySelector(selector);
 const cards = [...document.querySelectorAll(".drill-card")];
 const names = new Map(cards.map(card=>[Number(card.dataset.mode),card.querySelector("strong").textContent]));
 const list = $("#drill-list"), play = $("#drill-play"), setup = $("#drill-setup");
+mountMenuPlayer($("#football-menu-player"));
 const pausePanel=$("#pause-menu");
 const home=$("#setup-home"), away=$("#setup-away"), difficulty=$("#setup-difficulty");
 const pauseFormation=$("#pause-formation");
@@ -35,7 +37,9 @@ const playKeys = new Set([...Object.keys(keyBits),...movement,"Escape"]);
 const menuKeys = new Set([...movement,"Escape","Enter",K.cross,K.circle,K.l2,K.r2]);
 
 function menuSelect(n,focus=false) {
-  current=(n+cards.length)%cards.length;
+  const next=(n+cards.length)%cards.length;
+  if(next!==current&&!list.hidden)menuAudio.sound("select");
+  current=next;
   for (const [j,card] of cards.entries()){
     const active=j===current;
     card.tabIndex=active?0:-1; card.classList.toggle("is-current",active);
@@ -46,8 +50,9 @@ function menuSelect(n,focus=false) {
   }
 }
 function mapExit() {
+  menuAudio.sound("back");
+  menuAudio.setMenuActive(false);
   if(window.parent!==window){
-    menuMusic.sync(false);
     window.parent.postMessage("moonybaboon:arcade",location.origin);
     return;
   }
@@ -76,7 +81,7 @@ function menu() {
   mode=null; playingConfig=null; delete document.body.dataset.playing;
   closePause();
   list.hidden=false; play.hidden=true;
-  menuMusic.sync(true);
+  menuAudio.setMenuActive(true);
   previousOutcome=0;
   // Triggers held in active play never become a navigation shortcut until released.
   triggerReady=false;
@@ -151,7 +156,7 @@ function loadEngine() {
 }
 async function launch(n,config=null) {
   if(mode!==null||!names.has(n))return;
-  menuMusic.sync(false);
+  menuAudio.setMenuActive(false);
   menuSelect(cards.findIndex(card=>Number(card.dataset.mode)===n));
   mode=n; playingConfig=config; const thisVersion=++version;
   seed=(Date.now()^Math.imul(n+1,2654435761))>>>0;
@@ -247,13 +252,14 @@ function frame(now) {
   const l2=button(pad,6),trigger=l2||button(pad,7);
   const edges=Object.fromEntries(Object.keys(currentPad).map(key=>[key,currentPad[key]&&!previousPad[key]]));
   previousPad=currentPad;
+  if(mode===null&&Object.values(edges).some(Boolean)&&navigator.userActivation?.hasBeenActive)menuAudio.unlock();
   if(matchUI.isOpen){
     matchUI.pointer.move(axis(pad?.axes?.[2]),axis(pad?.axes?.[3]),elapsed);
     if(edges.circle){if(!matchUI.pointer.dismiss())closeMatchSetup();return;}
     const direction=menuDirection(now,moving);
-    if(direction)matchUI.navigate(direction,Math.abs(moving.x)>Math.abs(moving.y));
+    if(direction){menuAudio.sound("select");matchUI.navigate(direction,Math.abs(moving.x)>Math.abs(moving.y));}
     if(edges.options)$("#match-start").click();
-    else if(edges.cross)matchUI.accept();
+    else if(edges.cross){menuAudio.sound("confirm");matchUI.accept();}
     return;
   }
   if(inSetup){
@@ -342,6 +348,7 @@ function menuDirection(now,{x,y}){
   return Math.sign(axis);
 }
 function closeMatchSetup(){
+  menuAudio.sound("back");
   if(matchUI.editing){matchUI.close(false);selectPause(1);return;}
   matchUI.close();list.hidden=false;menuSelect(current,true);
 }
@@ -351,6 +358,7 @@ function reopenMatchSetup(){
 $("#match-back").addEventListener("click",closeMatchSetup);
 $("#match-start").addEventListener("click",()=>{
   if(matchUI.editing){matchUI.close(true);resumePlay();return;}
+  menuAudio.sound("confirm");
   matchUI.audio.init();matchUI.close();void launch(6);
 });
 $("#match-replay").addEventListener("click",reopenMatchSetup);
@@ -359,6 +367,8 @@ document.addEventListener("visibilitychange",()=>{
   if(mode===6)matchUI.pause(document.hidden||paused);
 });
 function openCard(index){
+  if(list.hidden||mode!==null)return;
+  menuAudio.sound("confirm");
   const n=Number(cards[index].dataset.mode);
   if(n===6){list.hidden=true;matchUI.open();}
   else if(n===3)openSetup();
@@ -366,9 +376,11 @@ function openCard(index){
 }
 for(const [i,card] of cards.entries()){
   card.addEventListener("focus",()=>menuSelect(i));
+  card.addEventListener("pointerenter",event=>{if(event.pointerType==="mouse")menuSelect(i);});
   card.addEventListener("click",()=>openCard(i));
 }
-$("#lab-return").addEventListener("click",event=>{event.preventDefault();mapExit();});
+for(const id of ["#lab-return","#setup-lab-return"]) $(id).addEventListener("click",event=>{event.preventDefault();mapExit();});
+$("#match-setup").addEventListener("change",()=>menuAudio.sound("select"));
 $("#drill-return").addEventListener("click",menu);
 $("#drill-reset").addEventListener("click",startDrill);
 $("#result-reset").addEventListener("click",startDrill);
@@ -391,7 +403,7 @@ window.addEventListener("keydown",event=>{
     if(code==="Escape"){event.preventDefault();if(!matchUI.pointer.dismiss())closeMatchSetup();return;}
     if(code===K.cross){event.preventDefault();if(!event.repeat)matchUI.accept();return;}
     const dir=navigation[code];
-    if(dir){event.preventDefault();matchUI.navigate(dir==="up"||dir==="left"?-1:1,dir==="left"||dir==="right");}
+    if(dir){event.preventDefault();menuAudio.sound("select");matchUI.navigate(dir==="up"||dir==="left"?-1:1,dir==="left"||dir==="right");}
     return;
   }
   if(mode===6&&matchUI.finished()&&(code===K.cross||code==="Escape")){
@@ -483,52 +495,6 @@ for(const button of document.querySelectorAll(".touch-actions button")){
   button.addEventListener("click",event=>{if(event.detail===0)touchLatches.add(bit);});
 }
 
-function preview(card,id) {
-  const view=card.querySelector("canvas"),g=view.getContext("2d");
-  if(!g)return;
-  g.imageSmoothingEnabled=false;
-  const px=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h);};
-  const line=(x,y,X,Y,c)=>{
-    const t=Math.max(1,Math.abs(X-x),Math.abs(Y-y));
-    for(let i=0;i<=t;i++)px(x+(X-x)*i/t,y+(Y-y)*i/t,1,1,c);
-  };
-  const border=(x,y,w,h,c)=>{px(x,y,w,1,c);px(x,y+h-1,w,1,c);px(x,y,1,h,c);px(x+w-1,y,1,h,c);};
-  const grass="#587754",paint="#b5bf94";
-  px(0,0,108,60,"#293e31");
-  px(5,5,98,50,grass);
-  for(let i=0;i<8;i++)px(6+i*12,6,6,48,i%2?"#4d6c4a":"#607d53");
-  border(7,7,92,46,paint);
-  border(66,15,32,31,paint);border(87,21,11,19,paint);
-  border(98,24,7,13,"#e4d9b2");
-  for(let i=100;i<104;i+=2)px(i,25,1,11,"#809478");
-  px(77,30,1,1,paint);px(53,8,1,45,"#8d9f76");
-  for(let i=0;i<54;i++)px(8+i*57%89,8+(i*19+i*i)%44,1,1,i%4?"#688359":"#6e875e");
-  const groups={
-    3:[[15,31,0],[25,21,0],[35,37,0],[52,27,0],[55,42,0],[63,13,0],[74,17,1],[70,43,1],[92,31,1]],
-    5:[[40,36,0],[49,23,0],[59,36,0],[69,18,0],[75,46,0],[83,31,1],[93,31,1]],
-  };
-  const sprites=groups[id]??groups[3];
-  const actions=({
-    3:[[36,37],[51,26],[69,18]],5:[[53,27],[69,26],[88,25]],
-  })[id]??[[57,35],[93,28]];
-  for(let i=0;i<actions.length-1;i++){
-    const [x,y]=actions[i],[X,Y]=actions[i+1];
-    const n=Math.max(Math.abs(X-x),Math.abs(Y-y));
-    for(let j=0;j<=n;j+=3)px(x+(X-x)*j/n,y+(Y-y)*j/n,1,1,"#e0cba3");
-  }
-  for(const [x,y,away] of sprites){
-    px(x-4,y+3,9,2,"#45624a");
-    px(x-2,y-2,5,7,away?"#ac6b5b":"#6c9395");px(x-1,y-2,4,4,away?"#d89576":"#93b7ad");
-    px(x-1,y-5,3,3,"#daca9b");px(x-3,y+1,1,2,"#daca9b");px(x+3,y,1,2,"#daca9b");
-    px(x-2,y+5,2,1,"#32483c");px(x+1,y+5,2,1,"#32483c");
-  }
-  const [x,y]=actions[0];
-  px(x,y,2,2,"#e5d6ac"); px(x+1,y+1,1,1,"#897a5e");
-  line(1,58,107,58,"#6e8264");line(2,2,15,2,"#8b9b77");
-}
-for(const card of cards)if(card.querySelector("canvas"))preview(card,Number(card.dataset.mode));
-requestAnimationFrame(frame);
-
 function openPause(){
   if(paused||(mode!==3&&mode!==6)||mode===6&&matchUI.finished())return;
   if(mode===6)matchUI.pause(true);
@@ -614,13 +580,17 @@ function paintSettings(){
 }
 function focusSetting(i){
   const controls=settingControls();
-  settingIndex=(i+controls.length)%controls.length;
+  const next=(i+controls.length)%controls.length;
+  if(next!==settingIndex)menuAudio.sound("select");
+  settingIndex=next;
   paintSettings();controls[settingIndex].focus({preventScroll:true});
 }
 function changeSetting(direction){
   const field=settingControls()[settingIndex];
   if(field.tagName!=="SELECT")return;
-  field.selectedIndex=clamp(field.selectedIndex+direction,0,field.options.length-1);
+  const next=clamp(field.selectedIndex+direction,0,field.options.length-1);
+  if(next!==field.selectedIndex)menuAudio.sound("select");
+  field.selectedIndex=next;
 }
 function openSetup(){
   inSetup=true;setup.hidden=false;list.hidden=true;
@@ -630,16 +600,21 @@ function openSetup(){
   focusSetting(0);
 }
 function closeSetup(){
+  menuAudio.sound("back");
   inSetup=false;setup.hidden=true;list.hidden=false;
   triggerReady=false;menuSelect(current,true);
 }
 function confirmSetup(){
   if(!inSetup)return;
+  menuAudio.sound("confirm");
   preferences={home:Number(home.value),away:Number(away.value),difficulty:Number(difficulty.value)};
   void launch(3,preferences);
 }
 [home,away,difficulty,$("#setup-next")].forEach(field=>field.addEventListener("focus",()=>{
   settingIndex=settingControls().indexOf(field);paintSettings();
 }));
+setup.addEventListener("change",()=>menuAudio.sound("select"));
 $("#setup-next").addEventListener("click",confirmSetup);
 $("#setup-return").addEventListener("click",closeSetup);
+
+requestAnimationFrame(frame);

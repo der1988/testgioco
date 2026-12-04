@@ -4,14 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111d1d">
-  <title>Stadio · Moonybaboon Lab</title>
+  <title>Football Game · Moonybaboon Lab</title>
   <link rel="stylesheet" href="./football/section.css">
   <link rel="stylesheet" href="./football/match.css?v=amichevole2">
+  <link rel="stylesheet" href="./football/front-menu.css?v=kickoff1">
 </head>
 <body>
   <main id="football" class="shell">
     <header class="masthead">
-      <a id="lab-return" class="pixel-button back-link" href="./" aria-label="Torna al laboratorio">← LAB</a>
+      <a id="setup-lab-return" class="pixel-button back-link" href="./" aria-label="Torna al laboratorio">← LAB</a>
       <div class="brand">
         <p>MOONYBABOON LAB <span> / </span> CAMPO SPERIMENTALE</p>
         <h1>STADIO</h1>
@@ -20,26 +21,52 @@
     </header>
 
     <section id="drill-list" aria-labelledby="drill-list-title">
-      <div class="description">
-        <h2 id="drill-list-title">Il tuo campo di prova</h2>
-        <p>Scegli le squadre per un’amichevole, prova le tue azioni in allenamento o affronta le sette tappe di Attack.</p>
+      <div class="football-art" aria-hidden="true">
+        <svg viewBox="0 0 640 540" preserveAspectRatio="xMidYMid slice" focusable="false">
+          <g transform="translate(375 284) rotate(-23)" fill="none" stroke="currentColor">
+            <circle r="188" opacity=".8" stroke-width="2"/>
+            <circle r="207" opacity=".37" stroke-width="6" stroke-dasharray="2 8"/>
+            <circle r="184" opacity=".47" stroke-width="14" stroke-dasharray="152 190 44 380"/>
+            <circle r="135" opacity=".17" stroke-width="1"/>
+            <path d="M-284 0H280 M0 -245V245" opacity=".45"/>
+            <circle cy="-188" r="4" fill="currentColor"/>
+            <circle cx="-188" r="3" fill="currentColor"/>
+          </g>
+          <g transform="translate(55 385) rotate(-12)" fill="none" stroke="currentColor" opacity=".23">
+            <path d="M0 0h720v310H0zM360 0v310M0 80h105v150H0m0-118h40v86H0m616-118h104m-104 0v150h104"/>
+            <circle cx="360" cy="155" r="49"/>
+          </g>
+        </svg>
       </div>
-      <div class="cards open-cards">
-        <button type="button" class="drill-card match-card" data-mode="6" tabindex="-1">
-          <span class="match-card-crests"><img src="./football/match/milan.svg" alt=""><b>VS</b><img src="./football/match/inter.svg" alt=""></span>
-          <span class="card-copy"><span class="kicker">11 CONTRO 11 · DUE TEMPI DA 3 MINUTI</span><strong>Amichevole</strong><span>Dieci squadre di epoche diverse. Scegli il tuo undici, l’avversario e il ritmo della partita.</span></span>
-          <span class="card-enter" aria-hidden="true">▶</span>
-        </button>
-        <button type="button" class="drill-card is-current" data-mode="3" tabindex="0">
-          <canvas width="108" height="60" aria-hidden="true"></canvas>
-          <span class="card-copy"><span class="kicker">SESSIONE APERTA</span><strong>Allenamento libero</strong><span>Decidi quanti giocatori schierare, imposta la difficoltà e riavvolgi quando vuoi.</span></span>
-          <span class="card-enter" aria-hidden="true">▶</span>
-        </button>
-        <button type="button" class="drill-card" data-mode="5" tabindex="-1">
-          <canvas width="108" height="60" aria-hidden="true"></canvas>
-          <span class="card-copy"><span class="kicker">7 SITUAZIONI · 30 S CIASCUNA</span><strong>Attack</strong><span>Segna per passare alla tappa successiva. Palla persa o tempo scaduto: riparti dalla tappa corrente.</span></span>
-          <span class="card-enter" aria-hidden="true">▶</span>
-        </button>
+      <header class="football-front-head">
+        <a id="lab-return" class="football-back" href="./" aria-label="Torna al laboratorio">← MOONYBABOON LAB</a>
+        <div class="football-wordmark">
+          <p>MOONYBABOON LAB <span> / </span> CALCIO</p>
+          <h2 id="drill-list-title">Football <em>Game</em></h2>
+        </div>
+      </header>
+      <div class="football-front-main">
+        <div class="football-front-modes">
+          <p class="football-eyebrow"><span aria-hidden="true">◆</span> Scegli come giocare</p>
+          <div class="football-modes">
+            <button type="button" class="drill-card is-current" data-mode="6" tabindex="0">
+              <span class="mode-number" aria-hidden="true">01</span>
+              <span class="card-copy"><strong>Amichevole</strong><span>Dieci squadre di epoche diverse. Scegli i tuoi undici, l’avversario e il ritmo della partita.</span></span>
+              <span class="card-enter" aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="drill-card" data-mode="3" tabindex="-1">
+              <span class="mode-number" aria-hidden="true">02</span>
+              <span class="card-copy"><strong>Allenamento libero</strong><span>Imposta le squadre e la difficoltà. Riavvolgi l’azione per riprovare lo stesso passaggio o tiro.</span></span>
+              <span class="card-enter" aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="drill-card" data-mode="5" tabindex="-1">
+              <span class="mode-number" aria-hidden="true">03</span>
+              <span class="card-copy"><strong>Attack</strong><span>Sette sfide davanti alla porta, dal 5 contro 1 all’1 contro 2. Hai 30 secondi per segnare.</span></span>
+              <span class="card-enter" aria-hidden="true">›</span>
+            </button>
+          </div>
+        </div>
+        <div class="football-player-stage" aria-hidden="true"><canvas id="football-menu-player" width="320" height="310"></canvas></div>
       </div>
       <footer class="guide menu-guide" aria-label="Comandi del menu">
         <span><kbd>LS / ✚</kbd> Seleziona <small>WASD</small></span>
@@ -200,6 +227,6 @@
     </section>
   </main>
 
-  <script type="module" src="./football/section.js?v=amichevole2"></script>
+  <script type="module" src="./football/section.js?v=kickoff1"></script>
 </body>
 </html>
