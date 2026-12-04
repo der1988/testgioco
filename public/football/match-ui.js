@@ -1,7 +1,7 @@
 import { createFieldRadar } from "./match-field-radar.js";
 import { createMatchPointer } from "./match-pointer.js";
 import { clubs, roles, formations, clubPlayer } from "./match-rosters.js";
-import { createMatchAudio } from "./match-audio.js";
+import { createMatchAudio } from "./match-audio.js?v=partita4";
 
 const $=s=>document.querySelector(s);
 const fill=(node,text)=>{if(node.textContent!==text)node.textContent=text;};

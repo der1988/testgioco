@@ -13,7 +13,8 @@ struct run {
     double until;
 };
 
-static const double run_duration = 1.65;
+static const double run_duration = 3.15;
+static const float run_distance = 370;
 enum { max_runs = 10 };
 static struct lab_give_go {
     struct run runs[max_runs];
@@ -113,8 +114,8 @@ void football_lab_give_go_passed(struct game_state *game, struct entity *passer,
     const v2 at = passer->transform.position;
     const v2 direction = Vector2Normalize((v2){(goal.x - at.x) * .5f, goal.y - at.y});
     const v2 target = {
-        Clamp(at.x + 185 * direction.x, field.x + 10, field.x + field.width - 10),
-        Clamp(at.y + 185 * direction.y, field.y + 12, field.y + field.height - 12),
+        Clamp(at.x + run_distance * direction.x, field.x + 10, field.x + field.width - 10),
+        Clamp(at.y + run_distance * direction.y, field.y + 12, field.y + field.height - 12),
     };
     struct run *slot = &give_go->runs[0];
     for (unsigned i = 0; i < max_runs; ++i) {

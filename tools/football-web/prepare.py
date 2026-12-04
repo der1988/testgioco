@@ -75,13 +75,7 @@ def patch_file(name, changes):
 patch_file('ai_player.c', [
  ('f32 distance_from_goal = Vector2Distance(goal_center, player_entity->transform.position);',
   """f32 distance_from_goal = Vector2Distance(goal_center, player_entity->transform.position);
-        if (lab_match_passtarget(game_state, player_entity, &decision.target_entity_id, &decision.power)) {
-            const struct entity *receiver = entity_get(game_state->entity_repository, decision.target_entity_id);
-            decision.state = PAS_SET_STEERING;
-            decision.action = PAAD_PASS;
-            decision.steering = Vector2Normalize(Vector2Subtract(receiver->transform.position, transform->position));
-            break;
-        }"""),
+        if (lab_match_on_ball(game_state, player_entity, goal_center, &decision)) break;"""),
  ('if (game_state->vars.teams[player_entity->player.team_side]\n',
   'if ((game_state->gameplay.mode == GPM_MATCH &&\n'
   '             ((!team_has_humans && lab_match_press(game_state, player_entity) &&\n'

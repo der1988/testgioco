@@ -1,5 +1,7 @@
 #include "football_lab_match.h"
 #include "football_lab_tactical.h"
+#include "football_lab_decisions.h"
+#include "ai.h"
 #include "entity_ball.h"
 #include "sprite.h"
 #include <stdlib.h>
@@ -26,7 +28,6 @@ static struct match_session {
     v2 marks[2][SLOTS], target[2][SLOTS], desired[2][SLOTS], spot;
     float momentum[2], next_shape;
     int runner[2], support[2], shape_ready;
-    double next_choice[SLOTS];
     int half, phase, side, score[2], previous, count, audio[4], responsible, scorer, goal_side;
     struct goal_record { int side, id, second, own; } goals[MAX_GOALS];
     float clock, hold, stride, foul_cooldown;
@@ -38,7 +39,8 @@ static struct match_session {
     struct match_profile bench[SLOTS];
     float release_at, throw_x, throw_y;
     struct entity *foul_offender, *foul_victim;
-    int foul_slide;
+    int foul_slide, foul_played;
+    float foul_rear, foul_impact, foul_miss;
 
 } m;
 static int active(struct game_state *g) { return g->gameplay.mode==GPM_MATCH; }
@@ -190,41 +192,74 @@ int lab_match_press(struct game_state *g,struct entity *p){
     const float radius=is_forward(r)&&b.z>.40f?176.f:is_back(r)?(b.z<.34f?136.f:82.f):146.f;
     return dist<radius;
 }
-int lab_match_passtarget(struct game_state *g,struct entity *p,entity_id_t *id,float *power){
+// The away carrier can settle the ball, carry into space, or recycle it.
+int lab_match_on_ball(struct game_state *g,struct entity *p,v2 goal,struct player_ai_decision *out){
     if(!active(g)||m.phase!=RUN||p->player.team_side!=TS_AWAY||entity_player_is_goalie(p))return 0;
-    const int i=slot(p);
-    if(g->time<m.next_choice[i])return 0;
-    m.next_choice[i]=g->time+.23;
+    const int i=slot(p), iq=profile[TS_AWAY][i].iq;
     const v2 here=p->transform.position;
     const struct lab_pos src=attack_space(g,TS_AWAY,here);
-    if(src.z>.80f)return 0; // keep the original close-range shooting decisions
-    float defender=240.f;
-    for(int j=1;j<SLOTS;j++)defender=fminf(defender,Vector2Distance(here,m.players[0][j]->transform.position));
-    if(defender>95.f)return 0;
-    float best=48;
-    struct entity *pick=NULL;
-    for(int j=1;j<SLOTS;j++){
-        struct entity *other=m.players[1][j];
-        if(j==i||other->player.state_machine.current_state!=PS_NORMAL)continue;
-        v2 diff=Vector2Subtract(other->transform.position,here);
-        float len=Vector2Length(diff);
-        if(len<47||len>240)continue;
-        const struct lab_pos pos=attack_space(g,TS_AWAY,other->transform.position);
-        float open=93, blind=88;
-        for(int k=1;k<SLOTS;k++){
-            const v2 opp=m.players[0][k]->transform.position;
-            open=fminf(open,Vector2Distance(opp,other->transform.position));
-            const float u=Vector2DotProduct(Vector2Subtract(opp,here),diff)/(len*len);
-            if(u>.08f&&u<.94f)blind=fminf(blind,Vector2Distance(opp,Vector2Add(here,Vector2Scale(diff,u))));
-        }
-        if(blind<21||open<25)continue;
-        const float score=blind*.62f+open*.56f+(pos.z-src.z)*132.f+
-            fabsf(pos.x-src.x)*27.f-len*.074f+(j==m.support[1]?9.f:0.f);
-        if(score>best){best=score;pick=other;}
+    const v2 toward=Vector2Subtract(goal,here);
+    const float distance=Vector2Length(toward);
+    const float age=(float)(g->time-g->vars.ball.entity->ball.first_player_possession_time);
+    float pressure=260, shot_lane=120;
+    v2 nearest=here;
+    for(int k=1;k<SLOTS;k++){
+        const v2 opp=m.players[TS_HOME][k]->transform.position;
+        const float gap=Vector2Distance(here,opp);
+        if(gap<pressure){pressure=gap;nearest=opp;}
+        const float u=Vector2DotProduct(Vector2Subtract(opp,here),toward)/fmaxf(1,Vector2LengthSqr(toward));
+        if(u>.02f&&u<.95f)
+            shot_lane=fminf(shot_lane,Vector2Distance(opp,Vector2Add(here,Vector2Scale(toward,u))));
     }
-    if(!pick)return 0;
-    *id=pick->header.id;
-    *power=.13f+.21f*timed(Vector2Distance(here,pick->transform.position)/240.f);
+    const v2 facing=Vector2LengthSqr(p->physics.velocity)>16?p->physics.velocity:ORIENTATION_VECTORS[p->sprite.orientation];
+    if(lab_take_shot(distance,shot_lane,fabsf(Vector2Angle(facing,toward)),fabsf(src.x-.5f),pressure,age))
+        return 0; // clear chance: native shot, with its normal strength and accuracy
+
+    out->state=PAS_SET_STEERING;
+    const float ready=lab_scan_time(iq,pressure);
+    if(age>=ready){
+        float best=pressure<55?39:age>2.65f?48:78;
+        struct entity *pick=NULL;
+        for(int j=1;j<SLOTS;j++){
+            struct entity *other=m.players[TS_AWAY][j];
+            if(j==i||other->player.state_machine.current_state!=PS_NORMAL)continue;
+            const v2 diff=Vector2Subtract(other->transform.position,here);
+            const float len=Vector2Length(diff);
+            if(len<47||len>240)continue;
+            const struct lab_pos pos=attack_space(g,TS_AWAY,other->transform.position);
+            float open=93, lane=88;
+            for(int k=1;k<SLOTS;k++){
+                const v2 opp=m.players[TS_HOME][k]->transform.position;
+                open=fminf(open,Vector2Distance(opp,other->transform.position));
+                const float u=Vector2DotProduct(Vector2Subtract(opp,here),diff)/(len*len);
+                if(u>.02f&&u<.98f)lane=fminf(lane,Vector2Distance(opp,Vector2Add(here,Vector2Scale(diff,u))));
+            }
+            if(lane<23||open<29)continue;
+            const float advance=pos.z-src.z;
+            // Under pressure, a clear sideways or backward outlet beats forcing the ball.
+            if(advance<-.06f&&pressure>78&&src.z<.83f&&age<2.65f)continue;
+            const float score=lane*.59f+open*.52f+advance*(pressure<55?66:132)+
+                fabsf(pos.x-src.x)*27-len*.074f+(j==m.support[1]?8:0);
+            if(score>best){best=score;pick=other;}
+        }
+        if(pick){
+            out->action=PAAD_PASS;
+            out->target_entity_id=pick->header.id;
+            out->power=.13f+.21f*timed(Vector2Distance(here,pick->transform.position)/240.f);
+            out->steering=Vector2Normalize(Vector2Subtract(pick->transform.position,here));
+            return 1;
+        }
+    }
+
+    const float center=src.z>.68f?.5f:Clamp(src.x,.22f,.78f);
+    const v2 space=world(g,TS_AWAY,(struct lab_pos){center,fminf(.96f,src.z+.115f)});
+    v2 move=Vector2Normalize(Vector2Subtract(space,here));
+    if(pressure<82){
+        const v2 avoid=Vector2Normalize(Vector2Subtract(here,nearest));
+        move=Vector2Normalize(Vector2Add(move,Vector2Scale(avoid,.86f*(1-pressure/100.f))));
+    }
+    const float pace=age<ready ? (pressure<36?.59f:.39f) : (pressure>104?.73f:.58f);
+    out->steering=Vector2Scale(move,pace);
     return 1;
 }
 float lab_match_shot(struct game_state *g, entity_id_t id){
@@ -386,7 +421,7 @@ void lab_match_begin(struct game_state *g) {
     ball_at(g,g->vars.pitch.midfield_spot,4);
 }
 void lab_match_foul(struct game_state *g,struct entity *offender,struct entity *victim,int played_ball,int sliding){
-    if(!active(g)||m.phase!=RUN||played_ball||m.foul_cooldown>0)return;
+    if(!active(g)||m.phase!=RUN||m.foul_cooldown>0||offender->player.team_side==victim->player.team_side)return;
     const struct ball_possession holder=g->vars.ball.possession_at_tick_start;
     const float d=Vector2Distance(victim->transform.position,g->vars.ball.entity->transform.position);
     if(holder.entity_id!=victim->header.id&&(!sliding||d>26))return;
@@ -394,6 +429,16 @@ void lab_match_foul(struct game_state *g,struct entity *offender,struct entity *
         m.foul_offender=offender;
         m.foul_victim=victim;
         m.foul_slide=sliding;
+        m.foul_played=played_ball;
+        const v2 from=Vector2Normalize(Vector2Subtract(offender->transform.position,victim->transform.position));
+        const v2 facing=ORIENTATION_VECTORS[victim->sprite.orientation];
+        m.foul_rear=timed(-Vector2DotProduct(facing,from));
+        m.foul_impact=timed(Vector2Length(Vector2Subtract(offender->physics.velocity,victim->physics.velocity))/
+                            fmaxf(1,offender->player.constants.run_max_velocity));
+        // Amount of ball-side error, measured when the bodies meet, before the ball can move.
+        const v2 foot=Vector2Add(offender->transform.position,
+                                 Vector2Scale(ORIENTATION_VECTORS[offender->sprite.orientation],sliding?14:9));
+        m.foul_miss=timed((Vector2Distance(foot,g->vars.ball.entity->transform.position)-7)/23);
     }
 }
 static void judge_foul(struct game_state *g){
@@ -403,8 +448,11 @@ static void judge_foul(struct game_state *g){
     const struct state_machine_player *sm=&offender->player.state_machine;
     m.foul_offender=m.foul_victim=NULL;
     if(m.phase!=RUN)return;
-    if(slide&&sm->current_state==PS_SLIDING_TACKLE&&sm->state_data.sliding_tackle.touched_ball)return;
-    if(!slide&&sm->current_state==PS_TACKLE&&sm->state_data.tackle.touched_ball)return;
+    const int ball=m.foul_played||
+        (slide&&sm->current_state==PS_SLIDING_TACKLE&&sm->state_data.sliding_tackle.touched_ball)||
+        (!slide&&sm->current_state==PS_TACKLE&&sm->state_data.tackle.touched_ball);
+    const int defense=profile[offender->player.team_side][slot(offender)].defense;
+    if(!lab_illegal_contact(defense,slide,ball,m.foul_rear,m.foul_impact,m.foul_miss))return;
     m.side=victim->player.team_side;
     const Rectangle f=g->vars.pitch.field;
     m.spot=(v2){Clamp(victim->transform.position.x,f.x+5,f.x+f.width-5),
@@ -783,6 +831,10 @@ void lab_match_qa(struct game_state *g, int code){
         const enum pitch_side defended=g->vars.teams[TS_AWAY].play_context.pitch_side;
         const v2 loc=code==5?g->vars.pitch.midfield_spot:g->vars.pitch.goal[defended].penalty_spot;
         set_pos(p,loc);
+        p->sprite.orientation=SO_UP;
+        set_pos(o,Vector2Add(loc,(v2){0,12}));
+        o->physics.velocity=(v2){0,-o->player.constants.run_max_velocity};
+        ball_at(g,Vector2Add(loc,(v2){0,-12}),4);
         m.phase=RUN;m.clock_live=1;m.foul_cooldown=0;
         g->vars.ball.possession_at_tick_start.entity_id=p->header.id;
         lab_match_foul(g,o,p,0,0);
