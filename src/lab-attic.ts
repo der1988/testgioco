@@ -1,5 +1,5 @@
 /** Hit areas for the painted attic, in a shared 480×270 world. */
-export const attic = { width:480, height:270, visibleHeight:216 } as const;
+export const attic = { width:480, height:270 } as const;
 export const atticMonitor = { x:242, y:103.5, width:144, height:84 } as const;
 export const atticStations = {
   animali:{x:29,y:101,width:51,height:69},

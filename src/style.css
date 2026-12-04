@@ -645,18 +645,20 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
 
 /* Painted adventure-game set. All controls remain real DOM controls. */
 #catalog-screen {
-  --workshop-width:min(100%, clamp(660px,145dvh,1560px));
+  --rail-slot:clamp(47px,6.75dvh,68px);
+  --rail-reserve:calc(var(--rail-slot)*3 + 73px + env(safe-area-inset-bottom));
+  --workshop-width:min(100%,1560px,max(400px,calc((100dvh - var(--rail-reserve))*16/9)));
   --paper:#f0d8ab;
   background:radial-gradient(ellipse at 50% 30%,#37233a 0%,#1d1525 56%,#130f1d 100%);
 }
 #workshop-room {
-  aspect-ratio:480 / 216;
+  aspect-ratio:480 / 270;
   background:#251b29;
   box-shadow:0 12px 26px #0e0a15;
 }
 :is(#workshop-art,#lab-brothers,#lab-scientist,#workshop-stations,#workshop-curios) {
-  height:125%;
-  inset:0 0 auto;
+  height:100%;
+  inset:0;
 }
 #lab-scientist { transform:none; }
 .workshop-sign {
@@ -715,19 +717,13 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   #catalog-detail { padding-top:1.4%; padding-bottom:.9%; }
 }
 
-/* The upper tray continues the painting across the stage/controls seam. */
+/* Let the full painting end above the tray rather than repeating its floor. */
 .workshop-rail { container-type:inline-size; }
-.workshop-rail::before {
-  content:""; position:absolute; inset:0 0 auto; height:11.25cqw;
-  background: url("/lab/soffitta.webp") center bottom / 100% auto no-repeat;
-  pointer-events:none; opacity:.87;
-}
 .rail-heading,#grid-scroll { position:relative; }
 .rail-heading { border-top:1px solid #aa7a58; background:#392633eb; }
 #catalog-detail { padding-top:1.55%; padding-inline:1.95%; }
 @media (orientation:portrait) and (max-width:680px) {
   #catalog-detail { padding:0 8px; }
-  .workshop-rail::before { display:none; }
 }
 @media (orientation:landscape) and (max-height:465px) {
   #catalog-detail { padding-top:.9%; padding-bottom:.9%; }
@@ -764,13 +760,13 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
 
 /* Put captions in the clear pocket beside the title, not across the sign. */
 #lab-banter,#lab-banter[data-speaker=marco] {
-  top:auto; bottom:67%; left:auto; right:1.65%;
+  top:auto; bottom:73.6%; left:auto; right:1.65%;
   transform:none; max-width:25.5%;
 }
 @media (orientation:portrait) and (max-width:680px),
        (orientation:landscape) and (max-height:465px) {
   #lab-banter,#lab-banter[data-speaker=marco] {
-    bottom:9%; right:2%; max-width:37%;
+    bottom:27.2%; right:2%; max-width:37%;
   }
 }
 
@@ -821,8 +817,8 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
 #catalog-screen #close-curio { min-height:16px; }
 
 .workshop-rail {
-  --slot:clamp(52px,7.6dvh,76px);
-  --rail-gap:5px;
+  --slot:var(--rail-slot);
+  --rail-gap:4px;
   padding-bottom:max(5px,env(safe-area-inset-bottom));
 }
 .rail-heading { gap:8px; }
@@ -844,7 +840,7 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
 .catalog-row-track {
   display:flex; flex-wrap:nowrap; align-items:center; gap:var(--rail-gap);
   width:100%; min-width:0; overflow-x:auto; overflow-y:hidden;
-  padding:3px max(5px,var(--rail-gap));
+  padding:2px max(5px,var(--rail-gap));
   overscroll-behavior-x:contain; scrollbar-width:thin;
   scrollbar-color:#a1775d #362734;
 }
@@ -868,8 +864,11 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   .rail-help { order:3; flex-basis:100%; margin-left:0!important; }
 }
 @media (orientation:landscape) and (max-height:465px) {
-  #catalog-screen { --workshop-width:min(100%,clamp(445px,calc((100dvh - 163px)*2.22),770px)); }
-  .workshop-rail { --slot:clamp(40px,11dvh,50px); --rail-gap:4px; }
+  #catalog-screen {
+    --rail-slot:clamp(36px,10.1dvh,46px);
+    --rail-reserve:calc(var(--rail-slot)*3 + 55px + env(safe-area-inset-bottom));
+    --workshop-width:min(100%,770px,max(445px,calc((100dvh - var(--rail-reserve))*16/9)));
+  }
   .rail-heading { min-height:22px; padding-block:2px; }
   .catalog-row-track { padding-block:1px; }
   .catalog-row { grid-template-columns:clamp(68px,16%,114px) minmax(0,1fr); }

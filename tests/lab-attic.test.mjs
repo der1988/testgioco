@@ -1,16 +1,20 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {attic,atticStations,atticMonitor} from "../src/lab-attic.ts";
+import {attic,atticStations,atticMonitor,atticCurios} from "../src/lab-attic.ts";
 
 test("the drawn attic keeps five physical stations outside the actual monitor hitbox",()=>{
-  assert.equal(attic.visibleHeight,216);
+  assert.equal(attic.width/attic.height,16/9);
+  for(const p of [atticMonitor,...atticCurios]){
+    assert(p.y-p.height/2>=0 && p.y+p.height/2<=attic.height);
+    assert(p.x-p.width/2>=0 && p.x+p.width/2<=attic.width);
+  }
   const values=Object.values(atticStations);
   assert.equal(values.length,5);
   for(const [i,p] of values.entries())for(const q of [...values.slice(i+1),atticMonitor]){
     const overlaps=Math.abs(p.x-q.x)<(p.width+q.width)/2&&Math.abs(p.y-q.y)<(p.height+q.height)/2;
     assert(!overlaps,"interactive benches and CRT frames must not overlap");
   }
-  assert(values.every(p=>p.y+p.height/2<attic.visibleHeight));
+  assert(values.every(p=>p.y+p.height/2<attic.height));
   assert(atticMonitor.width>=144&&atticMonitor.height>=84);
 });
 
