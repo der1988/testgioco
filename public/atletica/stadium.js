@@ -2,7 +2,7 @@ import { keyboard as K, navigation } from "../keyboard-layout.js";
 import { climb } from "./climb.js";
 import { ice } from "./ice.js?v=postura1";
 import { jump } from "./jump.js?v=sci3";
-import { volley } from "./volley.js?v=sabbia1";
+import { volley } from "./volley.js?v=gesti1";
 import { createVolleyMusic } from "./volley-music.js?v=sabbia1";
 import { createSportSound } from "./sport-sound.js";
 import { createSectionMenuMusic } from "../section-menu-music.js";
@@ -63,6 +63,7 @@ function start(entry) {
   $("ath-key-guide").textContent=entry===ice
     ?"LS: WASD · RS: ↓/↑, piega e distendi · L2: Q, ruota a sinistra · R2: E, ruota a destra · □: G, riparti"
     :"LS: WASD · RS: frecce · L2: Q · R2: E · ✕: H · ○: J · □: G";
+  if(entry===volley[0]) $("ath-key-guide").textContent="WASD muovi · Frecce: ↓ bagher, ↑ alzata/battuta; combina ←/→ per la direzione · E salta · Rilascia le frecce in aria per schiacciare · G riparti";
   $("ath-controls").textContent=entry.controls;
   $("ath-key-guide").hidden=true;
   $("ath-keys").setAttribute("aria-expanded","false");
@@ -94,6 +95,7 @@ function draw() {
   ctx.save();
   try { game.draw(ctx); } finally { ctx.restore(); }
   const note=game.status?.()||"";
+  document.body.toggleAttribute("data-match-over",descriptor===volley[0]&&game.state?.phase==="match");
   if(note!==status.textContent) status.textContent=note;
   status.hidden=!note;
 }

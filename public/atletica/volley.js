@@ -32,10 +32,10 @@ function createVolley() {
   const human=players[0], ball={x:0,y:0,z:0,vx:0,vy:0,vz:0};
   const state={
     players,ball,phase:"serve",score:[0,0],receiving:1,contacts:0,expected:2,
-    server:0,t:0,pointTimer:0,call:"X · Batti",last:null,
+    server:0,t:0,pointTimer:0,call:"RS ↑ · Batti",last:null,
     spark:[],tracks:[],lastHit:-1,spin:0
   };
-  let armedJump=true, buffer=null, lock=0, cpuServe=1.5, reaction=0, airMode=false;
+  let armedJump=true, buffer=null, gesture=null, serveReady=false, boost=0, lock=0, cpuServe=1.5, reaction=0, airMode=false;
   const teamSign=t=>t===0?-1:1;
   const resetPlayers=()=>{
     for(const p of players) Object.assign(p,{x:p.homeX,y:p.homeY,z:0,jv:0,phase:0,poseTime:0,dx:0,dy:0,toStep:STRIDE*.65});
@@ -48,7 +48,9 @@ function createVolley() {
   function announce(s,t=.72) {state.call=s; state.pointTimer=t;}
   function jump(p,strength=1) {
     if(p.z>0 || p.jv>0) return;
-    p.jv=39+16*strength;p.pose="block";p.poseTime=.45;
+    p.jv=p.human?61+18*strength:39+16*strength;
+    if(p.human)boost=.17;
+    p.pose="block";p.poseTime=.45;
   }
   function launch(dx,dy,landZ,seconds) {
     ball.vx=(dx-ball.x)/seconds;ball.vy=(dy-ball.y)/seconds;
@@ -92,8 +94,9 @@ function createVolley() {
     resetPlayers();
     const p=players[state.server];
     p.x=teamSign(p.team)*(BASE+3);p.y=9;
-    cpuServe=1.4;buffer=null;serveBall();
-    announce(p.human?"X · Batti":"Ricevi la battuta",Infinity);
+    cpuServe=1.4;buffer=null;gesture=null;serveReady=false;boost=0;state.wind=null;
+    serveBall();
+    announce(p.human?"RS ↑ · Batti":"RS ↓ · Ricevi la battuta",Infinity);
   }
   function overNet(x, endZ, seconds) {
     const f=-ball.x/(x-ball.x);
@@ -104,20 +107,23 @@ function createVolley() {
     const minTime=Math.sqrt(Math.max(0,2*needed/(GRAVITY*f*(1-f))));
     return Math.max(seconds,minTime);
   }
-  function contactTarget(p,kind,ax=0,ay=0) {
+  function contactTarget(p,kind,ax=0,ay=0,power=0) {
     const own=p.team, opp=1-own, dir=-teamSign(own), mate=players[p.id^1];
     const passing=state.contacts<2 && kind!=="spike" && kind!=="block";
     const stick=aim(ax,ay);
     if(passing) {
       const first=kind==="bump";
       const autoX=teamSign(own)*(first?28:22);
-      // Aimed passes originate from the exact contact, not a few pixels
-      // around the teammate. Neutral stick keeps the simple assisted pass.
-      const x=clamp(lerp(autoX,ball.x+stick.x*72,stick.intent),own?5:-97,own?97:-5);
-      const y=clamp(lerp(mate.y,ball.y+stick.y*62,stick.intent),-43,43);
-      const endZ=first?11:21;
-      const seconds=(first?.99:1.04)+stick.intent*.16*clamp(distance({x,y},ball)/100,0,1);
-      return {x,y,endZ,seconds,receiver:mate,passing};
+      // The AI also lifts its second contact high enough for the player's
+      // full jump. For the human, the stick's real angle steers the pass.
+      const lean=p.human?clamp(ax/Math.max(.15,Math.hypot(ax,ay)),-1,1):0;
+      const vertical=p.human?clamp(Math.abs(ay)/Math.max(.15,Math.hypot(ax,ay)),0,1):1;
+      const x=clamp(autoX+lean*(first?62:55),own?5:-97,own?97:-5);
+      const y=clamp(lerp(mate.y,ball.y,Math.abs(lean)*.48)+(first?1:-1)*10*(1-vertical),-41,41);
+      const high=first?power:.20+vertical*.80;
+      const endZ=first?lerp(9,15,high):lerp(19,31,high);
+      const seconds=first?lerp(.64,1.43,high):lerp(1.05,1.56,high);
+      return {x,y,endZ,seconds,receiver:mate,passing,power};
     }
     const receiver=players[opp===0?(p.id%2===0?0:1):(p.id%2===0?2:3)];
     if(!p.human){
@@ -125,19 +131,24 @@ function createVolley() {
       const y=clamp(lerp(receiver.homeY,ay*39,Math.abs(ay)),-39,39);
       return {x,y,endZ:0,seconds:kind==="spike"&&Math.abs(ball.x)<37&&ball.z>24?.99:1.4,receiver,passing};
     }
-    // RS turns the court into a target: forward = deep, back = short,
-    // up/down cover both sidelines independently, even on a diagonal.
-    const depth=lerp(kind==="spike"?69:58,56+stick.x*dir*38,stick.intent);
+    const depth=lerp(kind==="spike"?57:58,56+stick.x*dir*38,stick.intent);
     const x=dir*depth;
     const y=lerp(clamp(ball.y*.37,-16,16),stick.y*41,stick.intent);
-    const seconds=kind==="spike"?(.59+depth*.0031+.0026*Math.abs(ball.x))
+    // Keep the landing marker exact as charge changes: charge alters speed,
+    // the same point is reached on a flatter arc for a stronger contact.
+    const seconds=kind==="spike"?(lerp(1.03,.51,power)+depth*.0019+.0018*Math.abs(ball.x))
       :kind==="block"?(1+depth*.0016):1.40;
     const near=players[opp*2], far=players[opp*2+1];
     const marker={x,y};
-    return {x,y,endZ:0,seconds:overNet(x,0,seconds),receiver:distance(near,marker)<distance(far,marker)?near:far,passing};
+    return {x,y,endZ:0,seconds:overNet(x,0,seconds),receiver:distance(near,marker)<distance(far,marker)?near:far,passing,power};
   }
-  function hit(p,kind,ax=0,ay=0) {
-    const target=contactTarget(p,kind,ax,ay);
+  function manualTarget(p,command){
+    return contactTarget(p,command.kind,command.ax,command.ay,command.power);
+  }
+  function hit(p,kind,ax=0,ay=0,power=0) {
+    const target=contactTarget(p,kind,ax,ay,power);
+    p.hitPower=power;
+    p.hitDir=ay;
     p.pose=kind;p.poseTime=.35;state.lastHit=p.id;lock=.21;reaction=.11;
     for(let i=0;i<5;i++) state.spark.push({x:ball.x,y:ball.y,z:ball.z,vx:(rand()-.5)*35,vz:(rand()-.2)*25,t:.21});
     launch(target.x,target.y,target.endZ,target.seconds);
@@ -191,8 +202,8 @@ function createVolley() {
     state.t+=dt;
     while(state.tracks.length&&state.t-state.tracks[0].t>TRACK_LIFE)state.tracks.shift();
     const ax=i.rx||0,ay=i.ry||0;
-    const aimed=aim(ax,ay).intent>0;
-    state.aim=null;
+    state.aim=null;state.wind=null;
+    const radial=Math.min(1,Math.hypot(ax,ay));
     state.pointTimer=Math.max(0,state.pointTimer-dt);
     for(const s of state.spark){s.x+=s.vx*dt;s.z=Math.max(0,s.z+s.vz*dt);s.vz-=50*dt;s.t-=dt;}
     state.spark=state.spark.filter(s=>s.t>0);
@@ -207,9 +218,14 @@ function createVolley() {
     }
     if (i.r2<.35) armedJump=true;
     if (i.r2>.56 && armedJump && state.phase==="rally") {armedJump=false;jump(human,i.r2);}
+    if(human.jv>0&&boost>0&&i.r2>.40){
+      const thrust=Math.min(boost,dt);
+      human.jv+=thrust*43*i.r2;boost-=thrust;
+    }else if(i.r2<.35)boost=0;
     move(human,i.x,i.y,dt);
     if(state.phase==="serve"){
-      if(state.server===0 && i.ap) serve(ax,ay);
+      if(radial<.19)serveReady=true;
+      if(state.server===0 && serveReady && ay<-.42) serve(ax,ay*.25);
       else if(state.server!==0&&(cpuServe-=dt)<=0) serve();
       else serveBall();
       return;
@@ -231,15 +247,40 @@ function createVolley() {
       move(p,clamp((tx-p.x)/12,-1,1),clamp((ty-p.y)/12,-1,1),dt,assigned?(state.lastHit===0&&state.contacts===0?54:82):36);
       if(assigned&&state.contacts===2 && ball.vz<0 && ball.z<36 && ball.z>16 && distance(p,ball)<21 && !p.jv && p.z===0) jump(p,.78);
     }
-    const inAir=human.z>4||human.jv>13;
-    if(i.ap||i.bp) buffer={kind:i.bp?"set":inAir?"spike":"bump",t:.22,ax,ay};
-    if(buffer){
-      if(aimed){buffer.ax=ax;buffer.ay=ay;}
-      buffer.t-=dt;if(buffer.t<0)buffer=null;
+    const inAir=human.z>3||human.jv>18;
+    const available=state.receiving===0&&state.lastHit!==0;
+    const groundChoice=ay>.25?"bump":ay<-.25?"set":null;
+    const inputKind=inAir?"spike":groundChoice;
+    if(buffer){buffer.t-=dt;if(buffer.t<=0||!available)buffer=null;}
+    if(!available){gesture=null;}
+    else if(radial>.24&&(inputKind||gesture?.kind==="spike")){
+      if(!gesture||gesture.kind!==inputKind){
+        if(!inputKind)gesture=null;
+        else gesture={kind:inputKind,ax,ay,held:0,peak:0,power:0};
+      }
+      if(gesture){
+        gesture.held+=dt;
+        gesture.peak=Math.max(gesture.peak,radial);
+        if(gesture.kind==="spike"){
+          // The pull is the opposite of the shot, and angle is independent of power.
+          gesture.ax=-ax/radial;gesture.ay=-ay/radial;
+          gesture.power=clamp((gesture.peak-.22)/.78,0,1);
+        }else{
+          gesture.ax=ax;gesture.ay=ay;
+          gesture.power=clamp((gesture.held-.045)/.58,0,1)*(.68+.32*gesture.peak);
+        }
+      }
+    }else if(gesture&&(radial<.16||!inAir&&gesture.kind==="spike")){
+      if((gesture.kind!=="spike"||inAir)&&gesture.held>=dt*.9)buffer={...gesture,t:gesture.kind==="spike"?.28:.16};
+      gesture=null;
     }
-    if(aimed&&state.receiving===0&&state.lastHit!==0&&ball.x<3&&distance(human,ball)<34){
-      state.aim=contactTarget(human,buffer?.kind??(i.b?"set":inAir?"spike":"bump"),ax,ay);
+    const candidate=buffer??gesture;
+    // Keep the crosshair showing throughout the wind-up, including before the
+    // ball enters reach; the point shown is the real ballistic destination.
+    if(available&&candidate&&(candidate.kind==="spike"||distance(human,ball)<29)){
+      state.aim=manualTarget(human,candidate);state.aim.kind=candidate.kind;
     }
+    if(gesture?.kind==="spike")state.wind=gesture;
     if(airMode){
       const oldX=ball.x,oldY=ball.y,oldZ=ball.z;
       ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.z+=ball.vz*dt-.5*GRAVITY*dt*dt;ball.vz-=GRAVITY*dt;
@@ -260,16 +301,23 @@ function createVolley() {
         point(out?1-owner:ball.x<0?1:0,out?"Fuori":"A terra");return;
       }
     }
-    if(lock>0 || ball.vz>6) return;
-    const onHumanSide=ball.x<=2;
-    if(human.z>5 && onHumanSide && state.receiving===0 && state.contacts===0 &&
-       Math.abs(ball.x)<11 && distance(human,ball)<14 && ball.z>NET-2 && Math.abs(ball.z-(human.z+19))<9){
-      hit(human,"block",ax,ay);buffer=null;return;
+    if(lock>0) return;
+    const onHumanSide=ball.x<=2, reach=distance(human,ball);
+    const manual=buffer??(gesture?.kind!=="spike"?gesture:null);
+    if(manual&&onHumanSide&&available){
+      const kind=manual.kind, relative=ball.z-human.z;
+      const playable=kind==="spike"
+        ?inAir&&reach<21&&relative>11&&relative<32&&ball.vz<22
+        :reach<(kind==="set"?17:19)&&ball.vz<6&&ball.z>3&&relative<(kind==="set"?24:15);
+      if(playable){
+        hit(human,kind,manual.ax,manual.ay,manual.power);
+        buffer=null;gesture=null;state.wind=null;state.aim=null;return;
+      }
     }
-    if(buffer&&onHumanSide&&state.receiving===0&&state.lastHit!==0&&
-      distance(human,ball)<(buffer.kind==="set"?14:17)&&
-      ball.z>3&&ball.z<human.z+(buffer.kind==="spike"?27:buffer.kind==="set"?22:15)){
-      hit(human,buffer.kind,buffer.ax,buffer.ay);buffer=null;return;
+    if(ball.vz>6) return;
+    if(!gesture&&!buffer&&human.z>5 && onHumanSide && state.receiving===0 && state.contacts===0 &&
+       Math.abs(ball.x)<11 && reach<14 && ball.z>NET-2 && Math.abs(ball.z-(human.z+19))<9){
+      hit(human,"block");return;
     }
     if(!handler.human&&state.lastHit!==handler.id&&teamSign(handler.team)*ball.x>0&&
      distance(handler,ball)<15&&ball.z>3&&ball.z< (state.contacts===2?24+handler.z:state.contacts===1?22:14)){
@@ -358,8 +406,15 @@ function createVolley() {
       }
     }
     if(state.aim){
-      const {x,y,passing}=state.aim,xx=xpix(x,y),yy=ypix(y);
-      const color=passing?"#2d7283":"#ad513c";
+      const {x,y,passing,kind,power}=state.aim,xx=xpix(x,y),yy=ypix(y);
+      const spike=kind==="spike", color=passing?"#2d7283":"#8c321f";
+      if(spike){
+        ink(c,"#ffe6a9",xx-7,yy-5,15,11);
+        ink(c,"#dfad70",xx-6,yy-4,13,9);
+        for(let segment=0;segment<5;segment++){
+          ink(c,segment<power*5?"#fbcc69":"#8c5433",xx-7+segment*3,yy+7,2,2);
+        }
+      }
       for(const side of [-1,1]){
         ink(c,color,xx+side*5-1,yy-1,2,3);
         ink(c,color,xx-1,yy+side*3,3,1);
@@ -372,14 +427,30 @@ function createVolley() {
       const skin=["#e5a078","#c78965","#f3bd82","#9a6454"][p.id];
       const stride=Math.abs(p.dx)+Math.abs(p.dy)>6?Math.round(Math.sin(p.phase)*3):0;
       const bent=p.poseTime>0 && p.pose==="bump"?3:0;
+      const tension=p.human?state.wind:null;
+      const swung=p.pose==="spike"&&p.poseTime>.12&&p.z>1;
+      const lean=tension?-Math.round(1+tension.power*5):swung?Math.round(1+(p.hitPower||0)*5):0;
+      const poseX=x+s*lean;
       const up=p.z>1||p.poseTime>0&&(p.pose==="set"||p.pose==="spike"||p.pose==="block");
-      line(c,skin,x-2,y-7,x-3-stride,y-1,2);line(c,skin,x+2,y-7,x+2+stride,y-1,2);
+      line(c,skin,x-2,y-7,x-3-stride-(tension?3:0),y-(tension?4:1),2);
+      line(c,skin,x+2,y-7,x+2+stride+(tension?2:0),y-(tension?2:1),2);
       ink(c,"#4f4d57",x-3,y-9+bent,7,4);
-      ink(c,suit,x-3,y-15+bent,7,7);ink(c,light,x+s*2-1,y-14+bent,2,4);
-      ink(c,skin,x+s-2,y-21+bent,6,6);ink(c,p.id===2?"#b17f4b":"#564544",x+s-2,y-22+bent,6,2);
-      ink(c,"#5e4d4a",x+s*3,y-19+bent,1,1);
-      line(c,skin,x+s*3,y-13+bent,x+s*(up?5:6),y-(up?23:bent?9:10),2);
-      line(c,skin,x-s*2,y-13+bent,x+s*(up?1:4),y-(up?22:bent?9:8),1);
+      line(c,suit,x,y-10+bent,poseX,y-15+bent,7);
+      ink(c,light,poseX+s*2-1,y-14+bent,2,4);
+      ink(c,skin,poseX+s-2,y-21+bent,6,6);ink(c,p.id===2?"#b17f4b":"#564544",poseX+s-2,y-22+bent,6,2);
+      ink(c,"#5e4d4a",poseX+s*3,y-19+bent,1,1);
+      if(tension){
+        const elbow=poseX-s*Math.round(6+tension.power*4), ey=y-17+Math.round(tension.ay*2);
+        line(c,skin,poseX-s*2,y-14,elbow,ey,2);line(c,skin,elbow,ey,elbow+s*2,ey-7,2);
+        line(c,skin,poseX+s*2,y-14,poseX+s*8,y-22,1);
+      }else if(swung){
+        const reach=Math.round(9+(p.hitPower||0)*7);
+        line(c,skin,poseX+s*2,y-15,poseX+s*reach,y-23+Math.round((p.hitDir||0)*3),2);
+        line(c,skin,poseX-s*2,y-14,poseX-s*4,y-8,1);
+      }else{
+        line(c,skin,poseX+s*3,y-13+bent,poseX+s*(up?5:6),y-(up?23:bent?9:10),2);
+        line(c,skin,poseX-s*2,y-13+bent,poseX+s*(up?1:4),y-(up?22:bent?9:8),1);
+      }
       if(p.human) {ink(c,"#fff3c9",x-2,y-30,5,1);ink(c,"#fff3c9",x-1,y-29,3,1);ink(c,"#fff3c9",x,y-28,1,1);}
     };
     pole(-HALF);
@@ -402,6 +473,6 @@ function createVolley() {
 export const volley = [{
   id:"beach-volley",title:"Beach volley",
   description:"Due contro due al tramonto. Disegna il passaggio, cerca le righe o piazza la schiacciata appena oltre la rete.",
-  controls:"LS muovi · RS mira libera (corto/lungo, linea/diagonale) · X battuta / bagher / schiacciata in salto · ○ palleggio · R2 salto / muro",
+  controls:"LS muovi · RS ↓ bagher (tieni per alzare), ↑ alzata/battuta · R2 salto · In aria: tira RS dalla parte opposta alla mira, poi rilascia",
   create:createVolley,
 }];

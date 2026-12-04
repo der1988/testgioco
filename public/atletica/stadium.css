@@ -64,3 +64,7 @@ body[data-playing=trampolino] .ath-virtual [data-press=b],
 body[data-playing=trampolino] .ath-virtual [data-press=l2],
 body[data-playing=pattinaggio-libero] .ath-virtual :is([data-press=a],[data-press=b]),
 body[data-playing=arrampicata] .ath-virtual :is([data-press=a],[data-press=b]){display:none}
+/* Beach contacts belong to the right stick. Keep the cross only for a rematch. */
+body[data-playing="beach-volley"] [data-press="b"],
+body[data-playing="beach-volley"] [data-press="l2"],
+body[data-playing="beach-volley"]:not([data-match-over]) [data-press="a"] { display:none; }

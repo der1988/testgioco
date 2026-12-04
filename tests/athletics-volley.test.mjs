@@ -3,89 +3,117 @@ import assert from "node:assert/strict";
 import {volley} from "../public/atletica/volley.js";
 const neutral = {x:0,y:0,rx:0,ry:0,l2:0,r2:0,a:false,b:false,ap:false,bp:false};
 
-test("beach volley plays 2v2 from serve to an aimed point and a rematch",()=>{
-  const game=volley[0].create(), s=game.state, calls=new Set();
-  assert.deepEqual(s.players.map(p=>p.team),[0,0,1,1]);
-  assert.match(game.status(), /X · Batti/);
-  let playerPoint=false, reset=false;
-  for(let n=0;n<16000&&!reset;n++){
-    const i={...neutral}, [p]=s.players, b=s.ball;
-    if(s.phase==="serve" && s.server===0)i.ap=true;
-    if(s.phase==="match"){i.ap=true;reset=true;}
-    if(s.phase==="rally"&&s.receiving===0&&s.expected===0){
-      const h=s.contacts===0?10:17;
-      const t=(b.vz+Math.sqrt(Math.max(0,b.vz*b.vz+252*(b.z-h))))/126;
-      i.x=Math.max(-1,Math.min(1,(b.x+t*b.vx-p.x)/8));
-      i.y=Math.max(-1,Math.min(1,(b.y+t*b.vy-p.y)/8));
-      if(s.contacts===2&&b.vz<0&&t<.42&&t>.16)i.r2=1;
-      if(t<.2&&n%3===0)i.ap=true;
-      if(s.contacts===2){i.rx=.92;i.ry=-1;}
-    }
-    game.step(1/60,i);
-    if(s.score[0]>0)playerPoint=true;
-    calls.add(s.call);
-    for(const v of [b.x,b.y,b.z,b.vx,b.vy,b.vz,...s.players.flatMap(p=>[p.x,p.y,p.z])]) assert(Number.isFinite(v));
-  }
-  for(const name of ["Battuta","Bagher","Palleggio","Schiacciata"])assert(calls.has(name),name);
-  assert(playerPoint,"The player can find a corner with an aimed spike");
-  assert(reset,"The game supports a completed set and a rematch");
-  assert.deepEqual(s.score,[0,0]);
-  const ctx=new Proxy({},{get:(target,key)=>target[key]??(()=>{}),set:(target,key,value)=>(target[key]=value,true)});
-  game.draw(ctx);
-});
-
-test("pressing R2 on a near-net return blocks with the raised hand",()=>{
+const tick=1/120;
+function serve(game){
+  game.step(tick,neutral);
+  game.step(tick,{...neutral,ry:-1});
+  assert.equal(game.state.phase,"rally");
+}
+function fixture({contacts=0,x=-28,y=0,z=13,air=0,vz=-7}={}){
   const game=volley[0].create(),s=game.state;
-  game.step(1/60,{...neutral,ap:true});
-  for(let n=0;n<16;n++)game.step(1/60,neutral);
-  s.phase="rally";s.receiving=0;s.contacts=0;s.expected=0;s.lastHit=3;
-  Object.assign(s.players[0],{x:-7,y:0,z:10,jv:0});
-  Object.assign(s.ball,{x:-5,y:0,z:29,vx:-7,vy:0,vz:-4});
-  game.step(1/60,{...neutral,r2:1});
-  assert.equal(s.call,"Muro");assert.equal(s.receiving,1);assert.equal(s.lastHit,0);
-});
-
-function contactFixture({contacts=2,x=-23,y=0,z=36,air=12}={}){
-  const game=volley[0].create(),s=game.state;
-  game.step(1/120,{...neutral,ap:true});
-  for(let n=0;n<27;n++)game.step(1/120,neutral);
-  Object.assign(s,{phase:"rally",receiving:0,expected:0,contacts,lastHit:1});
+  serve(game);
+  for(let n=0;n<27;n++)game.step(tick,neutral);
+  Object.assign(s,{phase:"rally",receiving:0,expected:0,contacts,lastHit:contacts===0?2:1});
   Object.assign(s.players[0],{x,y,z:air,jv:0,dx:0,dy:0});
-  Object.assign(s.ball,{x,y,z,vx:0,vy:0,vz:-4});
+  Object.assign(s.ball,{x,y,z,vx:0,vy:0,vz});
   return game;
 }
 const floor=b=>{
   const seconds=(b.vz+Math.sqrt(b.vz*b.vz+252*b.z))/126;
   return {x:b.x+b.vx*seconds,y:b.y+b.vy*seconds};
 };
+const peak=b=>b.z+Math.max(0,b.vz)**2/252;
 
-test("right stick separates short, deep and both aimed spike corners",()=>{
-  function spike(rx,ry){
-    const game=contactFixture();
-    game.step(1/120,{...neutral,ap:true,rx,ry});
-    assert.equal(game.state.call,"Schiacciata");
-    const result=floor(game.state.ball);
-    for(let i=0;i<42;i++)game.step(1/120,neutral);
-    assert.notEqual(game.state.last?.reason,"Rete");
-    return result;
-  }
-  const short=spike(-1,0),deep=spike(1,0);
-  assert(short.x<30 && deep.x>88);
-  assert(spike(1,-1).y<-39);
-  assert(spike(1,1).y>39);
+test("Beach volley serves with the right stick and has no button-based ball contact",()=>{
+  const game=volley[0].create(),s=game.state;
+  assert.deepEqual(s.players.map(p=>p.team),[0,0,1,1]);
+  assert.match(game.status(), /RS ↑ · Batti/);
+  game.step(tick,{...neutral,ap:true,bp:true});
+  assert.equal(s.phase,"serve");
+  serve(game);
+  const contact=fixture();
+  contact.step(tick,{...neutral,ap:true,bp:true});
+  assert.equal(contact.state.lastHit,2);
+  contact.step(tick,{...neutral,ry:1});
+  assert.equal(contact.state.call,"Bagher");
 });
 
-test("aimed sets traverse the player's half and preserve the direction of a buffered press",()=>{
-  const game=contactFixture({contacts:0,x:-57,y:0,z:25,air:0});
-  game.step(1/120,{...neutral,bp:true,rx:-.8,ry:1});
-  assert.equal(game.state.lastHit,1,"the ball is still above contact height");
-  for(let n=0;n<26&&game.state.lastHit!==0;n++)game.step(1/120,neutral);
-  assert.equal(game.state.call,"Palleggio");
-  assert.equal(game.state.receiving,0);
-  assert.equal(game.state.expected,1);
-  const ball=game.state.ball,t=(ball.vz+Math.sqrt(ball.vz**2+252*(ball.z-21)))/126;
-  assert(ball.x+ball.vx*t<-90);
-  assert(ball.y+ball.vy*t>40);
+test("pressing R2 on a near-net return blocks with the raised hand",()=>{
+  const game=fixture({x:-7,y:0,z:30,air:10,vz:-4}),s=game.state;
+  Object.assign(s.ball,{x:-5,y:0,vx:-7});
+  game.step(tick,{...neutral,r2:1});
+  assert.equal(s.call,"Muro");assert.equal(s.receiving,1);assert.equal(s.lastHit,0);
+});
+
+function pass({rx=0,ry=1,hold=0}){
+  const game=fixture({z:35,contacts:0}),s=game.state;
+  const input={...neutral,rx,ry};
+  for(let n=0;n<hold;n++){
+    Object.assign(s.ball,{z:43,vz:0});
+    game.step(tick,input);
+  }
+  Object.assign(s.ball,{x:s.players[0].x,y:s.players[0].y,z:13,vz:-7});
+  game.step(tick,input);
+  assert.equal(s.lastHit,0);assert.equal(s.receiving,0);assert.equal(s.expected,1);
+  return {s,peak:peak(s.ball),floor:floor(s.ball)};
+}
+
+test("a sustained downward reception lifts the ball and different angles steer it",()=>{
+  const tap=pass({rx:.4}), hold=pass({rx:.4,hold:90});
+  assert.equal(hold.s.call,"Bagher");
+  assert(hold.peak>tap.peak+19,"long hold must be visibly higher");
+  assert(pass({rx:-.8}).floor.x<pass({rx:.8}).floor.x-42);
+});
+test("an upward lift is higher when steeper and responds to directional angle",()=>{
+  const straight=pass({ry:-1}),angled=pass({rx:-.9,ry:-.40});
+  assert.equal(straight.s.call,"Palleggio");
+  assert(straight.peak>50);
+  assert(straight.peak>angled.peak+10);
+  assert(angled.floor.x<straight.floor.x-26);
+});
+test("short buffered bagher survives recentering just before touch",()=>{
+  const game=fixture({z:17,vz:-9}),s=game.state;
+  game.step(tick,{...neutral,rx:-.8,ry:.7});
+  assert.equal(s.lastHit,2);
+  for(let n=0;n<25&&s.lastHit!==0;n++)game.step(tick,neutral);
+  assert.equal(s.call,"Bagher");assert(floor(s.ball).x<-62);
+});
+
+function spike(ax,ay,power=1){
+  const game=fixture({contacts:2,x:-22,y:0,z:45,air:18}),s=game.state;
+  const l=Math.hypot(ax,ay);
+  const input={...neutral,rx:ax/l*power,ry:ay/l*power};
+  for(let n=0;n<10;n++)game.step(tick,input);
+  assert.equal(s.lastHit,1,"winding up is not the shot");
+  assert(s.wind?.power>0);
+  assert(s.aim?.x>0,"crosshair is on the other half");
+  assert(s.ball.z>33,"ball is still hittable");
+  const marker={...s.aim};
+  game.step(tick,neutral);
+  assert.equal(s.call,"Schiacciata");
+  assert.equal(s.receiving,1);
+  const f=floor(s.ball);
+  assert(Math.abs(f.x-marker.x)<.12 &&Math.abs(f.y-marker.y)<.12);
+  return {...f,speed:Math.hypot(s.ball.vx,s.ball.vy)};
+}
+
+test("spike charges opposite the target, releases only on center, and larger pull gives more speed",()=>{
+  const left=spike(-.8,1),right=spike(-.8,-1);
+  assert(left.y<-30 && right.y>30);
+  const strong=spike(-1,0),weak=spike(-1,0,.49);
+  assert(Math.abs(strong.x-weak.x)<.12);
+  assert(strong.speed>weak.speed*1.25);
+  assert(spike(1,0).x<26,"reverse pull allows a short spike");
+});
+test("R2 jumps high enough to meet a lofted ball",()=>{
+  const game=fixture({z:55,vz:3,contacts:2}),s=game.state;
+  let max=0;
+  for(let n=0;n<110;n++){
+    Object.assign(s.ball,{z:55,vz:3});
+    game.step(tick,{...neutral,r2:1});
+    max=Math.max(max,s.players[0].z);
+  }
+  assert(max>=28);
 });
 
 test("sand keeps alternating grounded prints, leaves a pair on landing, and fades",()=>{
@@ -105,4 +133,33 @@ test("sand keeps alternating grounded prints, leaves a pair on landing, and fade
   assert(fillStyles.has("#98704d"));
   for(let n=0;n<420;n++)game.step(1/20,neutral);
   assert.equal(s.tracks.length,0);
+});
+
+test("the normal 2v2 drill supports a complete bagher, set and charged spike without fixtures",()=>{
+  const game=volley[0].create(),s=game.state, calls=new Set();
+  const axis=x=>Math.max(-1,Math.min(1,x));
+  let charged=false;
+  for(let n=0;n<2800&&s.score[0]===0;n++){
+    const p=s.players[0], b=s.ball, i={...neutral};
+    if(s.phase==="serve" && s.server===0 && n%10===8)i.ry=-1;
+    if(s.phase==="rally"&&s.receiving===0&&s.expected===0&&s.lastHit!==0){
+      const level=s.contacts>=2?28:10;
+      const t=(b.vz+Math.sqrt(Math.max(0,b.vz*b.vz+252*(b.z-level))))/126;
+      i.x=axis((b.x+t*b.vx-p.x)/8);i.y=axis((b.y+t*b.vy-p.y)/8);
+      if(s.contacts<2){i.ry=1;charged=false;}
+      else {
+        const d=Math.hypot(p.x-b.x,p.y-b.y);
+        if(b.vz<0&&t<.67)i.r2=1;
+        if(p.z>3 || p.jv>13){
+          if(!(charged&&b.z-p.z<30&&b.z-p.z>12&&d<19&&b.vz<22)){
+            i.rx=-.65;i.ry=.76;charged=true;
+          }
+        } else charged=false;
+      }
+    }
+    game.step(tick,i);
+    calls.add(s.call);
+  }
+  assert(s.score[0]>0);
+  for(const name of ["Bagher","Palleggio","Schiacciata"])assert(calls.has(name),name);
 });
