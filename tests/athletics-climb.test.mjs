@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createClimb,climb} from "../public/atletica/climb.js";
-import {holds,checkpoints} from "../public/atletica/climb-mountain.js";
+import {holds,checkpoints,summitPeak} from "../public/atletica/climb-mountain.js";
+import {summitShot} from "../public/atletica/climb-finale.js";
 
 const both={l2:1,r2:1};
 const up={...both,y:-1,ry:-1};
@@ -148,4 +149,26 @@ test("alternating real stick and trigger inputs reaches all ten checkpoints with
   assert.equal(s.metres,1000);
   assert.ok(s.hands[0].strength>s.hands[1].strength+2);
   assert.ok(s.hands[0].stamina>0&&s.hands[1].stamina>0);
+  assert.ok(s.finale);
+  const once=s.finale, strength=s.hands.map(h=>h.strength);
+  run(game,4,{...up,x:1,rx:-1});
+  assert.equal(s.finale,once,"the finale starts and grants training only once");
+  assert.deepEqual(s.hands.map(h=>h.strength),strength);
+  assert.equal(s.metres,1000);
+  assert.equal(summitShot(once,s.time,summitPeak).complete,true);
+});
+
+test("in the summit shot the pole plants before the flex and the camera pushes into the bust",()=>{
+  const finale={started:10,x:192,footY:summitPeak.y+80};
+  const arrival=summitShot(finale,10,summitPeak);
+  const planting=summitShot(finale,11.1,summitPeak);
+  const pose=summitShot(finale,11.95,summitPeak);
+  const close=summitShot(finale,13.8,summitPeak);
+  assert.equal(arrival.plant,0); assert.equal(arrival.zoom,1);
+  assert.ok(planting.plant>.1&&planting.plant<1);
+  assert.equal(planting.cheer,0);assert.equal(planting.zoom,1);
+  assert.equal(pose.planted,true);assert.ok(pose.cheer>.8);
+  assert.ok(close.zoom>4&&close.complete);
+  assert.equal(close.poleX,pose.poleX);assert.equal(close.poleY,pose.poleY);
+  assert.equal(close.y,summitPeak.y);
 });

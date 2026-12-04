@@ -7,6 +7,7 @@ const center=y=>{
   const a=Math.max(0,259-y);
   return 192+Math.sin(a/147)*35+Math.sin(a/63)*8;
 };
+export const summitPeak=Object.freeze({x:Math.round(center(SUMMIT)),y:SUMMIT+2});
 const sectors=[
   "Lo zoccolo","La fessura","Il traverso","Pietra friabile","La cengia",
   "Le placche","Il camino","Ghiaccio vivo","La cresta","Vetta",
@@ -184,9 +185,6 @@ function cliff(c,cam){
   if(SUMMIT-cam>-30&&SUMMIT-cam<H){
     const y=SUMMIT-cam,x=center(SUMMIT);
     poly(c,"#d7e2e4",[[x-9,y+1],[x+8,y-1],[x+29,y+17],[x+15,y+12],[x+12,y+15],[x+4,y+8],[x-8,y+12],[x-25,y+18]]);
-    line(c,"#473e4c",2,x+2,y+2,x+2,y-22);
-    poly(c,"#d26555",[[x+3,y-20],[x+21,y-18],[x+17,y-14],[x+4,y-15]]);
-    line(c,"#f7b67b",1,x+4,y-20,x+19,y-18);
   }
 }
 const number={

@@ -1,8 +1,10 @@
-import { FLOOR, TOP, holds, checkpoints, drawMountain } from "./climb-mountain.js?v=vetta1";
+import { FLOOR, TOP, holds, checkpoints, drawMountain, summitPeak } from "./climb-mountain.js?v=bandiera1";
+import { summitShot, paintSummit } from "./climb-finale.js?v=bandiera1";
 import { createClimbEncounters } from "./climb-encounters.js?v=vetta1";
 
 const W=384,H=216,REACH=55,START=FLOOR-24;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+const mixPoint=(a,b,t)=>a+(b-a)*t;
 const ease=(a,b,k,dt)=>b+(a-b)*Math.exp(-k*dt);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const rand=n=>{const x=Math.sin(n*36.213+91.17)*43758.5453;return x-Math.floor(x);};
@@ -38,7 +40,7 @@ function makeState(){
   return {x:192,y:START,vx:0,vy:0,cam:FLOOR-183,time:0,dust:[],
     landed:0,hands:[hand(170),hand(214)],
     feet:[{x:184,y:FLOOR,hold:null},{x:200,y:FLOOR,hold:null}],
-    strain:0,turn:0,load:0,checkpoint:0,metres:0,lastGrowth:null,noticeUntil:0,summit:false};
+    strain:0,turn:0,load:0,checkpoint:0,metres:0,lastGrowth:null,noticeUntil:0,summit:false,finale:null};
 }
 function nearest(x,y,bx,by,other,side){
   let best=null,score=17;
@@ -84,6 +86,11 @@ export function createClimb(){
     s.lastGrowth=labels;
     s.noticeUntil=s.time+4;
     s.summit=s.checkpoint===checkpoints.length;
+    if(s.summit){
+      s.finale={started:s.time,x:s.x,footY:s.y+24};
+      s.vx=s.vy=0;
+      for(const h of s.hands){h.grip=null;h.pressure=0;}
+    }
   }
   function dust(x,y,n){
     for(let i=0;i<n;i++){
@@ -94,6 +101,11 @@ export function createClimb(){
   function step(raw,input){
     const dt=clamp(raw,0,.045);
     s.time+=dt;s.landed=Math.max(0,s.landed-dt);
+    if(s.finale){
+      const shot=summitShot(s.finale,s.time,summitPeak);
+      s.cam=ease(s.cam,shot.y-145,5.6,dt);
+      return;
+    }
     for(const d of s.dust){d.x+=d.vx*dt;d.y+=d.vy*dt;d.vy+=65*dt;d.t-=dt;}
     s.dust=s.dust.filter(d=>d.t>0);
     const sticks=[[input.x||0,input.y||0],[input.rx||0,input.ry||0]];
@@ -210,6 +222,23 @@ export function createClimb(){
   }
   function draw(c){
     const cam=Math.round(s.cam);
+    if(s.finale){
+      const shot=summitShot(s.finale,s.time,summitPeak);
+      const zoom=shot.zoom;
+      c.save();
+      if(zoom>1.001){
+        // Keep the head, fists, and flag in view. Deliberately cut out the knees.
+        const fraction=(zoom-1)/3.16;
+        const aimX=shot.x+fraction*4, aimY=shot.y-cam-32;
+        c.translate(mixPoint(aimX,W*.5,fraction),mixPoint(aimY,H*.63,fraction));
+        c.scale(zoom,zoom);
+        c.translate(-aimX,-aimY);
+      }
+      drawMountain(c,cam);
+      paintSummit(c,shot,cam,s.hands.map(h=>h.strength));
+      c.restore();
+      return;
+    }
     drawMountain(c,cam);
     if(FLOOR-cam<H+12){
       const y=FLOOR-cam;

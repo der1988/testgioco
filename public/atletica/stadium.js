@@ -1,5 +1,5 @@
 import { keyboard as K, navigation } from "../keyboard-layout.js";
-import { climb } from "./climb.js?v=vetta1";
+import { climb } from "./climb.js?v=bandiera1";
 import { ice } from "./ice.js?v=atterraggio1";
 import { volley } from "./volley.js?v=salto-lento1";
 import { createVolleyMusic } from "./volley-music.js?v=sabbia1";
@@ -104,7 +104,7 @@ function draw() {
       if(bar.value!==n)bar.value=n;
       if(value.textContent!==n+"%")value.textContent=n+"%";
     });
-    const text=game.state.metres.toLocaleString("it-IT")+" m · "+game.state.checkpoint+"/10";
+    const text=(game.state.metres===1000?"1.000":String(game.state.metres))+" m · "+game.state.checkpoint+"/10";
     if(climbAltitude.textContent!==text)climbAltitude.textContent=text;
   }
   const note=game.status?.()||"";
