@@ -159,3 +159,33 @@ test("depth visibly changes the footprint of both the player and other birds",()
     assert(size(45,lead)>size(184,lead));
   }
 });
+
+test("the player settles on the water, slows to a float, and lifts off on up",()=>{
+  const sim=createFlockSimulation(22), {leader}=sim.state;
+  frames(sim,180,{...neutral,x:.45,y:1,ry:.2});
+  assert.equal(leader.floating,true);
+  assert.equal(leader.y,120);
+  assert.equal(leader.vy,0);
+  assert(Math.abs(leader.vx)<8&&leader.rest>.96);
+  const x=leader.x;
+  frames(sim,360);
+  assert(leader.floating&&leader.y===120&&Math.abs(leader.x-x)<2);
+  const marks=[];
+  paintFlockBird({rect(x,y,w,h,c){marks.push({x,y,w,h,c});}},leader,sim.state.time,sim.state.camera,135,true);
+  assert(marks.every(({y})=>y>135),"the folded silhouette is actually on the water");
+  frames(sim,35,{...neutral,y:-1});
+  assert(!leader.floating&&leader.y<100&&leader.rest<.05);
+});
+
+test("birds that reach the surface fold up and float, and regroup on takeoff",()=>{
+  const sim=createFlockSimulation(11);
+  sim.step(1/60,toggle);
+  frames(sim,440,{...neutral,y:1});
+  const landed=sim.state.birds.filter(b=>b.floating);
+  assert(landed.length>25);
+  assert(landed.every(b=>b.y===120&&b.vy===0));
+  assert(landed.some(b=>b.rest>.95));
+  frames(sim,180,{...neutral,y:-1});
+  assert(landed.filter(b=>b.floating).length<5);
+  assert(sim.state.birds.every(b=>b.y<=120));
+});

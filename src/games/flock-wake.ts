@@ -21,11 +21,11 @@ export function createFlockWake(){
       last=.076;
       crests.push({x:bird.x,z:bird.z,age:0,strength,side:Math.sign(bird.vx)||1});
     },
-    draw(d:Art, camera:SkyCamera, horizon:number){
+    draw(d:Art,camera:SkyCamera,horizon:number,surfaceAt:(horizon:number,z:number)=>number = h=>h){
       for(const {x,z,age,strength,side} of crests){
-        const scale=132/(112+z);
+        const scale=132/(112+z), surface=surfaceAt(horizon,z);
         const u=age/.53, at=160+(x-camera.x)*scale;
-        const row=horizon+2+Math.floor(strength*2+u*5);
+        const row=surface+2+Math.floor(strength*2+u*5);
         const reach=1+u*7*strength;
         const ink=u<.34?"#e9c2a8":u<.68?"#c39b9f":"#ae8393";
         d.rect(at-reach-side*u*3,row,reach*2+1,1,ink);
@@ -33,8 +33,8 @@ export function createFlockWake(){
         // A tiny airborne crest, followed by two surface ripples that fade.
         if(age<.24){
           const rise=Math.sin(age/.24*Math.PI)*(1+strength*3);
-          d.rect(at+side*rise*.6,horizon+1-rise,1,1,"#f1ceb2");
-          if(strength>.55)d.rect(at-side*(1+rise*.6),horizon+1-rise*.65,1,1,"#efd1b8");
+          d.rect(at+side*rise*.6,surface+1-rise,1,1,"#f1ceb2");
+          if(strength>.55)d.rect(at-side*(1+rise*.6),surface+1-rise*.65,1,1,"#efd1b8");
         }
       }
     },

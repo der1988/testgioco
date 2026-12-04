@@ -67,12 +67,12 @@ function reflectedTone(color:string,under:string,opacity:number) {
   return tone;
 }
 // Draw a compressed, tinted mirror of exactly the visible silhouettes.
-export function makeReflection(d:Art,horizon:number,opacity:number):Art {
+export function makeReflection(d:Art,horizon:number,opacity:number,plane=horizon):Art {
   if(horizon>=H)return {rect(){}};
-  const rows=waterRows(horizon);
+  const rows=waterRows(horizon), line=Math.round(plane);
   return {rect(x,y,w,h,color){
-    for(let screenY=mirrorY(Math.min(horizon-1,y+h-1),horizon);
-      screenY<=mirrorY(y,horizon)&&screenY<H;screenY++){
+    for(let screenY=mirrorY(Math.min(line-1,y+h-1),line);
+      screenY<=mirrorY(y,line)&&screenY<H;screenY++){
       const under=rows[screenY-horizon];
       if(under)d.rect(x,screenY,w,1,reflectedTone(color,under,opacity));
     }

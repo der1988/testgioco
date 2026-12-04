@@ -4,8 +4,9 @@ import { makeReflection, paintCloud, paintSunset, sunsetClouds, sunsetFrame } fr
 import { createFlockWake } from "./flock-wake";
 
 type Vec = { x: number; y: number; z: number };
-type Bird = Vec & { vx: number; vy: number; vz: number; phase: number; trust: number };
+type Bird = Vec & { vx: number; vy: number; vz: number; phase: number; trust: number; floating: boolean; waterAge: number; rest: number };
 const N = 336, CELL = 30;
+export const FLOCK_WATER_LEVEL = 120;
 const palette = ["#17314d", "#506d92", "#acabc9", "#ffc9a6", "#fff1bd"] as const;
 const hash = (x: number) => { const f = Math.sin(x * 127.1 + 11.7) * 43758.5453; return f - Math.floor(f); };
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -21,8 +22,22 @@ export function projectFlock(p: Vec, camera = origin) {
   return { x: 160 + (p.x - camera.x) * scale, y: 89 + (p.y - camera.y) * scale, scale };
 }
 
+function settleOnSea(b: Bird) {
+  b.y=FLOCK_WATER_LEVEL;
+  b.vy=0;
+  b.vx*=.45;
+  b.vz*=.45;
+  b.floating=true;
+  b.waterAge=0;
+}
+function leaveSea(b: Bird) {
+  b.floating=false;
+  b.y=FLOCK_WATER_LEVEL-.1;
+  b.vy=-24;
+}
+
 export function createFlockSimulation(seed = Math.random() * 10000) {
-  const leader: Bird = { x: -51, y: 18, z: 43, vx: 0, vy: 0, vz: 0, phase: 0, trust: 1 };
+  const leader: Bird = { x: -51, y: 18, z: 43, vx: 0, vy: 0, vz: 0, phase: 0, trust: 1, floating:false, waterAge:0, rest:0 };
   const tracks = Array.from({ length: N }, (_, i) => {
     const k = seed + i * 19.913;
     return { k, speed: .18 + hash(k) * .32, phase: hash(k + 12) * 22, affinity: .72 + hash(k + 19) * .95 };
@@ -31,7 +46,7 @@ export function createFlockSimulation(seed = Math.random() * 10000) {
     const x = (hash(k + 13.1) - .5) * 169, depth = hash(k + 51.6);
     return { x: 17 + x, y: -3 + Math.sin(x * .042) * 16 + (hash(k + 11.6) - .5) * 65,
       z: 73 + (depth - .5) * 90,
-      vx: -14 + hash(k + 8) * 13, vy: Math.sin(i * 2.4) * 3, vz: Math.cos(i * 2.4) * 5, phase: hash(k + 90) * 7, trust: 0 };
+      vx: -14 + hash(k + 8) * 13, vy: Math.sin(i * 2.4) * 3, vz: Math.cos(i * 2.4) * 5, phase: hash(k + 90) * 7, trust: 0, floating:false, waterAge:0, rest:0 };
   });
   const camera = { ...origin }, wanderingCenter = { ...origin };
   const state = { leader, birds, camera, follow: false, time: 0 };
@@ -46,12 +61,21 @@ export function createFlockSimulation(seed = Math.random() * 10000) {
     if (input.pressed("a")) state.follow = !state.follow;
     state.time += dt;
     const t = state.time;
-    leader.vx += (input.x * 64 - leader.vx) * ease(5, dt);
-    leader.vy += (input.y * 53 - leader.vy) * ease(5, dt);
-    leader.vz += ((input.ry ?? 0) * -65 - leader.vz) * ease(4.1, dt);
+    if(leader.floating&&input.y<-.23)leaveSea(leader);
+    if(leader.floating){
+      leader.waterAge+=dt;
+      leader.vx+=(input.x*7-leader.vx)*ease(4.5,dt);
+      leader.vz+=((input.ry??0)*-7-leader.vz)*ease(4.5,dt);
+    }else{
+      leader.vx += (input.x * 64 - leader.vx) * ease(5, dt);
+      leader.vy += (input.y * 53 - leader.vy) * ease(5, dt);
+      leader.vz += ((input.ry ?? 0) * -65 - leader.vz) * ease(4.1, dt);
+      leader.y += leader.vy * dt;
+      if(leader.y>=FLOCK_WATER_LEVEL)settleOnSea(leader);
+    }
     leader.z = clamp(leader.z + leader.vz * dt, 3, 184);
     leader.x += leader.vx * dt;
-    leader.y += leader.vy * dt;
+    leader.rest+=((leader.floating?1:0)-leader.rest)*ease(7.5,dt);
     camera.x += (leader.x + 51 + leader.vx * .16 - camera.x) * ease(1.7, dt);
     camera.y += (leader.y - 18 + leader.vy * .16 - camera.y) * ease(1.7, dt);
     wanderingCenter.x += (leader.x + 51 - wanderingCenter.x) * ease(.68, dt);
@@ -65,7 +89,7 @@ export function createFlockSimulation(seed = Math.random() * 10000) {
       grid.set(k, i);
     }
     const groupX = leader.x + 21 + Math.sin(t * .48) * 8;
-    const groupY = leader.y - 10 + Math.sin(t * .36 + 2) * 8;
+    const groupY = leader.floating ? FLOCK_WATER_LEVEL + 16 : leader.y - 10 + Math.sin(t * .36 + 2) * 8;
     const groupZ = leader.z + 4;
     const leaderVZ = leader.z <= 3 || leader.z >= 184 ? 0 : leader.vz;
     const driftPhase = seed * .11 + t * .43;
@@ -127,6 +151,22 @@ export function createFlockSimulation(seed = Math.random() * 10000) {
     }
     for (let i = 0; i < N; i++) {
       const b = birds[i], m = i * 3;
+      if(b.floating){
+        b.waterAge+=dt;
+        const linger=1.4+tracks[i].affinity*1.6;
+        const leave=state.follow
+          ? !leader.floating && (leader.y<FLOCK_WATER_LEVEL-18 || leader.vy< -12)
+          : b.waterAge>linger;
+        if(leave&&b.waterAge>.35)leaveSea(b);
+      }
+      b.rest+=((b.floating?1:0)-b.rest)*ease(7.5,dt);
+      if(b.floating){
+        b.vx*=Math.exp(-5*dt);
+        b.vz*=Math.exp(-5*dt);
+        b.x+=b.vx*dt;
+        b.z=clamp(b.z+b.vz*dt,1,202);
+        continue;
+      }
       b.vx += clamp(forces[m], -110, 110) * dt;
       b.vy += clamp(forces[m + 1], -110, 110) * dt;
       b.vz += clamp(forces[m + 2], -110, 110) * dt;
@@ -136,6 +176,7 @@ export function createFlockSimulation(seed = Math.random() * 10000) {
         b.vx *= trim; b.vy *= trim; b.vz *= trim;
       }
       b.x += b.vx * dt; b.y += b.vy * dt; b.z = clamp(b.z + b.vz * dt, 1, 202);
+      if(b.y>=FLOCK_WATER_LEVEL)settleOnSea(b);
       if (b.z === 1 && b.vz < 0 || b.z === 202 && b.vz > 0) b.vz *= -.35;
     }
   }
@@ -147,9 +188,22 @@ export function flockBirdScale(z:number) {
   return 1.65/(1+Math.max(0,z)*.0145);
 }
 
+const waterLine = (horizon:number,z:number) => horizon+4+Math.round(22*flockBirdScale(z)/1.65);
+
+function birdScreen(b: Bird, camera: typeof origin, horizon: number, t: number) {
+  const {x,y:projectedY,scale}=projectFlock(b,camera);
+  const fromSea=FLOCK_WATER_LEVEL-b.y;
+  const near=smooth(clamp(1-fromSea/41,0,1));
+  const plane=waterLine(horizon,b.z);
+  const airborne=Math.min(projectedY-9,horizon-3);
+  const shore=plane-2-fromSea*scale*.9;
+  return {x,y:airborne+(shore-airborne)*near+(b.rest??0)*Math.sin(t*1.55+b.phase)*.38,plane,near};
+}
+
 export function paintFlockBird(d: Pick<Pixels,"rect">, b: Bird, t: number, camera: typeof origin, horizon: number, lead = false, follow = false) {
-  const { x, y: projectedY } = projectFlock(b, camera), flap = Math.sin(t * (6.6 + Math.sin(b.phase) * 1.8) + b.phase * 3);
-  const y = Math.min(projectedY - 9,horizon - 3);
+  const {x,y}=birdScreen(b,camera,horizon,t);
+  const rest=b.rest??0;
+  const flap=Math.sin(t*(6.6+Math.sin(b.phase)*1.8)+b.phase*3);
   if (x < -5 || x > 325 || y < -5 || y > 185) return;
   const scale=flockBirdScale(b.z);
   const c = lead ? "#211f38" : b.z < 68 ? "#302940" : b.z < 140 ? "#40344d" : "#584359";
@@ -161,12 +215,12 @@ export function paintFlockBird(d: Pick<Pixels,"rect">, b: Bird, t: number, camer
     const glow = follow ? "#fff1af" : "#f9d6a6";
     const rim=scale>.87?1:0;
     d.rect(x-rim,y+1,1+2*rim,1,glow);
-    if(scale>.87)d.rect(x,y-1,1,1,glow);
+    if(scale>.87&&rest<.72)d.rect(x,y-1,1,1,glow);
   }
   // At distance a starling resolves to a moving dot; some flashes
   // briefly show wing tips when their wingbeat is at full extension.
-  const pixels = !lead && scale < .60 && Math.abs(flap) < .90 ? 0
-    : Math.max(0, Math.round(reach));
+  const pixels = !lead&&scale<.60&&Math.abs(flap)<.90 ? 0
+    : Math.max(0,Math.round(reach*(1-rest)));
   for (let i = 1; i <= pixels; i++) {
     const f = i / Math.max(1, wing);
     d.rect(x - i, y + (lift - roll) * f, 1, 1, c);
@@ -175,11 +229,16 @@ export function paintFlockBird(d: Pick<Pixels,"rect">, b: Bird, t: number, camer
   const thick=scale>1.17;
   d.rect(x-(thick?.5:0),y,thick?2:1,1,c);
   if(thick)d.rect(x,y+1,1,1,c);
+  if(rest>.55){
+    const body=scale>.70?3:2, nose=Math.sign(b.vx)||1;
+    d.rect(x-1,y,body,1,c);
+    if(scale>.68)d.rect(x+nose,y-1,1,1,c);
+  }
 }
 
 type FlightState = ReturnType<typeof createFlockSimulation>["state"];
 function surfaceClearance(state: FlightState) {
-  return sunsetFrame(state.camera).horizon - projectFlock(state.leader,state.camera).y + 9;
+  return state.leader.floating ? Infinity : FLOCK_WATER_LEVEL-state.leader.y;
 }
 function draw(d: Pixels, state: FlightState, wake: ReturnType<typeof createFlockWake>) {
   const { time: t, camera } = state;
@@ -189,20 +248,33 @@ function draw(d: Pixels, state: FlightState, wake: ReturnType<typeof createFlock
   const mirroredCloud={rect(x:number,y:number,w:number,h:number,c:string){
     d.rect(x,y,w,h,c);cloudMirror.rect(x,y,w,h,c);
   }};
-  const mirroredBird={rect(x:number,y:number,w:number,h:number,c:string){
-    d.rect(x,y,w,h,c);birdMirror.rect(x,y,w,h,c);
-  }};
+  const drawBird=(b:Bird,lead=false)=>{
+    const {x,plane,near}=birdScreen(b,camera,horizon,t);
+    if(b.floating&&plane<179&&b.waterAge<.8&&x>=-5&&x<325){
+      const size=1+b.waterAge*5.2;
+      const ink=b.waterAge<.35?"#d4aaa2":"#bd969e";
+      d.rect(x-size,plane,size*2+1,1,ink);
+      if(b.waterAge>.22)d.rect(x-size*.68,plane+2,size*1.35+1,1,"#b58ea2");
+    }
+    const mirror=near>.025&&horizon<179
+      ? makeReflection(d,horizon,.46,horizon+(plane-horizon)*near)
+      : birdMirror;
+    const mirroredBird={rect(x:number,y:number,w:number,h:number,c:string){
+      d.rect(x,y,w,h,c);mirror.rect(x,y,w,h,c);
+    }};
+    paintFlockBird(mirroredBird,b,t,camera,horizon,lead,state.follow);
+  };
   const order = [...state.birds].sort((a, b) => b.z - a.z);
   let i = 0;
   for (const layer of sunsetClouds) {
     while (i < order.length && order[i].z >= layer.z) {
-      paintFlockBird(mirroredBird, order[i++], t, camera, horizon);
+      drawBird(order[i++]);
     }
     paintCloud(mirroredCloud,layer,t,camera,state.leader.z);
   }
-  while (i < order.length) paintFlockBird(mirroredBird, order[i++], t, camera, horizon);
-  wake.draw(d,camera,horizon);
-  paintFlockBird(mirroredBird, state.leader, t, camera, horizon, true, state.follow);
+  while (i < order.length) drawBird(order[i++]);
+  wake.draw(d,camera,horizon,waterLine);
+  drawBird(state.leader,true);
 }
 
 const preview = createFlockSimulation();
@@ -229,7 +301,7 @@ export const flock: Cartridge = {
         wake.step(clamp(dt,0,.05),sim.state.leader,surfaceClearance(sim.state));
       },
       draw: d => draw(d, sim.state, wake),
-      hud: () => sim.state.follow ? "STORMO IN RACCOLTA" : "VOLO LIBERO",
+      hud: () => sim.state.leader.floating ? "A GALLA · STICK SU PER RIPARTIRE" : sim.state.follow ? "STORMO IN RACCOLTA" : "VOLO LIBERO",
       score: () => 0,
       outcome: () => undefined,
     };
