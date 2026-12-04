@@ -2,61 +2,54 @@ export type HabitatKey = "stagno" | "acqua" | "prato" | "suolo" | "montagna" | "
 
 type Point = readonly [number, number];
 type Zone = { center: Point; color: string; caption: string; tag: Point; size: Point; sites: readonly Point[] };
-const zones: Record<HabitatKey, Zone> = {
-  acqua: {
-    center:[85,194], size:[62,42], color:"#7ebece", caption:"ACQUA", tag:[102,250],
-    sites:[[72,180],[105,174],[39,181],[86,207],[117,202],[51,213],[137,227],[104,226],[72,234],[34,237]],
+type Region = "acqua" | "stagno" | "terra" | "notte" | "micro";
+const regionOf = (key:HabitatKey):Region => ({
+  prato:"terra",suolo:"terra",montagna:"terra",grotta:"terra",
+  acqua:"acqua",stagno:"stagno",notte:"notte",micro:"micro",
+})[key] as Region;
+const zones: Record<Region, Zone> = {
+  acqua:{
+    center:[85,200],size:[54,37],color:"#8abdc0",caption:"ACQUA",tag:[102,250],
+    sites:[[60,181],[104,187],[68,216],[113,226],[34,204],[139,204],[38,229],[137,228]],
   },
-  stagno: {
-    center:[105,117], size:[66,44], color:"#93dbb8", caption:"STAGNO", tag:[96,67],
-    sites:[[98,116],[69,107],[132,102],[124,130],[89,89],[156,119],[72,143],[121,150],[41,127],[151,146]],
+  stagno:{
+    center:[100,117],size:[65,39],color:"#a0d4a9",caption:"STAGNO",tag:[96,67],
+    sites:[[93,113],[58,117],[127,104],[128,139],[93,85],[160,116],[83,148],[58,88],[155,146]],
   },
-  prato: {
-    center:[221,131], size:[62,35], color:"#d0df86", caption:"PRATO", tag:[245,101],
-    sites:[[224,128],[190,127],[254,132],[287,127],[205,152],[244,154],[277,152],[182,102]],
+  terra:{
+    center:[229,148],size:[86,76],color:"#dbbd80",caption:"TERRA",tag:[230,57],
+    sites:[[208,95],[249,81],[277,112],[190,135],[232,136],[270,161],[191,184],[237,190],
+      [278,203],[202,221],[248,225],[345,107],[377,113],[193,72],[279,82],[307,111],
+      [170,207],[222,111],[164,164],[266,136],[310,213],[343,218],[176,94],[224,216]],
   },
-  suolo: {
-    center:[225,202], size:[60,32], color:"#e5ad76", caption:"SUOLO", tag:[226,237],
-    sites:[[218,193],[184,182],[255,188],[177,213],[217,217],[255,217],[290,204],[280,177]],
+  notte:{
+    center:[397,161],size:[43,36],color:"#c1a8ca",caption:"NOTTE",tag:[398,202],
+    sites:[[384,142],[420,161],[384,185],[431,128],[414,192],[367,167]],
   },
-  montagna: {
-    center:[230,62], size:[59,26], color:"#c5e0dc", caption:"MONTAGNA", tag:[219,41],
-    sites:[[234,58],[280,69],[186,64],[321,69],[216,81],[265,82]],
-  },
-  grotta: {
-    center:[358,111], size:[39,25], color:"#d5b393", caption:"GROTTA", tag:[365,78],
-    sites:[[349,105],[394,119],[331,129],[420,107],[356,135],[391,96]],
-  },
-  notte: {
-    center:[393,165], size:[48,26], color:"#c3b6ea", caption:"NOTTE", tag:[386,198],
-    sites:[[393,155],[366,163],[429,158],[415,181],[353,186],[441,181]],
-  },
-  micro: {
-    center:[403,225], size:[53,20], color:"#9ae5df", caption:"MICRO", tag:[404,251],
-    sites:[[393,223],[364,222],[426,219],[419,238],[384,239],[442,235]],
+  micro:{
+    center:[398,224],size:[50,21],color:"#a3d8d0",caption:"MICRO",tag:[404,251],
+    sites:[[409,225],[374,225],[433,225],[393,233],[356,224],[434,236]],
   },
 };
-const habitatKeys = Object.keys(zones) as HabitatKey[];
+const mapRegions=Object.keys(zones) as Region[];
 
-const mainland: Point[] = [
-  [-15,139], [-1,118], [18,100], [56,94], [81,75], [114,60], [152,66],
-  [185,40],[225,33],[263,39],[297,54],[334,53],[362,63],[401,83],
-  [443,94],[474,113],[490,144],[495,175],[471,199],[444,208],[427,229],
-  [389,239],[345,234],[300,245],[253,249],[223,261],[173,254],
-  [121,260],[74,246],[46,234],[22,213],[-10,195],
+const shelf: Point[] = [
+  [15,139],[26,111],[52,91],[89,76],[115,68],[147,73],[179,55],[220,46],
+  [253,51],[282,60],[316,50],[346,55],[376,65],[416,86],[448,112],
+  [465,140],[466,170],[451,191],[427,215],[398,228],[360,227],[322,235],
+  [294,234],[259,239],[226,235],[185,241],[156,234],[118,241],[78,228],
+  [45,220],[22,200],[11,172],
 ];
-const grass: Point[] = [
-  [15,123],[50,104],[69,89],[108,76],[154,77],[188,51],[222,47],[262,49],
-  [300,65],[334,63],[379,77],[426,105],[454,124],[468,149],[460,176],
-  [439,192],[405,206],[345,209],[288,229],[247,239],[216,240],[183,228],
-  [151,232],[117,222],[76,204],[54,185],[37,159],
+const dry: Point[] = [
+  [131,121],[154,95],[178,79],[201,59],[229,50],[255,55],[281,63],[314,54],
+  [343,59],[373,74],[400,98],[413,125],[380,152],[355,166],[349,195],
+  [326,218],[296,226],[257,231],[227,227],[191,231],[160,219],[142,200],
+  [137,179],[148,160],[163,143],
 ];
-const glade: Point[] = [[151,109],[178,85],[216,87],[257,92],[281,88],[316,102],[319,130],[302,159],[276,171],[236,175],[198,165],[176,156],[164,138]];
-const night: Point[] = [[323,138],[353,128],[409,130],[443,134],[471,149],[466,176],[451,194],[423,201],[381,200],[351,188],[326,165]];
-const soil: Point[] = [[148,176],[169,161],[197,161],[222,171],[253,166],[280,172],[310,190],[309,209],[293,225],[252,234],[206,242],[169,231],[150,213]];
-const coast: Point[] = [[-12,150],[22,130],[47,143],[58,153],[92,155],[119,168],[146,186],[156,212],[150,238],[123,251],[87,246],[66,237],[31,222],[6,198],[-12,186]];
-const pond: Point[] = [[28,117],[46,94],[80,82],[118,83],[145,90],[165,104],[173,125],[158,141],[128,157],[88,155],[54,147],[32,135]];
-const micro: Point[] = [[332,232],[334,214],[359,205],[394,207],[433,201],[458,211],[466,230],[450,245],[403,252],[364,249]];
+const pond: Point[] = [[34,119],[46,100],[67,90],[85,79],[115,81],[138,87],[159,102],[171,117],[156,138],[132,152],[108,158],[80,152],[55,147],[35,134]];
+const coast: Point[] = [[23,158],[42,151],[67,159],[89,163],[112,155],[132,163],[145,181],[152,201],[142,221],[118,235],[88,232],[61,223],[41,216],[24,195],[18,177]];
+const night: Point[] = [[339,143],[363,133],[394,123],[428,128],[445,142],[448,163],[432,185],[413,196],[388,201],[360,188],[345,171]];
+const skirt: Point[] = [[138,172],[161,165],[182,166],[193,170],[226,171],[250,184],[278,188],[307,201],[323,217],[290,225],[250,224],[226,229],[183,225],[155,217],[144,198]];
 
 function px(g: CanvasRenderingContext2D, color: string, x: number, y: number, w=1, h=1) {
   g.fillStyle=color;
@@ -119,115 +112,176 @@ function ridge(g:CanvasRenderingContext2D,x:number,y:number,w:number,h:number) {
   polygon(g,[[x-w*.44,y-h*.55],[x,y-h],[x+w*.37,y-h*.64],[x+2,y-h*.62],[x-8,y-h*.51]],"#c0c6b0");
 }
 
+function inShape(x:number,y:number,p:readonly Point[]){
+  let inside=false;
+  for(let i=0,j=p.length-1;i<p.length;j=i++){
+    const [a,b]=p[i],[c,d]=p[j];
+    if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)inside=!inside;
+  }
+  return inside;
+}
+function flecks(g:CanvasRenderingContext2D,shape:readonly Point[],box:readonly [number,number,number,number],palette:string[],n:number,k=0){
+  const [a,b,w,h]=box;
+  for(let i=0;i<n;i++){
+    const x=a+(i*137+i*i*41+83+k*21)%w,y=b+(i*53+i*i*11+k*91)%h;
+    if(inShape(x,y,shape))px(g,palette[i%palette.length],x,y,1+i%3);
+  }
+}
+function shoreline(g:CanvasRenderingContext2D,p:readonly Point[],a:string,b:string,c:string){
+  polygon(g,p,a,3);polygon(g,p,b,1);polygon(g,p,c);
+}
+function water(g:CanvasRenderingContext2D,p:readonly Point[],bounds:readonly [number,number,number,number],frame:number,sea=false){
+  const [a,b,w,h]=bounds;
+  for(let i=0;i<(sea?62:42);i++){
+    const x=a+(i*73+13+i*i*11)%w,y=b+(i*31+i*i*7)%h;
+    if(!inShape(x,y,p))continue;
+    const sway=(frame+i*7)%23;
+    const c=sea?(i%4?"#598883":"#729a8d"):(i%4?"#70a18e":"#9cbc9e");
+    if(inShape(x+sway*.22+4,y,p))px(g,c,x+sway*.22,y,i%5+2);
+    if(i%8===0)px(g,sea?"#476d73":"#4f8279",x-1,y+2,3);
+  }
+}
+function reeds(g:CanvasRenderingContext2D,x:number,y:number,h:number,frame:number){
+  const a=frame/9+x*.24;
+  span(g,"#426d5b",x,y,5,2);
+  for(let j=0;j<5;j++){
+    const sway=Math.sin(a+j*.7)*1.3, X=x+j-2+sway+(j-2)*.7;
+    stroke(g,[x+j-2,y],[X,y-h+j%3],"#6e905f");
+    px(g,j%2?"#a5ac6d":"#b9b781",X,y-h+j%3);
+  }
+}
+function ledge(g:CanvasRenderingContext2D,p:readonly Point[],rim:string,edge:string,top:string,depth=7){
+  polygon(g,p,"#4c4845",depth+3);
+  polygon(g,p,edge,depth);
+  polygon(g,p,rim,2);
+  polygon(g,p,top);
+}
+function terrace(g:CanvasRenderingContext2D,frame:number){
+  // The cut edge is exposed: backing board, oak frame, layers of loam,
+  // then the top layer. All terrestrial examples share the same ground.
+  polygon(g,shelf,"#131e25",19,2);
+  polygon(g,shelf,"#2b3637",16);
+  polygon(g,shelf,"#4b4d43",13);
+  polygon(g,shelf,"#725d4b",10);
+  polygon(g,shelf,"#907252",7);
+  polygon(g,shelf,"#aa8d60",3);
+  polygon(g,shelf,"#6b815f");
+  for(let y=163;y<253;y++)for(let x=28+(y*17)%7;x<451;x+=4){
+    if(inShape(x,y,shelf)||!inShape(x,y-9,shelf))continue;
+    const v=(x*17+y*23)%37;
+    if(v<11)px(g,v<4?"#ba9b69":"#695c4e",x,y,1+v%3);
+    if(v===18)px(g,"#5b5149",x,y,3,1);
+  }
+  for(const [x,y,w] of [[66,232,13],[148,242,14],[243,245,17],[364,235,14],[428,219,8]]){
+    px(g,"#454b47",x,y,w,3);px(g,"#ac9170",x+1,y,w-2,1);
+    px(g,"#d1b894",x+2,y+2);px(g,"#b09a78",x+w-3,y+2);
+  }
+  polygon(g,dry,"#7f9261",2);polygon(g,dry,"#8a9b69");
+  polygon(g,[[162,129],[176,106],[199,92],[233,91],[262,101],[284,93],[301,104],
+    [317,127],[313,147],[285,165],[257,162],[234,169],[208,157],[184,161],[165,148]],"#98a374");
+  polygon(g,skirt,"#927c59",2);polygon(g,skirt,"#a18c63");
+  flecks(g,dry,[143,62,264,165],["#a5aa7a","#758a61","#89996a","#b5aa7b"],380);
+  flecks(g,skirt,[140,163,190,67],["#a99771","#8e7658","#b8a47a","#6d654f"],145,2);
+  shoreline(g,coast,"#61786d","#91a183","#4c7676");
+  polygon(g,[[26,167],[53,161],[75,172],[100,164],[123,168],[139,189],[135,214],[111,230],[79,225],[52,212],[32,194]],"#456c70");
+  shoreline(g,pond,"#697e62","#a2af80","#54887c");
+  polygon(g,[[42,119],[54,104],[73,94],[89,87],[122,91],[139,98],[154,111],[155,126],[140,137],
+    [116,147],[85,147],[62,137],[48,131]],"#689a87");
+  water(g,pond,[36,81,128,73],frame);
+  water(g,coast,[23,156,122,77],frame,true);
+  for(const [x,y,h] of [[42,106,5],[65,148,5],[77,88,7],[106,153,6],[129,91,5],[151,141,7],[31,191,6],[86,232,5],[127,207,6]])
+    reeds(g,x,y,h,frame);
+  for(const [x,y] of [[52,120],[69,133],[111,94],[136,123],[120,146],[97,140],[141,111]]){
+    span(g,"#507d63",x,y,4,2);px(g,"#91aa6e",x-2,y-1,4,1);
+    if(x%3===0)px(g,"#c6ba81",x+1,y-2);
+  }
+  trail(g,[[109,160],[137,159],[156,149],[173,131],[192,121],[214,123],[239,115],[263,103],
+    [288,103],[313,110],[337,114],[369,118]],"#788361","#c0ad7b");
+  trail(g,[[177,131],[182,156],[205,174],[224,170],[246,176],[260,192],[286,194],[315,183]],"#807658","#baa779");
+  trail(g,[[247,116],[252,95],[243,86],[233,80],[220,84]],"#798263","#b5b184");
+  trail(g,[[339,118],[349,144],[370,157],[400,163]],"#526863","#9ba17c");
+  for(const [x,y,w,h] of [[134,158,13,5],[142,154,12,5],[149,151,12,5]]){
+    px(g,"#77644f",x,y,w,h);px(g,"#c5ad7f",x,y,w,1);
+    for(let i=2;i<w;i+=3)px(g,"#a68662",x+i,y+1,1,h-1);
+  }
+
+  // Elevated slate terraces rise out of the land, with a stair and a grotto
+  // cut into the same rock instead of floating as another marked territory.
+  ledge(g,[[150,91],[157,74],[182,68],[197,62],[215,65],[236,72],[243,88],[226,103],[188,107],[168,98]],
+    "#b6b495","#797e6e","#a0a58a",5);
+  ledge(g,[[185,79],[197,65],[214,61],[228,67],[233,80],[217,86],[200,87]],
+    "#b9b89d","#798474","#aeb092",3);
+  ledge(g,[[311,105],[326,91],[343,90],[365,86],[386,94],[400,111],[399,124],[384,134],[345,135],[327,123]],
+    "#b9ae8b","#706c5c","#969583",7);
+  ledge(g,[[327,113],[336,96],[352,91],[372,93],[388,103],[392,118],[371,125],[346,124]],
+    "#c1b695","#6e7063","#9b9c84",4);
+  polygon(g,[[340,125],[343,113],[351,105],[363,103],[374,106],[382,113],[385,125],[370,132],[353,129]],
+    "#465751");
+  polygon(g,[[345,125],[349,114],[355,110],[366,110],[374,115],[379,124],[366,129],[354,128]],"#253c3c");
+  px(g,"#1f3335",351,123,24,4);
+  px(g,"#a59a7d",348,129,24,1);
+  rocks(g,327,133,7,"#777c68");rocks(g,394,124,8,"#757b6b");
+  for(const [x,y,w,h] of [[172,81,20,19],[192,80,22,25],[207,74,20,22],[316,84,20,19],
+    [351,93,26,26],[381,98,20,20]])ridge(g,x,y,w,h);
+  for(const [x,y,h] of [[35,111,12],[50,93,13],[67,89,10],[109,79,10],[129,84,12],[149,92,12],
+    [170,113,12],[279,100,10],[293,119,14],[315,126,9],[335,150,10],[348,146,11],
+    [156,199,9],[179,213,11],[204,232,9],[254,228,9],[310,215,10],[349,196,10],
+    [438,122,10],[449,141,13],[450,177,10],[424,197,11],[344,223,12]])pine(g,x,y,h,x>330);
+  for(let i=0;i<64;i++){
+    const x=159+(i*67+i*i*9)%177,y=103+(i*39+i*i*3)%98;
+    if(!inShape(x,y,dry)||inShape(x,y,skirt)||Math.abs(y-(144-(x-163)*.18))<4)continue;
+    const h=2+((i+(frame>>2))%4);
+    px(g,i%6?"#75894e":"#d4b98b",x,y-h,1,h);
+    if(i%4===0)px(g,"#b7b17b",x+2,y-h+1,2);
+  }
+  for(const [x,y,h] of [[29,208,6],[72,225,5],[143,226,6],[170,181,5],[193,211,4],[252,201,4],[282,212,7],[309,207,5]])rocks(g,x,y,h,"#7a806a");
+
+  polygon(g,night,"#5b6d69",2);polygon(g,night,"#53646a");
+  polygon(g,[[352,147],[375,136],[404,132],[429,138],[436,151],[429,171],[412,184],[388,191],[362,178]],"#5f6e70");
+  flecks(g,night,[345,128,107,65],["#637677","#6b787a","#798783","#4a626b"],90,13);
+  for(const [x,y,h] of [[351,149,10],[368,143,12],[421,148,12],[436,161,13],[422,181,9],[365,184,9]])pine(g,x,y,h,true);
+  for(let i=0;i<21;i++){
+    const x=351+(i*37)%95,y=139+(i*23)%49;
+    if(!inShape(x,y,night)||(frame+i*3)%11>5)continue;
+    px(g,i%4?"#b8b48c":"#e7d6a5",x+Math.sin((frame+i)*.3),y,1+(i%6===0?1:0));
+  }
+  // An inset circular specimen vessel anchors the playable micro basin.
+  span(g,"#34464b",401,226,51,17);
+  span(g,"#637c72",400,224,47,18);
+  span(g,"#86a495",400,221,46,16);
+  span(g,"#658c88",400,222,43,14);
+  span(g,"#436e73",400,223,40,12);
+  for(let i=0;i<46;i++){
+    const x=362+(i*23+frame)%78,y=213+(i*17)%22;
+    if((x-401)**2/1480+(y-223)**2/119>1)continue;
+    const s=i%5===0?"#c0d8b2":"#7cac9c";
+    px(g,s,x,y,1+i%3);
+    if(i%7===0)px(g,"#9fbea4",x-2,y+1);
+  }
+  for(const [x,y] of [[358,219],[368,211],[431,212],[442,220]])px(g,"#b9c6a9",x,y,2,1);
+}
 function terrain(g:CanvasRenderingContext2D,frame:number) {
   px(g,"#0e2429",0,0,480,270);
-  // The scene bleeds to the edges: shallow water below, layered distant ridges above.
-  const horizon: Point[] = [[0,60],[0,38],[31,31],[59,18],[89,27],[113,10],[153,32],
-    [180,23],[207,35],[241,29],[264,22],[282,12],[318,27],[347,16],[381,28],
-    [404,15],[438,34],[459,25],[480,33],[480,91],[0,91]];
-  polygon(g,horizon,"#314e50",0,2);
-  polygon(g,[[0,59],[35,50],[73,45],[117,50],[154,34],[199,45],[247,41],[291,34],[340,45],
-    [376,41],[419,48],[451,42],[480,57],[480,106],[0,106]],"#3f5b59",0,2);
-  for(let i=0;i<42;i++) {
-    const x=(i*137)%480, y=12+(i*73)%256;
-    const wave=((frame+i*3)%23<7 ? 2 : 0);
-    px(g,y<65?"#3a5656":i%4?"#213b3f":"#344d4a",x+wave,y,4+i%8);
+  // A low-key workshop backing lets the material thickness read as a physical
+  // set, not just colored shapes painted on the laboratory wall.
+  for(let y=38;y<270;y+=5)px(g,y%3===0?"#1b3337":"#173137",0,y,480,5);
+  polygon(g,[[0,62],[25,51],[53,44],[83,50],[120,38],[153,49],[185,39],[232,51],
+    [268,40],[300,50],[335,35],[369,40],[407,32],[449,43],[480,33],[480,116],[0,116]],"#2f4b4d",0,2);
+  polygon(g,[[0,82],[37,62],[79,67],[115,55],[158,62],[191,55],[227,59],[264,67],
+    [304,56],[349,60],[379,51],[417,59],[453,56],[480,69],[480,129],[0,129]],"#3a5653",0,2);
+  for(let j=0;j<130;j++){
+    const x=(j*137+j*j*67)%480,y=36+(j*73+j*j*11)%231;
+    px(g,y<80?"#42605b":j%3?"#284448":"#335054",x+(frame+j*3)%7*.4,y,2+j%7);
   }
-  for(const [x,y,w] of [[43,24,16],[137,17,14],[316,21,24],[413,19,17]] as const) {
-    const slip=frame%36;
-    px(g,"#375457",x+slip/3,y,w,1);
-    px(g,"#416062",x-5+slip/3,y+1,w+11,1);
-  }
-  polygon(g,mainland,"#091d21",16,2);
-  polygon(g,mainland,"#263b3b",11,2);
-  polygon(g,mainland,"#425653",7,2);
-  polygon(g,mainland,"#89977a",2,2);
-  polygon(g,mainland,"#658166",0,2);
-  polygon(g,grass,"#73905e",0,2);
-  polygon(g,glade,"#879b61",0,2);
-  polygon(g,night,"#4d6265",0,2);
-  polygon(g,soil,"#6b594b",1,2);
-  polygon(g,soil,"#8e7357",0,2);
-  polygon(g,coast,"#446967",0,2);
-  polygon(g,pond,"#a2a27a",2,2);
-  polygon(g,pond,"#4c8075",0,2);
-  polygon(g,[[38,115],[54,99],[81,90],[108,89],[139,98],[153,108],[159,126],[140,141],[116,147],[86,144],[62,137],[44,132]],"#689a86",0,2);
-  polygon(g,[[36,182],[58,171],[83,175],[106,168],[126,188],[129,221],[112,238],[82,233],[47,213]],"#507a73",0,2);
-  trail(g,[[112,158],[148,159],[164,151],[186,140],[211,129],[235,126],[260,124],[290,121],[328,121],[351,122]]);
-  trail(g,[[183,140],[195,161],[213,177],[204,208],[190,229]],"#887855","#baa776");
-  trail(g,[[245,129],[254,112],[249,101],[239,82]],"#697c65","#a1aa87");
-  trail(g,[[333,123],[346,144],[360,158],[379,170],[404,173]],"#566764","#819281");
-  trail(g,[[81,175],[87,162],[112,158]],"#5b7a63","#a7a779");
-  for(let i=0;i<75;i++) {
-    const x=163+(i*67)%153,y=103+(i*49)%64;
-    if((x-228)**2/5100+(y-129)**2/1350>1 || Math.abs(y-(138-(x-190)*.17))<4) continue;
-    const h=2+(((i+frame)>>2)%4);
-    px(g,i%5?"#6a844e":"#d4c38b",x,y-h,1,h);
-    if(i%3===0) px(g,"#a2a86b",x+2,y-h+1,2,1);
-  }
-  for(let i=0;i<39;i++) {
-    const x=160+(i*41)%133,y=174+(i*19)%55;
-    if(y>237-Math.abs(x-225)*.35) continue;
-    px(g,i%2?"#a68a62":"#6c5345",x,y,3+i%3);
-  }
-  for(let i=0;i<24;i++){
-    const x=21+(i*37)%117,y=162+(i*29)%74;
-    if((x-83)**2/4200+(y-192)**2/2100>1) continue;
-    const drift=(frame+i*3)%12;
-    px(g,i%2?"#77a4a0":"#5f8c88",x+drift*.5,y,5+i%3);
-  }
-  for(let i=0;i<22;i++){
-    const x=44+(i*17)%112,y=94+(i*13)%50;
-    if((x-101)**2/3100+(y-117)**2/810>1) continue;
-    const r=(frame+i*3)%16;
-    px(g,i%2?"#94b49a":"#7aa291",x+r*.5,y,3+r*.38);
-  }
-  for(const [x,y,h] of [[12,108,14],[29,106,11],[46,89,13],[65,83,10],[94,78,11],[118,74,14],[141,80,10],[161,81,12],[307,96,9],[327,78,14],[350,75,10],[420,110,15],[441,120,18],[460,138,12],[472,154,16],[443,164,9],[358,157,8],[327,196,11],[309,222,10]]) {
-    pine(g,x,y,h,x>296);
-  }
-  ridge(g,185,88,43,42);
-  ridge(g,285,96,45,46);
-  ridge(g,233,85,54,60);
-  ridge(g,258,98,35,34);
-  rocks(g,308,113,15,"#687467");
-  rocks(g,413,126,21,"#656e65");
-  polygon(g,[[315,132],[328,111],[346,94],[371,91],[392,107],[407,132]],"#a3a087");
-  polygon(g,[[322,132],[332,117],[350,102],[368,100],[386,112],[399,133]],"#283e3e");
-  px(g,"#243237",329,125,65,10);
-  rocks(g,318,139,8,"#667e69");
-  for(const [x,y] of [[357,160],[391,145],[400,160],[376,176],[354,179],[411,150],[385,156]]) {
-    const blink=(frame+x+y)%9;
-    if(blink<7) px(g,blink<4?"#d8c99a":"#909f94",x+((frame>>2)%3),y,1+(blink<4?1:0));
-  }
-  for(const [x,y,h] of [[23,157,5],[31,197,6],[62,218,5],[134,237,7],[153,200,7],[175,248,5],[208,204,7],[276,205,7],[304,237,9],[463,188,10]]) rocks(g,x,y,h,"#667e69");
-  for(const [x,y] of [[50,116],[69,131],[78,101],[96,141],[106,103],[124,142],[147,127]]) {
-    px(g,"#85965e",x,y,7,3);px(g,"#afbb81",x+1,y,4,1);
-  }
-
-  trail(g,[[303,189],[317,196],[327,207],[352,219]],"#3e6260","#81b19f");
-  polygon(g,micro,"#162f35",0,2);
-  polygon(g,[[337,230],[344,217],[368,213],[394,214],[431,207],[451,218],[457,231],[441,241],[405,245],[364,244]],"#315f64",0,2);
-  for(let i=0;i<24;i++){
-    const x=344+(i*23+frame)%108,y=216+(i*17)%25;
-    if((x-400)**2/3200+(y-228)**2/139>1) continue;
-    px(g,i%4?"#73a599":"#c0d7b2",x,y,2+i%4,1+i%3);
-    if(i%3===0) px(g,"#91bda3",x+3,y+1,2,1);
-  }
-  around(g,"#729fa1",[399,227],57,21,54);
-  for(const [x,y,h] of [[96,246,7],[148,244,10],[183,251,8],[236,257,8],[322,245,8],[461,250,10]]) {
-    pine(g,x,y,h,true);
-  }
-
-  for(const [x,y] of [[13,13],[466,13],[13,256],[466,256]]) {
-    px(g,"#4a6866",x-2,y,5);px(g,"#4a6866",x,y-2,1,5);px(g,"#a7b490",x,y,1);
-  }
+  terrace(g,frame);
 }
 
 /** Roster-ordered native pixel centers; the DOM can scale x/480 and y/270 to percentages. */
 export function labMapPoints(habitats: readonly HabitatKey[]): ReadonlyArray<{x:number;y:number}> {
-  const count:Partial<Record<HabitatKey,number>>={};
-  const used = new Set(habitats.flatMap(key=>zones[key].sites.map(([x,y])=>x+":"+y)));
-  return habitats.map(key=>{
+  const count:Partial<Record<Region,number>>={};
+  const used = new Set(mapRegions.flatMap(key=>zones[key].sites.map(([x,y])=>x+":"+y)));
+  return habitats.map(habitat=>{
+    const key=regionOf(habitat);
     const rank=count[key]??0;
     count[key]=rank+1;
     const {sites,center:[cx,cy]}=zones[key];
@@ -245,15 +299,19 @@ export function labMapPoints(habitats: readonly HabitatKey[]): ReadonlyArray<{x:
     return {x:point[0],y:point[1]};
   });
 }
-function titles(g:CanvasRenderingContext2D,active:HabitatKey) {
+function titles(g:CanvasRenderingContext2D,active:Region) {
   g.font="bold 8px monospace";
   g.textAlign="center";
   g.textBaseline="middle";
-  for(const key of habitatKeys) {
+  for(const key of mapRegions) {
     const {caption, tag:[x,y], color}=zones[key], selected=key===active;
     const w=caption.length*5+10;
-    px(g,selected?"#36514b":"#213a38",x-w/2,y-5,w,11);
-    if(selected) px(g,color,x-w/2,y+5,w,1);
+    px(g,"#172b2e",x-w/2-2,y-5,w+4,13);
+    px(g,selected?"#566a58":"#344d47",x-w/2-1,y-5,w+2,10);
+    px(g,selected?color:"#657760",x-w/2,y-5,w,1);
+    px(g,"#14282b",x-w/2,y+5,w,2);
+    px(g,selected?color:"#81947b",x-w/2+1,y,1);
+    px(g,selected?color:"#81947b",x+w/2-2,y,1);
     g.fillStyle=selected?"#eef3d8":"#b9cbaf";
     g.fillText(caption,x,y);
   }
@@ -265,18 +323,18 @@ export function renderLabMap(canvas: HTMLCanvasElement, habitat: HabitatKey, tim
   const g=canvas.getContext("2d");
   if(!g) return;
   const frame=Math.floor(Math.max(0,Number.isFinite(time)?time:0)*8);
-  const zone=zones[habitat];
+  const region=regionOf(habitat),zone=zones[region];
   g.save();
   g.setTransform(canvas.width/480,0,0,canvas.height/270,0,0);
   g.imageSmoothingEnabled=false;
   terrain(g,frame);
-  around(g,zone.color,zone.center,zone.size[0]+9+frame%3,zone.size[1]+7+frame%3,42,.02);
+  if(options?.markers !== false)around(g,zone.color,zone.center,zone.size[0]+9+frame%3,zone.size[1]+7+frame%3,42,.02);
   if(options?.markers !== false) {
     let active=zone.center;
     if(habitats) labMapPoints(habitats).forEach(({x,y},i)=>{
       if(habitat===habitats[i] && i===entryIndex) active=[x,y];
       px(g,"#263d3c",x-1,y-1,4,4);
-      px(g,zones[habitats[i]].color,x,y,2,2);
+      px(g,zones[regionOf(habitats[i])].color,x,y,2,2);
     });
     const [x,y]=active;
     around(g,"#efebae",active,6+frame%2,5+frame%2,16);
@@ -284,6 +342,6 @@ export function renderLabMap(canvas: HTMLCanvasElement, habitat: HabitatKey, tim
     px(g,"#f4e69e",x-1,y-1,3,3);
     px(g,"#fff4cd",x,y);
   }
-  titles(g,habitat);
+  titles(g,region);
   g.restore();
 }

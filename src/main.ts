@@ -249,6 +249,9 @@ const guideOf = (entry:CatalogEntry) => {
   };
   return fieldGames[entry.name] ?? {goal:entry.goal,bio:"",pad:controlGuide(entry),alternate:""};
 };
+function sectionLabel(index:number) {
+  return catalogSections.find(section=>section.indices.includes(index))?.label??habitatLabels[habitats[index]];
+}
 function isTerrarium(entry: CatalogEntry): entry is Terrarium {
   return "terrarium" in entry;
 }
@@ -1098,8 +1101,8 @@ function selectCard(index: number, focus = false, viaMap = false) {
     selectionAlternate.textContent = guide.alternate;
     alternateGuide.hidden = !guide.alternate;
     alternateGuide.open = false;
-    mapHabitat.textContent = habitatLabels[habitat];
-    mapCanvas.setAttribute("aria-label", `Mappa del laboratorio. ${title}: ${habitatLabels[habitat]}.`);
+    mapHabitat.textContent = sectionLabel(index);
+    mapCanvas.setAttribute("aria-label", `Mappa del laboratorio. ${title}: ${sectionLabel(index)}.`);
     mapCanvas.dataset.entry = entry.name;
     mapCanvas.dataset.habitat = habitat;
     lastMapPaint = -Infinity;
@@ -1183,6 +1186,7 @@ function catalog(stamp:number) {
         pin.tabIndex = -1;
         pin.setAttribute("aria-label",title);
         pin.dataset.name = title;
+        pin.toggleAttribute("data-terra",sectionLabel(index)==="Terra");
         pin.style.left = `${pos.x * 100 / 480}%`;
         pin.style.top = `${pos.y * 100 / 270}%`;
         drawLabIcon(icon,isTerrarium(entry)?entry.terrarium:entry.name);

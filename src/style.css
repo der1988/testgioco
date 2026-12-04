@@ -367,7 +367,7 @@ body[data-catalog] #arcade {
   --details:clamp(238px,25vw,405px);
   position:relative; isolation:isolate; display:grid;
   grid-template-rows:auto minmax(0,1fr) auto; gap:7px;
-  min-height:0; height:100%; padding:0; overflow:hidden;
+  min-height:0; height:100%; padding:0; overflow:hidden; overflow:clip;
 }
 #map-world { position:absolute; inset:0; z-index:0; pointer-events:none; }
 #lab-map { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; image-rendering:pixelated; }
@@ -411,7 +411,7 @@ body[data-catalog] #arcade {
   color:#f1f0d7; overflow-wrap:anywhere; margin:0;
 }
 .game-card canvas {
-  width:clamp(20px,3vw,42px); height:auto; aspect-ratio:1;
+  width:clamp(24px,3.5vw,47px); max-width:94%; height:auto; aspect-ratio:1;
   background:transparent; object-fit:contain; image-rendering:pixelated; flex:none;
 }
 .game-card[data-selected] { border-color:#eaffaa; background:#dfef9f; box-shadow:0 0 0 1px #e3eda259; }
@@ -419,8 +419,8 @@ body[data-catalog] #arcade {
 .game-card[data-selected] strong { color:#1e301c; }
 .game-card:focus-visible { outline:2px solid #f5ffc8; outline-offset:-2px; }
 .map-pin {
-  position:absolute; pointer-events:auto; display:grid; place-items:center; width:clamp(13px,1.65vw,24px); aspect-ratio:1;
-  transform:translate(-50%,-50%); border-radius:50%; padding:1px;
+  position:absolute; pointer-events:auto; display:grid; place-items:center; width:clamp(24px,2.85vw,38px); aspect-ratio:1;
+  transform:translate(-50%,-50%); border-radius:28%; padding:2px;
   background:#132820eb; border:1px solid #cede9cbc; box-shadow:0 2px 3px #10211cba; color:#f6f1c7;
 }
 .map-pin canvas { width:100%; height:100%; min-width:0; image-rendering:pixelated; }
@@ -435,7 +435,7 @@ body[data-catalog] #arcade {
 }
 #map-pointer canvas { width:100%; height:auto; image-rendering:pixelated; }
 #map-pointer-name { position:absolute; top:90%; left:50%; transform:translateX(-50%); padding:3px 6px; border:1px solid #9aab79; background:#14261ff5; color:#f6edbe; white-space:nowrap; font:11px ui-monospace,monospace; }
-#catalog-screen[data-map-hidden] .map-pin { width:clamp(18px,2vw,29px); }
+#catalog-screen[data-map-hidden] .map-pin { width:clamp(25px,3.15vw,44px); }
 #catalog-screen[data-map-mode] .map-pin[data-selected] { z-index:4; }
 .catalog-bar {
   z-index:5; margin:0 12px max(7px,env(safe-area-inset-bottom)); padding:3px 0; border:0;
@@ -462,7 +462,7 @@ body[data-terrarium][data-touch] #playfield { width:100%; }
   #game-grid { gap:3px; }
   .game-card { padding:1px; }
   .game-card strong { font-size:clamp(7px,1.18vw,10px); }
-  .game-card canvas { width:clamp(17px,3vw,31px); }
+  .game-card canvas { width:clamp(21px,3.7vw,34px); }
   #catalog-detail { padding:5px 6px; }
   #catalog-detail h2 { margin:3px 0; font-size:clamp(12px,1.7vw,16px); }
   #catalog-detail p { font:clamp(8.8px,1.24vw,11px)/1.2 ui-monospace,monospace; margin:0 0 4px; }
@@ -480,9 +480,9 @@ body[data-terrarium][data-touch] #playfield { width:100%; }
   .catalog-list, #catalog-detail { grid-column:1; }
   #catalog-detail { grid-row:2; }
   .game-card strong { font-size:10px; }
-  .game-card canvas { width:26px; }
+  .game-card canvas { width:31px; }
   #selected-preview { max-height:70px; }
-  .catalog-bar { margin-inline:8px; font-size:8px; }
+  .catalog-bar { margin-inline:8px; font-size:8px; flex-wrap:wrap; }
   .catalog-bar > * { padding:4px 5px; }
   .catalog-bar small { display:none; }
 }
@@ -564,7 +564,8 @@ body[data-catalog] { background:#211c32; }
 .detail-label { color:#f5dc9e; }
 .catalog-bar > span, #map-mode { background:#30233eea; border-color:#9b7972; color:#fff0c1; }
 #catalog-play { background:#e0ea99; color:#38283f; border-color:#fbf0b5; box-shadow:2px 2px #5e3b51; }
-.map-pin { background:#2c293ecc; border-color:#dbcc92bd; }
+.map-pin { background:#292638ed; border-color:#e3c88bd9; box-shadow:0 2px 0 #382a3d,1px 3px 4px #211a2dcd; }
+.map-pin[data-terra] { background:#30342aed; border-color:#d8c784; }
 .map-pin[data-selected] {
   border-color:#fff0ae; box-shadow:0 0 0 2px #e6de9dd4,0 0 12px #f4edadb8;
 }

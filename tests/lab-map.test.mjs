@@ -29,14 +29,14 @@ const marker = result => {
   return cells[0].slice(1,3);
 };
 
-test("the diorama retains eight named habitats as a crisp 480x270 pixel scene",()=>{
+test("the diorama names Terra once and retains the other four regions at native pixel scale",()=>{
   const {calls,text}=paint("montagna",1,4);
   assert.deepEqual(calls[0],["#0e2429",0,0,480,270]);
   assert(calls.length>1000);
   assert(calls.every(([,x,y,w,h])=>[x,y,w,h].every(Number.isInteger)&&w>0&&h>0));
-  assert.deepEqual(text.map(([,label])=>label).sort(),keys.map(k=>k.toUpperCase()).sort());
+  assert.deepEqual(text.map(([,label])=>label).sort(),["ACQUA","MICRO","NOTTE","STAGNO","TERRA"]);
   assert.equal(text.filter(([ink])=>ink==="#eef3d8").length,1);
-  assert.equal(text.find(([ink])=>ink==="#eef3d8")[1],"MONTAGNA");
+  assert.equal(text.find(([ink])=>ink==="#eef3d8")[1],"TERRA");
 });
 
 test("all 45 specimens have distinct pinned locations that stay still as their habitat animates",()=>{
@@ -64,14 +64,24 @@ test("the published roster uses well-spaced native centers for clickable DOM ico
   for(const [i,p] of points.entries()) {
     assert(p.x>24&&p.x<456&&p.y>44&&p.y<250);
     assert.deepEqual(marker(paint(keys[i],0,i,keys)),[p.x,p.y]);
-    for(const q of points.slice(i+1)) assert(Math.hypot(p.x-q.x,p.y-q.y)>=19);
+    for(const q of points.slice(i+1)) assert(Math.hypot(p.x-q.x,p.y-q.y)>=28);
   }
   assert.deepEqual(labMapPoints(keys),points);
 });
 
 test("DOM-overlay render keeps the habitat focus but does not duplicate pin artwork",()=>{
   const pure=paint("grotta",1,5,roster,{markers:false});
-  assert.equal(pure.text.find(([ink])=>ink==="#eef3d8")[1],"GROTTA");
-  assert(pure.calls.some(([ink])=>ink==="#d5b393"));
+  assert.equal(pure.text.find(([ink])=>ink==="#eef3d8")[1],"TERRA");
+  assert(pure.calls.some(([ink])=>ink==="#dbbd80"));
   assert(!pure.calls.some(([ink])=>["#fff4cd","#efebae","#f4e69e"].includes(ink)));
+});
+
+test("former land habitats share one region and pin ordering, not four separate islands",()=>{
+  const keys=["prato","montagna","grotta","suolo"];
+  assert.deepEqual(labMapPoints(keys),labMapPoints(Array(4).fill("prato")));
+  const result=paint("prato",0,0,keys,{markers:false});
+  for(const key of keys.slice(1))assert.deepEqual(paint(key,0,0,keys,{markers:false}),result);
+  for(const layer of ["#2b3637","#725d4b","#907252","#aa8d60","#8a9b69"]){
+    assert(result.calls.filter(([ink])=>ink===layer).length>20,"visible cutaway layer "+layer);
+  }
 });
