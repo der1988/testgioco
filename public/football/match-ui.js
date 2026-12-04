@@ -1,6 +1,7 @@
+import { skillCards } from "./match-cards.js?v=carte1";
 import { createFieldRadar } from "./match-field-radar.js?v=amichevole2";
 import { createMatchPointer } from "./match-pointer.js?v=squadre2";
-import { clubs as catalog, roles, formations, clubPlayer, bodyLabel } from "./match-rosters.js?v=fisico1";
+import { clubs as catalog, roles, formations, clubPlayer, bodyLabel } from "./match-rosters.js?v=carte1";
 import { createMatchAudio } from "./match-audio.js?v=amichevole2";
 
 const $=s=>document.querySelector(s);
@@ -95,10 +96,16 @@ function pitchDraw(){
   mini.innerHTML='<i class="match-mini-lines"></i>'+other.map(([x,y])=>'<i class="match-mini-marker" style="left:'+y*100+'%;top:'+x*100+'%"></i>').join("");
 }
 
+function scoutCards(p){
+  const cards=skillCards(p.skillMask);
+  if(!cards.length)return "";
+  return '<section class="match-skill-cards" aria-label="Carte abilità"><h4>CARTE ABILITÀ</h4><ul>'+
+    cards.map(({bit,icon,label,detail})=>'<li data-skill="'+bit+'"><span class="match-skill-icon" aria-hidden="true">'+icon+'</span><div><strong>'+label+'</strong><span>'+detail+'</span></div></li>').join("")+'</ul></section>';
+}
 function scoutDraw(){
   const club=clubs[team], p=club.roster[elevens[team][slot]];
   scout.innerHTML='<div class="match-scout-name"><div><span class="kicker">'+p.role+' · SCOUTING</span><h3>'+p.name+'</h3></div><b style="color:'+club.color+'">'+p.number+'</b></div>'+
-    '<p class="match-ratings-note">Fisico · '+bodyLabel(p.body)+'</p>'+svgRadar(p,club.color)+'<dl>'+roles.map((name,i)=>'<div><dt>'+name+'</dt><dd>'+p.ratings[i]+'</dd></div>').join("")+'</dl>';
+    '<p class="match-ratings-note">Fisico · '+bodyLabel(p.body)+'</p>'+svgRadar(p,club.color)+'<dl>'+roles.map((name,i)=>'<div><dt>'+name+'</dt><dd>'+p.ratings[i]+'</dd></div>').join("")+'</dl>'+scoutCards(p);
   const selected=elevens[team][slot];
   const pending=editing&&live[slot]!==selected;
   fill($("#match-roster-label"),editing?"Sostituisci dalla panchina":"Cambia giocatore");
@@ -256,7 +263,7 @@ function close(apply=false){
       for(const [i,index] of elevens[0].entries()){
         if(live[i]===index)continue;
         const p=clubs[0].roster[index];
-        controller._football_lab_match_queue(i,p.id,...p.ratings,...p.look,...p.body);
+        controller._football_lab_match_queue(i,p.id,...p.ratings,...p.look,...p.body,p.skillMask);
       }
       matchShapes=[...shapes];matchPlan=tactic.value;
       controller._football_lab_match_config(...matchShapes,+matchPlan);
@@ -314,7 +321,7 @@ function configure(engine){
   engine._football_lab_match_config(...shapes,+tactic.value);
   for(const [side,xi] of elevens.entries())xi.forEach((index,i)=>{
     const p=clubs[side].roster[index];
-    engine._football_lab_match_player(side,i,p.id,...p.ratings,...p.look,...p.body);
+    engine._football_lab_match_player(side,i,p.id,...p.ratings,...p.look,...p.body,p.skillMask);
   });
   matchShapes=[...shapes];matchPlan=tactic.value;
   for(const [side,c] of clubs.entries()){

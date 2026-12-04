@@ -125,3 +125,14 @@ body[data-match-edit] .match-fixture{display:none}
   .match-player-panel{padding:4px 5px;gap:3px}
   .match-stamina meter{width:clamp(27px,11vw,64px);height:8px}
 }
+
+.match-skill-cards{margin:5px 0 9px}
+.match-skill-cards h4{margin:0 0 4px;color:#dfc58e;font-size:10px;letter-spacing:.065em}
+.match-skill-cards ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:4px;padding:0;margin:0;list-style:none}
+.match-skill-cards li{--skill:#e5b46d;display:flex;align-items:flex-start;gap:6px;min-width:0;padding:4px 5px;background:#1a2222;border:1px solid #6c6252;border-left:2px solid var(--skill);line-height:1.16}
+.match-skill-cards li[data-skill="4"],.match-skill-cards li[data-skill="64"]{--skill:#8dcbd5}
+.match-skill-cards li[data-skill="8"],.match-skill-cards li[data-skill="16"]{--skill:#aed095}
+.match-skill-cards strong,.match-skill-cards li div span{display:block;overflow-wrap:anywhere}
+.match-skill-cards strong{color:var(--skill);font-size:11px}
+.match-skill-cards li div span{color:#e1d8c6;margin-top:1px;font-size:10px}
+.match-skill-icon{color:var(--skill);display:grid;place-items:center;flex:none;width:15px;height:15px;border:1px solid var(--skill);font:11px monospace}

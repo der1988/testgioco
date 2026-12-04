@@ -1,3 +1,5 @@
+import { skillMaskFor } from "./match-cards.js?v=carte1";
+
 // Matchday and season selections. Ratings and sprite appearance are original Lab tuning.
 // Discrete silhouette choices for the Lab, not real measurements. Keep a
 // player's own silhouette stable when he appears in two seasonal editions.
@@ -58,7 +60,7 @@ export function bodyLabel([height,build]){
   return heights[height+2]+" · "+builds[build+2];
 }
 const players=(rows,side)=>rows.map(([number,name,role,ratings,look],i)=>({
-  id:side*100+i,number,name,role,ratings,look,body:bodyFor(name,role,ratings),
+  id:side*100+i,number,name,role,ratings,look,body:bodyFor(name,role,ratings),skillMask:skillMaskFor(name,role,ratings),
 }));
 const playStyles=[
   ["Pressing a zona","Linee vicine, baricentro alto e uscita in diagonale."],

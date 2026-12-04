@@ -32,7 +32,10 @@ Lo Stadio riusa il motore del gioco originale:
   Altezza e corporatura del Lab cambiano silhouette, inerzia e ingombro:
   a parità di velocità, un giocatore compatto riparte e frena prima, uno
   robusto mantiene più slancio nei contatti. Le corporature appartengono
-  ai singoli anche dopo le sostituzioni.
+  ai singoli anche dopo le sostituzioni. Le carte abilità sono di gioco
+  e si leggono nello scouting: Dribblomane, Tiro da fuori, Anticipo,
+  Regista, Inserimento, Boa e Riflessi. Modificano decisioni e gesti
+  del singolo in situazioni appropriate, senza sostituire la tattica.
   `football_lab_match.c` aggiunge ingresso in campo, cronometro,
   cambi di campo, riprese senza fuorigioco e tabellino. Il motore
   originale risolve i contatti, le parate e il superamento della linea.
@@ -97,7 +100,8 @@ I codici 10/11, 12/13, 14/15 e 16/17 schierano rispettivamente punizione,
 angolo, rimessa e calcio d’inizio (casa/trasferta); il 7 porta all’ultimo
 secondo del tempo selezionato. Il 18 riproduce una caduta nativa e il
 rallentamento di due giocatori prima di una punizione. Il 19 confronta
-due corporature agli estremi con gli stessi attributi tecnici.
+due corporature agli estremi con gli stessi attributi tecnici. Il 20
+confronta il comportamento del motore con e senza le sette carte.
 
 Il test deterministico di orientamento e tattica non richiede Raylib:
 

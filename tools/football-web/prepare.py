@@ -97,13 +97,19 @@ patch_file('gameplay.c', [('switch (event_type) {',
 patch_file('football_tactics.c', [(
  '\n\tstruct team_formation_position *team_formation_position =',
  '\n\tv2 lab_target;\n\tif (lab_match_position(game_state, player_entity, &lab_target)) return lab_target;\n\tstruct team_formation_position *team_formation_position =')])
-patch_file('entity_player.c', [(
+patch_file('entity_player.c', [
+ ('const f32 max_distance = game_state->constants.ball_pass_auto_max_distance;',
+  'pass_height *= lab_match_ground_pass_lift(game_state, passer_entity);\n\tconst f32 max_distance = game_state->constants.ball_pass_auto_max_distance;'),
+ (
  'SetShaderValueV(assets_shader->shader, location_idx, palette, SHADER_UNIFORM_IVEC4, 12);',
  'lab_match_palette(game_state, entity, palette, assets_shader->shader);\n\tSetShaderValueV(assets_shader->shader, location_idx, palette, SHADER_UNIFORM_IVEC4, 12);')])
 patch_file('system_goal.c', [('if (collision.woodwork != GW_NONE) {',
  'if (collision.woodwork != GW_NONE) {\n\t\t\tlab_match_woodwork(game_state);')])
 patch_file('entity_ball.c', [('shot_force = game_state->constants.ball_shot_force * power;',
- 'shot_force = game_state->constants.ball_shot_force * power * lab_match_shot(game_state, kicker_entity_id);')])
+ 'shot_force = game_state->constants.ball_shot_force * power * lab_match_shot(game_state, kicker_entity_id);'),
+ ('math_ext_split_lerp(game_state->constants.ball_run_force, 0.25f, difficulty));',
+  'math_ext_split_lerp(game_state->constants.ball_run_force, 0.25f, difficulty) *\n\t\t\t\t\t lab_match_run_touch(game_state, player_entity_id));'),
+])
 patch_file('system_render.c', [
  ('component_transform_local_to_world(transform, &position, &rotation, &scale);',
   'component_transform_local_to_world(transform, &position, &rotation, &scale);\n\t\tlab_match_sprite_scale(game_state, entity, &scale);'),
