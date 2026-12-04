@@ -23,15 +23,20 @@ Lo Stadio riusa il motore del gioco originale:
   3 contro 2, 2 contro 2, 1 contro 2), con portieri. Un gol passa alla tappa
   seguente; palla persa o trenta secondi scaduti fanno ripartire la stessa
   tappa. Le formazioni sono in `football_lab_attack.c`.
-- **Partita** usa il mondo nativo 11 contro 11 in modalità Match, con due
-  tempi da tre minuti. Lo spogliatoio imposta undici, modulo e tattica;
-  `match-rosters.js` contiene la rosa Milan 1988/89 e Inter 2026/27.
+- **Amichevole** usa il mondo nativo 11 contro 11 in modalità Match.
+  In Formazioni si scelgono la difficoltà e la durata di ogni tempo
+  (1, 2, 3, 5, 8 o 10 minuti; predefinito 3), oltre a undici, modulo e
+  tattica. `match-rosters.js` contiene le dieci squadre selezionabili.
   I valori sono di gioco: agiscono sull'inerzia, sulle capacità di corsa,
   di contrasto, di controllo e sulla risposta dei singoli calciatori.
   `football_lab_match.c` aggiunge ingresso in campo, cronometro,
   cambi di campo, riprese senza fuorigioco e tabellino. Il motore
   originale risolve i contatti, le parate e il superamento della linea.
-  Quando si gioca la ripresa, × passa, □ tira e ○ alza la palla.
+  Prima di ogni ripresa le squadre si dispongono per la situazione:
+  due sul cerchio al calcio d’inizio, barriera per la punizione, appoggi
+  marcati alla rimessa e giocatori in area per l’angolo.
+  × serve il compagno al calcio d’inizio, lancia la rimessa o crossa
+  dall’angolo. In punizione × passa, □ tira e ○ alza la palla.
   Il radar mostra tutti i giocatori, il pallone e la zona inquadrata.
   La stamina riduce progressivamente velocità e reattività; chi sta fermo
   recupera lentamente e tutti riposano all'intervallo. Con Start/Options
@@ -82,6 +87,9 @@ Per testare le riprese e il tabellino con situazioni deterministiche è possibil
 compilare con `FOOTBALL_BUILD_QA=1` e un `FOOTBALL_WEB_OUTPUT` separato.
 Non pubblicare questi binari: solo il build QA esporta
 `_football_lab_match_qa` per impostare il pallone e il cronometro.
+I codici 10/11, 12/13, 14/15 e 16/17 schierano rispettivamente punizione,
+angolo, rimessa e calcio d’inizio (casa/trasferta); il 7 porta all’ultimo
+secondo del tempo selezionato.
 
 Il test deterministico di orientamento e tattica non richiede Raylib:
 

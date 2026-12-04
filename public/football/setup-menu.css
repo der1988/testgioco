@@ -69,7 +69,12 @@ body:has(#match-setup:not([hidden])) .masthead .brand p,body:has(#drill-setup:no
 }
 .match-selects select,.match-speed input,.setup-row select {min-height:35px;}
 .match-selects label,.match-roster-label { color:var(--fm-cream);font-size:clamp(10px,1.15vw,13px); }
-.match-selects { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.match-selects { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.match-rules {
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;
+  padding:8px 13px;border:1px solid var(--fm-border);background:#2c1b14ed;
+}
+.match-rules p {margin:0 0 8px;color:var(--fm-muted);font-size:clamp(9px,1vw,12px);}
 .match-prep {grid-template-columns:minmax(0,2.1fr) minmax(240px,1fr);}
 .match-lineup-board { display:grid;grid-template-columns:minmax(0,1.6fr) minmax(155px,1fr);gap:8px; }
 .match-pitch,.match-mini-pitch {
@@ -140,6 +145,7 @@ body:has(#match-setup:not([hidden])) #setup-lab-return,body:has(#drill-setup:not
   .match-prep {grid-template-columns:1fr;}
   .match-pitch {min-height:278px;}
   .match-selects {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .match-rules p {grid-column:1/-1;margin:0;}
   .match-radar {height:118px;}
   #match-scout dl {grid-template-columns:1fr 1fr;}
   .match-other-side {display:none;}

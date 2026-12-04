@@ -14,6 +14,7 @@ const audio=createMatchAudio();
 const setup=$("#match-setup"), tv=$("#match-scoreboard"), end=$("#match-fulltime"), banner=$("#match-call");
 const teams=$("#match-team-toggle"), pitch=$("#match-tactical"), scout=$("#match-scout"), roster=$("#match-roster");
 const formation=$("#match-formation"), tactic=$("#match-tactic"), difficulty=$("#match-difficulty");
+const rules=$("#match-rules"), duration=$("#match-duration");
 const radarCanvas=$("#match-pitch-radar"), liveStamina=$("#match-stamina"), meter=$("#match-stamina-meter");
 const radar=createFieldRadar(radarCanvas), pointer=createMatchPointer($("#match-pointer"),$("#match-pointer-options"),$("#football"));
 const teamPick=$("#match-team-pick"), formationStep=$("#match-formation-step"), eleven=$("#match-eleven"), otherSide=$("#match-other-side");
@@ -31,6 +32,9 @@ function kits(){
 }
 function speedLabel(){fill($("#match-speed-value"),Number(speed.value).toFixed(1).replace(".",","));}
 speed.addEventListener("input",speedLabel);
+function durationLabel(){fill($("#match-duration-note"),"Due tempi · "+(Number(duration.value)/30)+" minuti di gioco");}
+duration.addEventListener("change",durationLabel);
+durationLabel();
 const speedTenths=()=>Math.round(Number(speed.value)*10);
 const changeCall=$("#match-change-call");
 const MAX_CHANGES=5;
@@ -200,7 +204,7 @@ function open(inGame=false){
     document.body.dataset.matchEdit="";
     teams.children[1].hidden=true;
     teamSelects.forEach(select=>select.disabled=true);
-    difficulty.disabled=true;$("#match-difficulty-control").hidden=true;
+    difficulty.disabled=duration.disabled=true;rules.hidden=true;
   }
   fill($("#match-start"),inGame?"✓ CONFERMA":"▶ ENTRA IN CAMPO");
   if(!inGame)fill($("#match-setup-hint"),"Scegli un giocatore sul campo o nella lista per vedere valori e panchina.");
@@ -243,14 +247,14 @@ function close(apply=false){
     if(!apply){speed.value=saved.pace;speedLabel();}
     tactic.value=saved.plan;saved=null;
     teamSelects.forEach(select=>select.disabled=false);
-    difficulty.disabled=false;$("#match-difficulty-control").hidden=false;
+    difficulty.disabled=duration.disabled=false;rules.hidden=false;
     editing=false;live=null;teams.children[1].hidden=false;
     delete document.body.dataset.matchEdit;
   }
 }
 function options(){
   const controls=teamPick.hidden
-    ?[...teams.children,formation,difficulty,tactic,speed,...eleven.querySelectorAll("button"),roster,$("#match-start")]
+    ?[difficulty,duration,speed,...teams.children,formation,tactic,...eleven.querySelectorAll("button"),roster,$("#match-start")]
     :[...teamPick.querySelectorAll(".team-picker-grid button,select"),$("#match-team-next")];
   return [$("#match-back"),...controls].filter(el=>el?.getClientRects().length&&!el.disabled);
 }
@@ -282,8 +286,10 @@ function advance(){
 
 function configure(engine){
   if(typeof engine._football_lab_match_speed!=="function"||typeof engine._football_lab_match_kits!=="function"||
-     typeof engine._football_lab_match_style!=="function"||typeof engine._football_lab_match_switch!=="function")return false;
+     typeof engine._football_lab_match_style!=="function"||typeof engine._football_lab_match_switch!=="function"||
+     typeof engine._football_lab_match_duration!=="function")return false;
   engine._football_lab_match_style(clubs[0].style,clubs[1].style,+difficulty.value);
+  engine._football_lab_match_duration(Number(duration.value));
   engine._football_lab_match_speed(speedTenths());
   engine._football_lab_match_kits(...kits());
   engine._football_lab_match_config(...shapes,+tactic.value);
@@ -350,7 +356,7 @@ function animate(){
   if(phase===9)message=home+" : "+away+" · Cambio campo";
   if(phase===2||phase>=4&&phase<=8){
     message=fullName(clubs[owner])+(cause?" · Fallo di "+cause.name:"");
-    if(owner===0)message+=phase===4?" · × Lancia":" · × Batti / □ Tira / ○ Alza";
+    if(owner===0)message+=phase===2?" · × Passaggio al compagno":phase===4?" · × Lancia":phase===5?" · × Cross":" · × Batti / □ Tira / ○ Alza";
   }
   fill($("#match-call-title"),text);fill($("#match-call-note"),message);
   for(let i=0;i<4;i++){const value=read(9,i);if(value!==prevAudio[i])audio.event(i);prevAudio[i]=value;}
