@@ -6,9 +6,6 @@ import { createParkingAudio } from "./audio.js";
 import { createOccupancy } from "./occupancy.js";
 import { createShoppers } from "./shoppers.js";
 import { rallyLayout, createRally, rallyDifficulties, rallyLapRange } from "./rally.js";
-import { createVehicle, vehicleModes } from "./vehicles.js";
-import { drawVehicle } from "./vehicle-art.js";
-import { createVehicleAudio } from "./vehicle-audio.js";
 import { createSectionMenuMusic } from "../section-menu-music.js";
 
 const $ = selector => document.querySelector(selector);
@@ -16,10 +13,7 @@ const menu = $("#circuit-menu"), play = $("#circuit-play");
 const canvas = $("#car-canvas"), ctx = canvas.getContext("2d");
 const previewCanvas = $("#lot-preview"), preview = previewCanvas.getContext("2d");
 const rallyPreview = $("#rally-preview").getContext("2d");
-const vehicles=vehicleModes.map(createVehicle);
-const vehicleSound=createVehicleAudio();
-const entries = [$("#drive-start"),$("#rally-start"),...vehicleModes.map(mode=>$("#"+mode.key+"-start"))];
-let vehicle;
+const entries = [$("#drive-start"),$("#rally-start")];
 const audio = createParkingAudio();
 const menuMusic = createSectionMenuMusic();
 menuMusic.sync(true);
@@ -84,17 +78,6 @@ function viewState(game,walk,crowd) {
   return {...game.state,...walk?.state,people:crowd.state.people,props:crowd.state.props};
 }
 function refreshMode() {
-  $("#vehicle-controls").hidden=!vehicle;
-  if(vehicle){
-    $("#car-controls").hidden=$("#rally-controls").hidden=$("#foot-controls").hidden=true;
-    document.body.removeAttribute("data-on-foot");
-    const {state:s}=vehicle;
-    const speed=Math.hypot(s.vx,s.vy);
-    const line=`${Math.round(speed*.31)} kn · ${s.surface || "in acqua"}`;
-    const target=$("#parking-status");
-    if(target.textContent!==line)target.textContent=line;
-    return;
-  }
   const walking=!racing && Boolean(occupancy.state.player);
   if(walking!==footStatus || $("#car-controls").hidden!==(racing||walking)) {
     footStatus=walking;
@@ -122,7 +105,7 @@ function refreshMode() {
   if(target.textContent!==line)target.textContent=line;
 }
 function toggleVehicle() {
-  if(!driving||racing||vehicle)return;
+  if(!driving||racing)return;
   const transition=occupancy.interact();
   if(transition==="exit"||transition==="enter") {
     messageUntil=0;
@@ -139,8 +122,8 @@ function toggleVehicle() {
 
 const clamp = (x,lo,hi) => Math.min(hi,Math.max(lo,x));
 function setCamera(dt, snap = false) {
-  const track=vehicle?.mode??(racing?rallyLayout:layout);
-  const subject=vehicle?.state??(racing?rally.state.car:(occupancy.state.player??parking.state.car));
+  const track=racing?rallyLayout:layout;
+  const subject=racing?rally.state.car:(occupancy.state.player??parking.state.car);
   const {vx,vy}=subject;
   const {x,y}=subject;
   const halfW = canvas.width / 2, halfH = canvas.height / 2;
@@ -158,8 +141,7 @@ function clearControls() {
   document.querySelectorAll(".touch-drives [data-pressed]").forEach(b=>b.removeAttribute("data-pressed"));
 }
 function newCar() {
-  if(vehicle)vehicle.reset();
-  else if(racing)rally.reset();
+  if(racing)rally.reset();
   else {
     parking.reset();
     occupancy.reset();
@@ -172,8 +154,7 @@ function newCar() {
   drawScene();
 }
 function drawScene(){
-  if(vehicle)drawVehicle(ctx,vehicle,camera);
-  else if(racing)drawParking(ctx,rally.state,rallyLayout,camera);
+  if(racing)drawParking(ctx,rally.state,rallyLayout,camera);
   else drawParking(ctx,viewState(parking,occupancy,shoppers),layout,camera);
 }
 function start(mode=selection, configured=false) {
@@ -182,22 +163,11 @@ function start(mode=selection, configured=false) {
   menuMusic.sync(false);
   driving = true;
   racing = mode===1;
-  vehicle=vehicles[mode-2];
-  const type=vehicle?.mode.key;
-  if(type)document.body.dataset.vehicle=type;
-  else delete document.body.dataset.vehicle;
-  $("#vehicle-controls").textContent=vehicle?.mode.controls??"";
-  canvas.setAttribute("aria-label",vehicle?vehicle.mode.title+" visto dall’alto":racing?"Gara sterrata vista dall’alto":"Auto e parcheggio visti dall’alto");
-  play.setAttribute("aria-label",vehicle?vehicle.mode.title:racing?"Rally sterrato giocabile":"Parcheggio giocabile");
-  for(const [j,id] of ["#touch-brake","#touch-throttle","#touch-handbrake"].entries()){
-    const b=$(id),label=vehicle?.mode.pedals[j]??["FRENO","GAS","MANO"][j];
-    b.textContent=label;
-    b.setAttribute("aria-label",label);
-    b.hidden=Boolean(vehicle&&!vehicle.mode.pedals[j]);
-  }
+  canvas.setAttribute("aria-label",racing?"Gara sterrata vista dall’alto":"Auto e parcheggio visti dall’alto");
+  play.setAttribute("aria-label",racing?"Rally sterrato giocabile":"Parcheggio giocabile");
   selectEntry(mode);
   document.body.toggleAttribute("data-rally",racing);
-  $("#touch-toggle").hidden=racing||Boolean(vehicle);
+  $("#touch-toggle").hidden=racing;
   menu.hidden = true;
   play.hidden = false;
   document.body.dataset.driving = "";
@@ -212,11 +182,8 @@ function finish() {
   delete document.body.dataset.driving;
   delete document.body.dataset.onFoot;
   delete document.body.dataset.rally;
-  delete document.body.dataset.vehicle;
   clearControls();
   audio.silence();
-  vehicleSound.silence();
-  vehicle=undefined;
   menuMusic.sync(true);
   selectEntry(selection);
   entries[selection].focus({preventScroll:true});
@@ -266,13 +233,7 @@ function frame(now) {
       else if(pressed(2))newCar();
       else if(pressed(3))toggleVehicle();
       if(driving){
-        if(vehicle){
-          vehicle.step(dt,input(p));
-          refreshMode();
-          setCamera(dt);
-          drawScene();
-          if(document.hasFocus())vehicleSound.update(vehicle);
-        } else if(racing){
+        if(racing){
           rally.step(dt,input(p));
           refreshMode();
           setCamera(dt);
@@ -329,12 +290,11 @@ entries.forEach((entry,index)=>{
   entry.addEventListener("click",()=>start(index));
 });
 const requestedMode=new URLSearchParams(location.search).get("mode");
-const initialVehicle=vehicleModes.findIndex(({key})=>key===requestedMode);
-selectEntry(requestedMode==="rally"?1:initialVehicle<0?0:initialVehicle+2);
+selectEntry(requestedMode==="rally"?1:0);
 $("#drive-back").addEventListener("click",finish);
 $("#repair").addEventListener("click",newCar);
 $("#touch-toggle").addEventListener("click",toggleVehicle);
-const unlockSound = e=>{if(e.isTrusted){audio.unlock();vehicleSound.unlock();}};
+const unlockSound = e=>{if(e.isTrusted)audio.unlock();};
 window.addEventListener("pointerdown",unlockSound,{passive:true,capture:true});
 window.addEventListener("pointerup",unlockSound,{passive:true,capture:true});
 window.addEventListener("keydown",event=>{
@@ -374,11 +334,11 @@ window.addEventListener("keydown",event=>{
   }
 });
 window.addEventListener("keyup",event=>held.delete(event.code));
-window.addEventListener("blur",()=>{clearControls();audio.silence();vehicleSound.silence();});
+window.addEventListener("blur",()=>{clearControls();audio.silence();});
 document.addEventListener("visibilitychange",()=>{
-  if(document.hidden){clearControls();audio.silence();vehicleSound.silence();}
+  if(document.hidden){clearControls();audio.silence();}
 });
-window.addEventListener("pagehide",e=>{if(e.persisted){audio.silence();vehicleSound.silence();}else{audio.dispose();vehicleSound.dispose();}});
+window.addEventListener("pagehide",e=>{if(e.persisted){audio.silence();}else{audio.dispose();}});
 
 function touchControl(id,key,point) {
   const el=$(id);
@@ -388,7 +348,7 @@ function touchControl(id,key,point) {
     touch[key]=point(r,e);
     el.setAttribute("data-pressed","");
     if(key==="steer"){
-      const directional=!vehicle&&!racing&&Boolean(occupancy.state.player);
+      const directional=!racing&&Boolean(occupancy.state.player);
       touch.walkY=directional?clamp((e.clientY-r.top-r.height/2)/Math.max(1,r.height*.37),-1,1):0;
       el.style.setProperty("--steer-x",Math.round(touch.steer*(directional?19:29))+"px");
       el.style.setProperty("--steer-y",Math.round(touch.walkY*19)+"px");
@@ -431,9 +391,3 @@ drawParking(rallyPreview,rallyCover.state,rallyLayout,{
   y:clamp(startCar.y,108,rallyLayout.height-108),
 });
 requestAnimationFrame(frame);
-for(const game of vehicles){
-  const thumbnail=$("#"+game.mode.key+"-preview").getContext("2d");
-  const cover=createVehicle(game.mode);
-  for(let i=0;i<104;i++)cover.step(1/60,{steer:.52,throttle:.87});
-  drawVehicle(thumbnail,cover,cover.state);
-}

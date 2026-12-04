@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {boatWater, createVehicle, vehicleModes, seaSurface, wakeHeight, wakeWidth} from "../public/circuito/vehicles.js";
+import { readFileSync } from "node:fs";
+import {boatWater, createVehicle, vehicleModes, seaSurface, wakeHeight, wakeWidth} from "../tools/archived-motoscafo/vehicles.js";
 
 const mode = key => vehicleModes.find(x=>x.key===key);
 const speed = ({vx,vy}) => Math.hypot(vx,vy);
@@ -18,8 +19,12 @@ test("Motoscafo retains a short physics trail and resets it",()=>{
   assert.equal(game.state.x,game.mode.x);
   assert.equal(speed(game.state),0);
 });
-test("Circuito retains the motorboat, not the motorcycle or helicopter",()=>{
-  assert.deepEqual(vehicleModes.map(x=>x.key),["motoscafo"]);
+test("Circuito launches only parking and rally; archived vehicle modules stay out of the public app",()=>{
+  const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+  const html = read("../public/circuito.html"), driver = read("../public/circuito/drive.js");
+  assert.deepEqual([...html.matchAll(/<button id="([^"]+)" type="button" class="cartridge"/g)]
+    .map(match=>match[1]), ["drive-start","rally-start"]);
+  assert.doesNotMatch(driver, /vehicleModes|vehicle-art|vehicle-audio|archived-motoscafo/);
 });
 test("Open water has traveling high crests, but the near shore is sheltered",()=>{
   const heights=(x,y)=>Array.from({length:120},(_,i)=>seaSurface(x,y,i/15).z);
