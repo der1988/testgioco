@@ -3,13 +3,13 @@ export type WorkshopStation = "terra"|"stagno"|"acqua"|"notte"|"micro"|"calcio"|
 export const workshopStations={
   terra:{x:73,y:82,width:110,height:66},
   stagno:{x:43,y:163,width:65,height:63},
-  acqua:{x:112,y:166,width:66,height:63},
+  acqua:{x:111,y:166,width:62,height:63},
   notte:{x:414,y:82,width:100,height:68},
   micro:{x:369,y:173,width:60,height:64},
   motori:{x:441,y:174,width:66,height:65},
   calcio:{x:241,y:183,width:153,height:46},
 } as const;
-export const workshopMonitor={x:240,y:89.5,width:152,height:81} as const;
+export const workshopMonitor={x:240,y:94.5,width:194,height:103} as const;
 export const workshopSign={x:240,y:16.5,width:184,height:21} as const;
 type Pt=readonly[number,number];
 type Canvas=CanvasRenderingContext2D;
@@ -149,20 +149,23 @@ function monitor(g:Canvas,f:number){
   bevel(g,144,3,192,27,"#494053","#9b7866",4);
   px(g,"#2c303f",148,6,184,21);px(g,"#776553",149,6,182,1);px(g,"#534b52",148,25,184,2);
   for(const x of [150,329]){bolt(g,x,8);bolt(g,x,24);}
-  wire(g,[[172,140],[164,157],[155,170],[132,170]],deep,"#78615b",5);
-  wire(g,[[308,140],[318,157],[327,163],[339,163]],deep,"#54666a",5);
-  bevel(g,148,35,183,116,"#655567","#a58573",6);
-  px(g,"#8e7065",152,39,175,2);px(g,"#584757",152,43,173,100);
-  bevel(g,159,44,162,94,"#302f42","#91766e",3);
-  px(g,"#202a37",164,49,152,81);
-  for(let y=51;y<130;y+=4)px(g,y%2?"#25303e":"#262f3d",164,y,152);
-  px(g,"#435154",165,49,150);px(g,"#313d48",165,129,150);
-  for(let j=0;j<8;j++)px(g,"#262436",162+j*5,144,3,2);
-  px(g,"#80625f",271,141,46,6);px(g,shade,271,146,46);
-  px(g,(f%13)<9?"#a5cb9a":"#648365",311,143,3,2);
-  px(g,"#be7771",304,143,3,2);
-  bolt(g,153,39);bolt(g,326,39);bolt(g,153,146);bolt(g,326,146);
-  foot(g,177,150,25);foot(g,276,150,26);
+  wire(g,[[154,148],[151,158],[144,170],[132,170]],deep,"#78615b",5);
+  wire(g,[[322,148],[328,156],[334,160],[339,160]],deep,"#54666a",5);
+  bevel(g,132,32,216,124,"#655567","#a58573",5);
+  px(g,"#8e7065",135,36,210,2);px(g,"#584757",135,40,208,109);
+  bevel(g,139,39,202,111,"#302f42","#91766e",3);
+  const x=workshopMonitor.x-workshopMonitor.width/2,y0=workshopMonitor.y-workshopMonitor.height/2,
+    w=workshopMonitor.width,h=workshopMonitor.height;
+  px(g,"#202a37",x,y0,w,h);
+  for(let y=y0+2;y<y0+h-1;y+=4)px(g,y%2?"#25303e":"#262f3d",x,y,w);
+  px(g,"#435154",x+1,y0,w-2);px(g,"#313d48",x+1,y0+h-1,w-2);
+  for(let j=0;j<8;j++)px(g,"#262436",145+j*5,151,3,2);
+  px(g,"#80625f",281,149,48,5);px(g,shade,281,153,48,2);
+  px(g,(f%13)<9?"#a5cb9a":"#648365",323,151,3,2);
+  px(g,"#be7771",316,151,3,2);
+  bolt(g,137,35);bolt(g,343,35);bolt(g,137,152);bolt(g,343,152);
+  foot(g,167,155,25);foot(g,286,155,26);
+
 }
 
 function soilLab(g:Canvas,f:number){

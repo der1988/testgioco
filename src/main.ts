@@ -1,4 +1,4 @@
-import { renderWorkshop, workshopStations } from "./lab-workshop";
+import { renderWorkshop, workshopMonitor, workshopStations } from "./lab-workshop";
 import { drawLabCurio, labCurios } from "./lab-curios";
 import { circuitLandmark, drawLabCircuit } from "./lab-circuito";
 import { groupLabCatalog, type LabCatalogSection } from "./lab-catalog";
@@ -44,6 +44,11 @@ let lastScientistPaint = -Infinity;
 const channelLabel = document.querySelector<HTMLElement>("#lab-channel")!;
 const monitor = document.querySelector<HTMLElement>("#catalog-detail")!;
 const monitorCopy = document.querySelector<HTMLElement>(".monitor-copy")!;
+const workshopStyle=monitor.parentElement!.style;
+workshopStyle.setProperty("--crt-left",`${(workshopMonitor.x-workshopMonitor.width/2)/4.8}%`);
+workshopStyle.setProperty("--crt-top",`${(workshopMonitor.y-workshopMonitor.height/2)/2.7}%`);
+workshopStyle.setProperty("--crt-width",`${workshopMonitor.width/4.8}%`);
+workshopStyle.setProperty("--crt-height",`${workshopMonitor.height/2.7}%`);
 const miniReadout = document.querySelector<HTMLElement>("#mini-readout")!;
 const expandMonitor = document.querySelector<HTMLButtonElement>("#monitor-expand")!;
 function setMonitorExpanded(expanded:boolean) {
@@ -1189,7 +1194,7 @@ function catalog(stamp:number) {
       const section=document.createElement("section"),heading=document.createElement("h3"),grid=document.createElement("div");
       section.className="catalog-section";
       section.dataset.channel=key;
-      grid.style.setProperty("--bank-cols",String(Math.min(key==="terra"?5:4,indices.length)));
+      grid.style.setProperty("--bank-cols",String(Math.min(key==="terra"?5:key==="acqua"?2:4,indices.length)));
       section.setAttribute("aria-labelledby","catalog-section-"+key);
       heading.className="catalog-section-title";
       heading.id="catalog-section-"+key;

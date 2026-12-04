@@ -21,6 +21,7 @@ function draw(t,active){
 }
 test("native workshop preserves distinct monitor and all seven station hit rectangles",()=>{
   assert.equal(workshopMonitor.x,240);assert.equal(workshopSign.x,240);
+  assert(workshopMonitor.width>=190 && workshopMonitor.height>=100,"the CRT must have room for a readable preview and controls");
   const values=Object.values(workshopStations);
   assert.equal(values.length,7);
   for(const [i,p] of values.entries())for(const q of [...values.slice(i+1),workshopMonitor,workshopSign]){
@@ -30,7 +31,7 @@ test("native workshop preserves distinct monitor and all seven station hit recta
   assert(values.every(p=>p.y+p.height/2<210));
   const {at,swatches}=draw(0,"terra");
   assert(swatches.size>100);
-  assert.equal(at(241,89),"#202a37");
+  assert.equal(at(241,90),"#202a37");
   assert.equal(at(240,15),"#2c303f");
   assert.equal(at(240,246),"#8c6456");
 });
