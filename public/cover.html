@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111d29">
+  <title>Cover · Moonybaboon LAB</title>
+  <link rel="stylesheet" href="./play-controls.css">
+  <link rel="stylesheet" href="./cover/cover.css?v=sala1">
+</head>
+<body>
+  <main>
+    <section id="cover-menu">
+      <header class="cabinet-header">
+        <a href="./" id="cover-home">← LAB</a>
+        <div><p>MOONYBABOON LAB / SALA GIOCHI</p><h1>COVER</h1></div>
+        <span id="cover-stamp">10 CARTUCCE<br>1979–1986</span>
+      </header>
+      <p class="intro">Dieci classici rifatti da zero, ognuno con il suo gesto da imparare.</p>
+      <div id="cover-list" aria-label="Cartucce Cover"></div>
+      <p class="menu-help">LS / WASD o frecce: scegli · ✕ / H / Invio: gioca · Esc: Lab</p>
+    </section>
+    <section id="cover-play" aria-label="Gioco Cover" hidden>
+      <div class="cover-viewport">
+        <canvas id="cover-screen" width="384" height="216" tabindex="-1"></canvas>
+        <div id="cover-touch" class="cover-touch" aria-label="Comandi touch">
+          <div class="touch-stick" data-stick="left" aria-label="Levetta sinistra"><b>LS</b><i></i></div>
+          <div class="touch-stick" data-stick="right" aria-label="Levetta destra"><b>RS</b><i></i></div>
+          <div class="touch-actions" id="touch-left-buttons">
+            <button type="button" data-input="l2">L2</button><button type="button" data-input="l1">L1</button>
+          </div>
+          <div class="touch-actions" id="touch-right-buttons">
+            <button type="button" data-input="r2">R2</button><button type="button" data-input="r1">R1</button>
+            <button type="button" data-input="a" aria-label="Croce">✕</button><button type="button" data-input="b" aria-label="Cerchio">○</button>
+          </div>
+        </div>
+        <div id="cover-result" role="dialog" aria-modal="true" aria-labelledby="cover-result-title" hidden>
+          <div class="result-panel">
+            <p class="result-kicker" id="cover-result-kicker">MOONYBABOON LAB</p>
+            <h2 id="cover-result-title"></h2>
+            <p id="cover-summary"></p>
+            <p id="cover-result-score"></p>
+            <div class="result-actions">
+              <button type="button" id="cover-again">Riprova</button>
+              <button type="button" id="cover-shelf">Cartucce</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <footer class="play-controls">
+        <p class="play-controls-copy"><strong id="cover-title"></strong> · <span id="cover-controls"></span></p>
+        <output id="cover-status"></output>
+        <div class="play-controls-actions">
+          <button type="button" id="cover-keys" aria-controls="cover-key-guide" aria-expanded="false">Tastiera</button>
+          <button type="button" id="cover-retry">□ / G Riparti</button>
+          <button type="button" id="cover-back">Start / Esc Cover</button>
+        </div>
+        <p id="cover-key-guide" class="play-controls-copy" hidden>LS: WASD · RS: frecce · L2 / R2: Q / E · L1 / R1: Z / C · ✕ / ○: H / J</p>
+      </footer>
+    </section>
+  </main>
+  <script type="module" src="./cover/cover.js?v=sala1"></script>
+</body>
+</html>

@@ -4,6 +4,7 @@ import { drawLabCurio, labCurios } from "./lab-curios";
 import { circuitLandmark, drawLabCircuit } from "./lab-circuito";
 import { groupLabCatalog, groupLabRows, moveLabRail, type LabCatalogSection, type LabCatalogRow } from "./lab-catalog";
 import { drawLabAthletics, labAthletics } from "./lab-athletics";
+import { drawLabCover, labCover } from "./lab-cover";
 import { drawLabStadium, footballStadium, footballTriggerEdge } from "./lab-stadium";
 import { createBanter } from "./lab-banter";
 import { renderLabBrothers } from "./lab-brothers";
@@ -99,9 +100,11 @@ const closeCurio = document.querySelector<HTMLButtonElement>("#close-curio")!;
 const stadiumIcon = document.createElement("canvas");
 const circuitIcon = document.createElement("canvas");
 const athleticsIcon = document.createElement("canvas");
+const coverIcon = document.createElement("canvas");
 drawLabStadium(stadiumIcon);
 drawLabCircuit(circuitIcon);
 drawLabAthletics(athleticsIcon);
+drawLabCover(coverIcon);
 const nativeControls = document.querySelector<HTMLElement>("#native-controls-copy")!;
 const newClay = document.querySelector<HTMLButtonElement>("#new-clay")!;
 const nativeResume = document.querySelector<HTMLButtonElement>("#native-resume")!;
@@ -195,6 +198,8 @@ const circuitSaveKey="lab:circuit";
 const circuitName="Circuito";
 const athleticsSelection=()=>entries.length+2;
 const athleticsSaveKey="lab:atletica";
+const coverSelection=()=>entries.length+3;
+const coverSaveKey="lab:cover";
 type StationKey = keyof typeof atticStations;
 type Curio = (typeof labCurios)[number];
 type BenchBox = {x:number;y:number;width:number;height:number};
@@ -688,13 +693,18 @@ async function startCatalog() {
   entries = [...terrariums, ...fullCatalog.filter(entry=>Object.hasOwn(fieldGames,entry.name)), ...birdEntries, ...otherGuides.keys()]
     .sort((a,b)=>collator.compare(titleOf(a),titleOf(b)));
   catalogSections=groupLabCatalog(entries.map(entry=>({title:titleOf(entry),other:otherGuides.has(entry)})));
+  const extra=catalogSections.find(section=>section.key==="altro");
+  if(extra){
+    const after=extra.indices.findIndex(index=>collator.compare(titleOf(entries[index]),labCover.name)>0);
+    extra.indices.splice(after<0?extra.indices.length:after,0,coverSelection());
+  }else catalogSections.push({key:"altro",label:"Altro",indices:[coverSelection()]});
   catalogRows=groupLabRows(catalogSections);
   catalogOrder=catalogRows.flatMap(row=>row.indices);
   const savedName=read<string>("moonybaboon.micro.selection.v1","");
   const formerNames=new Map([["Milleonisco","Millepiedi"],["Collembolo","Pulce"],["Cane da pastore","Cane pastore"]]);
   const restoredName=formerNames.get(savedName)??savedName;
   const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection()
-    :savedName===athleticsSaveKey?athleticsSelection():entries.findIndex(entry=>entry.name===restoredName);
+    :savedName===athleticsSaveKey?athleticsSelection():savedName===coverSaveKey?coverSelection():entries.findIndex(entry=>entry.name===restoredName);
   selection=savedIndex>=0?savedIndex:catalogOrder[0]??stadiumSelection();
   const oldLink = new URL(location.href);
   if (oldLink.searchParams.has("sezione")) {
@@ -720,6 +730,7 @@ function launchSelected() {
   if (selection===stadiumSelection()) {openFootball(); return;}
   if (selection===circuitSelection()) {openCircuit();return;}
   if (selection===athleticsSelection()) {openLandmark(labAthletics.url);return;}
+  if (selection===coverSelection()) {openLandmark(labCover.url);return;}
   if (!currentEntry()) return;
   audio.unlock();
   launch(true);
@@ -1092,8 +1103,8 @@ function update(dt: number) {
 }
 function selectCard(index: number, focus = false) {
   const entry = entries[index];
-  const stadium=index===stadiumSelection(), circuit=index===circuitSelection(), athletics=index===athleticsSelection();
-  if (!entry && !stadium && !circuit && !athletics) return;
+  const stadium=index===stadiumSelection(), circuit=index===circuitSelection(), athletics=index===athleticsSelection(), cover=index===coverSelection();
+  if (!entry && !stadium && !circuit && !athletics && !cover) return;
   const changed = selection !== index;
   selection = index;
   if(changed)railColumn=catalogRows.find(row=>row.indices.includes(index))?.indices.indexOf(index)??0;
@@ -1159,6 +1170,22 @@ function selectCard(index: number, focus = false) {
     previewPixels.c.imageSmoothingEnabled=false;
     previewPixels.c.drawImage(athleticsIcon,48,14,224,152);
     monitorCopy.scrollTop=0;
+  } else if (cover && currentPlate!==coverSaveKey) {
+    currentPlate=coverSaveKey;
+    selectionName.textContent=labCover.name;
+    selectionGoal.textContent="Dieci cartucce arcade rifatte da zero.";
+    selectionBio.textContent="Dall’allunaggio a Super Sprint: il gesto originale, in un gioco del Lab.";
+    selectionControls.textContent="✕ per entrare nella sala Cover.";
+    selectionAlternate.textContent="H / Invio o Avvia.";
+    alternateGuide.hidden=false;
+    alternateGuide.open=false;
+    previewCanvas.setAttribute("aria-label","Anteprima della sala Cover");
+    delete previewCanvas.dataset.recorded;
+    previewCanvas.dataset.entry=labCover.name;
+    previewPixels.rect(0,0,320,180,"#24313e");
+    previewPixels.c.imageSmoothingEnabled=false;
+    previewPixels.c.drawImage(coverIcon,52,18,216,144);
+    monitorCopy.scrollTop=0;
   } else if (entry && currentPlate !== entry.name) {
     currentPlate = entry.name;
     const title = titleOf(entry), guide = guideOf(entry);
@@ -1180,7 +1207,7 @@ function selectCard(index: number, focus = false) {
   playButton.setAttribute("aria-label",`Avvia ${selectionName.textContent}`);
   paintRecordedScreen();
   selectionRecord.hidden = true;
-  if (changed) store("moonybaboon.micro.selection.v1",stadium ? stadiumSaveKey : circuit ? circuitSaveKey : athletics ? athleticsSaveKey : entry.name);
+  if (changed) store("moonybaboon.micro.selection.v1",stadium ? stadiumSaveKey : circuit ? circuitSaveKey : athletics ? athleticsSaveKey : cover ? coverSaveKey : entry.name);
   if (focus) {
     cards[index]?.focus({ preventScroll: true });
   }
@@ -1241,6 +1268,7 @@ function catalog(stamp:number) {
       {name:stadiumName,key:"stadium",index:stadiumSelection,draw:drawLabStadium},
       {name:circuitName,key:"circuit",index:circuitSelection,draw:drawLabCircuit},
       {name:labAthletics.name,key:"athletics",index:athleticsSelection,draw:drawLabAthletics},
+      {name:labCover.name,key:"cover",index:coverSelection,draw:drawLabCover},
     ]) {
       const card=document.createElement("button"),icon=document.createElement("canvas");
       card.type="button";

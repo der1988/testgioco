@@ -109,3 +109,23 @@ Il banco del Lab separa le cartucce in **Animali e organismi**, **Calcio**, **At
 Nel catalogo Natura, **Idra** usa R1 per cambiare presa e R2 per aspirare; **Millepiedi** si solleva gradualmente con R2 e può trasferirsi sui rami; **Onisco** si appallottola nel suo habitat originale. **Scarabeo stercorario** è una gara su un circuito a otto: i due corpi e le due palle si urtano e si spostano fra loro; **Cane pastore** usa R2 per girare attorno al recinto, e ✕ per abbaiare, anche contro il lupo. **Pulce** può esplorare il terreno in entrambe le direzioni e usare R1 per aggrapparsi alle zampe degli scarabei o ai sirfidi in volo. Vai in su per salire sul loro dorso e salta verso gli uccelli con R2: la camera sale con te, senza un soffitto. Gli uccelli seguono traiettorie e quote indipendenti, variate a ogni partita.
 
 Parcheggio e Rally condividono il modello di base: l’aderenza laterale delle ruote cambia con il trasferimento di peso, la coppia e il terreno. Il freno a mano libera soprattutto il retrotreno; gas dosato e controsterzo aiutano a recuperare la derapata. Sul Rally lo sterzo è più progressivo in velocità e il retrotreno recupera aderenza quando si rilascia il freno a mano. Le auto mantengono pesi, trazione, danni e risposte distinte.
+
+### Cover
+
+Nella terza fila del Lab, **Cover** apre una sala di dieci reinterpretazioni
+arcade. Ogni cartuccia ha mondi originali, livelli giocabili, conclusione
+vittoria/sconfitta e record locali. Nessun asset è ripreso dagli originali.
+
+- **Lune di rame** (Lunar Lander) · orienta il mezzo, dosa la spinta e atterra con precisione.
+- **Plasma in fuga** (Qix) · tendi un filo e sigilla porzioni di banco.
+- **Ultimo Soccorso** (Choplifter) · apri la rotta, atterra, imbarca e riporta tutti alla base.
+- **Cronoscorrere** (Time Pilot) · pilota a 360° attraverso epoche diverse.
+- **Soda di mezzanotte** (Tapper) · servi le corsie e riprendi i vuoti.
+- **Magazzino a molla** (Mappy) · cambia piano rimbalzando e apri le porte a onda.
+- **Nido notturno** (Flicky) · guida al nido la fila di pulcini, senza disperderla.
+- **Peso delle stelle** (Thrust) · traina un nucleo, gestendo inerzia e carburante.
+- **Babbuino Colossale** (Rampage) · scala e smonta quartieri di macchinari.
+- **Micro Sprint** (Super Sprint) · tre circuiti d’asfalto interamente in vista.
+
+Tastiera, gamepad e touch: comandi specifici nel footer. **G / □** riparte,
+**Esc / Start** torna alle cartucce.
