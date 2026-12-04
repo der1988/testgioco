@@ -38,17 +38,24 @@ function svgRadar(p,color){
 }
 function pitchDraw(){
   pitch.style.setProperty("--team",clubs[team].color);
-  let lineup=formations[shapes[team]].lines;
+  const shape=shapes[team], lineup=formations[shape].lines;
+  const down=editing?Boolean(controller._football_lab_match_get(21,team)):team===1;
   const tokens=[[.5,.9]];
   lineup.forEach((count,row)=>{
-    for(let i=0;i<count;i++)tokens.push([(i+1)/(count+1),.69-row*(lineup.length===4?.175:.24)]);
+    for(let i=0;i<count;i++){
+      let lane=(i+1)/(count+1);
+      if(shape===2&&row===0)lane=.29+i*.21;
+      if(shape===2&&row===1&&(i===0||i===4))lane=i===0?.09:.91;
+      tokens.push([lane,.69-row*(lineup.length===4?.175:.24)]);
+    }
   });
   const selected=document.activeElement?.dataset.slot;
-  pitch.innerHTML='<i class="match-pitch-lines"></i>'+tokens.map(([x,y],i)=>{
+  pitch.innerHTML='<i class="match-pitch-lines"></i><b class="match-attack-direction">ATTACCO '+(down?"↓":"↑")+'</b>'+tokens.map(([x0,y0],i)=>{
+    const x=down?1-x0:x0, y=down?1-y0:y0;
     const p=clubs[team].roster[elevens[team][i]], surname=p.name.split(" ").slice(1).join(" ");
     const fitness=staminaFor(i), wait=editing&&live[i]!==elevens[0][i];
     const bar=fitness===null?"":'<em title="'+fitness+'%"><i style="width:'+fitness+'%"></i></em>';
-    return '<button data-tired="'+(fitness!==null&&fitness<48)+'" data-pending="'+wait+'" aria-label="'+p.name+'" type="button" class="match-shirt" data-slot="'+i+'" style="left:'+x*100+'%;top:'+y*100+'%" aria-pressed="'+(i===slot)+'"><span>'+p.number+'</span><small>'+surname+'</small>'+bar+'</button>';
+    return '<button data-keeper="'+(i===0)+'" data-tired="'+(fitness!==null&&fitness<48)+'" data-pending="'+wait+'" aria-label="'+p.name+'" type="button" class="match-shirt" data-slot="'+i+'" style="left:'+x*100+'%;top:'+y*100+'%" aria-pressed="'+(i===slot)+'"><span>'+p.number+'</span><small>'+surname+'</small>'+bar+'</button>';
   }).join("");
   if(selected!==undefined)pitch.querySelector('[data-slot="'+selected+'"]')?.focus({preventScroll:true});
 }

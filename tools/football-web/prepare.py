@@ -62,9 +62,9 @@ selection = replace_once(selection, switch_pressed,
 g = '#include "football_lab_match.h"\n' + g
 g = replace_once(g, 'system_ball(game_state);', 'system_ball(game_state);\n\tlab_match_tick(game_state);')
 g = replace_once(g, 'DrawTexture(pitch_texture, 0, 0, WHITE);',
-    'DrawTexture(pitch_texture, 0, 0, WHITE);\n\tlab_match_draw(game_state, 0);')
-g = replace_once(g, 'system_render_hud_front(game_state);',
-    'lab_match_draw(game_state, 1);\n\tsystem_render_hud_front(game_state);')
+    'DrawTexture(pitch_texture, 0, 0, WHITE);\n\tlab_match_draw(game_state);')
+g = replace_once(g, 'system_team_play_context(game_state);',
+    'system_team_play_context(game_state);\n\tlab_match_prepare_shape(game_state);')
 
 def patch_file(name, changes):
  text = (src/name).read_text()
@@ -72,6 +72,25 @@ def patch_file(name, changes):
   text = replace_once(text, old, new)
  (out/name).write_text('#include "football_lab_match.h"\n' + text)
 
+patch_file('ai_player.c', [
+ ('f32 distance_from_goal = Vector2Distance(goal_center, player_entity->transform.position);',
+  """f32 distance_from_goal = Vector2Distance(goal_center, player_entity->transform.position);
+        if (lab_match_passtarget(game_state, player_entity, &decision.target_entity_id, &decision.power)) {
+            const struct entity *receiver = entity_get(game_state->entity_repository, decision.target_entity_id);
+            decision.state = PAS_SET_STEERING;
+            decision.action = PAAD_PASS;
+            decision.steering = Vector2Normalize(Vector2Subtract(receiver->transform.position, transform->position));
+            break;
+        }"""),
+ ('if (game_state->vars.teams[player_entity->player.team_side]\n',
+  'if ((game_state->gameplay.mode == GPM_MATCH &&\n'
+  '             ((!team_has_humans && lab_match_press(game_state, player_entity) &&\n'
+  '               game_state->vars.teams[player_entity->player.team_side].play_context.player_nearest_to_the_ball == player_entity->header.id) ||\n'
+  '              (team_has_humans && game_state->vars.teams[player_entity->player.team_side].play_context.player_in_charge_of_pressing == player_entity->header.id))) ||\n'
+  '            (game_state->gameplay.mode != GPM_MATCH && (game_state->vars.teams[player_entity->player.team_side]\n'),
+ (' .play_context.player_nearest_to_the_ball == player_entity->header.id)) {'.lstrip(),
+  '.play_context.player_nearest_to_the_ball == player_entity->header.id)))) {'),
+])
 patch_file('gameplay.c', [('switch (event_type) {',
  'if (lab_match_event(game_state, event_type)) return;\n\tswitch (event_type) {')])
 patch_file('football_tactics.c', [(

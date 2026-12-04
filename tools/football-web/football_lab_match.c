@@ -1,11 +1,10 @@
 #include "football_lab_match.h"
+#include "football_lab_tactical.h"
 #include "entity_ball.h"
 #include "sprite.h"
 #include <stdlib.h>
 #include "entity_player.h"
 #include "asset_animation.h"
-#include "asset_shader.h"
-#include "asset_texture.h"
 #include "asset_sprite_frame.h"
 #include <emscripten/emscripten.h>
 #include <raymath.h>
@@ -20,12 +19,14 @@ enum { SLOTS=11, MAX_GOALS=64 };
 #define LAB_MATCH_HALF_SECONDS 180
 #endif
 static const float half_seconds = LAB_MATCH_HALF_SECONDS;
-static const struct { int lanes[4]; } shapes[] = {{{4,4,2}},{{4,3,3}},{{3,5,2}},{{4,2,3,1}}};
 static struct match_profile { int id, pace, strength, shot, defense, technique, iq, skin, hair, style; } profile[2][SLOTS];
 static int formation[2]={0,2}, tactic;
 static struct match_session {
     struct entity *players[2][SLOTS], *taker;
-    v2 marks[2][SLOTS], spot, referee, ref_dir;
+    v2 marks[2][SLOTS], target[2][SLOTS], desired[2][SLOTS], spot;
+    float momentum[2], next_shape;
+    int runner[2], support[2], shape_ready;
+    double next_choice[SLOTS];
     int half, phase, side, score[2], previous, count, audio[4], responsible, scorer, goal_side;
     struct goal_record { int side, id, second, own; } goals[MAX_GOALS];
     float clock, hold, stride, foul_cooldown;
@@ -77,39 +78,153 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_queue(int i,int id,int pace,int stre
     return 1;
 }
 static int rating(int n){return (int)Clamp((n-45)/11+1,1,5);}
-static v2 world(struct game_state *g, int team, float x, float y) {
-    return football_pitch_position_normalized_to_abs(g->vars.pitch.field,(v2){x,g->vars.teams[team].play_context.pitch_side==PSI_NORTH?y:1-y});
+static int attack_south(struct game_state *g,int team){
+    return g->vars.teams[team].play_context.pitch_side==PSI_NORTH;
 }
-static void lane_coordinates(int team, int i, int *row, float *x) {
-    int col=i-1, n=0, layer=0;
-    for(;layer<4;layer++){
-        n=shapes[formation[team]].lanes[layer];
-        if(col<n)break;
-        col-=n;
-    }
-    *row=layer;
-    *x=(col+1.0f)/(n+1.0f);
+static struct lab_pos attack_space(struct game_state *g,int team,v2 p){
+    Rectangle f=g->vars.pitch.field;
+    float x=timed((p.x-f.x)/f.width),y=timed((p.y-f.y)/f.height);
+    return attack_south(g,team)?(struct lab_pos){1-x,y}:(struct lab_pos){x,1-y};
 }
-static v2 line_position(struct game_state *g, int team, int i, int reset) {
-    if(!i)return world(g,team,.5f,.024f);
-    int line; float x; lane_coordinates(team,i,&line,&x);
-    const int four=formation[team]==3;
-    float depth=reset ? .16f+line*(four?.094f:.142f) : .24f+line*(four?.143f:.205f);
-    if(!reset){
-        const Rectangle f=g->vars.pitch.field;
-        float z=timed((g->vars.ball.entity->transform.position.y-f.y)/f.height);
-        if(g->vars.teams[team].play_context.pitch_side==PSI_SOUTH)z=1-z;
-        const int in_control=entity_ball_team_in_possession(g->vars.ball.entity,g)==team;
-        depth+=(z-.5f)*.39f+(in_control?.035f:-.041f);
-        if(team==TS_HOME)depth+=tactic==1?.086f:tactic==2?-.08f:0;
-        x=.5f+(x-.5f)*(team==TS_HOME&&tactic==2?.81f:1.16f);
-        x=Clamp(x+(g->vars.ball.entity->transform.position.x-f.x-f.width*.5f)/f.width*.13f,.065f,.935f);
-    }
-    return world(g,team,x,Clamp(depth,.065f,.935f));
+static v2 world(struct game_state *g,int team,struct lab_pos p){
+    p=lab_orient(p,attack_south(g,team));
+    // The engine helper expects Cartesian y (up), while lab_orient returns screen y (down).
+    const Rectangle f=g->vars.pitch.field;
+    return (v2){f.x+p.x*f.width,f.y+p.z*f.height};
+}
+static v2 line_position(struct game_state *g,int team,int i){
+    return world(g,team,lab_restart_spot(formation[team],i));
 }
 int lab_match_position(struct game_state *g, struct entity *p, v2 *target) {
     if(!active(g)||entity_player_is_goalie(p))return 0;
-    *target=line_position(g,p->player.team_side,slot(p),0);
+    int t=p->player.team_side,i=slot(p);
+    *target=m.shape_ready?m.target[t][i]:line_position(g,t,i);
+    return 1;
+}
+static int is_forward(enum lab_role r){return r==LAB_WING||r==LAB_ST;}
+static int is_mid(enum lab_role r){return r==LAB_CM||r==LAB_HOLD||r==LAB_AM;}
+static int is_back(enum lab_role r){return r==LAB_CB||r==LAB_FB||r==LAB_WB;}
+
+static void plan_team(struct game_state *g,int t,const struct entity *holder){
+    const struct lab_pos ball=attack_space(g,t,g->vars.ball.entity->transform.position);
+    struct lab_pos opposition[SLOTS];
+    float front=1;
+    for(int i=1;i<SLOTS;i++){
+        struct entity *e=m.players[1-t][i];
+        opposition[i]=attack_space(g,t,e->transform.position);
+        if(is_back(lab_role_for(formation[1-t],i).role))front=fminf(front,opposition[i].z);
+    }
+    float support_cost=1e6f, runner_cost=1e6f;
+    int support=0,runner=0;
+    for(int i=1;i<SLOTS;i++){
+        struct entity *p=m.players[t][i];
+        if(p==holder)continue;
+        const struct lab_role_slot role=lab_role_for(formation[t],i);
+        const struct lab_pos pos=attack_space(g,t,p->transform.position);
+        if(is_mid(role.role)){
+            float score=fabsf(pos.x-ball.x)*.65f+fabsf(pos.z-ball.z+.075f)+
+                fabsf(fabsf(role.lane-ball.x)-.17f)*.38f;
+            if(m.support[t]==i)score-=.043f;
+            if(score<support_cost){support_cost=score;support=i;}
+        }
+        if(is_forward(role.role)){
+            const float separation=fabsf(role.lane-ball.x);
+            float score=fabsf(separation-.32f)*.69f+fabsf(pos.z-fmaxf(front-.04f,ball.z))*.30f;
+            if(m.runner[t]==i)score-=.047f;
+            score+=(1-m.stamina[t][i])*.17f;
+            if(score<runner_cost){runner_cost=score;runner=i;}
+        }
+    }
+    m.support[t]=support;m.runner[t]=runner;
+    unsigned marked=0;
+    for(int i=1;i<SLOTS;i++){
+        const struct lab_role_slot role=lab_role_for(formation[t],i);
+        struct lab_shape_context c={.ball=ball,.attacking=m.momentum[t],.front=front,
+            .cover_depth=-1,.cover_lane=.5f,.plan=t==TS_HOME?tactic:0,
+            .runner=i==runner,.support=i==support,.wing_go=(role.lane<.5f)==(ball.x<.5f)};
+        if(is_back(role.role)&&m.momentum[t]<.72f){
+            int threat=0;float best=.51f;
+            for(int j=1;j<SLOTS;j++){
+                if(marked&(1u<<j))continue;
+                const struct lab_pos opp=opposition[j];
+                if(opp.z>.52f||fabsf(opp.x-role.lane)>.24f)continue;
+                float cost=fabsf(opp.x-role.lane)*.91f+opp.z*.41f+fabsf(opp.x-ball.x)*.17f;
+                if(cost<best){best=cost;threat=j;}
+            }
+            if(threat){
+                marked|=1u<<threat;
+                c.cover_depth=opposition[threat].z;c.cover_lane=opposition[threat].x;
+            }
+        }
+        m.desired[t][i]=world(g,t,lab_shape_target(role,c));
+    }
+}
+void lab_match_prepare_shape(struct game_state *g){
+    if(!active(g)||m.phase!=RUN)return;
+    struct entity *ball=g->vars.ball.entity,*holder=find(g,g->vars.ball.possession_at_tick_start.entity_id);
+    int poss=holder?(int)holder->player.team_side:(int)entity_ball_team_in_possession(ball,g);
+    for(int t=0;t<2;t++){
+        const float rate=holder?3.7f:1.55f;
+        m.momentum[t]=Lerp(m.momentum[t],t==poss?1.f:0.f,timed(rate*g->dt));
+    }
+    if(!m.shape_ready||g->time>=m.next_shape){
+        for(int t=0;t<2;t++)plan_team(g,t,holder);
+        m.next_shape=g->time+.135;
+        if(!m.shape_ready){
+            memcpy(m.target,m.desired,sizeof m.target);
+            m.shape_ready=1;
+        }
+    }
+    for(int t=0;t<2;t++)for(int i=1;i<SLOTS;i++)
+        m.target[t][i]=Vector2Lerp(m.target[t][i],m.desired[t][i],timed(7.5f*g->dt));
+}
+int lab_match_press(struct game_state *g,struct entity *p){
+    if(!active(g))return 0;
+    // The away team dispatches one presser; the rest cover the lanes. Milan's
+    // extra presser is still sent with the human button, never taken from the user.
+    if(p->player.team_side!=TS_AWAY||entity_player_is_goalie(p))return 0;
+    struct entity *ball=g->vars.ball.entity;
+    const struct lab_pos b=attack_space(g,TS_AWAY,ball->transform.position);
+    const enum lab_role r=lab_role_for(formation[TS_AWAY],slot(p)).role;
+    const float dist=Vector2Distance(p->transform.position,ball->transform.position);
+    const float radius=is_forward(r)&&b.z>.40f?176.f:is_back(r)?(b.z<.34f?136.f:82.f):146.f;
+    return dist<radius;
+}
+int lab_match_passtarget(struct game_state *g,struct entity *p,entity_id_t *id,float *power){
+    if(!active(g)||m.phase!=RUN||p->player.team_side!=TS_AWAY||entity_player_is_goalie(p))return 0;
+    const int i=slot(p);
+    if(g->time<m.next_choice[i])return 0;
+    m.next_choice[i]=g->time+.23;
+    const v2 here=p->transform.position;
+    const struct lab_pos src=attack_space(g,TS_AWAY,here);
+    if(src.z>.80f)return 0; // keep the original close-range shooting decisions
+    float defender=240.f;
+    for(int j=1;j<SLOTS;j++)defender=fminf(defender,Vector2Distance(here,m.players[0][j]->transform.position));
+    if(defender>95.f)return 0;
+    float best=48;
+    struct entity *pick=NULL;
+    for(int j=1;j<SLOTS;j++){
+        struct entity *other=m.players[1][j];
+        if(j==i||other->player.state_machine.current_state!=PS_NORMAL)continue;
+        v2 diff=Vector2Subtract(other->transform.position,here);
+        float len=Vector2Length(diff);
+        if(len<47||len>240)continue;
+        const struct lab_pos pos=attack_space(g,TS_AWAY,other->transform.position);
+        float open=93, blind=88;
+        for(int k=1;k<SLOTS;k++){
+            const v2 opp=m.players[0][k]->transform.position;
+            open=fminf(open,Vector2Distance(opp,other->transform.position));
+            const float u=Vector2DotProduct(Vector2Subtract(opp,here),diff)/(len*len);
+            if(u>.08f&&u<.94f)blind=fminf(blind,Vector2Distance(opp,Vector2Add(here,Vector2Scale(diff,u))));
+        }
+        if(blind<21||open<25)continue;
+        const float score=blind*.62f+open*.56f+(pos.z-src.z)*132.f+
+            fabsf(pos.x-src.x)*27.f-len*.074f+(j==m.support[1]?9.f:0.f);
+        if(score>best){best=score;pick=other;}
+    }
+    if(!pick)return 0;
+    *id=pick->header.id;
+    *power=.13f+.21f*timed(Vector2Distance(here,pick->transform.position)/240.f);
     return 1;
 }
 float lab_match_shot(struct game_state *g, entity_id_t id){
@@ -149,10 +264,22 @@ static void ball_at(struct game_state *g,v2 p,float h) {
     g->gameplay.state_machine.current_state=FS_PLAY;
 }
 static void line_up(struct game_state *g){
+    m.shape_ready=0;
+    m.next_shape=0;
+    for(int t=0;t<2;t++){m.momentum[t]=.5f;m.runner[t]=0;m.support[t]=0;}
+
     for(int t=0;t<2;t++)for(int i=0;i<SLOTS;i++){
         struct entity *p=m.players[t][i];
-        m.marks[t][i]=line_position(g,t,i,1);
+        m.marks[t][i]=line_position(g,t,i);
         set_pos(p,m.marks[t][i]);
+        if(i==0){
+            p->player.state_machine.current_state=PS_GOALIE;
+            p->goalie.state_machine.current_state=GS_PROTECT_GOAL;
+            memset(&p->goalie.state_machine.state_data,0,sizeof p->goalie.state_machine.state_data);
+        }else{
+            p->player.state_machine.current_state=PS_NORMAL;
+            memset(&p->player.state_machine.state_data,0,sizeof p->player.state_machine.state_data);
+        }
         p->sprite.orientation=g->vars.teams[t].play_context.pitch_side==PSI_NORTH?SO_DOWN:SO_UP;
     }
 }
@@ -232,6 +359,7 @@ static void restart(struct game_state *g,int kind,int side,v2 pos) {
     m.taker->sprite.orientation=sprite_calculate_orientation(Vector2Negate(delta));
     ball_at(g,pos,kind==THROW?16:4);
     if(side==TS_HOME){g->human_players[0].controlled_player.entity_id=m.taker->header.id;}
+    else if(kind==KICKOFF)g->human_players[0].controlled_player.entity_id=closest(TS_HOME,pos,0)->header.id;
     ++m.audio[WHISTLE];
 }
 void lab_match_begin(struct game_state *g) {
@@ -239,7 +367,9 @@ void lab_match_begin(struct game_state *g) {
     m.last_kick=-1;
     m.last_in=m.last_out=-1;
     m.responsible=m.scorer=-1;
-    m.referee=Vector2Add(g->vars.pitch.midfield_spot,(v2){-90,22});
+    // Milan starts toward the upper goal as drawn on its formation board.
+    g->vars.teams[TS_HOME].play_context.pitch_side=PSI_SOUTH;
+    g->vars.teams[TS_AWAY].play_context.pitch_side=PSI_NORTH;
     FOR_EACH_ENTITY(p,g->entity_repository){
         if(!p->header.alive||p->header.type!=ET_PLAYER)continue;
         int t=p->player.team_side, i=slot(p);
@@ -436,11 +566,6 @@ int lab_match_frame(struct game_state *g,float dt,float x,float y,int buttons) {
         }
         struct entity *p=find(g,g->human_players[0].controlled_player.entity_id);
         m.stride=p?timed(Vector2Length(p->physics.velocity)/95):0;
-        v2 lead=p?p->transform.position:b->transform.position;
-        v2 r=Vector2Lerp(b->transform.position,lead,.36f);
-        r.x+=35; r.y-=25;
-        m.ref_dir=Vector2Subtract(r,m.referee);
-        m.referee=Vector2Lerp(m.referee,r,timed(dt*2.35f));
         return 1;
     }
     m.stride=0;
@@ -459,8 +584,8 @@ int lab_match_frame(struct game_state *g,float dt,float x,float y,int buttons) {
                 m.stamina[t][i]=fminf(m.stamina[t][i]+.095f,1);
                 match_condition(t,i);
             }
-            g->vars.teams[0].play_context.pitch_side=PSI_SOUTH;
-            g->vars.teams[1].play_context.pitch_side=PSI_NORTH;
+            g->vars.teams[TS_HOME].play_context.pitch_side=PSI_NORTH;
+            g->vars.teams[TS_AWAY].play_context.pitch_side=PSI_SOUTH;
             restart(g,KICKOFF,1,g->vars.pitch.midfield_spot);
         }
     }else if(m.phase==GOAL){
@@ -509,6 +634,7 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_get(int k,int i){
     if(k==18&&i>=0&&i<32)return !!(m.used&(1u<<i));
     if(k==19)return m.last_in;
     if(k==20)return m.last_out;
+    if(k==21)return m.half==1?(i==1):(i==0);
 
     return -1;
 }
@@ -547,9 +673,8 @@ void lab_match_palette(struct game_state *g,struct entity *p,u32 *pal,Shader sha
         swatch(pal,2,skin[0]*.80f,skin[1]*.77f,skin[2]*.75f);
         style=pr->style;
         if(entity_player_is_goalie(p)){
-            if(p->player.team_side==TS_HOME){swatch(pal,3,202,182,79);swatch(pal,9,147,127,45);}
-            else{swatch(pal,3,82,181,160);swatch(pal,9,47,126,116);}
-            swatch(pal,5,36,37,42);
+            swatch(pal,3,36,38,44);swatch(pal,9,13,15,19);swatch(pal,5,20,22,27);
+            swatch(pal,1,39,42,49);swatch(pal,4,20,22,26);swatch(pal,11,205,214,220);
         }else{
             stripe=1;
             if(p->player.team_side==TS_HOME){swatch(pal,3,219,38,53);swatch(pal,9,168,18,30);swatch(pal,5,230,224,210);}
@@ -571,37 +696,10 @@ static void pixel_person(int x,int y,Color shirt,Color skin,int walk,int hair){
     DrawRectangle(x-3,y-23,7,hair?2:1,ink);
 }
 static unsigned hash(unsigned v){v^=v>>16;v*=0x7feb352d;v^=v>>15;return v;}
-void lab_match_draw(struct game_state *g,int foreground){
+void lab_match_draw(struct game_state *g){
     if(!active(g))return;
     Rectangle f=g->vars.pitch.field;
     const Color dark={29,36,46,255}, stone={75,77,88,255}, rail={143,144,147,255};
-    if(foreground){
-        v2 r=m.referee;
-        const int paused=m.phase>=THROW&&m.phase<=PENALTY;
-        if(paused)r=Vector2Add(m.spot,(v2){28,-25});
-        const int moving=!paused&&m.phase==RUN&&Vector2LengthSqr(m.ref_dir)>110;
-        const char *dir=sprite_orientation_to_string[sprite_calculate_orientation(moving?m.ref_dir:(v2){0,1})];
-        const char *name=moving ? TextFormat("referee_run_%s_%d",dir,(int)(g->time*11)%4) :
-                                  TextFormat("referee_%s_0",dir);
-        struct asset_sprite_frame *frame=asset_sprite_frame_get_by_name(g->assets.sprite_frame_cache,name);
-        if(frame){
-            Shader shader=asset_shader_get_by_name(g->assets.shader_cache,"shader_palette")->shader;
-            u32 palette[12][4]={{26,22,24,255},{46,46,54,255},{161,103,71,255},{231,199,62,255},
-              {34,37,44,255},{35,38,47,255},{29,27,34,255},{12,32,28,95},{212,150,106,255},
-              {174,145,42,255},{247,218,58,255},{31,31,31,255}};
-            rect_t none={0};int zero=0;
-            SetShaderValue(shader,GetShaderLocation(shader,"hiddenBallDst"),&none,SHADER_UNIFORM_VEC4);
-            SetShaderValue(shader,GetShaderLocation(shader,"labStripes"),&zero,SHADER_UNIFORM_INT);
-            SetShaderValue(shader,GetShaderLocation(shader,"labHair"),&zero,SHADER_UNIFORM_INT);
-            SetShaderValueV(shader,GetShaderLocation(shader,"palette"),palette,SHADER_UNIFORM_IVEC4,12);
-            BeginShaderMode(shader);
-            render_sprite_draw(frame,r,0,(v2){1,1},WHITE,false,false,(v2){.5f,.65f},
-                               asset_texture_get_by_id(g->assets.texture_cache,frame->texture_id));
-            EndShaderMode();
-        }else pixel_person((int)r.x,(int)r.y,(Color){235,207,80,255},(Color){209,155,108,255},0,1);
-        if(paused)DrawRectangle((int)r.x+7,(int)r.y-19,9,2,(Color){235,210,149,255});
-        return;
-    }
     const Color exterior={34,39,48,255}, concourse={52,55,64,255};
     DrawRectangle(f.x-800,f.y-510,642,f.height+1020,exterior);
     DrawRectangle(f.x+f.width+158,f.y-510,642,f.height+1020,exterior);

@@ -28,7 +28,7 @@ Lo Stadio riusa il motore del gioco originale:
   `match-rosters.js` contiene la rosa Milan 1988/89 e Inter 2026/27.
   I valori sono di gioco: agiscono sull'inerzia, sulle capacità di corsa,
   di contrasto, di controllo e sulla risposta dei singoli calciatori.
-  `football_lab_match.c` aggiunge ingresso in campo, cronometro, arbitro,
+  `football_lab_match.c` aggiunge ingresso in campo, cronometro,
   cambi di campo, riprese senza fuorigioco e tabellino. Il motore
   originale risolve i contatti, le parate e il superamento della linea.
   Quando si gioca la ripresa, × passa, □ tira e ○ alza la palla.
@@ -38,6 +38,13 @@ Lo Stadio riusa il motore del gioco originale:
   si apre Formazione e si possono accodare fino a cinque cambi del Milan.
   Il cambio si applica alla prima interruzione, senza riavviare la partita.
   Nello spogliatoio e nella formazione, RS muove la freccia e × fa click.
+  La Partita ruota l'intero modulo al cambio campo, comprese le fasce,
+  e usa il proprio piano tattico senza toccare Allenamento e Attack.
+  In difesa i centrali coprono il corridoio e raccolgono gli inserimenti,
+  mentre i terzini stringono. In possesso un centrocampista offre lo
+  scarico diagonale e un attaccante alterna la profondità all'appoggio.
+  L'IA avversaria cerca un passaggio libero quando viene pressata.
+  I falli e le riprese restano attivi, senza uno sprite dell'arbitro.
 In tutte le modalità, L1 + Triangolo (Z + Y) serve un compagno e gli
 passa subito il controllo, mentre chi ha passato scatta verso la porta.
 La palla continua a usare la fisica originale, quindi il passaggio è
@@ -75,3 +82,10 @@ Per testare le riprese e il tabellino con situazioni deterministiche è possibil
 compilare con `FOOTBALL_BUILD_QA=1` e un `FOOTBALL_WEB_OUTPUT` separato.
 Non pubblicare questi binari: solo il build QA esporta
 `_football_lab_match_qa` per impostare il pallone e il cronometro.
+
+Il test deterministico di orientamento e tattica non richiede Raylib:
+
+```sh
+cc -std=c99 tools/football-web/tests/tactical.c -lm -o /tmp/lab-tactical
+/tmp/lab-tactical
+```
