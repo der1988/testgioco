@@ -94,7 +94,8 @@ export function drawFlyAnimal(g, state, time = 0) {
   if (z < 20) rect(g, x - (shadowWidth - 3) / 2, y + 1, shadowWidth - 2, 1, shadowInk);
 
   const angle = state.angle ?? 0;
-  const cs = Math.cos(angle), sn = Math.sin(angle), yy = y - z;
+  const cs = Math.cos(angle), sn = Math.sin(angle);
+  const yy = y - z - 6.5 * Math.max(0, 1 - z / 12);
   const point = (u, v) => [x + u * cs - v * sn, yy + u * sn + v * cs];
   const pixel = (u, v, color) => rect(g, ...point(u, v), 1, 1, color);
   const stroke = (u, v, a, b, color) => line(g, ...point(u, v), ...point(a, b), color);
@@ -102,19 +103,33 @@ export function drawFlyAnimal(g, state, time = 0) {
   const speed = Math.hypot(state.vx ?? 0, state.vy ?? 0);
   const walking = !wings && z <= 0 && speed > 1;
   const tuck = state.tuck ?? 0;
+  // Heading turns the legs around the thorax in the floor plane. Their
+  // drop is a separate world-vertical axis, exactly like the mosquito:
+  // a fly turning around never ends up with its feet above its back.
+  const legPoint = (u, v, drop) => [
+    x + u * cs - v * sn,
+    yy + (u * sn + v * cs) * .34 + drop,
+  ];
   for (const side of [-1, 1]) {
+    const color = side < 0 ? "#647052" : "#404b39";
     for (let leg = 0; leg < 3; leg++) {
       const sway = Math.sin(time * (walking ? 17 : 12) + leg * 1.7 + side) *
-        (walking ? 1.6 : wings ? .65 : 0);
+        (walking ? 1.6 : wings ? 1 : 0);
       const { hip, knee, kneeY, tip } = legArt(leg, side, tuck, sway);
-      const clean = grooming && leg === 2;
-      // Here we see the same three joints from above, around the thorax.
-      const bend = clean ? 2 : kneeY;
-      stroke(hip, side, clean ? 4 : knee, side * bend, limb);
-      stroke(clean ? 4 : knee, side * bend,
-        clean ? 4 + Math.sin(time * 29 + side * .4) * 2 : tip,
-        side * (clean ? 1 : footLength(tuck) * .78 + sway * .25), ink);
+      const root = legPoint(hip, side * 1.15, .5);
+      const joint = legPoint(knee, side * 1.45, kneeY);
+      const foot = legPoint(tip, side * 1.6, footLength(tuck) + side * .7 + sway * .45);
+      if (grooming && leg === 2) {
+        const brush = legPoint(4, side * 1.4, 2.8);
+        line(g, ...root, ...brush, color);
+        line(g, ...brush, ...legPoint(4 + Math.sin(time * 29 + side * .4) * 2, side, 1.1), color);
+      } else {
+        line(g, ...root, ...joint, color);
+        line(g, ...joint, ...foot, color);
+      }
     }
+  }
+  for (const side of [-1, 1]) {
     const flap = Math.round(Math.abs(Math.cos(time * 53)) * 4);
     if (wings) {
       const tip = side * (4 + flap);
