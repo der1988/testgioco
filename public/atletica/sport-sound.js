@@ -3,7 +3,6 @@ export function createSportSound() {
   const tones = {
     trampolino:{hz:300,q:.66,gain:.032},
     "pattinaggio-libero":{hz:1800,q:.85,gain:.022},
-    surf:{hz:530,q:.61,gain:.035},
     "skate-libero":{hz:720,q:1.75,gain:.023},
   };
   let context, filter, output, source, tone, level=0, last=-1, disposed=false;

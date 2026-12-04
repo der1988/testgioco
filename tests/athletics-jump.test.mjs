@@ -1,13 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {jump,windAt,windsockPose} from '../public/atletica/jump.js';
+import {jump,windAt,windsockPose,rampWindsocks,SKIER_SCALE} from '../public/atletica/jump.js';
 const neutral={x:0,y:0,rx:0,ry:0,r2:0,l2:0,a:false,b:false,ap:false,bp:false};
 const run=(options={})=>{
   const game=jump.create(), gust=[];
-  let airFrames=0;
+  let airFrames=0,rampFrames=0;
   for(let f=0;f<1200&&game.state.distance===null;f++){
     const s=game.state, i={...neutral};
-    if(s.phase==='ramp'&&options.charge)Object.assign(i,{r2:.82,ap:s.x>202});
+    if(s.phase==='ramp'){
+      rampFrames++;
+      if(options.charge)Object.assign(i,{r2:.82,ap:s.x>202});
+    }
     if(s.phase==='air'){
       airFrames++;
       gust.push({wind:s.wind,pressure:s.airSpeed-s.vx,spread:s.spread,lift:s.lift,sense:game.sensation()});
@@ -15,7 +18,7 @@ const run=(options={})=>{
     }
     game.step(1/120,i);
   }
-  return {game,gust,airFrames};
+  return {game,gust,airFrames,rampFrames};
 };
 test('timed jump and aerodynamic posture sustain glide instead of the default fall',()=>{
   const poor=run();
@@ -54,7 +57,7 @@ test('all scenes use finite coordinates and wind feedback is bounded',()=>{
 
 test('the three ramp windsocks sample the same gusts as lift and lean with the wind',()=>{
   const poses=[];
-  for(const x of [59,126,214])for(let t=0;t<40;t+=.2){
+  for(const x of rampWindsocks)for(let t=0;t<40;t+=.2){
     const sock=windsockPose(x,t);
     assert.equal(sock.wind,windAt(x,t));
     assert(Math.abs(sock.wind)<1e-8||Math.sign(sock.tipX)===-Math.sign(sock.wind));
@@ -71,4 +74,20 @@ test('the three ramp windsocks sample the same gusts as lift and lean with the w
     assert.equal(s.wind,sock.wind);
     assert.equal(s.airSpeed,110+sock.wind);
   }
+});
+
+
+test('longer inrun and valley sustain flight with a visibly smaller skier',()=>{
+  const poor=run();
+  const good=run({charge:true,fly:s=>s.y>250?{rx:-.95,ry:.66,y:.5,r2:1}:{rx:.94,ry:.18,y:.1}});
+  assert(poor.rampFrames>=3*120 && poor.airFrames>=3.2*120);
+  assert(good.airFrames>=5*120 && good.game.state.distance>135);
+  assert.equal(good.game.state.phase,'glide');
+  const scales=[];
+  const ctx=new Proxy({scale:(x,y)=>scales.push([x,y])},{
+    get(target,key){return target[key]??(()=>{});},
+  });
+  good.game.draw(ctx);
+  assert.deepEqual(scales,[[SKIER_SCALE,SKIER_SCALE]]);
+  assert(SKIER_SCALE>=.65&&SKIER_SCALE<=.8);
 });

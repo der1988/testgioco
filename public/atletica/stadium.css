@@ -48,21 +48,18 @@ h1{margin:0;font-size:clamp(22px,6.6vw,52px);line-height:1;color:#ffe296;letter-
 
 #ath-status{color:#f4d695;font-weight:700}
 .event-card{display:flex;flex-direction:column;align-items:stretch}
-.events[data-area=beach] .event-grid{grid-template-columns:minmax(0,355px)}
 /* Three benches, arranged as one collection rather than an arcade inventory. */
-#ath-disciplines{display:grid;grid-template-columns:2fr 2fr 1fr;gap:14px;align-items:start}
+#ath-disciplines{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;align-items:start}
 .event-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-.events[data-area=beach] .event-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.events[data-area=beach] .event-grid{grid-template-columns:minmax(0,1fr)}
 .events[data-area=park]{--label:#e7ad9a}
 .events[data-area=park] .event-grid{grid-template-columns:minmax(0,1fr)}
 .event-card strong{font-size:clamp(12px,1.35vw,16px);padding-top:8px}
 .event-card span{font-size:clamp(10px,1.02vw,12px);padding-bottom:10px}
-@media(max-width:850px){#ath-disciplines{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){
-  #ath-disciplines{display:block}
-  .events[data-area=park] .event-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:740px){
+  #ath-disciplines{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .events[data-area=winter]{grid-column:1 / -1}
 }
-body[data-playing=surf] .ath-virtual [data-press],
 body[data-playing=trampolino] .ath-virtual [data-press=b],
 body[data-playing=trampolino] .ath-virtual [data-press=l2],
 body[data-playing=pattinaggio-libero] .ath-virtual [data-press=b]{display:none}

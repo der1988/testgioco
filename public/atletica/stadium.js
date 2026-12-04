@@ -1,6 +1,5 @@
 import { ice } from "./ice.js";
 import { jump } from "./jump.js";
-import { surf } from "./surf.js";
 import { skate } from "./skate.js";
 import { volley } from "./volley.js";
 import { createSportSound } from "./sport-sound.js";
@@ -8,7 +7,7 @@ import { createSectionMenuMusic } from "../section-menu-music.js";
 
 const areas = [
   ["winter", "Neve e ghiaccio", [jump,ice]],
-  ["beach", "Costa", [...volley,surf]],
+  ["beach", "Spiaggia", volley],
   ["park", "Skatepark", [skate]],
 ];
 const $ = id => document.getElementById(id);
