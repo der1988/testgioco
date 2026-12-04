@@ -670,7 +670,7 @@ async function startCatalog() {
   catalogSections=groupLabCatalog(entries.map(entry=>({title:titleOf(entry),other:otherGuides.has(entry)})));
   catalogOrder=catalogSections.flatMap(section=>section.indices);
   const savedName=read<string>("moonybaboon.micro.selection.v1","");
-  const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection():savedName===athleticsSaveKey?athleticsSelection():entries.findIndex(entry=>entry.name===(savedName==="Millepiedi"?"Milleonisco":savedName));
+  const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection():savedName===athleticsSaveKey?athleticsSelection():entries.findIndex(entry=>entry.name===(savedName==="Milleonisco"?"Millepiedi":savedName));
   selection=savedIndex>=0?savedIndex:catalogOrder[0]??stadiumSelection();
   const oldLink = new URL(location.href);
   if (oldLink.searchParams.has("sezione")) {

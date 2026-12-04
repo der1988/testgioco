@@ -67,42 +67,71 @@ function pennant(g,x,y,ink,t) {
   }
   rect(g,x-3,y+1,6,2,"#9f8c64");
 }
+const raceRasters=new WeakMap();
+function raceBed(path){
+  let cached=raceRasters.get(path);
+  if(cached)return cached;
+  const bands=[[18,"#887150"],[16,"#d1b988"],[14,"#bca477"]];
+  cached=bands.flatMap(([r,color])=>{
+    const scan=Array.from({length:H},()=>[]);
+    for(const p of path)for(let dy=-r;dy<=r;dy++){
+      const y=Math.round(p.y+dy),span=Math.floor(Math.sqrt(r*r-dy*dy));
+      if(y>=0&&y<H)scan[y].push([Math.round(p.x)-span,Math.round(p.x)+span+1]);
+    }
+    const result=[];
+    scan.forEach((runs,y)=>{
+      if(!runs.length)return;
+      runs.sort((a,b)=>a[0]-b[0]);let [lo,hi]=runs[0];
+      for(const [a,b] of runs.slice(1)){
+        if(a>hi){result.push([lo,y,hi-lo,color]);lo=a;hi=b;}
+        else hi=Math.max(hi,b);
+      }
+      result.push([lo,y,hi-lo,color]);
+    });
+    return result;
+  });
+  raceRasters.set(path,cached);
+  return cached;
+}
 function raceTrack(g,r,t) {
-  for(const [i,y] of r.lanes.entries()){
-    rect(g,16,y-20,W-32,40,i===0?"#bcab80":"#b9a67c");
-    for(let n=0;n<52;n++){
-      const x=18+(n*79)%281, at=y-18+(n*21)%36;
-      rect(g,x,at,2+n%4,1,n%3?"#b19e75":"#c7b78d");
+  // Same physical path, rasterized once. Whole bands leave the crossing open.
+  for(const [x,y,w,ink] of raceBed(r.path))rect(g,x,y,w,1,ink);
+  for(let n=0;n<r.path.length;n++){
+    const p=r.path[n],v=r.tangent(n);
+    for(const side of [-1,1]){
+      const x=p.x-v.y*14*side,y=p.y+v.x*14*side;
+      if(Math.hypot(x-160,y-90)<23)continue;
+      if(n%2===0)rect(g,x,y,2,1,n%4?"#bc9e6d":"#dfc99a");
     }
-    for(const side of [-1,1]) {
-      const rail=y+side*20;
-      rect(g,15,rail,289,1,"#8e7a57");
-      for(let x=19;x<302;x+=11) {
-        rect(g,x,rail+(side>0?1:-2),5,1,"#dac598");
-        rect(g,x+1,rail,3,1,"#ad986d");
-      }
-    }
-    for(let yp=y-17;yp<y+18;yp+=5)rect(g,r.start,yp,2,3,"#dfc99a");
-    for(let n=0;n<10;n++) {
-      const yp=y-20+n*4;
-      rect(g,r.finish-4,yp,4,4,n%2?"#66513d":"#f2dfad");
-      rect(g,r.finish,yp,4,4,n%2?"#f2dfad":"#66513d");
-    }
-    pennant(g,18,y-7,raceColors[i],t+i*.9);
-    const won=r.result==="tie"||r.result===(i===0?"player":"enemy");
-    pennant(g,298,y-5,won?"#ecbe65":raceColors[i],t+i*.9);
-    if(won){
-      for(let n=0;n<14;n++){
-        const a=t*(1.4+n%3*.55)+n*2.39, d=6+(n%5)*4;
-        const x=296+Math.cos(a)*d,yf=y-15+Math.sin(a*.84)*8;
-        rect(g,x,yf,1+n%2,1,n%3?"#e9bd73":"#f8e0a4");
-      }
+    const a=4*Math.sin(n*17.53);
+    rect(g,p.x-v.y*a,p.y+v.x*a,2,1,n%3?"#b19b6f":"#c7af81");
+  }
+  for(const n of [10,20,30,40,52,63,73,84]){
+    const p=r.path[n],v=r.tangent(n);
+    const x=p.x+v.x*4,y=p.y+v.y*4;
+    line(g,x-v.x*7-v.y*4,y-v.y*7+v.x*4,x,y,"#e7d3a3");
+    line(g,x-v.x*7+v.y*4,y-v.y*7-v.x*4,x,y,"#e7d3a3");
+  }
+  const p=r.path[0],v=r.tangent(0);
+  for(let side=-16;side<=16;side++){
+    for(let depth=-3;depth<=3;depth++){
+      const c=(Math.floor((side+16)/4)+Number(depth>=0))%2===0?"#f2dfad":"#66513d";
+      rect(g,p.x-v.y*side+v.x*depth,p.y+v.x*side+v.y*depth,2,2,c);
     }
   }
-  for(const [x,y,a] of [[37,139,1],[142,151,-1],[249,141,1]]) {
-    line(g,x-9,y+7,x+8,y-2,"#9a8055");
-    line(g,x-8,y+6,x+9,y-3,"#776241");
-    for(let n=0;n<3;n++)line(g,x-3+n*5,y+5-n*3,x-5+n*5,y-1-n, a>0?"#b3a06b":"#9d8b5a");
+  for(const [i,side] of [-25,24].entries()){
+    const won=r.result==="tie"||r.result===(i===0?"player":"enemy");
+    pennant(g,p.x-v.y*side,p.y+v.x*side,won?"#ecbe65":raceColors[i],t+i*.9);
+  }
+  // Two small stones bracket the player's next leg, outside the ball line.
+  if(!r.result){
+    const j=r.progress[0]%r.gates.length, next=r.gates[j], u=r.tangent(j*4);
+    for(const side of [-13,13]){
+      const x=next.x-u.y*side,y=next.y+u.x*side;
+      disk(g,x,y,3,"#927850");
+      disk(g,x-1,y-1,2,"#f3d996");
+      rect(g,x-1,y-2,1,1,"#fff0c8");
+    }
   }
 }
 
@@ -224,17 +253,12 @@ export function drawBeetleRoom(g, t, world) {
 }
 
 const preview = beetleRace();
-export function drawBeetleRoomPreview(g, t) {
-  const offset = Math.sin(t * 1.1) * 11;
-  const [a,b]=preview.race.lanes;
-  const player=132+offset,rival=174-offset*.52;
-  drawBeetleRoom(g, t, {
-    ...preview,
-    state:{x:player-17,y:a,angle:0,stride:t*1.6,pushing:true},
-    ball:{...preview.ball,x:player,y:a,roll:offset/11},
-    enemy:{
-      state:{x:rival-17,y:b,angle:0,stride:t*1.4,pushing:true},
-      ball:{...preview.enemy.ball,x:rival,y:b,roll:-offset/16},
-    },
-  });
+export function drawBeetleRoomPreview(g,t){
+  const n=Math.floor(Math.sin(t*.6)*4), r=preview.race;
+  function runner(i,world){
+    const k=(i+r.path.length)%r.path.length,p=r.path[k],v=r.tangent(k);
+    const ball={...world.ball,x:p.x,y:p.y,roll:t*1.1};
+    return {ball,state:{x:p.x-v.x*14.5,y:p.y-v.y*14.5,angle:Math.atan2(v.y,v.x),stride:t*1.6,pushing:true}};
+  }
+  drawBeetleRoom(g,t,{...preview,...runner(13+n,preview),enemy:runner(57+n,preview.enemy)});
 }

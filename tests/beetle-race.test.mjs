@@ -1,60 +1,65 @@
-import { test } from "node:test";
+import {test} from "node:test";
 import assert from "node:assert/strict";
-import { beetleRace } from "../public/insect/nature.js";
-import { drawBeetleRoom } from "../public/insect/beetle-art.js";
+import {beetleRace} from "../public/insect/nature.js";
+import {drawBeetleRoom} from "../public/insect/beetle-art.js";
 
-const neutral={x:0,y:0,action:false};
-function drive(w,input=neutral,until=1600){
-  for(let i=0;i<until&&!w.race.result;i++)w.step(1/120,input);
+const idle={x:0,y:0,action:false}, dt=1/120;
+// The same digital game input as a stick, no coordinate writes.
+function routeInput(w){
+  const n=w.race.progress[0], k=n%w.race.gates.length;
+  const g=w.race.gates[k],v=w.race.tangent(0);
+  const target=n>=w.race.gates.length?{x:g.x+v.x*14,y:g.y+v.y*14}:g;
+  const b=w.ball,a=w.state;
+  const d=Math.hypot(target.x-b.x,target.y-b.y)||1;
+  const vx=(target.x-b.x)/d,vy=(target.y-b.y)/d,px=a.x-b.x,py=a.y-b.y;
+  const cos=(px*vx+py*vy)/(Math.hypot(px,py)||1),push=cos<-.92;
+  let tx=b.x+(push?25:-19)*vx,ty=b.y+(push?25:-19)*vy;
+  if(!push&&cos>-.8){const turn=Math.sign(px*vy-py*vx)||1;tx-=vy*turn*22;ty+=vx*turn*22;}
+  const l=Math.hypot(tx-a.x,ty-a.y)||1;
+  return {x:(tx-a.x)/l,y:(ty-a.y)/l,action:false};
 }
-
-test("a full push wins a fair race; an unattended entry loses without its ball moving",()=>{
-  const worn=beetleRace(), unattended=beetleRace();
-  drive(worn,{...neutral,x:1});drive(unattended);
-  assert.equal(worn.race.result,"player");
-  assert(worn.ball.x>=worn.race.finish && worn.enemy.ball.x<worn.race.finish);
-  assert.match(worn.status(),/vinto/);
+function complete(w,guide=()=>idle){for(let i=0;i<50*120&&!w.race.result;i++)w.step(dt,guide(w));}
+test("a full physical figure-eight is playable; the CPU completes without a player",()=>{
+  const played=beetleRace(), unattended=beetleRace(), spawn={...unattended.ball};
+  complete(played,routeInput);complete(unattended);
+  assert.equal(played.race.result,"player");
+  assert.equal(played.race.progress[0],25);
+  assert(played.race.elapsed>10 && played.race.elapsed<unattended.race.elapsed);
   assert.equal(unattended.race.result,"enemy");
-  assert.equal(unattended.ball.x,unattended.race.start);
-  assert(unattended.enemy.ball.x>=unattended.race.finish);
-  assert(worn.race.elapsed>4 && unattended.race.elapsed<9);
+  assert.equal(unattended.race.progress[1],25);
+  assert.equal(unattended.ball.x,spawn.x);assert.equal(unattended.ball.y,spawn.y);
+  assert.match(played.status(),/vinto/);
 });
-
-test("crossing the finish without the ball cannot win; both return to start after the result",()=>{
-  const w=beetleRace();
-  Object.assign(w.state,{x:w.race.finish+2,y:w.race.lanes[0]});
-  w.step(1/120,neutral);
-  assert.equal(w.race.result,null);
-  assert.equal(w.ball.x,w.race.start);
-  drive(w);
-  const started=w.race.round;
-  for(let i=0;i<362;i++)w.step(1/120,neutral);
-  assert.equal(started+1,w.race.round);
-  assert.equal(w.status(),"");
-  assert.equal(w.ball.x,w.race.start);
-  assert(w.enemy.ball.x<w.race.start+3);
+test("crossing the finish or center out of sequence does not advance through another lobe",()=>{
+  const w=beetleRace(), p=w.race.path[0],v=w.race.tangent(0);
+  Object.assign(w.state,{x:p.x+v.x*5,y:p.y+v.y*5});
+  Object.assign(w.ball,{x:p.x-v.x*.1,y:p.y-v.y*.1,vx:v.x*30,vy:v.y*30});
+  w.step(dt,idle);
+  assert.equal(w.race.progress[0],1);assert.equal(w.race.result,null);
+  Object.assign(w.ball,{x:160,y:90,vx:0,vy:0});
+  w.step(dt,idle);
+  assert.equal(w.race.progress[0],1);assert.equal(w.race.result,null);
 });
-
-test("braking lowers ball speed at contact; advancing straight still clears both sand and mounds",()=>{
-  const a=beetleRace(),b=beetleRace();
-  drive(a,{...neutral,x:1},160);drive(b,{...neutral,x:1},160);
-  const roll=a.ball.roll;
-  for(let i=0;i<40;i++){a.step(1/120,{...neutral,x:1});b.step(1/120,{...neutral,x:1,action:true});}
-  assert(a.ball.vx>b.ball.vx);
-  assert(a.ball.roll>roll);
-  let jumped=false, slowed=false;
-  while(!a.race.result){
-    a.step(1/120,{...neutral,x:1});
-    jumped ||= a.ball.z>0;
-    slowed ||= a.ball.stuck>.05;
+test("R2 still brakes at contact, and rematch resets both balls and all gates",()=>{
+  const a=beetleRace(), b=beetleRace();
+  for(let i=0;i<420;i++){
+    a.step(dt,routeInput(a));
+    b.step(dt,{...routeInput(b),action:true});
   }
-  assert(jumped&&slowed);
+  assert(a.race.progress[0]>b.race.progress[0]);
+  complete(a,routeInput);
+  const round=a.race.round;
+  for(let i=0;i<362;i++)a.step(dt,idle);
+  assert.equal(a.race.round,round+1);assert.deepEqual(a.race.progress,[1,1]);
+  assert.equal(a.status(),"");
 });
-
-test("finish is painted at the collision line and the winner raises a gold flag without an overlay",()=>{
-  const w=beetleRace();drive(w,{...neutral,x:1});
+test("figure-eight art uses the physically defined path and paints a winning marker",()=>{
+  const w=beetleRace();complete(w,routeInput);
   const calls=[];
   drawBeetleRoom({fillRect(...p){assert(p.every(Number.isInteger));calls.push([this.fillStyle,...p]);}},1.4,w);
-  assert(calls.some(([ink,x,y,dx,dy])=>ink==="#f2dfad"&&x===w.race.finish-4&&y===w.race.lanes[0]-20&&dx===4&&dy===4));
-  assert(calls.some(([ink,x])=>ink==="#ecbe65"&&x>298));
+  const left=w.race.path.reduce((a,b)=>a.x<b.x?a:b),right=w.race.path.reduce((a,b)=>a.x>b.x?a:b);
+  assert(left.x<53&&right.x>265);
+  assert(w.race.path.filter(p=>Math.hypot(p.x-160,p.y-90)<5).length>=2);
+  assert(calls.some(([ink])=>ink==="#f2dfad"));
+  assert(calls.some(([ink])=>ink==="#ecbe65"));
 });

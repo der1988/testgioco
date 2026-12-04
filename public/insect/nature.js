@@ -189,83 +189,94 @@ export function beetleArena() {
 // Two equal lanes keep the original contact-driven ball physics but replace
 // stealing with a sprint. The archived free arena above is still restorable.
 export function beetleRace() {
-  const player=beetleWorld(), enemy=beetleWorld();
-  const lanes=[54,98], start=56, finish=282, rematch=3;
-  const race={start,finish,lanes,elapsed:0,result:null,remaining:0,round:0};
-  const terrain=lanes.flatMap(y=>[
-    {x:116,y:y+7,r:11,type:"pit"},
-    {x:173,y:y-6,r:10,type:"mound"},
-    {x:226,y:y+6,r:9,type:"pit"},
-  ]);
-  const entrants=[player,enemy];
-  function reset() {
+  const player=beetleWorld(),enemy=beetleWorld(),entrants=[player,enemy];
+  const count=96, checkpoints=24, radius=8.5;
+  // Start just past the left turn, so the two competitors begin side by side
+  // on a common tangent instead of already obstructing the crossing.
+  const path=Array.from({length:count},(_,i)=>{
+    const a=4.03+i*Math.PI*2/count;
+    return {x:160+112*Math.sin(a),y:90+50*Math.sin(2*a)};
+  });
+  const gates=path.filter((_,i)=>i%(count/checkpoints)===0);
+  const ahead=(index)=>path[((index%count)+count)%count];
+  const tangent=(k)=>{
+    const a=ahead(k-1),b=ahead(k+1),d=gap(a,b);
+    return {x:(b.x-a.x)/d,y:(b.y-a.y)/d};
+  };
+  const race={path,gates,tangent,elapsed:0,result:null,remaining:0,round:0,progress:[1,1]};
+  const terrain=[{x:112,y:131,r:11,type:"pit"},{x:216,y:50,r:10,type:"mound"},{x:262,y:99,r:10,type:"pit"}];
+  function reset(){
     race.elapsed=0;race.result=null;race.remaining=0;race.round++;
+    race.progress.fill(1);
+    const p=path[0],v=tangent(0);
     entrants.forEach((world,i)=>{
-      Object.assign(world.state,{x:start-17,y:lanes[i],angle:0,stride:0,pushing:false});
-      Object.assign(world.ball,{x:start,y:lanes[i],vx:0,vy:0,radius:11,roll:0,z:0,vz:0,stuck:0,onMound:false});
+      const side=i===0?-10:10;
+      const x=p.x-v.y*side,y=p.y+v.x*side;
+      Object.assign(world.state,{x:x-v.x*(radius+6),y:y-v.y*(radius+6),angle:Math.atan2(v.y,v.x),stride:0,pushing:false});
+      Object.assign(world.ball,{x,y,vx:0,vy:0,radius,roll:0,z:0,vz:0,stuck:0,onMound:false});
       world.crumbs.length=0;
     });
   }
   reset();
-  function driveCPU() {
-    const {state:a,ball:b}=enemy;
-    // Push towards the line, lightly correct to mid-lane, and walk back
-    // around the ball if contact breaks. No position or velocity bonus.
-    const mid=lanes[1];
-    const vY=clamp((mid-b.y)*.035,-.43,.43);
-    const vX=Math.sqrt(1-vY*vY);
-    const aligned=a.x<b.x-10 && Math.abs(a.y-b.y)<8;
-    const target=aligned ?
-      {x:b.x+25*vX,y:b.y+25*vY} :
-      {x:b.x-17.2*vX,y:b.y-17.2*vY};
-    if(a.x>b.x-5)target.y=b.y+(a.y<mid?-16:16);
-    const d=Math.hypot(target.x-a.x,target.y-a.y)||1;
-    const throttle=.74+.075*Math.sin(race.elapsed*2.7+.3)+.025*Math.cos(race.elapsed*6.4);
-    return {x:(target.x-a.x)*throttle/d,y:(target.y-a.y)*throttle/d,action:false};
+  function steering(world,index,throttle=1) {
+    const {state:a,ball:b}=world;
+    const final=race.progress[index]===checkpoints;
+    const v=tangent(0);
+    const target=final?{x:path[0].x+v.x*14,y:path[0].y+v.y*14}:gates[race.progress[index]%checkpoints];
+    const d=gap(target,b)||1;
+    const vx=(target.x-b.x)/d,vy=(target.y-b.y)/d;
+    const px=a.x-b.x,py=a.y-b.y;
+    const cos=(px*vx+py*vy)/(Math.hypot(px,py)||1);
+    const push=cos<-.92;
+    // Walk around the cargo when it is on the wrong side of our face. Taking
+    // an exterior waypoint instead of crossing the ball avoids nudging it off course.
+    let tx=b.x+(push?25:-19)*vx,ty=b.y+(push?25:-19)*vy;
+    if(!push&&cos>-.8) {
+      const turn=Math.sign(px*vy-py*vx)||1;
+      tx-=vy*turn*22;ty+=vx*turn*22;
+    }
+    const l=Math.hypot(tx-a.x,ty-a.y)||1;
+    return {x:(tx-a.x)*throttle/l,y:(ty-a.y)*throttle/l,action:false};
   }
-  function stepEntrant(world,i,dt,input,sound) {
+  function stepEntrant(world,i,dt,input,sound){
+    const b=world.ball,oldX=b.x,oldY=b.y;
     world.step(dt,input,sound);
-    const center=lanes[i], b=world.ball;
-    const touch=terrain.filter(p=>Math.abs(p.y-center)<15);
-    const pit=touch.find(t=>t.type==="pit" && gap(t,b)<t.r);
+    const pit=terrain.some(t=>t.type==="pit" && gap(t,b)<t.r);
     b.stuck=clamp(b.stuck+(pit?dt*2:-dt*3),0,.8);
     if(pit && b.z<=0) {
-      // Soft sand costs time but will never swallow the ball.
-      b.vx*=Math.exp(-dt*2.5);
-      b.vy*=Math.exp(-dt*2.5);
+      b.vx*=Math.exp(-dt*2.15);
+      b.vy*=Math.exp(-dt*2.15);
     }
-    const mound=touch.some(t=>t.type==="mound" && gap(t,b)<t.r);
-    if(mound&&!b.onMound&&b.z===0&&Math.hypot(b.vx,b.vy)>21) {
-      b.vz=29;
-      sound?.("launch");
-    }
+    const mound=terrain.some(t=>t.type==="mound"&&gap(t,b)<t.r);
+    if(mound&&!b.onMound&&b.z===0&&Math.hypot(b.vx,b.vy)>21){b.vz=28;sound?.("launch");}
     b.onMound=mound;
-    if(b.z>0||b.vz>0) {
+    if(b.z>0||b.vz>0){
       b.vz-=121*dt;
       b.z=Math.max(0,b.z+b.vz*dt);
       if(!b.z){b.vz=0;sound?.("land");}
     }
-    const y=clamp(b.y,center-16,center+16);
-    if(y!==b.y){b.y=y;b.vy=-b.vy*.14;}
-    world.state.y=clamp(world.state.y,center-19,center+19);
+    const next=race.progress[i];
+    // Exactly one ordered gate may be cleared per step. The two overlapping
+    // paths at the centre never share progress despite sharing space.
+    if(next===checkpoints){
+      const p=path[0],v=tangent(0);
+      const before=(oldX-p.x)*v.x+(oldY-p.y)*v.y;
+      const after=(b.x-p.x)*v.x+(b.y-p.y)*v.y;
+      const lateral=(b.x-p.x)*v.y-(b.y-p.y)*v.x;
+      if(before<=0&&after>=0&&Math.abs(lateral)<17){race.progress[i]++;return true;}
+    }else if(gap(b,gates[next])<14)race.progress[i]++;
+    return false;
   }
-  function step(dt,i={},sound) {
+  function step(dt,i={},sound){
     if(dt>.025){const n=Math.ceil(dt/.025);for(let p=0;p<n;p++)step(dt/n,i,sound);return;}
     if(dt<=0)return;
-    if(race.result) {
-      race.remaining-=dt;
-      if(race.remaining<=0)reset();
-      return;
-    }
+    if(race.result){race.remaining-=dt;if(race.remaining<=0)reset();return;}
     race.elapsed+=dt;
-    const old=entrants.map(w=>w.ball.x);
-    stepEntrant(player,0,dt,{x:i.x??0,y:i.y??0,action:!!i.action},sound);
-    stepEntrant(enemy,1,dt,driveCPU());
-    const crossing=entrants.map((w,k)=>w.ball.x>=finish ?
-      clamp((finish-old[k])/Math.max(1e-8,w.ball.x-old[k]),0,1) : Infinity);
-    if(crossing.some(Number.isFinite)){
-      race.result=Math.abs(crossing[0]-crossing[1])<.08?"tie":crossing[0]<crossing[1]?"player":"enemy";
-      race.remaining=rematch;
+    const success=stepEntrant(player,0,dt,{x:i.x??0,y:i.y??0,action:!!i.action},sound);
+    const challenger=stepEntrant(enemy,1,dt,steering(enemy,1,.69+.05*Math.sin(race.elapsed*2.4)));
+    if(success||challenger){
+      race.result=success&&challenger?"tie":success?"player":"enemy";
+      race.remaining=3;
       sound?.(race.result==="player"?"delivery":"land");
     }
   }

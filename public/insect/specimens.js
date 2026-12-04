@@ -16,7 +16,7 @@ const rooms = [
   [
     "Scarabeo stercorario",
     "Trasporta materia rotolandola.",
-    "Due scarabei, una palla a testa. Spingi la tua oltre il traguardo prima del rivale: arrivarci senza la palla non vale.",
+    "Due scarabei, una palla a testa. Segui entrambi gli anelli dell’otto e spingi la tua palla al traguardo prima del rivale.",
     "Levetta sinistra / frecce: cammina e spingi a contatto. Tieni R2 / X / Frena mentre spingi per rallentare la palla.",
   ],
   [
@@ -112,7 +112,7 @@ const rooms = [
   ["Girino", "Il nuoto nasce dal ritmo della coda.", "Un ritmo alternato dà slancio. Ripeti un colpo sullo stesso lato, tornando al centro, per cambiare direzione.", "Stick sinistro in orizzontale / frecce orizzontali / touch: alterna i colpi. Una direzione tenuta ferma non nuota da sola."],
   ["Pesce arciere", "Una vasca con foglie sopra il pelo dell’acqua.", "Dosa un getto per far cadere una foglia e guarda dove la corrente la porta.", "Stick sinistro / frecce / touch: nuota. Stick destro / WASD / Mira: orienta in alto. Carica e rilascia R2 / X / Getto."],
   ["Vongola", "L’acqua limpida alterna il passo a ondate di sabbia.", "Apri le valve quando l’acqua è limpida, richiudile per schermare la sabbia.", "R2 / X / Valve: regola l’apertura. Su touch, più in alto premi, più si apre."],
-  ["Milleonisco", "Creatura immaginaria: corpo a segmenti da millepiedi, corazza che si chiude come quella di un onisco.", "Passa tra rocce sconnesse puntando il muso oltre le fessure. Chiuditi a palla e prendi slancio sui pendii.", "Levetta sinistra / frecce / touch: cammina o rotola. Tieni R2 / X per sollevare e guidare solo la parte davanti. Tieni L2 / C per appallottolarti; rilascia per distenderti."],
+  ["Millepiedi", "Le zampe lavorano a ondate lungo il corpo e le ultime restano in presa quando il millepiedi si solleva.", "Esplora il sottobosco in entrambe le direzioni. Alza il corpo per raggiungere rami e foglie; appoggiati e segui le vie più in alto.", "Levetta sinistra / frecce / touch: cammina e orienta la parte sollevata. Dosa R2 / X / Solleva per alzare gradualmente fino a quasi quattro quinti del corpo. Rilascia vicino a un appoggio per salirci."],
   [
     "Reef Ambush",
     "Una creatura immaginaria con un braccio articolato e una pinza, in un piccolo fondale.",
@@ -139,7 +139,7 @@ const roomKinds = [0, 1, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 2
 
 // Keep room IDs and their original data so an archived prototype can be restored.
 // The marine glow room is now Microcosmo; retain its source for the shared scenery.
-const archivedKinds = new Set([5, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 26, 27, 29, 31, 33, 37, 38, 39, 44, 46, 49, 50, 51, 134, 144]);
+const archivedKinds = new Set([5, 11, 13, 15, 16, 17, 18, 19, 20, 21, 24, 26, 27, 29, 31, 33, 37, 38, 39, 44, 46, 49, 50, 51, 134, 144]);
 const activeRooms = roomKinds.flatMap((id, index) =>
   archivedKinds.has(id) ? [] : [{id, specimen: rooms[index]}],
 );

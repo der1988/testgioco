@@ -1,7 +1,7 @@
 const playStation = {
    0:"Levetta sinistra per camminare, risalire il filo o staccarti in giù. Destra per mirare. Premi R1 per tendere il filo e L1 per saltare (anche una seconda volta). Options mette in pausa.",
    1:"Levetta sinistra per camminare o ruotare in aria. Tira la destra all’opposto della direzione voluta e rilasciala al centro per saltare. Tieni R2 al rilascio per dimezzare la spinta.",
-   4:"Porta la palla oltre il traguardo prima del rivale. Levetta sinistra: spingi a contatto. Tieni R2 per frenare la palla.",
+   4:"Segui le pietre dorate lungo i due anelli dell’otto e porta la palla al traguardo prima del rivale. Levetta sinistra: spingi a contatto. R2: frena.",
    5:"Levetta sinistra per camminare, destra per orientarti. Rilascia per fermarti.",
   10:"Levetta sinistra per muoverti, destra su/giù per la quota. Premi R2 per aprire o chiudere le ali. Tieni R1 mentre orienti il mirino con la destra e rilascia per agganciare. Premi e rilascia R1 senza mirare per sganciare.",
   11:"Levetta sinistra per nuotare, destra per orientarti. Tieni R2 per accelerare, rilascia per rallentare.",
@@ -25,7 +25,7 @@ const playStation = {
   31:"Alterna la levetta sinistra a destra e sinistra per nuotare. Tenerla ferma non produce una nuova remata.",
   32:"Levetta sinistra per nuotare, destra per mirare. Carica e rilascia R2 per il getto.",
   33:"Dosa R2 per aprire o chiudere le valve.",
-  34:"Levetta sinistra per camminare. R2 tenuto: alza solo la parte davanti e guidala. L2 tenuto: chiuditi a palla e rotola sui pendii.",
+  34:"Levetta sinistra: cammina e guida la testa. Più premi R2, più segmenti sollevi; la coda resta in presa. Rilascia vicino a un ramo o una foglia per salirci.",
   36:"Levetta sinistra per spostare la base, destra per allungare e orientare il braccio. Premi R1 per fissare i segmenti, R2 per afferrare.",
   37:"Levetta sinistra per nuotare. Sfiora la superficie per caricare aria; tieni R2 per dosarne il rilascio.",
   38:"Levetta sinistra per camminare. Carica e rilascia R2 per colpire. Tieni L2 per sollevare e rilascia per posare. Premi R1 per caricare o scaricare dal dorso.",

@@ -1,78 +1,82 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createMillepiedi,drawMillepiediPreview} from "../public/insect/millepiedi.js";
-const advance=(w,count,input)=>{for(let i=0;i<count;i++)w.step(.016,input);};
+const advance=(w,frames,input={})=>{for(let i=0;i<frames;i++)w.step(1/60,input);};
 
-test("R2 raises only the front and never displaces the still rear",()=>{
-  const w=createMillepiedi(), ground=w.pose();
-  advance(w,28,{action:true});
-  const elevated=w.pose();
-  assert.deepEqual(elevated.slice(0,8),ground.slice(0,8));
-  assert(elevated.slice(8).every(part=>part.raised));
-  assert(elevated.at(-1).y<ground.at(-1).y-6);
-  advance(w,30,{});
-  assert.deepEqual(w.pose(),ground);
-});
-
-test("left stick raises, curls, then lowers the free end without reversing the planted body",()=>{
-  const w=createMillepiedi(), ground=w.pose();
-  advance(w,27,{action:true,y:-1});
-  const raised=w.pose().at(-1);
-  assert(raised.y<ground.at(-1).y-11);
-  advance(w,27,{action:true,x:-1,y:-1});
-  const curved=w.pose().at(-1);
-  assert(curved.x<raised.x-2);
-  assert.equal(w.state.facing,1);
-  assert.deepEqual(w.pose().slice(0,8),ground.slice(0,8));
-  advance(w,30,{action:true,y:1});
-  assert.deepEqual(w.pose(),ground);
-  advance(w,24,{action:false,x:-1});
-  assert.equal(w.state.facing,-1);
-});
-
-test("rear feet stay on the bark while the raised front inches over a gap",()=>{
-  const w=createMillepiedi();
-  advance(w,100,{x:1});
-  assert(w.state.pin>.8&&w.state.x<55);
-  const old=w.state.x;
-  for(let i=0;i<170;i++){
-    w.step(.016,{x:1,y:-.45,action:true});
-    const rear=w.pose().slice(0,8);
-    assert(rear.every(part=>!part.raised));
-    assert(rear.some(({x})=>[[7,72],[83,138],[154,217],[233,312]].some(([lo,hi])=>x>=lo&&x<=hi)));
+test("R2 pressure lifts more of the chain without shifting the last three plates",()=>{
+  const counts=[];
+  for(const pressure of [.25,.52,1]){
+    const w=createMillepiedi(),ground=w.pose();
+    advance(w,70,{pressure,y:-.74});
+    const elevated=w.pose();
+    assert.deepEqual(elevated.slice(0,3),ground.slice(0,3));
+    counts.push(elevated.filter(p=>p.raised).length);
+    assert(elevated.at(-1).y<ground.at(-1).y-4);
+    for(let i=1;i<elevated.length;i++)
+      assert(Math.hypot(elevated[i].x-elevated[i-1].x,elevated[i].y-elevated[i-1].y)<4);
   }
-  assert(w.state.x>old+42);
+  assert(counts[0]>=3&&counts[0]<counts[1]&&counts[1]<counts[2]);
+  assert.equal(counts[2],11);
 });
 
-test("preview uses integer coordinates",()=>{
+test("steering the lifted head does not reverse or drag its planted tail",()=>{
+  const w=createMillepiedi(),ground=w.pose();
+  advance(w,55,{pressure:1,y:-1,x:1});
+  const right=w.pose().at(-1);
+  advance(w,55,{pressure:1,y:-1,x:-1});
+  const left=w.pose().at(-1);
+  assert(right.x>left.x+15);
+  assert.deepEqual(w.pose().slice(0,3),ground.slice(0,3));
+  assert.equal(w.state.facing,1);
+});
+
+test("release at the first leaf transfers the head and then gradually the entire chain",()=>{
+  const w=createMillepiedi(), before=w.pose();
+  advance(w,55,{pressure:1,y:-1});
+  assert.equal(w.state.candidate?.surface.type,"leaf");
+  w.step(1/60);
+  assert(w.state.transfer);
+  assert.equal(w.state.surface.id,-1);
+  const leaving=w.pose();
+  assert(Math.hypot(leaving[0].x-before[0].x,leaving[0].y-before[0].y)<1.5);
+  advance(w,85);
+  assert.equal(w.state.transfer,null);
+  assert.equal(w.state.surface.id,7);
+  assert(w.pose().every(part=>!part.raised));
+  assert(w.pose()[0].y<before[0].y-20);
+});
+
+test("walking and repeating reaches higher branches and scrolls the camera vertically",()=>{
+  const w=createMillepiedi();
+  for(let i=0;i<5;i++){
+    advance(w,55,{pressure:1,y:-1});advance(w,85);advance(w,32,{x:1});
+  }
+  assert(w.state.surface.id>=9);
+  assert(w.state.camY< -55);
+  const bark=w.state.surface;
+  const oldX=w.state.x;
+  advance(w,15,{x:-1});
+  assert(w.state.surface===bark&&w.state.facing===-1&&w.pose().at(-1).x<oldX);
+  advance(w,55,{pressure:.88,y:1}); // the head can also feel for a lower limb
+  assert(w.pose().at(-1).y>w.pose()[2].y+14);
+});
+
+test("a larger landscape scrolls in both horizontal directions without detaching the rear",()=>{
+  for(const x of [-1,1]){
+    const w=createMillepiedi(),spawn=w.state.x;
+    advance(w,320,{x});
+    assert((w.state.x-spawn)*x>200);
+    assert(w.state.camX*x>160);
+    assert(w.pose().every(p=>!p.raised));
+  }
+});
+
+test("a proxy can paint both the preview and an elevated scrolling frame on whole pixels",()=>{
   let n=0;
   const g={fillRect(...a){n++;assert(a.every(Number.isInteger));}};
   drawMillepiediPreview(g,1.3);
-  assert(n>200);
-});
-
-test("L2 curls the articulated chain, carries momentum through the gaps and unfolds back to walking",()=>{
   const w=createMillepiedi();
-  advance(w,72,{secondary:1,x:1});
-  assert(w.state.x>100&&w.state.curl>.9&&w.state.angular< -2);
-  const chain=w.pose();
-  assert(chain.every(({x,y})=>Math.hypot(x-w.state.x,y-w.state.rollY)<10));
-  const before=w.state.x;
-  advance(w,12,{secondary:1});
-  assert(w.state.x>before+5);
-  advance(w,165,{secondary:1,x:1});
-  assert(w.state.x>235);
-  advance(w,50,{});
-  assert(w.state.curl===0&&w.pose().every(part=>!part.rolled&&Number.isFinite(part.z)));
-});
-
-test("in roll downhill gains speed, uphill resists, and slopes render below the shell",()=>{
-  const down=createMillepiedi(), up=createMillepiedi();
-  down.state.x=95; up.state.x=128;
-  advance(down,18,{secondary:1});advance(up,18,{secondary:1});
-  assert(down.state.velocity>0&&up.state.velocity<0);
-  assert(down.state.rollY>119&&up.state.rollY>119);
-  let count=0;
-  down.draw({fillRect(...a){count++;assert(a.every(Number.isInteger));}},1);
-  assert(count>250);
+  advance(w,55,{pressure:1,y:-1});advance(w,85);
+  w.draw(g,1.5);
+  assert(n>900);
 });

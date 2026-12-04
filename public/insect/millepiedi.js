@@ -1,194 +1,230 @@
 import { rect,line,disk } from "./art.js";
-const strips=[[7,72,126],[83,138,128],[154,217,119],[233,312,124]];
-const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
-function beneath(x) { return strips.find(([l,r])=>x>=l && x<=r); }
-function top(x,b) {
-  const [l,r,y]=b, u=(x-l)/(r-l);
-  if(l===7) return y+3*Math.sin(u*Math.PI*2);
-  if(l===83) return y+9*Math.sin(u*Math.PI);
-  if(l===154) return y-15*Math.sin(u*Math.PI)+4*Math.sin(u*Math.PI*2);
-  return y-12*Math.sin(u*Math.PI*2)+7*Math.sin(u*Math.PI);
-}
-function barkY(x) {
-  const b=beneath(x);
-  if(b) return top(x,b);
-  for(let i=0;i<strips.length-1;i++) {
-    const [,r,y]=strips[i], [l,,Y]=strips[i+1];
-    if(x>r && x<l) return y+(Y-y)*(x-r)/(l-r)+3*Math.sin(Math.PI*(x-r)/(l-r));
-  }
-  return x<7 ? 126:124;
-}
-// The curled hull bridges the narrow fissures; their rims still affect the roll.
-const shellRadius=9;
-function rollingFloor(x) {
-  let y=200;
-  for(let i=-8;i<=8;i++){
-    const b=beneath(x+i);
-    if(b) y=Math.min(y,top(x+i,b)+shellRadius-Math.sqrt(shellRadius**2-i*i));
-  }
-  return y<200?y:barkY(x);
-}
-const count=14, spacing=2.7;
-const radius=(count-1)*spacing*.5;
-const rearCount=8;
 
-function pose(s) {
-  const part=(i)=>{
-    const x=s.x+s.facing*(i-(count-1)/2)*spacing, z=barkY(x);
-    return {x,y:z-5+Math.sin(s.wave-i*.46)*.8,z,raised:false};
-  };
-  const chain=Array.from({length:count},(_,i)=>part(i));
-  // Articulate only the plates ahead of the planted hinge. The rest of
-  // the chain is identical to the walking pose, including on uneven bark.
-  if(s.frontAngle>.005) {
-    for(let i=rearCount;i<count;i++) {
-      const parent=chain[i-1], base=chain[i];
-      const bend=s.frontAngle*(.48+.52*(i-rearCount+1)/(count-rearCount));
-      const x=parent.x+s.facing*spacing*Math.cos(bend);
-      const y=Math.min(parent.y-spacing*Math.sin(bend),base.y);
-      chain[i]={x,y,z:barkY(x),raised:true};
-    }
-  }
-  const curl=s.curl||0;
-  if(curl>.001) {
-    for(let i=0;i<count;i++){
-      const part=chain[i];
-      const a=s.angular+(i-(count-1)/2)*Math.PI*2/(count+.5);
-      const x=s.x+Math.sin(a)*8.2, y=s.rollY+Math.cos(a)*7.5;
-      part.x+=(x-part.x)*curl;
-      part.y+=(y-part.y)*curl;
-      part.rolled=curl;
-    }
+const W=320,H=180, count=14, spacing=3.45, length=(count-1)*spacing;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const mix=(a,b,t)=>a+(b-a)*t;
+const wrap=(v,m)=>((v%m)+m)%m;
+const limits=[-600,777];
+const ground=x=>148+9*Math.sin((x-46)*.031)+6*Math.sin((x-48)*.061)+3*Math.sin((x-52)*.13);
+// Y is the walkable top of each leaf or twig; IDs are used for coherent transfers.
+const shelves=[
+  [-541,-420,112,-4,"twig"],[-489,-353,78,6,"leaf"],[-392,-248,48,-12,"twig"],[-323,-207,83,0,"leaf"],
+  [-269,-125,114,10,"twig"],[-224,-74,76,-4,"leaf"],[-152,14,109,4,"twig"],
+  [60,182,115,3,"leaf"],[92,228,86,-6,"twig"],[144,292,56,4,"leaf"],[187,340,26,-8,"twig"],
+  [244,399,4,0,"leaf"],[329,448,-25,-6,"twig"],[379,522,5,0,"leaf"],[448,587,33,9,"twig"],
+  [509,658,58,-6,"leaf"],[577,729,89,6,"twig"],[634,754,116,-7,"leaf"],
+  [294,433,120,7,"twig"],[421,550,100,3,"leaf"],
+].map(([l,r,y,rise,type],id)=>({l,r,y,rise,type,id}));
+const floor={l:limits[0],r:limits[1],type:"floor",id:-1};
+const surfaces=[floor,...shelves];
+function top(surface,x){
+  if(surface===floor)return ground(x);
+  const u=clamp((x-surface.l)/(surface.r-surface.l),0,1);
+  return surface.y+surface.rise*u-(surface.type==="leaf"?5:1.5)*Math.sin(u*Math.PI);
+}
+const foot=(surface,x)=>top(surface,x)-4;
+function rest(s){
+  const chain=[];
+  let x=s.x,y=foot(s.surface,x);
+  chain.push({x,y,z:y+4,raised:false});
+  for(let i=1;i<count;i++){
+    const dx=.6*(foot(s.surface,x+1)-foot(s.surface,x-1));
+    x+=s.facing*spacing/Math.hypot(1,dx);y=foot(s.surface,x);
+    chain.push({x,y,z:y+4,raised:false});
   }
   return chain;
 }
-
-export function createMillepiedi() {
-  const state={x:49,facing:1,wave:0,pin:0,speed:0,frontAngle:0,curl:0,velocity:0,angular:0,rollY:barkY(49)-shellRadius,vy:0,air:false};
-  function step(dt,{x=0,y=0,action=false,secondary=0}={}) {
-    dt=clamp(dt,0,.05);
-    const intent=Math.abs(x)>.1 ? clamp(x,-1,1) : 0;
-    const vert=Math.abs(y)>.1 ? clamp(y,-1,1) : 0;
-    const curling=secondary>.30;
-    const was=state.curl;
-    state.curl+=((curling?1:0)-state.curl)*(1-Math.exp(-(curling?10:12)*dt));
-    if(!curling&&state.curl<.006)state.curl=0;
-    if(curling||state.curl>.25) {
-      if(was<.05&&curling){
-        state.rollY=rollingFloor(state.x)-shellRadius;
-        state.velocity=state.speed*55;
-        state.vy=0;
-        state.air=false;
-      }
-      const floor=rollingFloor(state.x)-shellRadius;
-      const slope=(rollingFloor(state.x+1.5)-rollingFloor(state.x-1.5))/3;
-      const dir=Math.sign(intent)||Math.sign(state.velocity);
-      // Gravity speeds the shell downhill and takes energy back on climbs.
-      const drive=intent*132+clamp(slope,-.85,.85)*86;
-      state.velocity=clamp(state.velocity+(drive-state.velocity*(intent?1.18:.82))*dt,-105,105);
-      if(!intent&&Math.abs(state.velocity)<.15)state.velocity=0;
-      const next=clamp(state.x+state.velocity*dt,18,303);
-      const nextFloor=rollingFloor(next)-shellRadius;
-      if(next===18||next===303) state.velocity*=-.24;
-      if(nextFloor<state.rollY-5&&state.air){
-        state.velocity*=-.18; state.vy=0;
-      }else{
-        const travel=next-state.x;
-        state.x=next;
-        state.angular-=travel/shellRadius;
-        if(!state.air && nextFloor-floor>1.8 && Math.abs(state.velocity)>51) {
-          state.air=true;
-          state.vy=clamp((nextFloor-floor)*16,0,24);
+function pose(s){
+  if(s.transfer)return s.transfer.chain.map(p=>({...p}));
+  const chain=rest(s);
+  // A fractional lift moves the next plate progressively. The last three
+  // retain the exact rest coordinates even at maximum pressure.
+  for(let i=3;i<count;i++){
+    const w=clamp(s.lift-(count-1-i),0,1);
+    if(w<.002)continue;
+    const p=chain[i-1], base=chain[i];
+    const bend=s.pitch*mix(.58,1,i/(count-1));
+    const aim=Math.atan2(-Math.sin(bend),s.facing*Math.cos(bend));
+    const along=Math.atan2(base.y-p.y,base.x-p.x);
+    const diff=Math.atan2(Math.sin(aim-along),Math.cos(aim-along));
+    const a=along+diff*w;
+    chain[i]={x:p.x+Math.cos(a)*spacing,y:p.y+Math.sin(a)*spacing,z:base.z,raised:true};
+  }
+  return chain;
+}
+function sample(path,d){
+  for(let j=path.length-1;j>0;j--){
+    const b=path[j],a=path[j-1],len=Math.hypot(b.x-a.x,b.y-a.y);
+    if(len>=d&&len>.0001)return {x:mix(b.x,a.x,d/len),y:mix(b.y,a.y,d/len)};
+    d-=len;
+  }
+  return {...path[0]};
+}
+function edgeAt(s,tip){
+  let nearest=null,best=9.4;
+  for(const surface of surfaces){
+    if(surface===s.surface)continue;
+    const x=clamp(tip.x,surface.l+2,surface.r-2), y=foot(surface,x);
+    const d=Math.hypot(tip.x-x,tip.y-y);
+    if(d<best){best=d;nearest={surface,x,y};}
+  }
+  return nearest;
+}
+function beginTransfer(s,target,chain){
+  const p=chain.at(-1),delta=target.x-(target.surface.l+target.surface.r)*.5;
+  const facing=target.x+length*s.facing>target.surface.r-2||target.x+length*s.facing<target.surface.l+2?
+    (delta>0?-1:1):s.facing;
+  s.transfer={target,head:{x:p.x,y:p.y},path:chain.map(({x,y})=>({x,y})),chain,facing,join:true,travel:0};
+  s.lift=0;s.velocity=0;s.candidate=null;
+}
+function migrate(s,dt){
+  const t=s.transfer,p=t.head,q=t.target,dx=q.x-p.x,dy=q.y-p.y;
+  if(t.join){
+    const d=Math.hypot(dx,dy),v=62*dt;
+    if(d<=v){p.x=q.x;p.y=q.y;t.join=false;}
+    else{p.x+=dx*v/d;p.y+=dy*v/d;}
+  }else{
+    const x=p.x;p.x=clamp(p.x+62*t.facing*dt,q.surface.l+1,q.surface.r-1);
+    p.y=foot(q.surface,p.x);t.travel+=Math.abs(p.x-x);
+  }
+  t.path.push({...p});
+  t.chain=Array.from({length:count},(_,i)=>{
+    const part=sample(t.path,(count-1-i)*spacing);
+    const on=part.x>=q.surface.l&&part.x<=q.surface.r&&Math.abs(part.y-foot(q.surface,part.x))<1.6;
+    return {...part,raised:!on,z:on?part.y+4:part.y+3};
+  });
+  const tail=t.chain[0];
+  if(t.travel>=length+1||(!t.join&&Math.abs(p.x-(t.facing>0?q.surface.r-1:q.surface.l+1))<.01)){
+    s.surface=q.surface;s.facing=t.facing;s.x=tail.x;
+    s.transfer=null;
+  }
+}
+function createState(){
+  return {x:46,surface:floor,facing:1,wave:0,lift:0,pitch:.8,velocity:0,held:false,candidate:null,transfer:null,camX:0,camY:12};
+}
+export function createMillepiedi(){
+  const state=createState();
+  function step(raw,{x=0,y=0,pressure=0,action=false}={}){
+    const dt=clamp(raw,0,.05);
+    const p=pressure>0?clamp(pressure,0,1):action?1:0;
+    const up=clamp(-y,-1,1);
+    if(state.transfer)migrate(state,dt);
+    else if(p>.065){
+      const targetLift=clamp(p*11+.85*up,0,11);
+      state.lift=mix(state.lift,targetLift,1-Math.exp(-11*dt));
+      state.pitch=mix(state.pitch,clamp(.78+up*(up<0?1.90:.82)-x*state.facing*.56,state.surface===floor?.07:-1.22,2.63),1-Math.exp(-15*dt));
+      state.velocity=0;
+      state.candidate=edgeAt(state,pose(state).at(-1));
+    }else{
+      if(state.held&&state.candidate)beginTransfer(state,state.candidate,pose(state));
+      else{
+        state.candidate=null;
+        state.lift=mix(state.lift,0,1-Math.exp(-17*dt));
+        if(state.lift<.006)state.lift=0;
+        const axis=Math.abs(x)>.105?clamp(x,-1,1):0;
+        if(axis&&state.lift<.03&&Math.sign(axis)!==state.facing){
+          state.x=rest(state).at(-1).x;
+          state.facing=Math.sign(axis);
         }
-        if(state.air){
-          state.vy+=162*dt;
-          state.rollY+=state.vy*dt;
-          if(state.rollY>=nextFloor){state.air=false;state.rollY=nextFloor;state.vy=0;}
-        }else state.rollY=nextFloor;
+        state.velocity=mix(state.velocity,axis*53,1-Math.exp(-12*dt));
+        if(state.lift<.2){
+          const lo=state.surface.l+(state.facing<0?length-7:1);
+          const hi=state.surface.r-(state.facing>0?length-7:1);
+          state.x=clamp(state.x+state.velocity*dt,lo,hi);
+          state.wave+=Math.abs(state.velocity)*dt*.42;
+        }
       }
-      if(dir) state.facing=dir;
-      state.speed=clamp(state.velocity/55,-1,1)*.70;
-      state.frontAngle*=Math.exp(-dt*15);
-      state.pin*=Math.exp(-dt*10);
-      return;
     }
-    if(!action && state.frontAngle<.07) state.facing=Math.sign(intent)||state.facing;
-    const reach=state.facing*intent;
-    const target=action ? clamp(.78-vert*.97-reach*.38,0,1.98) : 0;
-    state.frontAngle+=(target-state.frontAngle)*(1-Math.exp(-(action?15:18)*dt));
-    if(state.frontAngle<.005 && !target) state.frontAngle=0;
-    // The front can curl backwards while held without flipping the feet
-    // that are holding the bark. Push forward to inch across with those feet.
-    const crawl=action ? state.facing*Math.max(0,reach)*.42 : intent;
-    state.speed+=(crawl-state.speed)*Math.min(1,dt*11);
-    const head=state.x+state.facing*radius;
-    const forward=head+state.speed*55*dt;
-    const gap=!beneath(head)||!beneath(forward);
-    const rear=state.x-state.facing*radius;
-    const slipping=gap && Math.abs(state.speed)>.61 && beneath(rear);
-    state.pin+=((slipping?1:0)-state.pin)*Math.min(1,dt*16);
-    state.x=clamp(state.x+(slipping?0:1)*state.speed*(gap?28:55)*dt,29,290);
-    state.wave+=Math.abs(crawl)*dt*(gap?13:24);
+    state.held=p>.065;
+    if(state.transfer)state.wave+=dt*14;
+    const ps=pose(state), tip=ps.at(-1), tail=ps[0];
+    const targetX=clamp((tip.x+tail.x)*.5-120,limits[0]-15,limits[1]-W+15);
+    const targetY=clamp((tip.y+tail.y)*.5-110,-123,32);
+    state.camX=mix(state.camX,targetX,1-Math.exp(-3.2*dt));
+    state.camY=mix(state.camY,targetY,1-Math.exp(-3.8*dt));
   }
   return {state,step,pose:()=>pose(state),draw:(g,t)=>paint(g,state,t)};
 }
-function paint(g,s,t=0) {
-  rect(g,0,0,320,180,"#685745");
-  rect(g,0,106,320,74,"#4f4739");
-  for(let i=0;i<32;i++) {
-    const x=(i*47)%319, y=12+(i*17)%102;
-    line(g,x,y,x+8,y+12,"#726553");
+
+function paint(g,s,t=0){
+  const cx=s.camX,cy=s.camY;
+  const r=(x,y,w,h,c)=>rect(g,x-cx,y-cy,w,h,c);
+  const l=(x,y,X,Y,c)=>line(g,x-cx,y-cy,X-cx,Y-cy,c);
+  const diskW=(x,y,a,c)=>disk(g,x-cx,y-cy,a,c);
+  rect(g,0,0,W,H,"#494e3b");
+  for(let j=0;j<9;j++)
+    rect(g,0,j*20,W,20,["#3f5143","#485f49","#50654b","#596b4b","#5f6946","#626847","#606344","#5a593f","#50513b"][j]);
+  for(let i=0;i<34;i++){
+    const x=wrap(i*89-cx*.24,390)-40,y=wrap(68+i*29-cy*.38,190);
+    const w=8+(i*29)%40;
+    line(g,x,y,x+w,y-8,i%3?"#667050":"#73815b");
+    if(i%4===0)disk(g,x+w,y-8,3,"#6e7954");
   }
-  for(const slab of strips) {
-    const [a,b]=slab;
-    for(let x=a;x<=b;x++) {
-      const y=top(x,slab);
-      const thickness=17+Math.round(4*Math.sin(x*.17));
-      rect(g,x,y+thickness-3,1,6,"#39362d");
-      rect(g,x,y,1,thickness,"#7e6648");
-      rect(g,x,y,1,2,x%8<3?"#8e935e":"#a18a62");
-      if(x%4===0) rect(g,x,y+3+x%9,3,1,"#554838");
+  for(let x=Math.floor(cx/3)*3;x<=cx+W+3;x+=3){
+    const y=ground(x);
+    r(x,y,3,200,"#655039");
+    r(x,y,3,1,"#b09a66");
+    r(x,y+1,3,5,"#7f7850");
+    if(wrap(x,5)<3)r(x,y+8+wrap(x*7,33),4,1,"#8c7351");
+    if(wrap(x,19)<3)r(x,y+38+wrap(x,11),5,2,"#473d31");
+  }
+  for(let i=Math.floor((cx-20)/15);i<Math.ceil((cx+W+20)/15);i++){
+    const x=i*15+wrap(i*17,8),y=ground(x);
+    const h=wrap(i*29,13)+3;
+    l(x,y,x-5,y-h,"#4d633f");l(x+1,y,x+4,y-h*.7,"#819356");
+    if(wrap(i,4)===1){diskW(x+7,y-1,4,"#615f54");r(x+6,y-3,3,1,"#98947a");}
+  }
+  for(const b of shelves){
+    if(b.r<cx-8||b.l>cx+W+8)continue;
+    const leafy=b.type==="leaf", n=leafy?7:5;
+    for(let x=Math.max(b.l,Math.floor(cx)-2);x<=Math.min(b.r,cx+W+2);x++){
+      const u=(x-b.l)/(b.r-b.l), y=top(b,x), thick=leafy?2+16*Math.sin(u*Math.PI)**.8:5+3*Math.sin(u*Math.PI);
+      r(x,y,1,thick,leafy?"#687c48":"#8a6c4a");
+      r(x,y,1,1,leafy?"#b0a96a":"#c29965");
+      r(x,y+thick-1,1,2,leafy?"#455d3e":"#4e4831");
+      if(wrap(x,4)===0)r(x,y+2,1,Math.max(1,thick-4),leafy?"#78884e":"#71583d");
     }
-    for(let x=a+2;x<b-8;x+=18) line(g,x,top(x,slab)+7,x+7,top(x+7,slab)+11,"#aa8761");
-  }
-  for(let i=0;i<33;i++) {
-    const x=(i*103)%318,y=150+(i*17)%28;
-    rect(g,x,y,2,1,i%2?"#71634f":"#625342");
-  }
-  const chain=pose(s), curl=s.curl||0;
-  if(curl>.35)disk(g,s.x,s.rollY,8*curl,"#4f3e35");
-  for(let i=0;i<chain.length;i++) {
-    const {x,y,z,raised}=chain[i];
-    const kick=Math.sin(s.wave-i*.75);
-    if(curl>.55) {
-      disk(g,x,y,3,"#815a4a");
-      rect(g,x-1,y-2,2,1,"#bb8d6a");
-      continue;
+    const mid=(b.l+b.r)*.5;
+    if(leafy){
+      l(b.l,top(b,b.l)+3,b.r,top(b,b.r)+5,"#98a762");
+      for(let j=1;j<=n;j++){
+        const x=mix(b.l,b.r,j/(n+1)), y=top(b,x);
+        l(x-6,y+14,x+1,y+5,"#879456");
+      }
+    }else{
+      for(let j=1;j<n;j++){
+        const x=mix(b.l,b.r,j/n),y=top(b,x);
+        l(x,y+2,x+10,y+4,"#a78555");
+      }
+      l(mid,top(b,mid)+4,mid+23,top(b,mid)+20,"#6b583c");
     }
-    const fold=clamp(1-curl*1.78,0,1);
-    if(raised) {
-      line(g,x,y+1,x-s.facing*(1+kick*.8)*fold,y+1+2*fold,"#342c25");
-      rect(g,x+s.facing,y+1,1,1,"#805743");
-    } else if(beneath(x)) line(g,x,y+1,x+kick*2*fold,y+1+(z-y-2)*fold,"#332b22");
-    else line(g,x,y+1,x+kick*2*fold,y+1+fold,"#41352a");
-    disk(g,x,y,2.7,raised?"#664436":"#583c30");
-    rect(g,x,y-2,1,2,raised?"#c18a61":"#ad7856");
   }
-  const tip=chain.at(-1), {x,y}=tip, f=s.facing;
-  if(curl>.55) {
-    disk(g,x,y,2,"#44352e");
-    if(Math.abs(s.velocity)>46) rect(g,s.x-Math.sign(s.velocity)*(11+(t*22)%8),rollingFloor(s.x)-1,4,1,"#aa936d");
-    return;
+  const chain=pose(s),f=s.transfer?.facing??s.facing;
+  for(let i=0;i<chain.length;i++){
+    const {x,y,z,raised}=chain[i], kick=Math.sin(s.wave-i*.77);
+    const legY=raised?y+3:z;
+    l(x-1,y+1,x+kick*1.6-f,legY,"#42352b");
+    r(x+kick*1.6-f,legY,2,1,raised?"#a97851":"#5f4832");
+    if(i>0)l(chain[i-1].x,chain[i-1].y,x,y,"#50352c");
+    diskW(x,y,2.65,i%2?"#8e5e46":"#9d694b");
+    r(x,y-2,2,1,i%2?"#cb9a67":"#d6a26b");
+    r(x-1,y+2,2,1,"#643d32");
   }
-  const tilt=tip.raised ? Math.min(1,s.frontAngle)*3 : 0;
-  disk(g,x,y,3,"#493329");
-  const flare=1-curl;
-  line(g,x+f,y-1,x+f*6*flare,y-(5+s.pin+tilt)*flare,"#392e24");
-  line(g,x+f*2,y,x+f*6*flare,y+(-1-tilt+(tip.raised?Math.sin(t*7):0))*flare,"#392e24");
+  const tip=chain.at(-1);
+  const theta=chain.length?Math.atan2(tip.y-chain.at(-2).y,tip.x-chain.at(-2).x):0;
+  diskW(tip.x,tip.y,3,"#754a36");
+  r(tip.x+f,tip.y-1,1,1,"#dec383");
+  const flutter=Math.sin(t*7)*.7;
+  l(tip.x+f,tip.y-1,tip.x+Math.cos(theta-.41*f)*8,tip.y+Math.sin(theta-.41*f)*8+flutter,"#463a26");
+  l(tip.x+f,tip.y,tip.x+Math.cos(theta+.28*f)*7,tip.y+Math.sin(theta+.28*f)*7-flutter,"#463a26");
+  if(s.candidate){
+    const {x,y}=s.candidate,pulse=Math.sin(t*9)*.5+.5;
+    r(x-3,y+3,7,1,pulse>.5?"#eee0a1":"#d3c28a");
+    r(x,y+1,1,2,"#e7d79c");
+  }
 }
-export function drawMillepiediPreview(g,t=0) {
-  const x=107+Math.sin(t)*11;
-  const curl=clamp(Math.sin(t*.94-.85)*1.45+.13,0,1);
-  paint(g,{x,facing:1,wave:t*9,pin:0,frontAngle:(.69+Math.sin(t*2)*.55)*(1-curl),
-    curl,rollY:rollingFloor(x)-shellRadius,angular:-x/shellRadius,velocity:Math.cos(t)*40},t);
+export function drawMillepiediPreview(g,t=0){
+  const s=createState();
+  s.lift=5.5+4*Math.sin(t*.9);s.pitch=1.30;s.wave=t*7;
+  paint(g,s,t);
 }
