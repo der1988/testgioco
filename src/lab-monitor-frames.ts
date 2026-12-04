@@ -24,7 +24,6 @@ export const monitorFrames=new Map<string,readonly [number,number]>([
   ["Stadio",[0,900]],
   ["Stadio Atletica",[320,900]],
   ["Circuito",[640,900]],
-  ["BIKE BALANCE",[960,900]],
   ["MARIONETTE",[0,1080]],
   ["POTTER",[320,1080]],
   ["JUGGLER",[640,1080]],

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 68">
+ <defs><clipPath id="shield"><ellipse cx="32" cy="34" rx="21" ry="29"/></clipPath></defs>
+ <ellipse cx="32" cy="34" rx="24" ry="32" fill="#111622" stroke="#e9e5d8" stroke-width="2"/>
+ <g clip-path="url(#shield)" fill="#f7f3eb"><path d="M12 8h9v55h-9zm19-3h9v58h-9zm18 2h7v55h-7z"/><path fill="#f7f3eb" d="M10 18h44v13H10z"/><path fill="#111622" d="M10 30h44v1H10z"/></g>
+ <text x="32" y="26" text-anchor="middle" fill="#151921" font-family="sans-serif" font-size="8" font-weight="800">JUV</text>
+ <path d="M23 39h18v13l-9 7-9-7z" fill="#ece6d0" stroke="#bb9d60" stroke-width="1.5"/><path d="M35 42v8q0 4-5 4l-3-3" stroke="#111622" stroke-width="2.5" fill="none"/>
+</svg>

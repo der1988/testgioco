@@ -1,7 +1,7 @@
 import { keyboard as K, directions, movement, navigation } from "../keyboard-layout.js";
 import { createSectionMenuMusic } from "../section-menu-music.js";
 
-import { matchUI } from "./match-ui.js?v=partita4";
+import { matchUI } from "./match-ui.js?v=amichevole1";
 
 const menuMusic = createSectionMenuMusic();
 menuMusic.sync(true);
@@ -124,7 +124,7 @@ function loadEngine() {
     const timeout=setTimeout(()=>finish(new Error("Tempo di caricamento superato")),30000);
     window.Module={
       canvas,
-      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=partita4":name,dir).href,
+      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=amichevole1":name,dir).href,
       onRuntimeInitialized(){
         const module=window.Module;
         if(!["_football_lab_start","_football_lab_input","_football_lab_frame","_football_lab_outcome"]
@@ -141,7 +141,7 @@ function loadEngine() {
       },
     };
     const script=document.createElement("script"); script.async=true;
-    script.src=new URL("football-engine.js?v=partita4",dir).href;
+    script.src=new URL("football-engine.js?v=amichevole1",dir).href;
     script.addEventListener("error",()=>finish(new Error("Impossibile caricare il motore")));
     document.head.append(script);
   });

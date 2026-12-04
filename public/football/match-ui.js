@@ -1,7 +1,7 @@
 import { createFieldRadar } from "./match-field-radar.js";
-import { createMatchPointer } from "./match-pointer.js";
-import { clubs, roles, formations, clubPlayer } from "./match-rosters.js";
-import { createMatchAudio } from "./match-audio.js?v=partita4";
+import { createMatchPointer } from "./match-pointer.js?v=amichevole1";
+import { clubs as catalog, roles, formations, clubPlayer } from "./match-rosters.js?v=amichevole1";
+import { createMatchAudio } from "./match-audio.js?v=amichevole1";
 
 const $=s=>document.querySelector(s);
 const fill=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
@@ -16,6 +16,20 @@ const teams=$("#match-team-toggle"), pitch=$("#match-tactical"), scout=$("#match
 const formation=$("#match-formation"), tactic=$("#match-tactic");
 const radarCanvas=$("#match-pitch-radar"), liveStamina=$("#match-stamina"), meter=$("#match-stamina-meter");
 const radar=createFieldRadar(radarCanvas), pointer=createMatchPointer($("#match-pointer"),$("#match-pointer-options"),setup);
+const teamSelects=[$("#match-home-club"),$("#match-away-club")], speed=$("#match-speed");
+const fullName=c=>c.label+" "+c.edition;
+const clubs=[catalog[0],catalog[1]];
+const shortName=c=>c.code??c.label.slice(0,3).toUpperCase();
+const lighter=k=>k===3||k===4||k===5;
+function kits(){
+  const home=clubs[0].kit??0, away=clubs[1].kit??1;
+  const sameHue=home===away||[1,2].includes(home)&&[1,2].includes(away)||
+    [0,6].includes(home)&&[0,6].includes(away)||[3,4].includes(home)&&[3,4].includes(away);
+  return [home,sameHue?(lighter(home)?8:7):away];
+}
+function speedLabel(){fill($("#match-speed-value"),Number(speed.value).toFixed(1).replace(".",","));}
+speed.addEventListener("input",speedLabel);
+const speedTenths=()=>Math.round(Number(speed.value)*10);
 const changeCall=$("#match-change-call");
 const MAX_CHANGES=5;
 let editing=false,saved=null,live=null,benchUsed=[],stamina=[],matchShapes,matchPlan,substitutions=0,previousSubs=0,noticeUntil=0;
@@ -44,15 +58,15 @@ function pitchDraw(){
   lineup.forEach((count,row)=>{
     for(let i=0;i<count;i++){
       let lane=(i+1)/(count+1);
-      if(shape===2&&row===0)lane=.29+i*.21;
-      if(shape===2&&row===1&&(i===0||i===4))lane=i===0?.09:.91;
+      if(lineup[0]===3&&row===0)lane=.29+i*.21;
+      if(lineup[0]===3&&row===1&&(i===0||i===count-1))lane=i===0?.09:.91;
       tokens.push([lane,.69-row*(lineup.length===4?.175:.24)]);
     }
   });
   const selected=document.activeElement?.dataset.slot;
   pitch.innerHTML='<i class="match-pitch-lines"></i><b class="match-attack-direction">ATTACCO '+(down?"↓":"↑")+'</b>'+tokens.map(([x0,y0],i)=>{
     const x=down?1-x0:x0, y=down?1-y0:y0;
-    const p=clubs[team].roster[elevens[team][i]], surname=p.name.split(" ").slice(1).join(" ");
+    const p=clubs[team].roster[elevens[team][i]], surname=p.name.split(" ").slice(1).join(" ")||p.name;
     const fitness=staminaFor(i), wait=editing&&live[i]!==elevens[0][i];
     const bar=fitness===null?"":'<em title="'+fitness+'%"><i style="width:'+fitness+'%"></i></em>';
     return '<button data-keeper="'+(i===0)+'" data-tired="'+(fitness!==null&&fitness<48)+'" data-pending="'+wait+'" aria-label="'+p.name+'" type="button" class="match-shirt" data-slot="'+i+'" style="left:'+x*100+'%;top:'+y*100+'%" aria-pressed="'+(i===slot)+'"><span>'+p.number+'</span><small>'+surname+'</small>'+bar+'</button>';
@@ -91,12 +105,31 @@ function scoutDraw(){
   }).join("");
 }
 function redraw(){
-  Array.from(teams.children).forEach((el,i)=>el.setAttribute("aria-pressed",i===team));
+  Array.from(teams.children).forEach((el,i)=>{
+    const c=clubs[i], name=fullName(c);
+    el.setAttribute("aria-pressed",i===team);
+    const img=el.querySelector("img");img.src="./football/match/"+c.crest+".svg";
+    fill(el.querySelector("strong"),name);
+    fill(el.querySelector("small"),(i===0?"TU":"CPU")+" · "+c.coach);
+  });
   formation.value=String(shapes[team]);
   pitchDraw();scoutDraw();
 }
 teams.innerHTML=clubs.map((c,i)=>'<button type="button" class="match-club" data-team="'+i+'" aria-pressed="false">'+crest(c)+
-  '<span><strong>'+c.label+'</strong><small>'+c.edition+' · '+c.coach+'</small></span></button>').join("");
+  '<span><strong></strong><small></small></span></button>').join("");
+teamSelects.forEach((select,side)=>{
+  const grouping=[0,2,3,5,1,4,6,7,8,9];
+  select.innerHTML=grouping.map(i=>'<option value="'+i+'">'+fullName(catalog[i])+' · '+catalog[i].coach+'</option>').join("");
+  select.value=String(side);
+  select.addEventListener("change",()=>{
+    if(editing)return;
+    const c=catalog[Number(select.value)];
+    if(!c||c===clubs[side])return;
+    clubs[side]=c;elevens[side]=[...c.starters];shapes[side]=c.formation;team=side;slot=10;
+    redraw();
+  });
+});
+speedLabel();
 formation.innerHTML=formations.map((f,i)=>'<option value="'+i+'">'+f.name+'</option>').join("");
 teams.addEventListener("click",e=>{const b=e.target.closest("[data-team]");if(b){team=Number(b.dataset.team);redraw();}});
 pitch.addEventListener("click",e=>{const b=e.target.closest("[data-slot]");if(!b)return;
@@ -119,7 +152,7 @@ function open(inGame=false){
   editing=inGame;
   if(inGame){
     const read=controller._football_lab_match_get;
-    saved={elevens,shapes,team,slot,plan:tactic.value};
+    saved={elevens,shapes,team,slot,plan:tactic.value,pace:speed.value};
     live=Array.from({length:11},(_,i)=>clubs[0].roster.findIndex(p=>p.id===read(16,i)));
     const proposed=live.map((v,i)=>{
       const id=read(15,i);
@@ -134,20 +167,22 @@ function open(inGame=false){
     slot=i>=0&&i<11?i:10;
     document.body.dataset.matchEdit="";
     teams.children[1].hidden=true;
+    teamSelects.forEach(select=>select.disabled=true);
   }
   fill($("#match-setup-title"),inGame?"Formazione":"Spogliatoio");
-  fill($("#match-setup-kicker"),inGame?"PARTITA IN PAUSA · MILAN":"SAN SIRO · DERBY DELLE EPOCHE");
+  fill($("#match-setup-kicker"),inGame?"IN PAUSA · "+fullName(clubs[0]):"STADIO · AMICHEVOLE");
   fill($("#match-back"),inGame?"← PAUSA":"← STADIO");
   fill($("#match-start"),inGame?"✓ CONFERMA":"▶ ENTRA IN CAMPO");
-  if(!inGame)fill($("#match-setup-hint"),"Controlli il Milan. Scegli l’undici di entrambe le squadre. Due tempi da 3 minuti.");
+  if(!inGame)fill($("#match-setup-hint"),"Scegli i due undici. Due tempi da 3 minuti, a qualsiasi velocità.");
   setup.hidden=false;redraw();
   if(inGame)pitch.querySelector('[data-slot="'+slot+'"]').focus({preventScroll:true});
-  else teams.children[team].focus({preventScroll:true});
+  else teamSelects[team].focus({preventScroll:true});
 }
 function close(apply=false){
   pointer.reset();setup.hidden=true;
   if(editing){
     if(apply){
+      controller._football_lab_match_speed(speedTenths());
       controller._football_lab_match_clear_queue();
       for(const [i,index] of elevens[0].entries()){
         if(live[i]===index)continue;
@@ -157,16 +192,22 @@ function close(apply=false){
       matchShapes=[...shapes];matchPlan=tactic.value;
       controller._football_lab_match_config(...matchShapes,+matchPlan);
     }
-    ({elevens,shapes,team,slot}=saved);tactic.value=saved.plan;saved=null;
+    ({elevens,shapes,team,slot}=saved);
+    if(!apply){speed.value=saved.pace;speedLabel();}
+    tactic.value=saved.plan;saved=null;
+    teamSelects.forEach(select=>select.disabled=false);
     editing=false;live=null;teams.children[1].hidden=false;
     delete document.body.dataset.matchEdit;
   }
 }
-function options(){return [$("#match-back"),...teams.children,formation,tactic,...pitch.querySelectorAll("button"),roster,$("#match-start")].filter(el=>!el.hidden&&!el.disabled);}
+function options(){return [$("#match-back"),...teamSelects,speed,...teams.children,formation,tactic,...pitch.querySelectorAll("button"),roster,$("#match-start")].filter(el=>!el.hidden&&!el.disabled);}
 function navigate(delta,change){
   pointer.reset();
   const els=options(), focused=document.activeElement;
   let i=els.indexOf(focused);
+  if(change&&focused===speed){
+    speed.value=String((speedTenths()+delta)/10);speedLabel();return;
+  }
   if(change&&focused.tagName==="SELECT"){
     focused.selectedIndex=(focused.selectedIndex+delta+focused.options.length)%focused.options.length;
     focused.dispatchEvent(new Event("change",{bubbles:true}));return;
@@ -180,13 +221,25 @@ function accept(){
   if(el.tagName==="BUTTON")el.click();
 }
 function configure(engine){
-  if(typeof engine._football_lab_match_queue!=="function")return false;
+  if(typeof engine._football_lab_match_speed!=="function"||typeof engine._football_lab_match_kits!=="function")return false;
+  engine._football_lab_match_speed(speedTenths());
+  engine._football_lab_match_kits(...kits());
   engine._football_lab_match_config(...shapes,+tactic.value);
   for(const [side,xi] of elevens.entries())xi.forEach((index,i)=>{
     const p=clubs[side].roster[index];
     engine._football_lab_match_player(side,i,p.id,...p.ratings,...p.look);
   });
   matchShapes=[...shapes];matchPlan=tactic.value;
+  for(const [side,c] of clubs.entries()){
+    const label=fullName(c);
+    const box=tv.querySelector(side===0?".match-score-home":".match-score-away");
+    const img=box.querySelector("img");
+    img.src="./football/match/"+c.crest+".svg";box.title=label;
+    fill(box.querySelector("b"),shortName(c)+(clubs[0].label===clubs[1].label?" "+c.edition.slice(2):""));
+    const finalArt=end.querySelectorAll(".match-final-line img")[side];
+    finalArt.src=img.src;finalArt.alt=label;
+    fill(end.querySelectorAll(".match-final-goals div>b")[side],label);
+  }
   controller=engine;previous=-1;prevAudio=[0,0,0,0];
   previousSubs=0;noticeUntil=0;
   return true;
@@ -222,7 +275,7 @@ function animate(){
   if(currentSubs!==previousSubs){
     noticeUntil=now+3800;
     const n=currentSubs-previousSubs;
-    fill(changeCall,n>1?n+" sostituzioni Milan":(clubPlayer(read(20,0))?.name??"")+" → "+(clubPlayer(read(19,0))?.name??""));
+    fill(changeCall,n>1?n+" sostituzioni":(clubPlayer(read(20,0))?.name??"")+" → "+(clubPlayer(read(19,0))?.name??""));
     previousSubs=currentSubs;
   }
   changeCall.hidden=phase===10||now>=noticeUntil;
@@ -230,11 +283,11 @@ function animate(){
   banner.hidden=phase===0||phase===10;
   banner.dataset.phase=String(phase);
   let text=phaseText[phase]??"", message="";
-  if(phase===1){text="DERBY DELLE EPOCHE";message="San Siro · Milan 1988/89 vs Inter 2026/27";}
+  if(phase===1){text="AMICHEVOLE";message=clubs.map(fullName).join(" vs ");}
   if(phase===3)message=(clubPlayer(read(12,0))?.name??"")+(person===1?" · autogol":"");
   if(phase===9)message=home+" : "+away+" · Cambio campo";
   if(phase===2||phase>=4&&phase<=8){
-    message=clubs[owner].label+(cause?" · Fallo di "+cause.name:"");
+    message=fullName(clubs[owner])+(cause?" · Fallo di "+cause.name:"");
     if(owner===0)message+=phase===4?" · × Lancia":" · × Batti / □ Tira / ○ Alza";
   }
   fill($("#match-call-title"),text);fill($("#match-call-note"),message);

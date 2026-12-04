@@ -306,11 +306,6 @@ const atlas:Record<string,Plate>={
     g.chain(amber,[11,16],[9,20],[8,20]);g.chain(amber,[13,16],[15,20],[17,20]);
     g.p(7,21,"#a16d63",12);
   }],
-  "BIKE BALANCE":["#365453",g=>{
-    g.p(3,19,"#a3af98",18,2);g.loop(6,15,4,4,pale);g.loop(18,15,4,4,pale);
-    g.chain(amber,[6,15],[9,9],[15,9],[10,15],[6,15]);g.chain(gold,[9,8],[10,15],[15,9],[18,15]);
-    g.p(7,7,ink,5);g.chain(pale,[15,9],[15,6],[18,6]);g.glint(10,15,ink);
-  }],
   "OFFICE SKATER":["#554765",g=>{
     g.p(3,20,"#7f6d79",18);g.poly(blue,[8,5],[15,5],[14,12],[9,12]);
     g.p(8,12,sea,9,3);g.chain(gold,[12,15],[12,18],[6,19]);g.chain(gold,[12,18],[18,19]);

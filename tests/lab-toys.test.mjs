@@ -5,9 +5,12 @@ import {createServer} from "vite";
 const idle={x:0,y:0,rx:0,ry:0};
 const step=(g,n,i={})=>{for(let k=0;k<n;k++)g.step(1/120,{...idle,...i})};
 
-test("three analog Lab toys remain untimed sandboxes",async t=>{
+test("two active workshop toys and the archived bicycle remain untimed sandboxes",async t=>{
   const vite=await createServer({server:{middlewareMode:true,hmr:false}});
   try{
+    const {workshopToyEntries}=await vite.ssrLoadModule("/src/catalog.ts");
+    assert.deepEqual(workshopToyEntries.map(cart=>cart.name),["OFFICE SKATER","POTTER"],
+      "the bicycle stays out of the playable workshop catalog");
     const {createBikeBalance,bikeBalance}=await vite.ssrLoadModule("/src/games/bike-balance.ts");
     const {createOfficeSkater,officeSkater}=await vite.ssrLoadModule("/src/games/office-skater.ts");
     const {createPotter,potter}=await vite.ssrLoadModule("/src/games/potter.ts");

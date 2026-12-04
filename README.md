@@ -97,7 +97,7 @@ Skate: LS per sterzare, tasti frontali per spingere e gesti con RS per i trick, 
 
 I comandi sono nel footer: WASD e frecce per le levette, Q/E per i grilletti, H/J per croce e cerchio. Su touch, levette e grilletti a schermo. Start / Esc torna al padiglione e □ / G azzera la prova.
 
-Il banco del Lab separa le cartucce in **Animali e organismi**, **Calcio**, **Atletica**, **Motori** e **Altro**. **Bici da fermo**, **Burattino**, **Ceramista**, **Giocoliere** e **Pattinatore da ufficio** sono in Altro. Gli esperimenti archiviati restano nel codice, fuori dal catalogo navigabile.
+Il banco del Lab separa le cartucce in **Animali e organismi**, **Calcio**, **Atletica**, **Motori** e **Altro**. **Burattino**, **Ceramista**, **Giocoliere** e **Pattinatore da ufficio** sono in Altro. Gli esperimenti archiviati restano nel codice, fuori dal catalogo navigabile.
 
 Nel catalogo Natura, **Idra** usa R1 per cambiare presa e R2 per aspirare; **Millepiedi** si solleva gradualmente con R2 e può trasferirsi sui rami; **Onisco** si appallottola nel suo habitat originale. **Scarabeo stercorario** è una gara su un circuito a otto: i due corpi e le due palle si urtano e si spostano fra loro; **Cane pastore** usa R2 per girare attorno al recinto, e ✕ per abbaiare, anche contro il lupo. **Pulce** può esplorare il terreno in entrambe le direzioni e usare R1 per aggrapparsi alle zampe degli scarabei o ai sirfidi in volo. Vai in su per salire sul loro dorso e salta verso gli uccelli con R2: la camera sale con te, senza un soffitto. Gli uccelli seguono traiettorie e quote indipendenti, variate a ogni partita.
 

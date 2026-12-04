@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { clubPlayer, clubs, formations, roles } from "../public/football/match-rosters.js";
 
-test("the derby lineup is 11 distinct world players per team with six attributes",()=>{
+test("the friendly lineup is 11 distinct world players per team with six attributes",()=>{
   assert.equal(roles.length,6);
-  assert.deepEqual(clubs.map(c=>c.edition),["1988/89","2026/27"]);
+  assert.deepEqual(clubs.slice(0,2).map(c=>c.edition),["1988/89","2026/27"]);
   const all=clubs.flatMap(c=>c.roster);
   assert.equal(new Set(all.map(p=>p.id)).size,all.length);
   for(const club of clubs){
@@ -27,7 +27,7 @@ test("production WASM exports the football match interface but not the QA hook",
   const wasm=await WebAssembly.compile(await readFile(new URL("../public/football/football-engine.wasm",import.meta.url)));
   assert(WebAssembly.Module.exports(wasm).length>20);
   const glue=await readFile(new URL("../public/football/football-engine.js",import.meta.url),"utf8");
-  for(const name of ["config","player","get","selected","selected_slot","radar","queue","clear_queue"])
+  for(const name of ["config","player","get","selected","selected_slot","radar","queue","clear_queue","speed","kits"])
     assert(glue.includes("_football_lab_match_"+name));
   assert(!glue.includes("_football_lab_match_qa"));
 });

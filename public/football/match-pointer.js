@@ -3,8 +3,8 @@ export function createMatchPointer(cursor,popup,scope) {
   const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
   const isControl=(n)=>n&&scope.contains(n)&&!n.disabled;
   function target(){
-    const n=document.elementFromPoint(x,y)?.closest("button,select,label");
-    return n?.tagName==="LABEL"?n.querySelector("select"):n;
+    const n=document.elementFromPoint(x,y)?.closest('button,select,input[type="range"],label');
+    return n?.tagName==="LABEL"?n.querySelector('select,input[type="range"]'):n;
   }
   function mark(){
     const n=target();
@@ -70,6 +70,12 @@ export function createMatchPointer(cursor,popup,scope) {
     const n=target();
     if(!isControl(n)){dismiss();return true;}
     if(n.tagName==="SELECT"){menu(n);mark();return true;}
+    if(n.matches('input[type="range"]')){
+      const r=n.getBoundingClientRect();
+      const f=clamp((x-r.left)/r.width,0,1), min=+n.min, step=+n.step;
+      n.value=String(min+step*Math.round(f*(+n.max-min)/step));
+      n.focus({preventScroll:true});n.dispatchEvent(new Event("input",{bubbles:true}));return true;
+    }
     if(!popup.contains(n))dismiss();
     n.focus({preventScroll:true});n.click();mark();return true;
   }

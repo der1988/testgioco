@@ -4,7 +4,7 @@
 static int near(float a,float b){return fabsf(a-b)<.00001f;}
 int main(void){
     // Both halves, both directions, every role slot in each offered module.
-    for(int f=0;f<4;f++){
+    for(int f=0;f<LAB_SHAPES;f++){
         for(int i=0;i<11;i++){
             struct lab_pos base=lab_restart_spot(f,i), up=lab_orient(base,0), down=lab_orient(base,1);
             assert(base.z<.5f);
@@ -19,6 +19,10 @@ int main(void){
             }
         }
     }
+    assert(lab_role_for(4,4).role==LAB_WB && lab_role_for(4,7).role==LAB_WB);
+    assert(lab_role_for(5,8).role==LAB_AM && lab_role_for(5,9).role==LAB_ST);
+    assert(lab_role_for(6,8).role==LAB_AM && lab_role_for(6,10).role==LAB_ST);
+    assert(lab_role_for(7,8).role==LAB_AM && lab_role_for(7,9).role==LAB_ST);
     const struct lab_role_slot cb=lab_role_for(0,2),fb=lab_role_for(0,1),mid=lab_role_for(0,6),st=lab_role_for(0,10);
     assert(cb.role==LAB_CB&&fb.role==LAB_FB&&mid.role==LAB_CM&&st.role==LAB_ST);
     assert(lab_role_for(2,4).role==LAB_WB&&lab_role_for(2,8).role==LAB_WB);

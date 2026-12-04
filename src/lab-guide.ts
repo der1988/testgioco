@@ -35,13 +35,6 @@ export const jugglerGuide:Omit<Guide,"habitat"> = {
   alternate:"WASD per la mano sinistra, frecce per la destra, H per aggiungere una pallina. Su touch: due levette e + Pallina.",
 };
 export const workshopToyGuides:Record<string,Omit<Guide,"habitat">> = {
-  "BIKE BALANCE":{
-    title:"Bici da fermo",
-    goal:"Trova l’equilibrio quasi da fermo, poi prova a tenere la ruota lungo il bordo del marciapiede.",
-    bio:"A passo d’uomo, sterzo e peso del ciclista devono correggersi a vicenda. Basta un colpo di pedale per cambiare l’appoggio.",
-    pad:"Sinistra: sterza. Destra: sposta il peso. R2: pedala. L2: frena.",
-    alternate:"A/D per sterzare, frecce ←/→ per spostare il peso, E per pedalare, Q per frenare.",
-  },
   "OFFICE SKATER":{
     title:"Pattinatore da ufficio",
     goal:"Spingiti tra le scrivanie con le scarpe, poi prova ad attraversare la stanza su una sedia che gira.",

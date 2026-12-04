@@ -16,10 +16,11 @@ test("the drawn attic keeps five physical stations outside the actual monitor hi
 
 test("every monitor frame occupies a distinct whole capture cell",async()=>{
   const {monitorFrames,monitorFrameSize}=await import("../src/lab-monitor-frames.ts");
-  assert.equal(monitorFrames.size,28);
+  assert.equal(monitorFrames.size,27);
+  assert(!monitorFrames.has("Bici da fermo"));
   assert.deepEqual(monitorFrameSize,{w:320,h:180});
   const positions=[...monitorFrames.values()];
-  assert.equal(new Set(positions.map(offset=>offset.join(","))).size,28);
+  assert.equal(new Set(positions.map(offset=>offset.join(","))).size,27);
   assert(positions.every(([x,y])=>x%320===0&&y%180===0&&x>=0&&x<1280&&y>=0&&y<1260));
   for (const name of ["Ragno","FLOCK","Stadio","Stadio Atletica","Circuito"]) assert(monitorFrames.has(name));
 });

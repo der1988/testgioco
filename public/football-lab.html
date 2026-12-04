@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111d1d">
   <title>Stadio · Moonybaboon Lab</title>
   <link rel="stylesheet" href="./football/section.css">
-  <link rel="stylesheet" href="./football/match.css">
+  <link rel="stylesheet" href="./football/match.css?v=amichevole1">
 </head>
 <body>
   <main id="football" class="shell">
@@ -22,12 +22,12 @@
     <section id="drill-list" aria-labelledby="drill-list-title">
       <div class="description">
         <h2 id="drill-list-title">Il tuo campo di prova</h2>
-        <p>Gioca il derby delle epoche, prova le tue azioni in allenamento o affronta le sette tappe di Attack.</p>
+        <p>Scegli le squadre per un’amichevole, prova le tue azioni in allenamento o affronta le sette tappe di Attack.</p>
       </div>
       <div class="cards open-cards">
         <button type="button" class="drill-card match-card" data-mode="6" tabindex="-1">
           <span class="match-card-crests"><img src="./football/match/milan.svg" alt=""><b>VS</b><img src="./football/match/inter.svg" alt=""></span>
-          <span class="card-copy"><span class="kicker">11 CONTRO 11 · DUE TEMPI DA 3 MINUTI</span><strong>Partita</strong><span>Il Milan di Sacchi contro l’Inter 2026/27. Prepara la formazione e scendi in campo.</span></span>
+          <span class="card-copy"><span class="kicker">11 CONTRO 11 · DUE TEMPI DA 3 MINUTI</span><strong>Amichevole</strong><span>Dieci squadre di epoche diverse. Scegli il tuo undici, l’avversario e il ritmo della partita.</span></span>
           <span class="card-enter" aria-hidden="true">▶</span>
         </button>
         <button type="button" class="drill-card is-current" data-mode="3" tabindex="0">
@@ -50,15 +50,24 @@
 
     <section id="match-setup" aria-labelledby="match-setup-title" hidden>
       <div class="match-intro">
-        <div><p class="kicker" id="match-setup-kicker">SAN SIRO · DERBY DELLE EPOCHE</p><h2 id="match-setup-title">Spogliatoio</h2></div>
+        <div><p class="kicker" id="match-setup-kicker">STADIO · AMICHEVOLE</p><h2 id="match-setup-title">Spogliatoio</h2></div>
         <button id="match-back" class="pixel-button" type="button">← STADIO</button>
       </div>
+      <div class="match-fixture">
+        <label>La tua squadra <select id="match-home-club"></select></label>
+        <label>Avversaria <select id="match-away-club"></select></label>
+      </div>
+      <label id="match-speed-control" class="match-speed">
+        <span>Velocità di gioco <output id="match-speed-value" for="match-speed">1,0</output></span>
+        <input id="match-speed" aria-label="Velocità di gioco" type="range" min="0.1" max="2" step="0.1" value="1">
+        <small>0,1 · rallentatore <span>2,0 · velocità originale</span></small>
+      </label>
       <div id="match-team-toggle" class="match-clubs" aria-label="Squadra da schierare"></div>
       <div class="match-prep">
         <div class="match-lineup">
           <div class="match-selects">
             <label>Modulo <select id="match-formation"></select></label>
-            <label>Tattica Milan <select id="match-tactic"><option value="0">Equilibrata</option><option value="1">Pressing alto</option><option value="2">Blocco compatto</option></select></label>
+            <label>Tattica della tua squadra <select id="match-tactic"><option value="0">Equilibrata</option><option value="1">Pressing alto</option><option value="2">Blocco compatto</option></select></label>
           </div>
           <div id="match-tactical" class="match-pitch" aria-label="Formazione titolare"></div>
         </div>
@@ -115,10 +124,10 @@
         <div id="match-change-call" class="match-change-call" role="status" hidden></div>
         <div id="match-call" class="match-call" role="status" hidden><strong id="match-call-title"></strong><small id="match-call-note"></small></div>
         <section id="match-fulltime" class="match-fulltime" aria-labelledby="match-full-title" hidden>
-          <p class="kicker" id="match-full-title">FISCHIO FINALE · SAN SIRO</p>
+          <p class="kicker" id="match-full-title">FISCHIO FINALE · AMICHEVOLE</p>
           <div class="match-final-line"><img src="./football/match/milan.svg" alt="Milan"><strong id="match-final-score"></strong><img src="./football/match/inter.svg" alt="Inter"></div>
           <div class="match-final-goals"><div><b>Milan</b><ul id="match-finals-0"></ul></div><div><b>Inter</b><ul id="match-finals-1"></ul></div></div>
-          <div class="match-final-actions"><button type="button" id="match-replay" class="pixel-button prominent">NUOVA PARTITA</button><button type="button" id="match-exit" class="pixel-button">← STADIO</button></div>
+          <div class="match-final-actions"><button type="button" id="match-replay" class="pixel-button prominent">NUOVA AMICHEVOLE</button><button type="button" id="match-exit" class="pixel-button">← STADIO</button></div>
         </section>
         <div id="engine-status" class="engine-status" role="status" hidden></div>
       </div>
@@ -185,6 +194,6 @@
     </section>
   </main>
 
-  <script type="module" src="./football/section.js?v=partita4"></script>
+  <script type="module" src="./football/section.js?v=amichevole1"></script>
 </body>
 </html>

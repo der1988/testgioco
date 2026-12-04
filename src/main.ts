@@ -357,7 +357,6 @@ function classicCommand(action: "confirm" | "back") {
   );
 }
 const workshopToyTouch = {
-  "BIKE BALANCE": {axis:"horizontal", moveLabel:"STERZO", aim:"PESO", a:"PEDALA", b:"FRENO", pressure:true},
   "OFFICE SKATER": {axis:"both", moveLabel:"PIEDI", a:"SCARPA DX", b:"SCARPA SX", pressure:true},
   POTTER: {axis:"both", moveLabel:"MANO SX", aim:"MANO DX", a:"TORNIO", b:"ACQUA", pressure:true},
 } as const;

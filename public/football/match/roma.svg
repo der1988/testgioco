@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 66">
+ <path d="M5 4h54v32q-1 16-27 28Q6 52 5 36Z" fill="#881e38" stroke="#e1a650" stroke-width="2.3"/>
+ <path d="M9 8h46v25H9Z" fill="#f2b858"/>
+ <path d="m15 17 6 1 2-5 7 2 7 2 11-2 2 5-8 3-4 5h-3l1-7h-9l-3 9h-3l1-8-7-2Z" fill="#452c38"/><path d="M31 28h3m8 0h3" stroke="#9c4932" stroke-width="2" stroke-linecap="round"/>
+ <text x="32" y="48" text-anchor="middle" fill="#f7c275" font-family="sans-serif" font-size="9" font-weight="800">ROMA</text>
+ <text x="32" y="55" text-anchor="middle" fill="#f7c275" font-family="sans-serif" font-size="6">1927</text>
+</svg>

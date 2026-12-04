@@ -7,7 +7,6 @@ import { influenceGames } from "./oddities/influence";
 import { arrangementGames } from "./oddities/arrangements";
 import { environmentGames } from "./oddities/environments";
 import { marionette } from "./games/marionette";
-import { bikeBalance } from "./games/bike-balance";
 import { officeSkater } from "./games/office-skater";
 import { potter } from "./games/potter";
 import { juggler } from "./games/juggler";
@@ -156,7 +155,6 @@ export const catalog: Entry[] = [
 export const puppetEntry=entry(marionette,"ANALOG STRING CONTROL");
 export const jugglerEntry=entry(juggler,"DUAL HAND BALLISTIC TOSS");
 export const workshopToyEntries = [
-  entry(bikeBalance, "LOW-SPEED BICYCLE BALANCE"),
   entry(officeSkater, "INDEPENDENT FOOT PUSH"),
   entry(potter, "TWO-HAND CLAY FORMING"),
 ];

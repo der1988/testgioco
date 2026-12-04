@@ -2,6 +2,7 @@
 #define FOOTBALL_LAB_TACTICAL_H
 #include <math.h>
 
+enum { LAB_SHAPES = 8 };
 enum lab_role { LAB_GK, LAB_CB, LAB_FB, LAB_WB, LAB_HOLD, LAB_CM, LAB_AM, LAB_WING, LAB_ST };
 struct lab_pos { float x,z; };
 struct lab_role_slot { enum lab_role role; float lane; int row,col,count; };
@@ -20,7 +21,9 @@ static inline struct lab_pos lab_orient(struct lab_pos p,int attack_south){
     return attack_south?(struct lab_pos){1-p.x,p.z}:(struct lab_pos){p.x,1-p.z};
 }
 static inline struct lab_role_slot lab_role_for(int shape,int slot){
-    static const int lines[4][4]={{4,4,2,0},{4,3,3,0},{3,5,2,0},{4,2,3,1}};
+    static const int lines[LAB_SHAPES][4]={{4,4,2,0},{4,3,3,0},{3,5,2,0},{4,2,3,1},
+        {3,4,3,0},{4,3,1,2},{3,4,2,1},{3,4,1,2}};
+    if(shape<0||shape>=LAB_SHAPES)shape=0;
     if(!slot)return (struct lab_role_slot){LAB_GK,.5f,0,0,1};
     int col=slot-1,row=0,n=lines[shape][0];
     while(col>=n&&row<3){col-=n;n=lines[shape][++row];}
@@ -29,22 +32,24 @@ static inline struct lab_role_slot lab_role_for(int shape,int slot){
     if(row==0){
         role=n==4&&(col==0||col==3)?LAB_FB:LAB_CB;
         if(n==3)lane=.29f+col*.21f;
-    }else if(shape==2&&row==1){
-        if(col==0||col==4){role=LAB_WB;lane=col==0?.09f:.91f;}
-        else if(col==2)role=LAB_HOLD;
+    }else if((shape==2||shape==4||shape==6||shape==7)&&row==1){
+        if(col==0||col==n-1){role=LAB_WB;lane=col==0?.09f:.91f;}
+        else if(shape==2&&col==2)role=LAB_HOLD;
     }else if(shape==3){
         if(row==1)role=LAB_HOLD;
         else if(row==2)role=col==1?LAB_AM:LAB_WING;
         else role=LAB_ST;
-    }else if(row==2){
-        role=n==3&&col!=1?LAB_WING:LAB_ST;
-    }else if(shape==1&&col==1)role=LAB_HOLD;
+    }else if(row==3)role=LAB_ST;
+    else if(row==2){
+        if(shape>=5)role=LAB_AM;
+        else role=n==3&&col!=1?LAB_WING:LAB_ST;
+    }else if((shape==1||shape==5)&&col==1)role=LAB_HOLD;
     return (struct lab_role_slot){role,lane,row,col,n};
 }
 static inline struct lab_pos lab_restart_spot(int shape,int slot){
     if(!slot)return (struct lab_pos){.5f,.024f};
     struct lab_role_slot r=lab_role_for(shape,slot);
-    return (struct lab_pos){r.lane,.15f+r.row*(shape==3?.097f:.143f)};
+    return (struct lab_pos){r.lane,.15f+r.row*((shape==3||shape>=5)?.097f:.143f)};
 }
 static inline struct lab_pos lab_shape_target(struct lab_role_slot p,struct lab_shape_context c){
     const float b=c.ball.z,bx=c.ball.x,a=c.attacking,w=bx-.5f;

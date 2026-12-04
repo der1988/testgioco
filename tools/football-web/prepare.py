@@ -60,6 +60,8 @@ selection = replace_once(selection, switch_pressed,
                          '\t\t\t\t!football_lab_give_go_guards_switch(game_state, human_player, game_controller_state) &&')
 (out/'system_player_selection.c').write_text('#include "football_lab_give_go.h"\n' + selection)
 g = '#include "football_lab_match.h"\n' + g
+g = replace_once(g, 'game_state->accumulator += frame_time;',
+    'game_state->accumulator += (game_state->gameplay.mode==GPM_MATCH ? fmin(frame_time, 0.05) * lab_match_time_scale(game_state) : frame_time);')
 g = replace_once(g, 'system_ball(game_state);', 'system_ball(game_state);\n\tlab_match_tick(game_state);')
 g = replace_once(g, 'DrawTexture(pitch_texture, 0, 0, WHITE);',
     'DrawTexture(pitch_texture, 0, 0, WHITE);\n\tlab_match_draw(game_state);')
@@ -133,8 +135,9 @@ for path in ('pitch.png','spritesheets/sprites.png','spritesheets/sprites.json',
         discard;''',1)
   data = data.replace(b'ivec4 color = palette[index];',b"""ivec4 color = palette[index];
     vec2 px = floor(fragTexCoord * vec2(textureSize(texture0, 0)));
-    if (labStripes == 1 && (index == 3 || index == 9) && mod(px.x, 5.0) < 2.0) {
-        color.rgb = index == 3 ? ivec3(31, 31, 43) : ivec3(17, 18, 30);
+    if (labStripes > 0 && (index == 3 || index == 9) && mod(px.x, 5.0) < 2.0) {
+        color.rgb = labStripes == 2 ? (index == 3 ? ivec3(180, 39, 68) : ivec3(127, 24, 51)) :
+                    (index == 3 ? ivec3(31, 31, 43) : ivec3(17, 18, 30));
     }
     if (labHair > 0) {
         if (labHair == 1 && index == 0 && mod(px.x + px.y, 4.0) == 0.0) color.rgb += ivec3(30, 18, 12);

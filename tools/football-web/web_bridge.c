@@ -209,6 +209,9 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_selected_slot(void) {
 
 #ifdef LAB_MATCH_QA
 void lab_match_qa(struct game_state *, int);
+EMSCRIPTEN_KEEPALIVE int football_lab_match_qa_ticks(void) {
+    return game && scenario==LAB_MATCH ? game->physics_updates : 0;
+}
 EMSCRIPTEN_KEEPALIVE void football_lab_match_qa(int code) {
     if(game&&scenario==LAB_MATCH)lab_match_qa(game,code);
 }

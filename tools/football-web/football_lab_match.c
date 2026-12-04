@@ -22,7 +22,21 @@ enum { SLOTS=11, MAX_GOALS=64 };
 #endif
 static const float half_seconds = LAB_MATCH_HALF_SECONDS;
 static struct match_profile { int id, pace, strength, shot, defense, technique, iq, skin, hair, style; } profile[2][SLOTS];
-static int formation[2]={0,2}, tactic;
+static int formation[2]={0,2}, tactic, kits[2]={0,1};
+static float match_speed=.5f;
+float lab_match_time_scale(const struct game_state *g) {
+    return g->gameplay.mode==GPM_MATCH ? match_speed : 1.f;
+}
+EMSCRIPTEN_KEEPALIVE void football_lab_match_speed(int tenths) {
+    match_speed=Clamp(tenths,1,20)*.05f;
+}
+EMSCRIPTEN_KEEPALIVE void football_lab_match_kits(int home,int away){
+    kits[0]=(int)Clamp(home,0,8);
+    kits[1]=(int)Clamp(away,0,8);
+}
+static unsigned player_bit(int id) {
+    return id>=0 && id%100<32 ? 1u<<(id%100) : 0;
+}
 static struct match_session {
     struct entity *players[2][SLOTS], *taker;
     v2 marks[2][SLOTS], target[2][SLOTS], desired[2][SLOTS], spot;
@@ -53,8 +67,8 @@ static int skin_colors[][3]={{247,208,171},{224,173,131},{184,128,91},{144,91,62
 static int hair_colors[][3]={{29,22,22},{72,45,33},{121,77,44},{203,150,71},{60,55,49},{100,51,32}};
 
 EMSCRIPTEN_KEEPALIVE void football_lab_match_config(int home, int away, int plan) {
-    formation[0]=home>=0&&home<4?home:0;
-    formation[1]=away>=0&&away<4?away:2;
+    formation[0]=home>=0&&home<LAB_SHAPES?home:0;
+    formation[1]=away>=0&&away<LAB_SHAPES?away:2;
     tactic=Clamp(plan,0,2);
 }
 static struct match_profile rated(int id,int pace,int strength,int shot,int defense,int technique,int iq,int skin,int hair,int style){
@@ -68,7 +82,7 @@ EMSCRIPTEN_KEEPALIVE void football_lab_match_player(int team,int i,int id,int pa
 }
 EMSCRIPTEN_KEEPALIVE void football_lab_match_clear_queue(void){m.queued=0;}
 EMSCRIPTEN_KEEPALIVE int football_lab_match_queue(int i,int id,int pace,int strength,int shot,int defense,int technique,int iq,int skin,int hair,int style){
-    if(i<0||i>=SLOTS||id<0||id>=32||m.phase==FULL||(m.used&(1u<<id)))return 0;
+    if(i<0||i>=SLOTS||!player_bit(id)||m.phase==FULL||(m.used&player_bit(id)))return 0;
     int count=m.substitutions;
     for(int j=0;j<SLOTS;j++)if(j!=i&&(m.queued&(1u<<j))){
         if(m.bench[j].id==id)return 0;
@@ -359,7 +373,7 @@ static void apply_substitutions(struct game_state *g){
         m.last_out=profile[TS_HOME][i].id;
         profile[TS_HOME][i]=m.bench[i];
         m.last_in=profile[TS_HOME][i].id;
-        m.used|=1u<<m.last_in;
+        m.used|=player_bit(m.last_in);
         m.substitutions++;
         apply_profile(g,TS_HOME,i);
         set_pos(p,p->transform.position);
@@ -402,7 +416,7 @@ void lab_match_begin(struct game_state *g) {
     m.last_kick=-1;
     m.last_in=m.last_out=-1;
     m.responsible=m.scorer=-1;
-    // Milan starts toward the upper goal as drawn on its formation board.
+    // The home team starts toward the upper goal as drawn on its formation board.
     g->vars.teams[TS_HOME].play_context.pitch_side=PSI_SOUTH;
     g->vars.teams[TS_AWAY].play_context.pitch_side=PSI_NORTH;
     FOR_EACH_ENTITY(p,g->entity_repository){
@@ -411,7 +425,7 @@ void lab_match_begin(struct game_state *g) {
         m.players[t][i]=p;
         m.sensor[t][i]=p->collider.colliders[PCT_TACKLE_SENSOR].props.circle.radius;
         apply_profile(g,t,i);
-        if(t==TS_HOME&&profile[t][i].id>=0&&profile[t][i].id<32)m.used|=1u<<profile[t][i].id;
+        if(t==TS_HOME)m.used|=player_bit(profile[t][i].id);
     }
     line_up(g);
     m.phase=ENTRY;
@@ -679,7 +693,7 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_get(int k,int i){
     if(k==15&&i>=0&&i<SLOTS)return m.queued&(1u<<i)?m.bench[i].id:-1;
     if(k==16&&i>=0&&i<2*SLOTS)return profile[i/SLOTS][i%SLOTS].id;
     if(k==17)return m.substitutions;
-    if(k==18&&i>=0&&i<32)return !!(m.used&(1u<<i));
+    if(k==18)return !!(m.used&player_bit(i));
     if(k==19)return m.last_in;
     if(k==20)return m.last_out;
     if(k==21)return m.half==1?(i==1):(i==0);
@@ -724,9 +738,22 @@ void lab_match_palette(struct game_state *g,struct entity *p,u32 *pal,Shader sha
             swatch(pal,3,36,38,44);swatch(pal,9,13,15,19);swatch(pal,5,20,22,27);
             swatch(pal,1,39,42,49);swatch(pal,4,20,22,26);swatch(pal,11,205,214,220);
         }else{
-            stripe=1;
-            if(p->player.team_side==TS_HOME){swatch(pal,3,219,38,53);swatch(pal,9,168,18,30);swatch(pal,5,230,224,210);}
-            else{swatch(pal,3,51,108,233);swatch(pal,9,37,62,162);swatch(pal,5,32,36,53);swatch(pal,1,79,111,181);swatch(pal,4,41,62,115);}
+            static const struct { int shirt[3], fold[3], shorts[3], socks[3], stripe; } uniform[] = {
+                {{219,38,53},{154,20,35},{230,224,210},{31,31,43},1}, // Milan
+                {{51,108,233},{39,62,162},{32,36,53},{36,57,115},1}, // Inter
+                {{54,90,189},{33,61,142},{40,48,106},{167,44,74},2}, // Barça
+                {{250,245,232},{196,199,209},{244,240,229},{212,207,219},0}, // Real
+                {{240,238,230},{176,177,185},{222,222,215},{46,46,51},1}, // Juve
+                {{66,175,236},{42,127,201},{241,241,231},{91,185,237},0}, // Napoli
+                {{154,36,56},{110,26,47},{240,224,199},{243,158,51},0}, // Roma
+                {{248,233,193},{187,172,140},{246,235,208},{187,172,140},0},
+                {{115,37,160},{74,23,126},{57,31,83},{133,66,182},0}
+            };
+            const int k=kits[p->player.team_side];
+            const int *s=uniform[k].shirt,*f=uniform[k].fold,*u=uniform[k].shorts,*a=uniform[k].socks;
+            stripe=uniform[k].stripe;
+            swatch(pal,3,s[0],s[1],s[2]);swatch(pal,9,f[0],f[1],f[2]);swatch(pal,5,u[0],u[1],u[2]);
+            swatch(pal,1,a[0],a[1],a[2]);swatch(pal,4,a[0]*3/4,a[1]*3/4,a[2]*3/4);
         }
     }
     SetShaderValue(shader,GetShaderLocation(shader,"labStripes"),&stripe,SHADER_UNIFORM_INT);
