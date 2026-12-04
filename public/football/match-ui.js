@@ -1,7 +1,7 @@
 import { skillCards } from "./match-cards.js?v=carte1";
 import { createFieldRadar } from "./match-field-radar.js?v=amichevole2";
 import { createMatchPointer } from "./match-pointer.js?v=squadre2";
-import { clubs as catalog, roles, formations, clubPlayer, bodyLabel } from "./match-rosters.js?v=carte1";
+import { clubs as catalog, roles, formations, clubPlayer, bodyLabel } from "./match-rosters.js?v=fisico2";
 import { createMatchAudio } from "./match-audio.js?v=amichevole2";
 
 const $=s=>document.querySelector(s);

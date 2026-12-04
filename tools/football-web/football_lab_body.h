@@ -6,7 +6,7 @@ struct lab_body {
 };
 
 static inline float lab_body_level(int value){
-    return value < -2 ? -2.f : value > 2 ? 2.f : (float)value;
+    return value < 0 ? -1.f : value > 0 ? 1.f : 0.f;
 }
 
 static inline struct lab_body lab_body_profile(int height,int build){
@@ -14,9 +14,9 @@ static inline struct lab_body lab_body_profile(int height,int build){
     // Independent from technical attributes: reach/width, centre of mass,
     // acceleration/braking, momentum in contacts.
     return (struct lab_body){
-        1.f+.118f*b+.020f*h, 1.f+.092f*h+.009f*b,
-        1.f+.089f*b+.046f*h, 1.f-.060f*b-.040f*h,
-        1.f+.105f*b+.028f*h
+        1.f+.054f*b+.006f*h, 1.f+.050f*h+.004f*b,
+        1.f+.038f*b+.016f*h, 1.f-.026f*b-.012f*h,
+        1.f+.034f*b+.009f*h
     };
 }
 

@@ -43,21 +43,21 @@ const signatureBodies=new Map(Object.entries({
   "Francesco Totti":[0,1], "Gabriel Batistuta":[1,2], "Vincenzo Montella":[-1,-1],
   "Aldair Santos":[1,1], "Hidetoshi Nakata":[-1,0], "Marco Delvecchio":[2,-1],
 }));
-const clampBody=n=>Math.max(-2,Math.min(2,n));
+const bodyTier=n=>Math.sign(n);
 function bodyFor(name,role,ratings){
   const signature=signatureBodies.get(name);
-  if(signature)return [...signature];
+  if(signature)return signature.map(bodyTier);
   // Small stable variation for reserves and less recognizable silhouettes.
   const hash=Array.from(name).reduce((n,c)=>(Math.imul(n,33)+c.codePointAt(0))>>>0,5381);
   const heightBias=role==="POR"||role==="DC"?1:/^[EA][SD]$/.test(role)?-1:0;
   const force=ratings[1];
   const buildBias=force>=89?2:force>=82?1:force<=70?-2:force<=76?-1:0;
-  return [clampBody(heightBias+hash%3-1),clampBody(buildBias+(hash>>>5)%3-1)];
+  return [bodyTier(heightBias+hash%3-1),bodyTier(buildBias+(hash>>>5)%3-1)];
 }
 export function bodyLabel([height,build]){
-  const heights=["Molto basso","Basso","Statura media","Alto","Molto alto"];
-  const builds=["Molto slanciato","Slanciato","Corporatura media","Robusto","Molto robusto"];
-  return heights[height+2]+" · "+builds[build+2];
+  const heights=["Basso","Statura media","Alto"];
+  const builds=["Magro","Corporatura media","Robusto"];
+  return heights[bodyTier(height)+1]+" · "+builds[bodyTier(build)+1];
 }
 const players=(rows,side)=>rows.map(([number,name,role,ratings,look],i)=>({
   id:side*100+i,number,name,role,ratings,look,body:bodyFor(name,role,ratings),skillMask:skillMaskFor(name,role,ratings),
