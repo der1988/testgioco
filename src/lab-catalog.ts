@@ -1,4 +1,4 @@
-export type LabCatalogKey = "animali" | "calcio" | "atletica" | "motori" | "altro";
+export type LabCatalogKey = "animali" | "calcio" | "atletica" | "motori" | "beach-volley" | "altro";
 type LabCatalogTitle = { title:string; other?:boolean };
 export type LabCatalogSection={key:LabCatalogKey;label:string;indices:number[]};
 
@@ -13,6 +13,7 @@ export function groupLabCatalog(titles:readonly LabCatalogTitle[]):LabCatalogSec
     ...(animals.length?[{key:"animali" as const,label:"Animali e organismi",indices:animals}]:[]),
     {key:"calcio",label:"Calcio",indices:[titles.length]},
     {key:"atletica",label:"Atletica",indices:[titles.length+2]},
+    {key:"beach-volley",label:"Beach Volley",indices:[titles.length+4]},
     {key:"motori",label:"Motori",indices:[titles.length+1]},
     ...(extra.length?[{key:"altro" as const,label:"Altro",indices:extra}]:[]),
   ];
@@ -44,7 +45,7 @@ export function groupLabRows(sections:readonly LabCatalogSection[]):LabCatalogRo
   const games=(...keys:LabCatalogKey[])=>keys.flatMap(key=>sections.find(section=>section.key===key)?.indices??[]);
   return [
     {key:"natura",label:"Animali, insetti e organismi",indices:games("animali")},
-    {key:"speciali",label:"Calcio, Atletica e Motori",indices:games("calcio","atletica","motori")},
+    {key:"speciali",label:"Calcio, Atletica, Beach Volley e Motori",indices:games("calcio","atletica","beach-volley","motori")},
     {key:"altro",label:"Altro",indices:games("altro")},
   ];
 }

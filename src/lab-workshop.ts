@@ -1,6 +1,4 @@
 /** Native 480×270 sprite workshop. Click regions and typography remain DOM. */
-import type { LabCatalogKey } from "./lab-catalog";
-export type WorkshopStation = LabCatalogKey;
 export const workshopStations={
   animali:{x:73,y:82,width:110,height:66},
   atletica:{x:414,y:82,width:100,height:68},
@@ -8,6 +6,7 @@ export const workshopStations={
   motori:{x:441,y:174,width:66,height:65},
   calcio:{x:241,y:183,width:153,height:46},
 } as const;
+export type WorkshopStation = keyof typeof workshopStations;
 export const workshopMonitor={x:240,y:94.5,width:194,height:103} as const;
 export const workshopSign={x:240,y:16.5,width:184,height:21} as const;
 type Pt=readonly[number,number];

@@ -4,6 +4,7 @@ import { drawLabCurio, labCurios } from "./lab-curios";
 import { circuitLandmark, drawLabCircuit } from "./lab-circuito";
 import { groupLabCatalog, groupLabRows, moveLabRail, type LabCatalogSection, type LabCatalogRow } from "./lab-catalog";
 import { drawLabAthletics, labAthletics } from "./lab-athletics";
+import { drawLabBeachVolley, labBeachVolley } from "./lab-beach-volley";
 import { drawLabCover, labCover } from "./lab-cover";
 import { drawLabStadium, footballStadium, footballTriggerEdge } from "./lab-stadium";
 import { mountLabWire } from "./lab-wire";
@@ -102,11 +103,13 @@ const closeCurio = document.querySelector<HTMLButtonElement>("#close-curio")!;
 const stadiumIcon = document.createElement("canvas");
 const circuitIcon = document.createElement("canvas");
 const athleticsIcon = document.createElement("canvas");
+const beachVolleyIcon = document.createElement("canvas");
 const coverIcon = document.createElement("canvas");
 drawLabStadium(stadiumIcon);
 drawLabCircuit(circuitIcon);
 drawLabAthletics(athleticsIcon);
 drawLabCover(coverIcon);
+drawLabBeachVolley(beachVolleyIcon);
 const nativeControls = document.querySelector<HTMLElement>("#native-controls-copy")!;
 const newClay = document.querySelector<HTMLButtonElement>("#new-clay")!;
 const nativeResume = document.querySelector<HTMLButtonElement>("#native-resume")!;
@@ -202,6 +205,8 @@ const athleticsSelection=()=>entries.length+2;
 const athleticsSaveKey="lab:atletica";
 const coverSelection=()=>entries.length+3;
 const coverSaveKey="lab:cover";
+const beachVolleySelection=()=>entries.length+4;
+const beachVolleySaveKey="lab:beach-volley";
 type StationKey = keyof typeof atticStations;
 type Curio = (typeof labCurios)[number];
 type BenchBox = {x:number;y:number;width:number;height:number};
@@ -706,7 +711,8 @@ async function startCatalog() {
   const formerNames=new Map([["Milleonisco","Millepiedi"],["Collembolo","Pulce"],["Cane da pastore","Cane pastore"]]);
   const restoredName=formerNames.get(savedName)??savedName;
   const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection()
-    :savedName===athleticsSaveKey?athleticsSelection():savedName===coverSaveKey?coverSelection():entries.findIndex(entry=>entry.name===restoredName);
+    :savedName===athleticsSaveKey?athleticsSelection():savedName===coverSaveKey?coverSelection()
+    :savedName===beachVolleySaveKey?beachVolleySelection():entries.findIndex(entry=>entry.name===restoredName);
   selection=savedIndex>=0?savedIndex:catalogOrder[0]??stadiumSelection();
   const oldLink = new URL(location.href);
   if (oldLink.searchParams.has("sezione")) {
@@ -733,6 +739,7 @@ function launchSelected() {
   if (selection===circuitSelection()) {openCircuit();return;}
   if (selection===athleticsSelection()) {openLandmark(labAthletics.url);return;}
   if (selection===coverSelection()) {openLandmark(labCover.url);return;}
+  if (selection===beachVolleySelection()) {openLandmark(labBeachVolley.url);return;}
   if (!currentEntry()) return;
   audio.unlock();
   launch(true);
@@ -1105,8 +1112,8 @@ function update(dt: number) {
 }
 function selectCard(index: number, focus = false) {
   const entry = entries[index];
-  const stadium=index===stadiumSelection(), circuit=index===circuitSelection(), athletics=index===athleticsSelection(), cover=index===coverSelection();
-  if (!entry && !stadium && !circuit && !athletics && !cover) return;
+  const stadium=index===stadiumSelection(), circuit=index===circuitSelection(), athletics=index===athleticsSelection(), cover=index===coverSelection(), beachVolley=index===beachVolleySelection();
+  if (!entry && !stadium && !circuit && !athletics && !cover && !beachVolley) return;
   const changed = selection !== index;
   selection = index;
   if(changed)railColumn=catalogRows.find(row=>row.indices.includes(index))?.indices.indexOf(index)??0;
@@ -1159,8 +1166,8 @@ function selectCard(index: number, focus = false) {
   } else if (athletics && currentPlate!==athleticsSaveKey) {
     currentPlate=athleticsSaveKey;
     selectionName.textContent=labAthletics.name;
-    selectionGoal.textContent="Pattinaggio libero, beach volley e arrampicata.";
-    selectionBio.textContent="Un padiglione separato dal calcio, tra neve, ghiaccio, mare, cemento e roccia.";
+    selectionGoal.textContent="Pattinaggio libero e arrampicata.";
+    selectionBio.textContent="Due gesti, due superfici: il filo delle lame sul ghiaccio e la presa sulla roccia.";
     selectionControls.textContent="✕ per entrare nello Stadio Atletica.";
     selectionAlternate.textContent="Invio o Avvia. I controlli della disciplina sono sempre in basso.";
     alternateGuide.hidden=false;
@@ -1171,6 +1178,21 @@ function selectCard(index: number, focus = false) {
     previewPixels.rect(0,0,320,180,"#263944");
     previewPixels.c.imageSmoothingEnabled=false;
     previewPixels.c.drawImage(athleticsIcon,48,14,224,152);
+    monitorCopy.scrollTop=0;
+  } else if (beachVolley && currentPlate!==beachVolleySaveKey) {
+    currentPlate=beachVolleySaveKey;
+    selectionName.textContent=labBeachVolley.name;
+    selectionGoal.textContent="Amichevole, torneo tra nazionali e allenamento.";
+    selectionBio.textContent="Un lido al tramonto, tra sabbia calda e neon.";
+    selectionControls.textContent="✕ per aprire la mappa del lido.";
+    selectionAlternate.textContent="H / Invio o Avvia. I controlli sono in basso durante la partita.";
+    alternateGuide.hidden=false;
+    alternateGuide.open=false;
+    previewCanvas.setAttribute("aria-label","Anteprima di Beach Volley");
+    delete previewCanvas.dataset.recorded;
+    previewCanvas.dataset.entry=labBeachVolley.name;
+    previewPixels.c.imageSmoothingEnabled=false;
+    previewPixels.c.drawImage(beachVolleyIcon,0,0,320,180);
     monitorCopy.scrollTop=0;
   } else if (cover && currentPlate!==coverSaveKey) {
     currentPlate=coverSaveKey;
@@ -1209,7 +1231,7 @@ function selectCard(index: number, focus = false) {
   playButton.setAttribute("aria-label",`Avvia ${selectionName.textContent}`);
   paintRecordedScreen();
   selectionRecord.hidden = true;
-  if (changed) store("moonybaboon.micro.selection.v1",stadium ? stadiumSaveKey : circuit ? circuitSaveKey : athletics ? athleticsSaveKey : cover ? coverSaveKey : entry.name);
+  if (changed) store("moonybaboon.micro.selection.v1",stadium ? stadiumSaveKey : circuit ? circuitSaveKey : athletics ? athleticsSaveKey : cover ? coverSaveKey : beachVolley ? beachVolleySaveKey : entry.name);
   if (focus) {
     cards[index]?.focus({ preventScroll: true });
   }
@@ -1225,6 +1247,7 @@ function revealRailCard(card?:HTMLButtonElement){
 function mountBench() {
   if(benchTargets.length)return;
   for(const {key,label} of catalogSections) {
+    if(key==="beach-volley")continue; // This cart has its own beach hut, not a workshop machine.
     const station=key, box=atticStations[station];
     if(!box)continue;
     const el=document.createElement("button");
@@ -1271,6 +1294,7 @@ function catalog(stamp:number) {
       {name:circuitName,key:"circuit",index:circuitSelection,draw:drawLabCircuit},
       {name:labAthletics.name,key:"athletics",index:athleticsSelection,draw:drawLabAthletics},
       {name:labCover.name,key:"cover",index:coverSelection,draw:drawLabCover},
+      {name:labBeachVolley.name,key:"beachVolley",index:beachVolleySelection,draw:drawLabBeachVolley},
     ]) {
       const card=document.createElement("button"),icon=document.createElement("canvas");
       card.type="button";

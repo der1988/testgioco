@@ -563,7 +563,7 @@ body[data-catalog] #arcade { width:100%; max-width:none; height:100dvh; padding:
   width:auto; height:clamp(39px,5.75dvh,60px); max-width:90%; max-height:100%; aspect-ratio:1;
   background:none; object-fit:contain; image-rendering:pixelated;
 }
-.game-card:is([data-stadium],[data-circuit],[data-athletics]) canvas { aspect-ratio:3/2; }
+.game-card:is([data-stadium],[data-circuit],[data-athletics],[data-beach-volley]) canvas { aspect-ratio:3/2; }
 .game-card[data-selected] { color:#29382d; background:#d6e493; border-color:#fff3b7; outline:none; }
 .game-card[data-selected]::before { display:none; }
 .game-card:not([data-selected]):hover { background:#5a4054; }

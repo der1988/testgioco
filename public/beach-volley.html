@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#251437">
+  <title>Beach Volley · Moonybaboon LAB</title>
+  <link rel="stylesheet" href="./play-controls.css">
+  <link rel="stylesheet" href="./beach-volley/beach.css?v=tramonto1">
+</head>
+<body data-screen="map">
+<main>
+  <section id="beach-menu" aria-label="Beach Volley">
+    <canvas id="beach-scene" width="480" height="270" aria-hidden="true"></canvas>
+    <header class="beach-header">
+      <a class="pixel-button front-back" href="./" id="beach-lab">← MOONYBABOON LAB</a>
+      <div class="wordmark"><p>MOONYBABOON LAB <span>◆</span> SUNSET COURTS</p><h1>Beach <em>Volley</em></h1></div>
+    </header>
+    <div class="menu-layout">
+      <div id="beach-board" class="beach-board" data-panel="map">
+        <section id="beach-map" class="panel" aria-labelledby="map-title">
+          <div class="board-heading"><div><p class="eyebrow">SUNSET COURTS · 01</p><h2 id="map-title">Mappa del lido</h2></div><b class="board-stamp" aria-hidden="true">BEACH<br>CLUB</b></div>
+          <div class="beach-map-paper">
+            <svg class="map-art" viewBox="0 0 480 380" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <pattern id="paper-grain" width="28" height="23" patternUnits="userSpaceOnUse"><path d="M3 5h7v1H3zM15 17h4v1h-4zM25 10h2v1h-2z" fill="#9c6842" opacity=".19"/></pattern>
+                <pattern id="map-ocean" width="22" height="17" patternUnits="userSpaceOnUse"><path d="M0 9h6V8h7v1h9" fill="none" stroke="#92bc9f" opacity=".49"/></pattern>
+              </defs>
+              <path d="M0 0H480V380H0z" fill="#d6b17e"/><path d="M0 0H480V380H0z" fill="url(#paper-grain)"/>
+              <path d="M0 0h110l-9 24-19 9-3 15-19 9-6 28 27 16 11 34-4 23-39 21-4 22 17 20 33 8 18 21v42l-12 15 13 32 30 18-5 23H0z" fill="#427e86" stroke="#34575b" stroke-width="2"/>
+              <path d="M0 0h110l-9 24-19 9-3 15-19 9-6 28 27 16 11 34-4 23-39 21-4 22 17 20 33 8 18 21v42l-12 15 13 32 30 18-5 23H0z" fill="url(#map-ocean)"/>
+              <path d="M117 0l-10 30-20 8-4 15-17 8-4 19 25 15 13 39-2 28-45 22-1 16 15 15 33 8 20 25v47l-11 13 10 25 32 21-5 27" fill="none" stroke="#eac38f" stroke-width="4" opacity=".92"/>
+              <path d="M461 23L345 57l-99 31-37 47 71 47 50 42-9 35-98 38-42 45-30 38" fill="none" stroke="#935a49" stroke-width="7" stroke-dasharray="4 11" stroke-linecap="square" opacity=".66"/>
+              <path d="M52 76h19M13 131h34m-25 7h15m-5 104h35m-47 10h20m-23 71h39" stroke="#a3c6a9" stroke-width="2" opacity=".75"/>
+              <path d="M432 277v62m-24-31h48m-24-29 5 29-5 26-5-26z" fill="#a17153" stroke="#774732" stroke-width="2" opacity=".85"/>
+              <path d="M417 34h25v18h-25zm2 3h21v12h-21zm12 0v12m-48 109h25v19h-25zm3 3h19v13h-19zm9 0v13m-29 177h25v19h-25zm3 3h19v13h-19zm9 0v13" fill="none" stroke="#8c5b40" stroke-width="2" opacity=".86"/>
+              <path d="M129 37l8 13m-14-10 6-7 11 3m-17 4v7m14 3 4-2m-5 124 8 13m-14-10 6-7 11 3m-17 4v7m14 3 4-2m-7 93 8 13m-14-10 6-7 11 3m-17 4v7m14 3 4-2" stroke="#7d664b" stroke-width="3" fill="none"/>
+            </svg>
+            <button type="button" class="map-stop is-current" data-route="friendly"><i aria-hidden="true">01</i><span><strong>Amichevole</strong><small>Il campetto sul mare</small></span></button>
+            <button type="button" class="map-stop" data-route="tournament"><i aria-hidden="true">02</i><span><strong>Torneo</strong><small>16 nazionali · dagli ottavi</small></span></button>
+            <button type="button" class="map-stop" data-route="practice"><i aria-hidden="true">03</i><span><strong>Allenamento</strong><small>Prova i colpi senza punteggio</small></span></button>
+          </div>
+          <p class="map-note">Segui il percorso e scegli dove giocare.</p>
+        </section>
+
+        <section id="beach-friendly" class="panel" aria-labelledby="friendly-title" hidden>
+          <div class="board-heading"><div><p class="eyebrow">CAMPO 01 · PARTITA LIBERA</p><h2 id="friendly-title">Amichevole</h2></div><button type="button" class="pixel-button" data-back>← MAPPA</button></div>
+          <p>Due contro due, un set a 11 punti. Servono due punti di vantaggio per chiudere.</p>
+          <div class="friendly-pickers">
+            <label>La tua coppia<select id="beach-home"></select></label>
+            <label>Avversari<select id="beach-away"></select></label>
+          </div>
+          <div class="board-actions"><button type="button" class="pixel-button hot" id="friendly-start">▶ ENTRA IN CAMPO</button></div>
+        </section>
+
+        <section id="beach-teams" class="panel" aria-labelledby="teams-title" hidden>
+          <div class="board-heading"><div><p class="eyebrow">SUNSET CUP · ISCRIZIONI</p><h2 id="teams-title">Scegli la nazionale</h2></div><button type="button" class="pixel-button" data-back>← MAPPA</button></div>
+          <p>Un tabellone a eliminazione diretta: dagli ottavi alla finale.</p>
+          <div id="beach-nations" class="beach-nations" role="group" aria-label="Nazionali"></div>
+          <div class="board-actions"><p id="nation-line"></p><button type="button" class="pixel-button hot" id="tournament-create">▶ TABELLONE</button></div>
+        </section>
+
+        <section id="beach-bracket" class="panel" aria-labelledby="bracket-title" hidden>
+          <div class="board-heading"><div><p class="eyebrow">SUNSET CUP · ELIMINAZIONE DIRETTA</p><h2 id="bracket-title">Tabellone</h2></div><button type="button" class="pixel-button" data-back>← MAPPA</button></div>
+          <p id="bracket-status" aria-live="polite"></p>
+          <div id="bracket-grid" class="bracket-grid" aria-label="Risultati del torneo"></div>
+          <div class="board-actions"><button type="button" class="pixel-button" id="tournament-new">Scegli un’altra squadra</button><button type="button" class="pixel-button hot" id="bracket-next"></button></div>
+        </section>
+
+        <section id="beach-practice" class="panel" aria-labelledby="practice-title" hidden>
+          <div class="board-heading"><div><p class="eyebrow">CAMPO 03 · PROVA LIBERA</p><h2 id="practice-title">Allenamento</h2></div><button type="button" class="pixel-button" data-back>← MAPPA</button></div>
+          <p>Nessun punteggio: la palla torna in gioco dopo ogni prova.</p>
+          <div class="practice-list">
+            <button type="button" data-drill="rally"><strong>Scambio libero</strong><span>Ricevi, alza e attacca in una sequenza libera.</span></button>
+            <button type="button" data-drill="receive"><strong>Ricezione</strong><span>Leggi il servizio e regola il bagher con la levetta.</span></button>
+            <button type="button" data-drill="spike"><strong>Schiacciata</strong><span>Il compagno alza: salta, carica, mira e rilascia.</span></button>
+            <button type="button" data-drill="serve"><strong>Battuta</strong><span>Ripeti il servizio e cerca la zona che vuoi.</span></button>
+          </div>
+        </section>
+      </div>
+    </div>
+    <footer class="menu-guide" aria-label="Comandi del menu"><span><kbd>LS / WASD</kbd> Seleziona</span><span><kbd>RS</kbd> Cursore</span><span><kbd>✕ / H</kbd> Conferma</span><span><kbd>○ / Esc</kbd> Indietro</span></footer>
+  </section>
+
+  <section id="beach-play" aria-label="Campo da beach volley" hidden>
+    <div class="beach-viewport">
+      <canvas id="beach-court" width="384" height="216" tabindex="-1" aria-label="Partita di Beach Volley"></canvas>
+      <div class="beach-touch" aria-label="Comandi touch">
+        <div class="beach-stick" data-stick="left" role="group" aria-label="Sposta giocatore"><i></i><b>LS</b></div>
+        <div class="beach-stick" data-stick="right" role="group" aria-label="Mira e colpisci"><i></i><b>RS</b></div>
+        <button type="button" class="beach-trigger left" data-press="l2" aria-label="Cambia giocatore">L2</button>
+        <button type="button" class="beach-trigger right" data-press="r2" aria-label="Salta">R2</button>
+      </div>
+      <section id="beach-result" aria-labelledby="result-title" hidden>
+        <p class="eyebrow" id="result-mode"></p><h2 id="result-title"></h2>
+        <strong id="result-score"></strong><p id="result-note"></p>
+        <div><button type="button" class="pixel-button" id="result-back">← MAPPA</button><button type="button" class="pixel-button hot" id="result-next">CONTINUA ▶</button></div>
+      </section>
+    </div>
+    <footer class="play-controls">
+      <div class="play-controls-copy"><strong id="beach-play-title"></strong> · <span id="beach-play-controls"></span></div>
+      <output id="beach-score" aria-live="off"></output>
+      <div class="play-controls-actions">
+        <button type="button" id="beach-keys" aria-controls="beach-key-guide" aria-expanded="false">Tastiera</button>
+        <button type="button" id="beach-retry">□ / G Riparti</button>
+        <button type="button" id="beach-back">Start / Esc Indietro</button>
+      </div>
+      <p class="play-controls-copy" id="beach-key-guide" hidden>WASD muovi · Frecce: ↓ bagher, ↑ alzata/battuta, ←/→ direzione · Q cambia giocatore · E salta · in aria carica nella direzione opposta e rilascia per schiacciare.</p>
+    </footer>
+  </section>
+  <svg id="beach-pointer" viewBox="0 0 20 25" aria-hidden="true" hidden>
+    <path d="M2 1h2l13 11v4h-6v8H6v-8H2z" fill="#201323"/><path d="M4 4l10 9H9v8H7v-8H4z" fill="#fff4dd"/><path d="M4 4l10 9H9v2" fill="none" stroke="#ed7fba"/>
+  </svg>
+</main>
+<script type="module" src="./beach-volley/beach.js?v=tramonto1"></script>
+</body>
+</html>

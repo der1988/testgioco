@@ -1,14 +1,15 @@
 import { keyboard as K, navigation } from "../keyboard-layout.js";
 import { climb } from "./climb.js?v=bandiera1";
 import { ice } from "./ice.js?v=atterraggio1";
-import { volley } from "./volley.js?v=salto-lento1";
-import { createVolleyMusic } from "./volley-music.js?v=sabbia1";
 import { createSportSound } from "./sport-sound.js?v=atletica3";
 import { createSectionMenuMusic } from "../section-menu-music.js";
 
+const formerLink = new URL(location.href);
+if (["event","mode","game"].some(key=>["beach-volley","volley"].includes(formerLink.searchParams.get(key)))) {
+  location.replace(new URL("../beach-volley.html",import.meta.url));
+}
 const areas = [
   ["winter", "Ghiaccio", [ice]],
-  ["beach", "Spiaggia", volley],
   ["rock", "Roccia", [climb]],
 ];
 const $ = id => document.getElementById(id);
@@ -18,7 +19,6 @@ const climbBars=["left","right"].map(side=>[$("climb-"+side),$("climb-"+side+"-v
 const ctx = canvas.getContext("2d", {alpha:false});
 ctx.imageSmoothingEnabled = false;
 const music = createSectionMenuMusic();
-const volleyballMusic = createVolleyMusic();
 const sound = createSportSound();
 const cards = [];
 let chosen = 0, descriptor, game;
@@ -65,13 +65,10 @@ function start(entry) {
     :"LS: WASD · RS: frecce · L2: Q · R2: E · ✕: H · ○: J · □: G";
   if(entry===climb) $("ath-key-guide").textContent="WASD: mano SX · Frecce: mano DX · Q/E: presa. Afferra la magnesite con il braccio stanco; agita la mano libera se si avvicina un uccello.";
   climbHud.hidden=entry!==climb;
-  if(entry===volley[0]) $("ath-key-guide").textContent="WASD muovi · Frecce: ↓ bagher, ↑ alzata/battuta; combina ←/→ per la direzione · Q cambia giocatore · E salta · Rilascia le frecce in aria per schiacciare · G riparti";
-  document.querySelector('[data-press="l2"]').setAttribute("aria-label",entry===volley[0]?"Cambia giocatore":"Grilletto sinistro");
   $("ath-controls").textContent=entry.controls;
   $("ath-key-guide").hidden=true;
   $("ath-keys").setAttribute("aria-expanded","false");
   music.sync(false);
-  volleyballMusic.setActive(entry===volley[0]);
   canvas.focus({preventScroll:true});
   draw();
 }
@@ -83,7 +80,6 @@ function reset() {
 }
 function back() {
   if (!descriptor) return;
-  volleyballMusic.setActive(false);
   descriptor=undefined;
   game=undefined;
   sound.select();
@@ -108,7 +104,6 @@ function draw() {
     if(climbAltitude.textContent!==text)climbAltitude.textContent=text;
   }
   const note=game.status?.()||"";
-  document.body.toggleAttribute("data-match-over",descriptor===volley[0]&&game.state?.phase==="match");
   if(note!==status.textContent) status.textContent=note;
   status.hidden=!note;
 }
@@ -199,8 +194,7 @@ function updateTouch(node,event) {
     axes[kind]=[x,y];
     node.style.setProperty("--sx",x*r.width*.29+"px");
     node.style.setProperty("--sy",y*r.height*.29+"px");
-  } else if(key==="l2"&&descriptor===volley[0])buttons[key]=1;
-  else buttons[key]=key==="l2" || key==="r2" ? clamp(.25+.75*(1-(event.clientY-r.top)/r.height),.25,1) : 1;
+  } else buttons[key]=key==="l2" || key==="r2" ? clamp(.25+.75*(1-(event.clientY-r.top)/r.height),.25,1) : 1;
 }
 for(const node of document.querySelectorAll("[data-stick],[data-press]")) {
   node.addEventListener("contextmenu",event=>event.preventDefault());
@@ -211,7 +205,7 @@ for(const node of document.querySelectorAll("[data-stick],[data-press]")) {
     node.setPointerCapture(event.pointerId);
     node.setAttribute("data-held","");
     updateTouch(node,event);
-    if(["a","b"].includes(node.dataset.press)||node.dataset.press==="l2"&&descriptor===volley[0]) taps.add(node.dataset.press);
+    if(["a","b"].includes(node.dataset.press)) taps.add(node.dataset.press);
   });
   node.addEventListener("pointermove",event=>{if(pointers.get(event.pointerId)?.node===node)updateTouch(node,event)});
   for(const name of ["pointerup","pointercancel","lostpointercapture"]) node.addEventListener(name,event=>{

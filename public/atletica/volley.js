@@ -18,7 +18,23 @@ function line(c, color, x1,y1,x2,y2, width=1) {
   c.moveTo(Math.round(x1)+.5,Math.round(y1)+.5);
   c.lineTo(Math.round(x2)+.5,Math.round(y2)+.5); c.stroke();
 }
-function createVolley() {
+const CLUBS = [
+  {name:"Blu",color:"#347c9b",light:"#75c2c9"},
+  {name:"Rosso",color:"#b75454",light:"#ee896f"},
+];
+function club(options,fallback) {
+  return {
+    name:typeof options?.name==="string"&&options.name.trim()?options.name.trim():fallback.name,
+    color:options?.color||fallback.color,
+    light:options?.light||fallback.light,
+  };
+}
+export function createVolley(options={}) {
+  const teams=[club(options.home,CLUBS[0]),club(options.away,CLUBS[1])];
+  const targetScore=Number.isFinite(options.targetScore)&&options.targetScore>0 ? Math.ceil(options.targetScore) : 11;
+  const onMatchEnd=typeof options.onMatchEnd==="function"?options.onMatchEnd:null;
+  const practice=options.training===true?"rally":(["rally","receive","spike","serve"].includes(options.training)?options.training:null);
+  const practiceName={rally:"Allenamento",receive:"Allenamento · Ricezione",spike:"Allenamento · Schiacciata",serve:"Allenamento · Battuta"}[practice];
   const rand = (() => {
     let n=6803;
     return () => {n=(1664525*n+1013904223)>>>0;return n/4294967296;};
@@ -33,7 +49,7 @@ function createVolley() {
   const ball={x:0,y:0,z:0,vx:0,vy:0,vz:0};
   const state={
     players,ball,phase:"serve",score:[0,0],receiving:1,contacts:0,expected:2,
-    server:0,controlled:0,timeScale:1,t:0,pointTimer:0,call:"RS ↑ · Batti",last:null,
+    server:practice&&practice!=="serve"?2:0,controlled:0,timeScale:1,t:0,teams,targetScore,practice,pointTimer:0,call:"RS ↑ · Batti",last:null,
     spark:[],tracks:[],lastHit:-1,spin:0
   };
   let armedJump=true, armedSwitch=true, buffer=null, gesture=null, serveReady=false, boost=0, lock=0, cpuServe=1.5, reaction=0, humanAttack=false, airMode=false;
@@ -79,24 +95,47 @@ function createVolley() {
     announce("Battuta");
   }
   function point(winner,reason) {
+    state.phase="point";state.timeScale=1;airMode=false;
+    state.rallyEnd=practice?.85:2.1;
+    if(practice){
+      announce(reason+" · Prossima palla",state.rallyEnd);
+      return;
+    }
     state.score[winner]++;
-    state.phase="point";state.timeScale=1;airMode=false;state.last={winner,reason};
+    state.last={winner,reason};
     state.server=winner===0?human.id:2;
     state.expected=winner===0?2:human.id;
-    state.rallyEnd=2.1;
-    let [a,b]=state.score;
-    if(Math.max(a,b)>=11 && Math.abs(a-b)>=2) {
+    const [a,b]=state.score;
+    if(Math.max(a,b)>=targetScore && Math.abs(a-b)>=2) {
       state.phase="match";
-      announce(winner===0?"Set vinto · X rimatch":"Set agli avversari · X rimatch",Infinity);
-    } else announce(reason+" · "+(winner===0?"Punto blu":"Punto rosso"),2.1);
+      const outcome=winner===0?"Set vinto":"Set agli avversari";
+      announce(onMatchEnd?outcome:outcome+" · X rimatch",Infinity);
+      onMatchEnd?.({winner,score:state.score.slice()});
+    } else {
+      const team=teams[winner].name===CLUBS[winner].name?teams[winner].name.toLowerCase():teams[winner].name;
+      announce(reason+" · Punto "+team,state.rallyEnd);
+    }
   }
   function begin() {
     state.phase="serve";state.timeScale=1;state.contacts=0;state.lastHit=-1; airMode=false; lock=0;
     resetPlayers();
+    if(practice==="spike"){
+      const partner=players[human.id^1];
+      Object.assign(human,{x:-25,y:5});
+      Object.assign(partner,{x:-38,y:-10});
+      Object.assign(ball,{x:partner.x+3,y:partner.y,z:20});
+      Object.assign(state,{phase:"rally",receiving:0,contacts:2,expected:human.id,lastHit:partner.id,wind:null,aim:null});
+      lock=.12;reaction=.08;humanAttack=false;buffer=null;gesture=null;boost=0;
+      partner.pose="set";partner.poseTime=.35;
+      launch(-21,5,27,1.48);
+      announce("Alzata del compagno · R2 salta",1.24);
+      return;
+    }
+    if(practice)state.server=practice==="serve"?human.id:2;
     if(players[state.server].team===0)state.server=human.id;
     const p=players[state.server];
     p.x=teamSign(p.team)*(BASE+3);p.y=9;
-    cpuServe=1.4;buffer=null;gesture=null;serveReady=false;boost=0;state.wind=null;
+    cpuServe=practice?.72:1.4;buffer=null;gesture=null;serveReady=false;boost=0;state.wind=null;
     serveBall();
     announce(p.human?"RS ↑ · Batti":"RS ↓ · Ricevi la battuta",Infinity);
   }
@@ -238,7 +277,7 @@ function createVolley() {
     for(const s of state.spark){s.x+=s.vx*dt;s.z=Math.max(0,s.z+s.vz*dt);s.vz-=50*dt;s.t-=dt;}
     state.spark=state.spark.filter(s=>s.t>0);
     if(state.phase==="match"){
-      if(i.ap){state.score=[0,0];state.server=0;begin();}
+      if(i.ap&&!onMatchEnd){state.score=[0,0];state.server=0;begin();}
       return;
     }
     if(state.phase==="point"){
@@ -452,7 +491,7 @@ function createVolley() {
     }
     const actor=p=>{
       const x=xpix(p.x,p.y),y=ypix(p.y,p.z),s=p.face;
-      const suit=p.team?"#b75454":"#347c9b",light=p.team?"#ee896f":"#75c2c9";
+      const {color:suit,light}=teams[p.team];
       const skin=["#e5a078","#c78965","#f3bd82","#9a6454"][p.id];
       const stride=Math.abs(p.dx)+Math.abs(p.dy)>6?Math.round(Math.sin(p.phase)*3):0;
       const bent=p.poseTime>0 && p.pose==="bump"?3:0;
@@ -499,7 +538,8 @@ function createVolley() {
     for(const s of state.spark)ink(c,s.sand?"#eed397":"#ffedb9",xpix(s.x,s.y),ypix(s.y,s.z),1,1);
   }
   function status() {
-    return `Blu ${state.score[0]} : ${state.score[1]} Rosso${state.pointTimer>0 ? " · "+state.call : ""}`;
+    const heading=practice?practiceName:`${teams[0].name} ${state.score[0]} : ${state.score[1]} ${teams[1].name}`;
+    return heading+(state.pointTimer>0?" · "+state.call:"");
   }
   begin();
   return {state,step,draw,status};

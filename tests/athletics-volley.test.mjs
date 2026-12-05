@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {volley} from "../public/atletica/volley.js";
+import {createVolley,volley} from "../public/atletica/volley.js";
 const neutral = {x:0,y:0,rx:0,ry:0,l2:0,r2:0,a:false,b:false,ap:false,bp:false};
 
 const tick=1/120;
@@ -249,4 +249,86 @@ test("CPU jumps do not slow play and an airborne switch or point clears the effe
   game.step(tick,neutral);
   assert.equal(s.phase,"point");
   assert.equal(s.timeScale,1);
+});
+
+test("national kit, labels and target score apply to a standalone match",()=>{
+  const results=[];
+  const game=createVolley({
+    home:{name:"Italia",color:"#1248af",light:"#fffffb"},
+    away:{name:"Brasile",color:"#e5df18",light:"#369e60"},
+    targetScore:3,
+    onMatchEnd:result=>results.push(result),
+  }),s=game.state;
+  const colors=new Set();
+  const ctx=new Proxy({},{
+    get:(t,k)=>t[k]??(()=>{}),
+    set:(t,k,v)=>{if(k==="strokeStyle"||k==="fillStyle")colors.add(v);t[k]=v;return true;},
+  });
+  assert.match(game.status(),/^Italia 0 : 0 Brasile/);
+  game.draw(ctx);
+  for(const color of ["#1248af","#fffffb","#e5df18","#369e60"])assert(colors.has(color));
+  function winRally(){
+    serve(game);
+    Object.assign(s.ball,{x:40,y:0,z:.02,vx:0,vy:0,vz:-20});
+    game.step(tick,neutral);
+  }
+  s.score=[2,2];
+  winRally();
+  assert.equal(s.phase,"point","a one-point margin is insufficient");
+  assert.deepEqual(results,[]);
+  game.step(tick,{...neutral,ap:true});
+  winRally();
+  assert.equal(s.phase,"match");
+  assert.deepEqual(results,[{winner:0,score:[4,2]}]);
+  assert.match(game.status(),/^Italia 4 : 2 Brasile/);
+  game.step(tick,{...neutral,ap:true});
+  assert.equal(s.phase,"match","standalone owner handles next match explicitly");
+  assert.equal(results.length,1);
+});
+
+test("practice repeats real no-score ball feeds and allows dedicated serves",()=>{
+  const game=createVolley({training:true,onMatchEnd:()=>assert.fail("training never ends a match")}),s=game.state;
+  assert.equal(s.server,2);
+  assert.match(game.status(),/^Allenamento/);
+  for(let n=0;n<100;n++)game.step(tick,neutral);
+  assert.equal(s.phase,"rally");
+  assert.equal(s.receiving,0);
+  assert.equal(s.expected,0);
+  Object.assign(s.ball,{x:-40,y:0,z:.02,vx:0,vy:0,vz:-20});
+  game.step(tick,neutral);
+  assert.equal(s.phase,"point");
+  assert.deepEqual(s.score,[0,0]);
+  for(let n=0;n<110;n++)game.step(tick,neutral);
+  assert.equal(s.phase,"serve");
+  assert.equal(s.server,2);
+  assert.doesNotMatch(game.status(),/0 : 0/);
+  const ownServe=createVolley({training:"serve"});
+  assert.equal(ownServe.state.server,0);
+  serve(ownServe);
+});
+
+test("the spike drill feeds a reachable teammate set",()=>{
+  const game=createVolley({training:"spike"}),s=game.state;
+  assert.equal(s.phase,"rally");
+  assert.equal(s.lastHit,1);
+  assert.equal(s.contacts,2);
+  assert.equal(s.expected,0);
+  assert(s.ball.vz>30);
+  const p=s.players[0];
+  let released=false;
+  for(let n=0;n<400;n++){
+    const i={...neutral};
+    const b=s.ball;
+    const t=(b.vz+Math.sqrt(Math.max(0,b.vz*b.vz+252*(b.z-28))))/126;
+    if(!released&&b.vz<0&&t<.67)i.r2=1;
+    if(p.z>3 || p.jv>13){
+      const inReach=b.z-p.z<30&&b.z-p.z>12&&Math.hypot(p.x-b.x,p.y-b.y)<19&&b.vz<22;
+      if(!(s.wind && inReach)&&!released)i.rx=-.85;
+      else released=true;
+    }
+    game.step(tick,i);
+    if(s.call==="Schiacciata"&&s.lastHit===0)break;
+  }
+  assert.equal(s.call,"Schiacciata");
+  assert.equal(s.lastHit,0);
 });
