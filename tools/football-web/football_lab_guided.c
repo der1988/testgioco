@@ -39,10 +39,11 @@ static v3 curve_accel(float spin,v3 velocity,float y,float radius,float age){
     const float speed=hypotf(velocity.x,velocity.z);
     if(fabsf(spin)<.001f||age<0.f||age>=1.8f||speed<4.f)return (v3){0};
     const float t=1.f-age/1.8f;
-    const float lift=y<=radius+.3f?.22f:1.f;
-    // At 300 px/s an airborne ball can initially curl at ~110 px/s².
-    // Spin dissipates more quickly into the ground than through the air.
-    const float gain=spin*lift*(.55f*t+.45f*t*t)*Clamp(speed*.45f,0.f,155.f)/speed;
+    const float lift=y<=radius+.3f?.20f:1.f;
+    // A small trigger pull still trims the line; the last third adds
+    // substantially more swerve. Both forecast and live ball use this.
+    const float shaped=spin*(.28f+.72f*spin*spin);
+    const float gain=shaped*lift*(.55f*t+.45f*t*t)*Clamp(speed*1.35f,0.f,490.f)/speed;
     return (v3){-velocity.z*gain,0,velocity.x*gain};
 }
 void lab_guided_spin(struct entity *b,float curve){
@@ -66,7 +67,7 @@ v3 lab_guided_ball_curve(const struct entity *b,v3 velocity,float y,fg_time_t ti
 }
 int lab_guided_predicting(const struct game_state *g){return previewing==g;}
 
-enum { GUIDE_DOTS=26 };
+enum { GUIDE_DOTS=16 };
 static struct guide_samples {
     const struct game_state *g;
     v3 launch, velocity, point[GUIDE_DOTS];
@@ -88,10 +89,13 @@ static void predict(struct game_state *g,v3 start,v3 velocity,float curve){
     const delta_time_t saved=g->dt;
     g->dt=step;
     previewing=g;
-    const int skip=(int)fmax(1.0,round(.063/step));
+    const float initial_speed=hypotf(velocity.x,velocity.z);
+    const float distance_limit=30.f+44.f*Clamp(initial_speed/450.f,0.f,1.f);
+    const int last_tick=(int)ceil(.62/step);
     const Rectangle f=g->vars.pitch.field;
     const float mass=g->vars.ball.entity->physics3d.mass;
-    for(int tick=0;cache.count<GUIDE_DOTS;tick++){
+    float travelled=0.f,last_dot=0.f;
+    for(int tick=0;tick<last_tick&&cache.count<GUIDE_DOTS;tick++){
         b32 on_ground,bounced;
         const v3 from=start;
         const v3 spin=curve_accel(curve,velocity,start.y,radius,(float)(tick*step));
@@ -104,8 +108,13 @@ static void predict(struct game_state *g,v3 start,v3 velocity,float curve){
         }
         if(start.x<f.x-radius||start.x>f.x+f.width+radius||
             start.z<f.y-radius||start.z>f.y+f.height+radius)hit=1;
-        if(tick%skip==skip-1||hit)cache.point[cache.count++]=start;
-        if(hit||hypotf(velocity.x,velocity.z)<6.f)break;
+        travelled+=hypotf(start.x-from.x,start.z-from.z);
+        const int stop=hit||travelled>=distance_limit||tick+1==last_tick||hypotf(velocity.x,velocity.z)<6.f;
+        if(travelled-last_dot>=6.f||(stop&&travelled-last_dot>2.f)){
+            cache.point[cache.count++]=start;
+            last_dot=travelled;
+        }
+        if(stop)break;
     }
     previewing=NULL;
     g->dt=saved;
@@ -113,25 +122,16 @@ static void predict(struct game_state *g,v3 start,v3 velocity,float curve){
 
 void lab_guided_draw(struct game_state *g,v3 start,v3 velocity,float curve){
     predict(g,start,velocity,curve);
-    const Color shadow={28,45,43,202}, ground={191,232,218,156}, lift={255,220,117,247};
+    const Color shade={25,36,39,164};
     for(int i=0;i<cache.count;i++){
         const v3 p=cache.point[i];
         const int x=(int)roundf(p.x), y=(int)roundf(p.z), z=(int)roundf(p.y);
-        if(z>6) {
-            DrawRectangle(x-2,y-1,4,2,shadow);
-            DrawRectangle(x-1,y,2,1,ground);
-            // Sparing vertical samples distinguish loft from a change of heading.
-            if(i%5==4)for(int j=y-z+4;j<y-3;j+=6)DrawRectangle(x,j,1,2,ground);
-        }
-        DrawRectangle(x-2,y-z-2,5,5,shadow);
-        DrawRectangle(x-1,y-z-1,3,3,z>6?lift:ground);
-    }
-    if(!cache.count)return;
-    const v3 end=cache.point[cache.count-1];
-    const v2 mark={(int)roundf(end.x),(int)roundf(end.z-end.y)};
-    if(cache.count>2) {
-        DrawCircleLines((int)mark.x,(int)mark.y,6,shadow);
-        DrawCircleLines((int)mark.x,(int)mark.y,5,lift);
+        const unsigned char opacity=(unsigned char)(196-i*6);
+        const Color tip={255,222,140,opacity}, grass={192,220,183,105};
+        if(z>6&&i%3==2)DrawPixel(x,y,grass);
+        DrawPixel(x+1,y-z+1,shade);
+        if(i==cache.count-1)DrawRectangle(x,y-z,2,2,tip);
+        else DrawPixel(x,y-z,tip);
     }
 }
 
