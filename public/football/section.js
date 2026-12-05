@@ -52,13 +52,30 @@ const canvas = $("#football-canvas"), venueIntro=createStadiumIntro(canvas);
 const practiceSetup=$("#freekick-setup"), practiceScore=$("#freekick-practice-score");
 const practiceTaker=$("#freekick-taker");
 for(const [i,p] of matchUI.practicePlayers.entries())if(i>0)practiceTaker.add(new Option(p.name,String(i),false,i===9));
+function paintPracticeBoard(){
+  const distance=Number($("#freekick-distance").value), angle=Number($("#freekick-angle").value), count=Number($("#freekick-wall").value);
+  const a=angle*Math.PI/180,r=distance*1.94;
+  const x=84+Math.sin(a)*r,y=9+Math.cos(a)*r;
+  const ball=$("#freekick-map-ball"), wall=$("#freekick-map-wall");
+  ball.setAttribute("cx",x);ball.setAttribute("cy",y);
+  $("#freekick-map-guide").setAttribute("d","M84 9L"+x+" "+y);
+  const fraction=1-9/distance,midX=84+(x-84)*fraction,midY=9+(y-9)*fraction;
+  wall.replaceChildren(...Array.from({length:count},(_,i)=>{
+    const dot=document.createElementNS("http://www.w3.org/2000/svg","rect"),d=(i-(count-1)*.5)*5;
+    dot.setAttribute("x",midX+Math.cos(a)*d-1.6);dot.setAttribute("y",midY-Math.sin(a)*d-1.6);
+    dot.setAttribute("width","3");dot.setAttribute("height","3");return dot;
+  }));
+  const location=$("#freekick-angle").selectedOptions[0].textContent;
+  $("#freekick-map-label").textContent=distance+" m · "+location+" · "+(count?"Barriera da "+count:"Senza barriera");
+}
+for(const id of ["#freekick-distance","#freekick-angle","#freekick-wall"])$(id).addEventListener("change",paintPracticeBoard);
 const practiceControls=()=>[...practiceSetup.querySelectorAll("button,select")].filter(x=>!x.closest(".football-choice")).map(choiceFocus).filter(x=>x?.getClientRects().length&&!x.disabled);
 const practiceActive=()=>!practiceSetup.hidden;
 const matchEngine=n=>isMatch(n)||n===9;
 function showPracticeSetup(open){
   practiceSetup.hidden=!open;list.hidden=open;
   matchUI.pointer.reset();
-  if(open){syncFootballChoices(practiceSetup);choiceFocus($("#freekick-distance")).focus({preventScroll:true});}
+  if(open){paintPracticeBoard();syncFootballChoices(practiceSetup);choiceFocus($("#freekick-distance")).focus({preventScroll:true});}
   else{menuAudio.sound("back");menuSelect(current,true);}
 }
 function practiceNav(delta,change=false){

@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="./football/match.css?v=effetto2">
   <link rel="stylesheet" href="./football/master-league.css?v=formato1">
   <link rel="stylesheet" href="./football/stadium-intro.css?v=stadi1">
-  <link rel="stylesheet" href="./football/free-kick.css?v=nuove1">
+  <link rel="stylesheet" href="./football/free-kick.css?v=lavagna1">
   <link rel="stylesheet" href="./football/front-menu.css?v=pixel1">
   <link rel="stylesheet" href="./football/setup-menu.css?v=pixel1">
   <link rel="stylesheet" href="./football/menu-choices.css?v=pixel1">
@@ -88,12 +88,23 @@
         <button id="freekick-back" type="button" class="pixel-button">← MENU</button>
       </div>
       <p>Tieni premuto □ per dare potenza e alzare il tiro. L2 curva a sinistra, R2 a destra.</p>
-      <div class="freekick-settings">
+      <div class="freekick-board"><div class="freekick-settings">
         <label>Distanza <select id="freekick-distance"><option value="18">18 m</option><option value="22" selected>22 m</option><option value="26">26 m</option><option value="32">32 m</option><option value="38">38 m</option></select></label>
         <label>Angolo <select id="freekick-angle"><option value="-45">45° a sinistra</option><option value="-25">25° a sinistra</option><option value="0" selected>Centrale</option><option value="25">25° a destra</option><option value="45">45° a destra</option></select></label>
         <label>Tiratore <select id="freekick-taker"></select></label>
         <label>Barriera <select id="freekick-wall"><option value="0">Nessuna</option><option value="2">2 giocatori</option><option value="3">3 giocatori</option><option value="4" selected>4 giocatori</option><option value="5">5 giocatori</option><option value="6">6 giocatori</option></select></label>
       </div>
+      <figure class="freekick-map">
+        <svg viewBox="0 0 168 90" aria-hidden="true">
+          <path fill="#284535" d="M1 1h166v88H1z"/>
+          <path fill="none" stroke="#688063" d="M1 1h166v88H1zM41 1v34h86V1M65 1v13h38V1"/>
+          <path fill="none" stroke="#efd6a4" stroke-width="2" d="M73 9V2h22v7"/>
+          <path id="freekick-map-guide" fill="none" stroke="#eac995" stroke-dasharray="2 3"/>
+          <g id="freekick-map-wall" fill="#db9260"></g>
+          <circle id="freekick-map-ball" r="3.5" fill="#fff5c9" stroke="#20201d" stroke-width="1.25"/>
+        </svg>
+        <figcaption id="freekick-map-label">22 m · Centrale · Barriera da 4</figcaption>
+      </figure></div>
       <button id="freekick-start" type="button" class="pixel-button prominent">▶ PROVA IL TIRO</button>
     </section>
 
@@ -326,6 +337,6 @@
     <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=pausa1"></script>
+  <script type="module" src="./football/section.js?v=lavagna1"></script>
 </body>
 </html>
