@@ -1,3 +1,4 @@
+import {soldier} from "./soldiers.js?v=2";
 import {width,height,entry,beacon,exit,river,bridges,cabins,trees,rng} from "./mission.js";
 const W=384,H=216;
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.floor(x),Math.floor(y),w,h);};
@@ -76,20 +77,6 @@ export function makeGround(){
   for(let i=0;i<14;i++){const a=i*Math.PI/7;rect(c,exit.x+Math.cos(a)*15,exit.y+Math.sin(a)*8,3,2,"#c4bf83");}
   return cn;
 }
-function sprite(c,a,color,time,player=false){
-  const x=a.x|0,y=a.y|0,w=Math.sin(a.walk)*2|0,face=Math.cos(a.a)<0?-1:1;
-  oval(c,x,y+3,6,2,"#233628");
-  rect(c,x-3,y+w,2,4,"#292e28");rect(c,x+1,y-w,2,4,"#292e28");
-  rect(c,x-4,y-5,8,7,color[0]);rect(c,x-3,y-5,6,5,color[1]);
-  rect(c,x-3,y-9,6,4,color[0]);rect(c,x-2,y-10,4,4,color[2]);
-  rect(c,x+face*2-1,y-7,2,1,color[3]);
-  if(player){rect(c,x-1,y-14,3,1,"#ffeab1");rect(c,x,y-13,1,1,"#ffeab1");}
-  const dx=Math.cos(a.a),dy=Math.sin(a.a);
-  segment(c,x+dx*3,y-3+dy*3,x+dx*7,y-3+dy*7,"#232c29");
-  if(color===red){rect(c,x-3,y-8,6,2,"#623f37");rect(c,x+face*2-1,y-7,2,1,"#ff9259");}
-  if(a.flash>0&&Math.floor(time*24)%2===0)rect(c,x-1,y-7,3,4,"#ffdc96");
-}
-const blue=["#334d3c","#7c9c59","#d0ca7a","#f1d39d"],red=["#45372f","#927055","#bf906a","#ff9a5d"];
 export function draw(c,ground,m,seeAll=false){
   const p=m.player;
   const camX=seeAll?0:Math.min(width-W,Math.max(0,Math.round(p.x-W*.5)));
@@ -112,9 +99,9 @@ export function draw(c,ground,m,seeAll=false){
   if(!seeAll){for(let i=0;i<4;i++){const a=i*Math.PI/2;rect(c,goal.x+Math.cos(a)*(9+pulse)-1,goal.y+Math.sin(a)*(5+pulse)-1,2,2,"#f7d67b");}}
   const objects=[
     ...trees.map(a=>[a.y,()=>tree(c,a)]),...cabins.map(a=>[a.y+a.h,()=>cabin(c,a)]),
-    ...m.allies.map(a=>[a.y,()=>sprite(c,a,blue,m.time)]),
-    ...m.bots.map(a=>[a.y,()=>a.health>0?sprite(c,a,red,m.time):rect(c,a.x-3,a.y,7,3,"#48453c")]),
-    [p.y,()=>sprite(c,p,blue,m.time,!seeAll)]
+    ...m.allies.map((a,i)=>[a.y,()=>soldier(c,a,i+1,m.time)]),
+    ...m.bots.map(a=>[a.y,()=>a.health>0?soldier(c,a,3,m.time):rect(c,a.x-3,a.y,7,3,"#48453c")]),
+    [p.y,()=>soldier(c,p,0,m.time,!seeAll)]
   ];
   objects.sort((a,b)=>a[0]-b[0]);for(const [,paint] of objects)paint();
   for(const s of m.shots){
@@ -132,8 +119,6 @@ export function draw(c,ground,m,seeAll=false){
   }
   c.restore();
   if(!seeAll){
-    rect(c,7,7,66,21,"#203228");rect(c,8,8,64,1,"#92a371");
-    for(let i=0;i<5;i++){rect(c,12+i*11,15,8,6,i<p.health?"#e1bd74":"#4f5842");}
     const mx=333,my=9;
     rect(c,mx-3,my-3,46,29,"#203228");
     c.drawImage(ground,0,0,width,height,mx,my,40,23);

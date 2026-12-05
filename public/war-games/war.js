@@ -1,5 +1,6 @@
 import {createMission,update,exit} from "./mission.js";
-import {makeGround,draw} from "./art.js";
+import {makeGround,draw} from "./art.js?v=2";
+import {portrait} from "./soldiers.js?v=2";
 import {createSectionMenuMusic} from "../section-menu-music.js";
 const $=s=>document.getElementById(s);
 const menu=$("menu"),play=$("play"),end=$("end"),launch=$("mission");
@@ -9,6 +10,8 @@ const keys=new Set(), touch={left:[0,0],right:[0,0]}, tapFire=new Set();
 let game=null,group=false,clock=null,acc=0,previous=[],sound=null;
 try{if(localStorage.getItem(record))$("mission-status").textContent="COMPLETATA · RIGIOCA";}catch{}
 draw($("preview").getContext("2d"),ground,createMission(),true);
+for(const canvas of document.querySelectorAll("[data-portrait]"))portrait(canvas,Number(canvas.dataset.portrait));
+const squadRail=$("squad-rail"),health=$("health"),orders=[...squadRail.querySelectorAll("[data-order]")];
 music.sync(true);
 function unlock(){
   try{const A=window.AudioContext||window.webkitAudioContext;if(A){sound??=new A();if(sound.state==="suspended")sound.resume().catch(()=>{});}}catch{}
@@ -70,6 +73,11 @@ function status(){
   const squad=game.squad?"SQUADRA UNITA":"SQUADRA SEPARATA";
   if($("objective").value!==objective)$("objective").value=objective;
   if($("group").value!==squad)$("group").value=squad;
+  if(health.value!==game.player.health)health.value=game.player.health;
+  if(squadRail.hasAttribute("data-split")===game.squad){
+    squadRail.toggleAttribute("data-split",!game.squad);
+    for(const order of orders)order.textContent=game.squad?"SEGUE":"IN POSIZIONE";
+  }
 }
 function result(){
   const won=game.result==="won";
