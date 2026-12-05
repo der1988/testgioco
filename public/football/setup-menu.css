@@ -588,3 +588,11 @@ body[data-match-edit] #match-setup[data-local] #match-formation-step .formation-
     grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px;
   }
 }
+@media (max-width:620px) and (orientation:portrait) {
+  body[data-match-edit] #match-formation-step .match-lineup-board {
+    min-height:clamp(136px,22dvh,208px);
+  }
+  body[data-match-edit] #match-formation-step .match-prep-footer {
+    margin-bottom:0;
+  }
+}
