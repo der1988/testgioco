@@ -1,6 +1,7 @@
 #include "football_lab_match.h"
 #include "football_lab_tactical.h"
 #include "football_lab_five.h"
+#include "football_lab_guided.h"
 #include "football_lab_decisions.h"
 #include "football_lab_body.h"
 #include "football_lab_surface.h"
@@ -103,7 +104,8 @@ static struct match_session {
     float stamina[2][SLOTS], sensor[2][SLOTS];
     struct player_constants base[2][SLOTS];
     struct match_profile bench[SLOTS];
-    float release_at, throw_x, throw_y, restart_x, restart_y;
+    float release_at;
+    struct lab_restart_aim restart_aim;
     int restart_buttons, restart_ready, whistle_done, native_settling;
     float staging_time;
     v2 staged_positions[2][SLOTS];
@@ -837,7 +839,7 @@ void lab_match_ground_roll(struct game_state *g, v3 p,v3 v,f32 radius, f32 *resi
 void lab_match_ground_bounce(struct game_state *g,v3 *p,v3 *v, f32 radius){
     const int mode=lab_match_ground_mode(g);
     if(mode!=LAB_GROUND_CONCRETE&&mode!=LAB_GROUND_TURF)return;
-    if(g->gameplay.state_machine.current_state!=FS_PLAY || m.phase!=RUN)return;
+    if(!lab_guided_predicting(g)&&(g->gameplay.state_machine.current_state!=FS_PLAY || m.phase!=RUN))return;
     const Rectangle f=g->vars.pitch.field;
     lab_ground_bank(mode,f.x,f.x+f.width,f.y,f.y+f.height,g->vars.pitch.goal_width,
         g->vars.pitch.goal_height,radius,&p->x,&p->y,&p->z,&v->x,&v->y,&v->z);
@@ -1031,6 +1033,7 @@ static void finish_restart_staging(struct game_state *g){
 static void restart(struct game_state *g,int kind,int side,v2 pos) {
     m.phase=kind; m.side=side; m.spot=pos; m.hold=0;
     m.release_at=0; m.restart_buttons=0;
+    m.restart_aim=(struct lab_restart_aim){0};
     m.staging_time=0;m.restart_ready=0;m.whistle_done=0;
     if(kind==KICKOFF)m.responsible=-1;
     const struct restart_shape staged=restart_layout(g,kind,side,pos);
@@ -1240,25 +1243,67 @@ static v2 delivery_target(struct game_state *g,int team,int kind,int shot,v2 aim
     }
     return best?best->transform.position:Vector2Add(m.spot,(v2){0,sign*100});
 }
-static void put_in_play(struct game_state *g,int buttons,float x,float y) {
-    const int kind=m.phase, team=m.side, shot=kind!=KICKOFF&&((buttons&1)||kind==PENALTY),
-        lob=kind!=KICKOFF&&((buttons&8)||kind==CORNER||kind==GOALKICK);
-    v2 target=delivery_target(g,team,kind,shot,(v2){x,y});
-    v2 delta=Vector2Subtract(target,m.spot),dir=Vector2Normalize(delta);
+struct restart_delivery { v3 start,velocity; v2 target; float curve; int shot,lob; };
+static struct restart_delivery build_delivery(struct game_state *g,int buttons,int guided){
+    const int kind=m.phase, team=m.side;
+    const enum pitch_side against=g->vars.teams[1-team].play_context.pitch_side;
+    const v2 goal=g->vars.pitch.goal[against].center;
+    const int shot=kind!=KICKOFF&&(kind==PENALTY||(guided?
+        kind==FREEKICK&&Vector2Distance(m.spot,goal)<(ground_mode?249.f:321.f):(buttons&1)));
+    const int lob=kind!=KICKOFF&&(kind==CORNER||kind==GOALKICK||(!guided&&(buttons&8)));
+    const v2 target=delivery_target(g,team,kind,shot,(v2){0});
+    const v2 delta=Vector2Subtract(target,m.spot);
     const float dist=Vector2Length(delta);
-    struct entity *b=g->vars.ball.entity;
+    v2 dir=Vector2Normalize(delta);
+    if(guided){
+        dir=lab_guided_direction(delta,&m.restart_aim);
+        if(kind==THROW||kind==CORNER){
+            const float inward=m.spot.x<g->vars.pitch.midfield_spot.x?1.f:-1.f;
+            dir.x=fmaxf(dir.x*inward,.13f)*inward;
+            dir=Vector2Normalize(dir);
+        }
+    }
     const struct match_profile *p=&profile[team][slot(m.taker)];
-    float force=kind==KICKOFF?83:kind==PENALTY?340:kind==CORNER?Clamp(dist*.93f,205,490):shot?300:lob?Clamp(dist*1.1f,147,300):Clamp(85+dist*.62f,105,205);
+    float force=kind==KICKOFF?83:kind==PENALTY?340:kind==CORNER?Clamp(dist*.93f,205,490):
+        shot?300:lob?Clamp(dist*1.1f,147,300):Clamp(85+dist*.62f,105,205);
     if(shot)force*=kind==FREEKICK?lab_match_shot(g,m.taker->header.id):.72f+p->shot*.0043f;
-    float z=kind==THROW?38:kind==PENALTY?11:kind==CORNER?Clamp(49+dist*.05f,55,78):lob?49:shot?21:0;
-    ball_at(g,Vector2Add(m.spot,Vector2Scale(dir,kind==THROW?10:4)),kind==THROW?17:4);
-    b->physics3d.velocity=(v3){dir.x*force,z,dir.y*force};
+    const float loft=kind==THROW?38:kind==PENALTY?11:kind==CORNER?Clamp(49+dist*.05f,55,78):lob?49:shot?21:0;
+    const v2 pos=Vector2Add(m.spot,Vector2Scale(dir,kind==THROW?10:4));
+    return (struct restart_delivery){
+        .start={pos.x,kind==THROW?17:4,pos.y},
+        .velocity={dir.x*force,guided?lab_guided_loft(loft,&m.restart_aim):loft,dir.y*force},
+        .target=guided?Vector2Add(m.spot,Vector2Scale(dir,dist)):target,
+        .curve=guided?m.restart_aim.curve:0,.shot=shot,.lob=lob
+    };
+}
+int lab_match_setpiece_active(struct game_state *g){
+    return active(g)&&m.side==TS_HOME&&m.taker&&m.restart_ready&&
+        (m.phase==KICKOFF||(m.phase>=THROW&&m.phase<=PENALTY));
+}
+void lab_match_draw_setpiece(struct game_state *g){
+    if(!lab_match_setpiece_active(g))return;
+    const struct restart_delivery delivery=build_delivery(g,m.restart_buttons,1);
+    lab_guided_draw(g,delivery.start,delivery.velocity,delivery.curve);
+}
+static void put_in_play(struct game_state *g,int buttons,int guided) {
+    const int kind=m.phase, team=m.side;
+    const struct restart_delivery delivery=build_delivery(g,buttons,guided);
+    const int shot=delivery.shot,lob=delivery.lob;
+    const v2 target=delivery.target;
+    struct entity *b=g->vars.ball.entity;
+    ball_at(g,(v2){delivery.start.x,delivery.start.z},delivery.start.y);
+    b->physics3d.velocity=delivery.velocity;
     b->ball.last_play_entity_id=m.taker->header.id;
     b->ball.last_play_type=shot?BPT_SHOT:lob?BPT_LONG_PASS:BPT_PASS;
     b->ball.last_play_time=g->time;
+    // The restart takes a real kick. Without this guard, the taker's
+    // normal foot collider takes it right back or rewrites the previewed
+    // velocity on the first simulator tick (especially tight corners).
+    m.taker->player.last_kick_time=g->time;
     entity_ball_set_last_touch(b,m.taker->header.id,g);
     entity_ball_end_possession(b,m.taker->header.id);
-    struct entity *receiver=kind==KICKOFF&&m.outlet?m.outlet:closest(team,target,0);
+    if(guided)lab_guided_spin(b,delivery.curve);
+    struct entity *receiver=kind==KICKOFF&&m.outlet&&fabsf(m.restart_aim.angle)<.21f?m.outlet:closest(team,target,0);
     if(!shot&&receiver!=m.taker)b->ball.pass_target_entity_id=receiver->header.id;
     if(team==TS_HOME&&!shot&&receiver!=m.taker)
         g->human_players[0].controlled_player.entity_id=receiver->header.id;
@@ -1336,28 +1381,27 @@ int lab_match_frame(struct game_state *g,float dt,float x,float y,int buttons) {
         else return 1; // keep the original net physics and celebration
     }else if(m.phase!=FULL){
         if(!m.taker)restart(g,m.phase,m.side,m.spot);
-        if(m.side==TS_HOME&&(edge&15)&&m.release_at==0){
-            m.restart_buttons=edge&15;m.restart_x=x;m.restart_y=y;
-        }
         const v2 camera_goal=m.whistle_done?m.restart_camera:g->vars.camera_entity->transform.position;
         g->vars.camera_entity->transform.position=Vector2Lerp(g->vars.camera_entity->transform.position,camera_goal,timed(dt*3.1f));
         if(!prepare_restart_frame(g,dt))return 0;
         if(m.queued)apply_substitutions(g);
-        const int call=m.hold>.60f&&(m.restart_buttons||m.hold>(m.side==TS_HOME?14:1.55f));
-        const float ax=m.restart_buttons?m.restart_x:0,ay=m.restart_buttons?m.restart_y:0;
+        const int human=m.side==TS_HOME;
+        if(human&&!m.restart_buttons&&m.release_at==0){
+            lab_guided_aim_step(&m.restart_aim,dt,x,y);
+            if(edge&15)m.restart_buttons=edge&15;
+        }
+        const int call=human?m.restart_buttons!=0:m.hold>1.55f;
         if(m.phase==THROW){
-            if(call&&m.release_at==0){
-                m.release_at=m.hold+.23f;m.throw_x=ax;m.throw_y=ay;
-            }
+            if(call&&m.release_at==0)m.release_at=m.hold+.23f;
             raise_throw(g,m.release_at==0?0:m.release_at-m.hold>.09f?1:2);
             if(m.release_at>0&&m.hold>=m.release_at){
-                put_in_play(g,0,m.throw_x,m.throw_y);
+                put_in_play(g,0,human);
                 return 1;
             }
         }else if(call){
-            const int cpu_shot=m.side==TS_AWAY&&m.phase==FREEKICK&&
+            const int cpu_shot=!human&&m.phase==FREEKICK&&
                 Vector2Distance(m.spot,g->vars.pitch.goal[g->vars.teams[TS_HOME].play_context.pitch_side].center)<309;
-            put_in_play(g,m.side==TS_HOME?m.restart_buttons:cpu_shot,ax,ay);
+            put_in_play(g,human?m.restart_buttons:cpu_shot,human);
             return 1;
         }
     }
@@ -1598,6 +1642,15 @@ void lab_match_draw(struct game_state *g){
 #ifdef LAB_MATCH_QA
 void lab_match_qa(struct game_state *g, int code){
     if(!active(g))return;
+    if(code==76||code==77){
+        const int north=attack_south(g,TS_HOME)?PSI_NORTH:PSI_SOUTH;
+        const int away=1-north;
+        const v2 goal=g->vars.pitch.goal[north].center;
+        const v2 spot=code==76?(v2){goal.x+34,goal.y+(north==PSI_NORTH?32:-32)}:
+            g->vars.pitch.goal[away].penalty_spot;
+        restart(g,code==76?GOALKICK:PENALTY,TS_HOME,spot);
+        return;
+    }
     if(ground_mode&&(code>=70&&code<=73)){
         const Rectangle f=g->vars.pitch.field;
         const v2 mid=g->vars.pitch.midfield_spot;

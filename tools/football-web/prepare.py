@@ -104,9 +104,15 @@ for axis in ('x','y'):
     f'game_state->camera.target.{axis} *= virtual_ratio * game_state->virtual_camera.zoom;')
 g = replace_once(g, 'system_ball(game_state);', 'system_ball(game_state);\n\tlab_match_tick(game_state);')
 g = replace_once(g, 'DrawTexture(pitch_texture, 0, 0, WHITE);',
-    'if (!football_lab_draw_local_pitch(game_state, lab_match_ground_mode(game_state))) DrawTexture(pitch_texture, 0, 0, WHITE);\n\tlab_match_draw(game_state);')
+    'if (!football_lab_draw_local_pitch(game_state, lab_match_ground_mode(game_state))) DrawTexture(pitch_texture, 0, 0, WHITE);\n\tlab_match_draw(game_state);\n\tlab_match_draw_setpiece(game_state);')
 g = replace_once(g, 'system_team_play_context(game_state);',
     'system_team_play_context(game_state);\n\tlab_match_prepare_shape(game_state);')
+
+g = '#include "football_lab_sandbox_restart.h"\n' + g
+g = replace_once(g, '\n\tgameplay_update(game_state);',
+    '\n\tif (lab_sandbox_restart_hold_tick(game_state)) return;\n\tgameplay_update(game_state);')
+g = replace_once(g, 'system_render_hud_front(game_state);',
+    'system_render_hud_front(game_state);\n\tlab_sandbox_restart_draw(game_state);')
 
 def patch_file(name, changes):
  text = (src/name).read_text()
@@ -136,6 +142,21 @@ patch_file('football_pitch.c', [
         if (lab_match_ground_mode(game_state))
             game_state->vars.pitch.goal[i].penalty_spot.y = goal_center.y + (i == PSI_NORTH ? 68.f : -68.f);"""),
 ])
+# Share preselected restart spin between actual ball simulation and its
+# intercept forecasts (including the keeper) without affecting open play.
+ball_system = (src/'system_ball.c').read_text()
+ball_system = replace_once(ball_system, '\n\t\tb32 on_the_ground;',
+    '\n\t\tafter_touch_accel = Vector3Add(after_touch_accel,\n'
+    '\t\t\tlab_guided_ball_curve(ball_entity, velocity, position.y, game_state->time));\n'
+    '\n\t\tb32 on_the_ground;')
+ball_system = replace_once(ball_system,
+    '\n\t\t\t\tphysics_ball_simulation(&lookahead_position,',
+    '\n\t\t\t\tafter_touch_accel = Vector3Add(after_touch_accel,\n'
+    '\t\t\t\t\tlab_guided_ball_curve(ball_entity, lookahead_velocity, lookahead_position.y,\n'
+    '\t\t\t\t\t\tgame_state->time + dts * game_state->dt));\n'
+    '\n\t\t\t\tphysics_ball_simulation(&lookahead_position,')
+(out/'system_ball.c').write_text('#include "football_lab_guided.h"\n' + ball_system)
+
 patch_file('physics.c', [
  ('\tv3 velocity = *out_velocity;',
   '\tv3 velocity = *out_velocity;\n\tf32 pitch_roll=game_state->constants.ball_rolling_resistance_mult, pitch_cr=game_state->constants.ball_cr;\n'

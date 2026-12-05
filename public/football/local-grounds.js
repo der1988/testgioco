@@ -9,6 +9,7 @@ export const localFormations=[
  {name:"2-2 · Quadrato",lines:[2,2],note:"Due bassi e due alti, con appoggi larghi e diagonali tra le coppie."},
  {name:"3-1 · Pivot",lines:[3,1],note:"Tre giocatori costruiscono sotto palla, uno dà profondità."},
  {name:"4-0 · Rotazione",lines:[2,2],note:"Quattro giocatori sfalsati si scambiano le posizioni. Nessun pivot fisso."},
+ {name:"1-1-2 · Due punte",lines:[1,1,2],note:"Un difensore, un centrocampista e due attaccanti: uno offre un appoggio, l’altro attacca la profondità."},
 ];
 export const localPlans=[
  ["Equilibrata","Ricomponi le diagonali e copri il centro."],

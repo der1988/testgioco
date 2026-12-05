@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111d1d">
   <title>Football Game · Moonybaboon Lab</title>
-  <link rel="stylesheet" href="./football/section.css">
+  <link rel="stylesheet" href="./football/section.css?v=traiettoria1">
   <link rel="stylesheet" href="./football/match.css?v=carte1">
   <link rel="stylesheet" href="./football/front-menu.css?v=provincia1">
   <link rel="stylesheet" href="./football/setup-menu.css?v=tempo2">
@@ -43,7 +43,7 @@
             </button>
             <button type="button" class="drill-card" data-mode="7" tabindex="-1">
               <span class="mode-number" aria-hidden="true">02</span>
-              <span class="card-copy"><strong lang="en">Local Grounds</strong><span>Calcio a cinque: tre campi e dieci nazionali.</span></span>
+              <span class="card-copy"><strong lang="en">Local Grounds</strong><span>Calcio a cinque: tre campi e dieci nazionali storiche.</span></span>
               <span class="card-enter" aria-hidden="true">›</span>
             </button>
             <button type="button" class="drill-card" data-mode="3" tabindex="-1">
@@ -233,6 +233,10 @@
           <div id="touch-move" class="touch-move" aria-label="Tocca e trascina per muovere" role="group">
             <span class="north">▲</span><span class="south">▼</span><span class="west">◀</span><span class="east">▶</span><i></i>
           </div>
+          <div class="touch-curve" id="touch-curve" aria-label="Effetto progressivo" hidden>
+            <button type="button" data-curve="left" aria-label="L2: effetto a sinistra">L2 ↶</button>
+            <button type="button" data-curve="right" aria-label="R2: effetto a destra">R2 ↷</button>
+          </div>
           <div class="touch-actions">
             <button type="button" data-bit="16">CAMBIA</button>
             <button type="button" data-bit="32" aria-label="Ferma con palla, mantieni il volto verso la palla senza possesso">LOCK / FERMA</button>
@@ -254,6 +258,12 @@
           <span><kbd>L1</kbd> Cambia <small>Z</small></span>
           <span><kbd>R1</kbd> Fermo con palla / corri guardando la palla senza possesso <small>C</small></span>
           </span>
+          <span id="setpiece-guide" class="standard-guide" hidden>
+            <span><kbd>LS ↔</kbd> Direzione <small>A / D</small></span>
+            <span><kbd>LS ↕</kbd> Altezza <small>W / S</small></span>
+            <span><kbd>L2 / R2</kbd> Effetto progressivo <small>Q / E</small></span>
+            <span><kbd>×</kbd> Batti <small>H</small></span>
+          </span>
           <span id="match-switch-guide" hidden><kbd>RS</kbd> Cambio direzionale <small>Frecce</small></span>
           <span><kbd>OPTIONS</kbd> <b id="option-label">Esercizi</b> <small>Esc</small></span>
           <button type="button" id="drill-reset" class="guide-reset">RESET</button>
@@ -267,6 +277,6 @@
     <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=tempo2"></script>
+  <script type="module" src="./football/section.js?v=traiettoria1"></script>
 </body>
 </html>

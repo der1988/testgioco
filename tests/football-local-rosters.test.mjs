@@ -8,7 +8,10 @@ test("ten national squads field exactly five players and one goalkeeper",()=>{
   const seen=new Set();
   for(const c of localNations){
     assert.equal(c.starters.length,5);
-    assert.deepEqual(c.starters.map(i=>c.roster[i].role),["POR","DC","ES","ED","ATT"]);
+    assert.equal(c.formation,4);
+    assert.equal(new Set(c.roster.map(p=>p.number)).size,c.roster.length);
+    assert.equal(new Set(c.roster.map(p=>p.name)).size,c.roster.length);
+    assert.deepEqual(c.starters.map(i=>c.roster[i].role),["POR","DC","CC","ATT","ATT"]);
     assert(c.roster.some((p,i)=>!c.starters.includes(i)&&p.role==="POR"));
     assert(c.badge.startsWith("data:image/svg+xml,"));
     assert(new Set(c.starters.map(i=>c.roster[i].body.join(","))).size>=3);
@@ -36,4 +39,10 @@ test("kit selection keeps home colours and resolves every same or similar pairin
   assert.deepEqual(localKits(localNations[0],localNations[4]),[9,7]);
   assert.deepEqual(localKits(localNations[3],localNations[9]),[12,8]);
   assert.deepEqual(localKits(localNations[6],localNations[3]),[15,12]);
+});
+
+test("Italy and Brazil start the requested historic five in order",()=>{
+  const xi=c=>c.starters.map(i=>c.roster[i].name);
+  assert.deepEqual(xi(localNations[0]),["Gianluigi Buffon","Franco Baresi","Francesco Totti","Roberto Baggio","Christian Vieri"]);
+  assert.deepEqual(xi(localNations[1]),["Dida","Thiago Silva","Rivaldo","Ronaldinho","Ronaldo Nazário"]);
 });

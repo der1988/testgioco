@@ -2,8 +2,8 @@ import { skillCards } from "./match-cards.js?v=carte1";
 import { createFieldRadar } from "./match-field-radar.js?v=tempo2";
 import { createMatchPointer } from "./match-pointer.js?v=squadre2";
 import { clubs as catalog, roles, formations, clubPlayer, bodyLabel } from "./match-rosters.js?v=fisico2";
-import { localNations, localKits, localPlayer } from "./local-rosters.js?v=grounds1";
-import { localGrounds, localFormations, localPlans } from "./local-grounds.js?v=tempo2";
+import { localNations, localKits, localPlayer } from "./local-rosters.js?v=traiettoria1";
+import { localGrounds, localFormations, localPlans } from "./local-grounds.js?v=traiettoria1";
 import { createMatchAudio } from "./match-audio.js?v=amichevole2";
 
 const $=s=>document.querySelector(s);
@@ -469,7 +469,7 @@ function animate(){
   if(phase===2||phase>=4&&phase<=8){
     message=fullName(clubs[owner])+(cause?" · Fallo di "+cause.name:"");
     if(read(25,0)===0)message+=" · I giocatori si schierano…";
-    else if(owner===0)message+=phase===2?" · × Passaggio al compagno":phase===4?" · × Lancia":phase===5?" · × Cross":" · × Batti / □ Tira / ○ Alza";
+    else if(owner===0)message+=" · LS mira · L2 / R2 effetto · × batti";
   }
   fill($("#match-call-title"),text);fill($("#match-call-note"),message);
   for(let i=0;i<4;i++){const value=read(9,i);if(value!==prevAudio[i])audio.event(i);prevAudio[i]=value;}

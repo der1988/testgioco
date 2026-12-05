@@ -61,7 +61,9 @@ Lo Stadio riusa il motore del gioco originale:
   I falli e le riprese restano attivi, senza uno sprite dell'arbitro.
 - **Local Grounds** è il 5 contro 5 con dieci nazionali, su cemento con
   muri, sintetico con reti o erba irregolare. Rombo 1-2-1, quadrato 2-2,
-  pivot 3-1 e rotazione 4-0 cambiano le opzioni di passaggio e la copertura.
+  pivot 3-1, rotazione 4-0 e due punte 1-1-2 cambiano gli appoggi e la copertura.
+  Le nazionali storiche partono in 1-1-2, con un portiere, un difensore,
+  un centrocampista e due attaccanti.
   Il 5 contro 5 usa un passo fisso a 240 Hz; Allenamento resta a 480 Hz
   per mantenere il buffer di riavvolgimento a 30 Hz.
 In tutte le modalità, L1 + Triangolo (Z + Y) serve un compagno e gli
@@ -70,6 +72,12 @@ La palla continua a usare la fisica originale, quindi il passaggio è
 intercettabile. R1 (C) in possesso mantiene la frenata originale; senza
 possesso la levetta continua a dirigere la corsa e R1 orienta il volto
 verso la palla. La velocità predefinita è 1,8 in tutte le modalità.
+Nelle riprese a favore, LS orizzontale regola la direzione e LS verticale
+regola l'altezza; L2 e R2 applicano un effetto proporzionale alla pressione
+(su tastiera WASD, Q ed E). La traccia si aggiorna prima di battere con ×.
+Amichevole e Local Grounds mantengono le riprese di partita; Allenamento
+guida le riprese native, e Attack conserva solo quelle rimaste alla squadra
+del giocatore, senza annullare i retry per perdita del possesso.
 
 In allenamento, `football_lab_history.c` salva a 30 Hz lo stato e la memoria
 della partita. Inclinando la levetta destra a sinistra si riavvolge sugli

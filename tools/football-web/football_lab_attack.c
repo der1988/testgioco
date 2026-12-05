@@ -39,12 +39,27 @@ static uint32_t mix_seed(unsigned seed)
 	return n ^ (n >> 16);
 }
 
+static int home_keeps_restart(enum event_type event,struct game_state *game)
+{
+    const enum team_side last=entity_ball_team_in_possession(game->vars.ball.entity,game);
+    if(event==EVT_BALL_OOB_EAST||event==EVT_BALL_OOB_WEST)return last==TS_AWAY;
+    if(event==EVT_BALL_OOB_NORTH||event==EVT_BALL_OOB_SOUTH){
+        const enum pitch_side end=event==EVT_BALL_OOB_NORTH?PSI_NORTH:PSI_SOUTH;
+        const enum team_side defender=game->vars.teams[TS_HOME].play_context.pitch_side==end?TS_HOME:TS_AWAY;
+        return (last==defender ? 1-defender : defender)==TS_HOME;
+    }
+    return 0;
+}
+
 static void on_terminal_event(enum event_type event, void *context)
 {
-	const struct game_state *game = context;
+	struct game_state *game = context;
 	if (game != attack.game || attack.outcome != FOOTBALL_LAB_PLAYING) {
 		return;
 	}
+    // A defender deflecting the ball out can give red a restart, not a turnover.
+    // Goals, lost restarts, actual turnovers and the deadline retain their rules.
+    if(event!=EVT_GOAL_SCORED&&game->time<attack.deadline&&home_keeps_restart(event,game))return;
 	if (event != EVT_GOAL_SCORED || game->time >= attack.deadline) {
 		attack.outcome = FOOTBALL_LAB_MISS;
 		return;

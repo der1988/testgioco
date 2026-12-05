@@ -5,6 +5,7 @@
 #include "input.h"
 #include "football_lab_history.h"
 #include "football_lab_scenarios.h"
+#include "football_lab_sandbox_restart.h"
 #include "football_lab_attack.h"
 #include "football_lab_attack_progress.h"
 #include "football_lab_give_go.h"
@@ -62,7 +63,7 @@ b32 platform_input_device_gamepad_is_button_down(
     case PLATFORM_INPUT_DEVICE_GAMEPAD_BUTTON_SHOULDER_RIGHT: mask=32; break;
     default: break;
     }
-    return (input_buttons & mask)!=0;
+    return !(mask&15 && lab_sandbox_restart_consumes_fire(game)) && (input_buttons & mask)!=0;
 }
 f32 platform_input_device_gamepad_get_axis_state(
     platform_gamepad_device_id_t id, enum platform_input_device_gamepad_axis axis) {
@@ -98,6 +99,7 @@ static int prepare_video(void) {
 static int restart_world(void) {
     direction_until=0;
     if (!prepare_video()) return 0;
+    lab_sandbox_restart_reset(NULL);
     if (game) game_play_destroy(game);
     memory_arena_reset(scene);
     football_lab_input(0,0,0);
@@ -115,6 +117,7 @@ static int restart_world(void) {
     }
     if(scenario==LAB_MATCH)lab_match_begin(game);
     football_lab_give_go_reset(game);
+    lab_sandbox_restart_reset(game);
     football_lab_history_reset(game,scenario == LAB_TRAINING);
     last_frame = game->current_time = GetTime();
     return 1;
@@ -154,6 +157,12 @@ EMSCRIPTEN_KEEPALIVE void football_lab_frame(void) {
         if (!restart_world()) { challenge_outcome = 2; return; }
     }
     if (attack.outcome || challenge_outcome) { football_lab_draw(game); return; }
+    if(scenario!=LAB_MATCH&&lab_sandbox_restart_frame(game,dt,axis_x,axis_y,input_buttons)){
+        game->current_time=now;
+        game->accumulator=0;
+        football_lab_draw(game);
+        return;
+    }
     game_play_update(game);
     if (scenario == LAB_ATTACK) {
         const int result = football_lab_attack_result(game);
@@ -254,8 +263,51 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_radar(int i) {
 EMSCRIPTEN_KEEPALIVE int football_lab_match_selected_slot(void) {
     return game && scenario==LAB_MATCH ? lab_match_selected_slot(game) : -1;
 }
+EMSCRIPTEN_KEEPALIVE int football_lab_setpiece_active(void){
+    if(!game)return 0;
+    return scenario==LAB_MATCH?lab_match_setpiece_active(game):lab_sandbox_restart_active(game);
+}
 
 #ifdef LAB_MATCH_QA
+#include "entity_ball.h"
+#include "events_router.h"
+// Sandbox fixture: 0/1 = west/east touchline, 2/3 = north/south byline,
+// 4/5 = goal in north/south net. The normal gameplay listener sees the event.
+EMSCRIPTEN_KEEPALIVE void football_lab_sandbox_restart_qa(int edge,int last){
+    if(!game||scenario==LAB_MATCH||edge<0||edge>5)return;
+    struct entity *b=game->vars.ball.entity;
+    struct entity *p=NULL;
+    FOR_EACH_ENTITY(q,game->entity_repository){
+        if(q->header.alive&&q->header.type==ET_PLAYER&&q->player.team_side==(enum team_side)last){
+            p=q;break;
+        }
+    }
+    const Rectangle f=game->vars.pitch.field;
+    const v2 mid=game->vars.pitch.midfield_spot;
+    v2 spot=mid;
+    if(edge<=1)spot.x=edge?f.x+f.width+13:f.x-13;
+    else {spot.y=edge%2?f.y+f.height+13:f.y-13;if(edge<4)spot.x=f.x+55;}
+    entity_ball_set_position_and_velocity(b,(v3){spot.x,3.f,spot.y},(v3){0});
+    b->ball.last_touch_entity_id=p?p->header.id:EID_NOT_VALID;
+    b->ball.last_touch_time=0;
+    game->gameplay.state_machine.current_state=FS_PLAY;
+    if(edge>=4){
+        game->vars.pitch.goal[edge%2].entity->goal.scored=true;
+        events_router_publish(game->events_router,EVT_GOAL_SCORED,game);
+    }
+}
+EMSCRIPTEN_KEEPALIVE double football_lab_sandbox_restart_qa_read(int key){
+    if(!game||scenario==LAB_MATCH)return -1;
+    const struct entity *b=game->vars.ball.entity;
+    if(key==0)return game->gameplay.state_machine.current_state;
+    if(key==1)return game->time;
+    if(key==2)return b->physics3d.velocity.x;
+    if(key==3)return b->physics3d.velocity.y;
+    if(key==4)return b->physics3d.velocity.z;
+    if(key==5)return b->ball.after_touch.activation_direction.y;
+    if(key==6)return b->ball.after_touch.activation_direction.x;
+    return -1;
+}
 void lab_match_qa(struct game_state *, int);
 EMSCRIPTEN_KEEPALIVE int football_lab_match_qa_ticks(void) {
     return game && scenario==LAB_MATCH ? game->physics_updates : 0;

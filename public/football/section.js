@@ -2,7 +2,7 @@ import { keyboard as K, directions, movement, navigation } from "../keyboard-lay
 import { createFootballMenuAudio } from "./menu-audio.js?v=kickoff1";
 import { mountMenuPlayer } from "./menu-player.js?v=kickoff2";
 
-import { matchUI } from "./match-ui.js?v=tempo2";
+import { matchUI } from "./match-ui.js?v=traiettoria1";
 
 const menuAudio = createFootballMenuAudio();
 menuAudio.setMenuActive(true);
@@ -32,9 +32,11 @@ let directionReady=false;
 let preferences={home:5,away:2,difficulty:0};
 let triggerReady = false, crossReady = false, previousPad = {cross:false,circle:false,options:false}, nextDirection = 0;
 const held = new Set(), touchButtons = new Map(), touchLatches = new Set();
+const touchCurve=new Map(), guide=$("#setpiece-guide"), curveControls=$("#touch-curve");
+let guided=false;
 const touch = {id:null,x:0,y:0};
 const keyBits = {[K.square]:1,[K.cross]:2,[K.triangle]:4,[K.circle]:8,[K.l1]:16,[K.r1]:32};
-const playKeys = new Set([...Object.keys(keyBits),...movement,"Escape"]);
+const playKeys = new Set([...Object.keys(keyBits),...movement,K.l2,K.r2,"Escape"]);
 const menuKeys = new Set([...movement,"Escape","Enter",K.cross,K.circle,K.l2,K.r2]);
 
 function menuSelect(n,focus=false) {
@@ -64,6 +66,8 @@ function displayStatus(label) {
   status.hidden=!label;
 }
 function clearInputs() {
+  touchCurve.clear();
+  $("#touch-controls").querySelectorAll("[data-curve]").forEach(b=>b.style.removeProperty("--press"));
   held.clear();touchButtons.clear();touchLatches.clear();switchKeys.clear();directionReady=false;
   touch.id=null;touch.x=touch.y=0;
   stick.style.setProperty("--mx","0%");stick.style.setProperty("--my","0%");
@@ -72,6 +76,8 @@ function clearInputs() {
 function halt() {
   started=false;endScrub(false);padScrubReady=false;timeKeys.clear();
   engine?._football_lab_input(0,0,0);
+  engine?._football_lab_setpiece_input?.(0,0);
+  paintSetpiece(false);
   clearInputs();
 }
 function menu() {
@@ -137,7 +143,7 @@ function loadEngine() {
     const timeout=setTimeout(()=>finish(new Error("Tempo di caricamento superato")),30000);
     window.Module={
       canvas,
-      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=tempo2":name,dir).href,
+      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=traiettoria1":name,dir).href,
       onRuntimeInitialized(){
         const module=window.Module;
         if(!["_football_lab_start","_football_lab_input","_football_lab_frame","_football_lab_outcome"]
@@ -154,7 +160,7 @@ function loadEngine() {
       },
     };
     const script=document.createElement("script"); script.async=true;
-    script.src=new URL("football-engine.js?v=tempo2",dir).href;
+    script.src=new URL("football-engine.js?v=traiettoria1",dir).href;
     script.addEventListener("error",()=>finish(new Error("Impossibile caricare il motore")));
     document.head.append(script);
   });
@@ -219,6 +225,13 @@ function feed(pad){
   touchLatches.clear();
   for(const [buttonIndex,bit] of [[2,1],[0,2],[3,4],[1,8],[4,16],[5,32]])if(button(pad,buttonIndex)&&(buttonIndex!==0||crossReady))bits|=bit;
   engine._football_lab_input(previousOutcome?0:v.x/magnitude,previousOutcome?0:v.y/magnitude,previousOutcome?0:bits);
+  let left=Math.max(Number(held.has(K.l2)),pad?.buttons?.[6]?.value??0);
+  let right=Math.max(Number(held.has(K.r2)),pad?.buttons?.[7]?.value??0);
+  for(const entry of touchCurve.values()){
+    if(entry.side==="left")left=Math.max(left,entry.press);
+    else right=Math.max(right,entry.press);
+  }
+  engine._football_lab_setpiece_input?.(previousOutcome?0:left,previousOutcome?0:right);
 }
 function aimSwitch(pad){
   const kx=Number(switchKeys.has(K.aimRight))-Number(switchKeys.has(K.aimLeft));
@@ -229,6 +242,20 @@ function aimSwitch(pad){
   if(length<.59||!directionReady)return;
   directionReady=false;
   engine._football_lab_match_switch(x,y);
+}
+function paintSetpiece(active){
+  if(guided===active)return;
+  guided=active;
+  guide.hidden=curveControls.hidden=!active;
+  $("#standard-guide").hidden=active;
+  $("#match-switch-guide").hidden=active||!isMatch(mode);
+  stick.setAttribute("aria-label",active?"Tocca e trascina per scegliere direzione e altezza":"Tocca e trascina per muovere");
+  if(!active){
+    touchCurve.clear();
+    for(const b of curveControls.querySelectorAll("button")){
+      b.classList.remove("held");b.style.removeProperty("--press");
+    }
+  }
 }
 function configureModeUI(n){
   attackBar.hidden=n!==5;
@@ -343,6 +370,7 @@ function frame(now) {
     feed(pad);
     if(isMatch(mode))aimSwitch(pad);
     engine._football_lab_frame();
+    paintSetpiece(Boolean(engine._football_lab_setpiece_active?.()));
     refreshModeBar();
     if(isMatch(mode))matchUI.animate();
     const code=engine._football_lab_outcome();
@@ -467,6 +495,7 @@ window.addEventListener("keydown",event=>{
     event.preventDefault();
     if(code==="Escape"){if((mode===3||isMatch(mode))&&started)openPause();else menu();return;}
     if(previousOutcome&&code===K.cross){if(!event.repeat)startDrill();return;}
+    if(guided&&!event.repeat&&(keyBits[code]&15))touchLatches.add(keyBits[code]);
     held.add(code);
   }
 });
@@ -513,6 +542,24 @@ for(const button of document.querySelectorAll(".touch-actions button")){
   button.addEventListener("click",event=>{if(event.detail===0)touchLatches.add(bit);});
 }
 
+for(const b of curveControls.querySelectorAll("[data-curve]")){
+  const update=e=>{
+    const rect=b.getBoundingClientRect();
+    const drag=clamp(1-(e.clientY-rect.top)/Math.max(1,rect.height),0,1);
+    const press=clamp(.24+.76*Math.max(drag,e.pressure>0&&e.pressure!==.5?e.pressure:0),.24,1);
+    touchCurve.set(e.pointerId,{side:b.dataset.curve,press});
+    b.style.setProperty("--press",press*100+"%");
+  };
+  b.addEventListener("pointerdown",e=>{
+    if(!guided||paused||!started)return;
+    e.preventDefault();b.setPointerCapture(e.pointerId);update(e);b.classList.add("held");
+  });
+  b.addEventListener("pointermove",e=>{if(touchCurve.has(e.pointerId))update(e);});
+  for(const name of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(name,e=>{
+    touchCurve.delete(e.pointerId);b.classList.remove("held");b.style.removeProperty("--press");
+  });
+}
+
 function openPause(){
   if(paused||(mode!==3&&!isMatch(mode))||isMatch(mode)&&matchUI.finished())return;
   if(isMatch(mode))matchUI.pause(true);
@@ -520,7 +567,7 @@ function openPause(){
   matchUI.pointer.reset();
   paused=true;pausePanel.hidden=false;pauseFormation.hidden=!isMatch(mode);
   document.body.dataset.paused="";
-  engine._football_lab_input(0,0,0);clearInputs();
+  engine._football_lab_input(0,0,0);engine._football_lab_setpiece_input?.(0,0);clearInputs();
   selectPause(0);
 }
 function closePause(){
@@ -544,7 +591,7 @@ function selectPause(i){
 
 function beginScrub(kind){
   if(mode!==3||!started||scrub||engine?._football_lab_scrub_begin?.()!==1)return false;
-  engine._football_lab_input(0,0,0);clearInputs();
+  engine._football_lab_input(0,0,0);engine._football_lab_setpiece_input?.(0,0);clearInputs();
   scrub={offset:0,span:clamp(engine._football_lab_scrub_span?.()??0,0,300),carry:0,neutralAt:null,kind};
   const touch=kind==="touch";
   timeSlider.min=String(-scrub.span);

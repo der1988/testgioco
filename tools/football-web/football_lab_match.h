@@ -25,6 +25,8 @@ void lab_match_foul(struct game_state *g, struct entity *offender, struct entity
 void lab_match_collider(struct game_state *g, struct entity *p);
 void lab_match_woodwork(struct game_state *g);
 void lab_match_draw(struct game_state *g);
+void lab_match_draw_setpiece(struct game_state *g);
+int lab_match_setpiece_active(struct game_state *g);
 void lab_match_prepare_shape(struct game_state *g);
 int lab_match_press(struct game_state *g, struct entity *p);
 struct player_ai_decision;

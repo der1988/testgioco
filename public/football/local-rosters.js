@@ -1,16 +1,9 @@
-import { skillMaskFor } from "./match-cards.js?v=carte1";
+import { Card, skillMaskFor } from "./match-cards.js?v=carte1";
 
-// Fictional grassroots squads. Numbering is independent of historical Match squads.
-const archetypes={
-  reflex:[65,77,51,93,76,91], keeper:[61,85,49,89,72,93],
-  anchor:[65,94,68,95,78,91], reader:[76,80,74,94,85,96],
-  maker:[78,75,79,74,94,95], runner:[95,75,83,67,86,89],
-  carrier:[89,68,80,69,96,88], worker:[84,85,76,86,83,86],
-  punch:[82,82,96,62,88,87], target:[73,95,91,57,88,90],
-  finisher:[88,79,93,59,90,88],
-};
-const roles=["POR","DC","ES","ED","ATT","POR","CC","ATT"];
-const numbers=[1,4,7,8,9,13,16,19];
+// Cross-era national selections. Ratings and stylised sprite looks are original
+// Lab balance, not measurements. Numbering is independent of historical Match.
+const {DRIBBLE,LONG_SHOT,INTERCEPT,PLAYMAKER,RUN,TARGET,REFLEX}=Card;
+const roles=["POR","DC","CC","ATT","ATT","POR","CC","ATT"];
 const flags={ITA:"🇮🇹",BRA:"🇧🇷",ARG:"🇦🇷",GER:"🇩🇪",FRA:"🇫🇷",JPN:"🇯🇵",NED:"🇳🇱",MEX:"🇲🇽",MAR:"🇲🇦",ENG:"🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}"};
 const rect=(x,y,w,h,fill)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
 const v=(...colors)=>colors.map((c,i)=>rect(i*12,0,12,24,c)).join("");
@@ -30,80 +23,118 @@ function badge(code) {
   return "data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 24">'+simpleBadges[code]+'</svg>');
 }
 function squad(index,label,code,color,style,styleLabel,styleNote,entries) {
-  const roster=entries.map(([name,archetype,look,body],slot)=>{
+  const roster=entries.map(([number,name,ratings,look,body,card],slot)=>{
     const role=roles[slot];
-    const hash=Array.from(name).reduce((n,c)=>(Math.imul(n,33)+c.codePointAt(0))>>>0,5381);
-    const ratings=archetypes[archetype].map((n,i)=>n+((hash>>>(i*4))&15)%7-3);
-    return {id:(index+10)*100+slot,name,number:numbers[slot],role,ratings,look,body,
-      skillMask:skillMaskFor(name,role,ratings)};
+    return {id:(index+10)*100+slot,name,number,role,ratings,look,body,
+      skillMask:card??skillMaskFor(name,role,ratings)};
   });
-  return {label,code,edition:"",coach:"Local five-a-side",color,kit:index+9,
-    flag:flags[code],badge:badge(code),formation:0,style,styleLabel,styleNote,
+  return {label,code,edition:"",coach:"National legends",color,kit:index+9,
+    flag:flags[code],badge:badge(code),formation:4,style,styleLabel,styleNote,
     roster,starters:[0,1,2,3,4]};
 }
 
 // Individual skin tone, hair colour/cut and two independent body tiers are authored,
-// not sampled from country or shirt colour.
+// not sampled from country or shirt colour. Five starters precede three reserves.
 export const localNations=[
-  squad(0,"Italy","ITA","#296dd6",0,"Compact press","Keeps the diamond narrow and jumps on loose passes.",[
-    ["Elia Riva","reflex",[1,0,2],[1,0]],["Samir Bellandi","reader",[4,0,4],[0,1]],
-    ["Leo Moretti","maker",[0,2,5],[-1,-1]],["Nico Ferro","runner",[2,0,1],[0,-1]],
-    ["Fabio Natale","target",[1,1,3],[1,1]],["Milo De Luca","keeper",[2,2,1],[1,1]],
-    ["Daniele Bassi","worker",[3,0,4],[0,0]],["Renato Costa","punch",[1,3,2],[-1,0]],
+  squad(0,"Italy","ITA","#296dd6",0,"Compact press","Baresi reads the break; Totti supplies the two forwards.",[
+    [1,"Gianluigi Buffon",[67,87,56,98,84,98],[1,0,2],[1,0],REFLEX],
+    [6,"Franco Baresi",[84,79,73,99,89,99],[1,2,2],[-1,0],INTERCEPT],
+    [20,"Francesco Totti",[81,85,97,54,98,99],[1,2,1],[0,1],PLAYMAKER|LONG_SHOT],
+    [10,"Roberto Baggio",[87,70,94,50,99,97],[1,1,5],[-1,-1],DRIBBLE|PLAYMAKER],
+    [9,"Christian Vieri",[84,98,98,52,89,89],[2,0,3],[1,1],TARGET|LONG_SHOT],
+    [12,"Dino Zoff",[57,82,52,97,72,99],[1,1,1],[0,0],REFLEX],
+    [21,"Andrea Pirlo",[68,70,93,76,98,99],[1,1,5],[-1,-1],PLAYMAKER|LONG_SHOT],
+    [7,"Alessandro Del Piero",[85,75,94,55,98,96],[1,0,2],[0,-1],DRIBBLE|LONG_SHOT],
   ]),
-  squad(1,"Brazil","BRA","#f3cd48",8,"Free pivot","The pivot drops to receive; the sides run past him.",[
-    ["Davi Miranda","keeper",[4,0,4],[1,1]],["Caio Galvão","anchor",[5,0,3],[1,1]],
-    ["Iago Nunes","carrier",[3,0,1],[-1,-1]],["Téo Barbosa","runner",[1,3,2],[0,-1]],
-    ["Renan Farias","punch",[2,1,5],[0,0]],["André Melo","reflex",[1,2,2],[0,-1]],
-    ["Júlio Mattos","maker",[4,0,3],[-1,0]],["Bento Garcia","finisher",[2,0,1],[0,1]],
+  squad(1,"Brazil","BRA","#f3cd48",8,"Free pivot","Rivaldo drops for the ball; the front two can turn and run.",[
+    [1,"Dida",[68,88,58,98,75,94],[4,0,4],[1,0],REFLEX],
+    [3,"Thiago Silva",[81,88,71,98,88,98],[3,0,2],[0,0],INTERCEPT],
+    [10,"Rivaldo",[86,79,98,64,98,98],[3,0,4],[1,-1],PLAYMAKER|LONG_SHOT],
+    [11,"Ronaldinho",[92,80,95,58,99,95],[4,0,5],[0,0],DRIBBLE|PLAYMAKER],
+    [9,"Ronaldo Nazário",[99,92,98,48,99,95],[2,0,3],[0,1],DRIBBLE|RUN],
+    [12,"Cláudio Taffarel",[63,81,54,96,76,94],[1,1,2],[0,-1],REFLEX],
+    [8,"Sócrates",[77,85,95,70,97,99],[2,0,5],[1,-1],PLAYMAKER|LONG_SHOT],
+    [18,"Pelé",[97,87,98,61,99,99],[4,0,2],[-1,0],DRIBBLE|RUN],
   ]),
-  squad(2,"Argentina","ARG","#86c8eb",9,"Through the middle","Offers short central support and changes pace near goal.",[
-    ["Julio Funes","reflex",[1,1,5],[1,-1]],["Valentín Lucero","anchor",[2,0,4],[0,1]],
-    ["Emilio Salas","carrier",[0,2,3],[-1,-1]],["Néstor Quiroga","maker",[3,0,1],[0,0]],
-    ["Mateo Oliva","finisher",[1,1,2],[-1,1]],["Tobías Vidal","keeper",[2,0,2],[1,0]],
-    ["Santiago Vera","runner",[4,0,5],[0,-1]],["Bruno Pereyra","target",[1,2,4],[1,1]],
+  squad(2,"Argentina","ARG","#86c8eb",9,"Through the middle","Redondo keeps the ball moving until either forward finds space.",[
+    [1,"Ubaldo Fillol",[62,86,57,98,74,96],[1,0,3],[0,0],REFLEX],
+    [6,"Daniel Passarella",[82,88,88,98,86,98],[2,0,5],[-1,1],INTERCEPT],
+    [5,"Fernando Redondo",[81,88,79,93,96,98],[1,1,5],[1,-1],PLAYMAKER|INTERCEPT],
+    [10,"Diego Armando Maradona",[92,83,98,53,99,99],[2,0,5],[-1,1],DRIBBLE|PLAYMAKER],
+    [30,"Lionel Messi",[95,77,97,53,99,99],[1,1,2],[-1,0],DRIBBLE|PLAYMAKER],
+    [12,"Emiliano Martínez",[66,92,58,96,77,94],[1,0,2],[1,1],REFLEX],
+    [14,"Javier Mascherano",[81,88,72,97,88,98],[1,0,4],[-1,1],INTERCEPT],
+    [9,"Gabriel Batistuta",[86,95,99,50,91,94],[1,1,5],[1,1],LONG_SHOT|TARGET],
   ]),
-  squad(3,"Germany","GER","#f2eee4",7,"Direct outlet","Defends together and goes straight to the target after a regain.",[
-    ["Henri Berger","keeper",[0,3,1],[1,1]],["Yasin Krüger","reader",[3,0,2],[0,1]],
-    ["Linus Ebert","worker",[1,2,5],[0,0]],["Omid Falk","runner",[2,1,3],[-1,-1]],
-    ["Mika Wolf","target",[0,3,4],[1,1]],["Dario Keller","reflex",[1,0,5],[0,-1]],
-    ["Timo Haag","maker",[2,2,2],[-1,0]],["Malik Stein","punch",[5,0,1],[1,0]],
+  squad(3,"Germany","GER","#f2eee4",7,"Direct outlet","Beckenbauer and Matthäus find the forwards early after a regain.",[
+    [1,"Manuel Neuer",[74,94,67,98,95,98],[0,3,2],[1,1],REFLEX],
+    [5,"Franz Beckenbauer",[83,83,84,99,98,99],[0,2,1],[1,-1],INTERCEPT|PLAYMAKER],
+    [10,"Lothar Matthäus",[89,88,98,94,96,99],[1,2,3],[-1,1],PLAYMAKER|LONG_SHOT],
+    [13,"Gerd Müller",[86,90,98,54,95,98],[1,2,1],[-1,1],TARGET|RUN],
+    [11,"Karl-Heinz Rummenigge",[94,87,94,57,96,94],[0,3,5],[0,0],DRIBBLE|RUN],
+    [12,"Oliver Kahn",[66,96,58,98,78,97],[0,3,3],[1,1],REFLEX],
+    [8,"Toni Kroos",[72,77,94,82,98,99],[0,3,2],[0,0],PLAYMAKER|LONG_SHOT],
+    [18,"Miroslav Klose",[87,89,94,55,89,97],[0,2,2],[1,0],RUN|TARGET],
   ]),
-  squad(4,"France","FRA","#293576",6,"Quick breaks","Spreads out early when it wins the ball.",[
-    ["Maxime Duret","reflex",[1,1,2],[1,-1]],["Ilyes Benali","anchor",[3,0,3],[1,1]],
-    ["Noé Marchand","carrier",[0,3,1],[-1,-1]],["Issa Kaba","runner",[4,0,4],[1,-1]],
-    ["Yanis Aubert","target",[2,0,5],[0,1]],["Hugo Noël","keeper",[0,2,1],[1,0]],
-    ["Simon Maurel","worker",[1,5,4],[0,1]],["Eli Fofana","finisher",[5,0,2],[-1,0]],
+  squad(4,"France","FRA","#293576",6,"Quick breaks","Zidane can hold the ball until Henry or Mbappé starts a run.",[
+    [16,"Fabien Barthez",[73,77,55,97,80,93],[0,1,4],[-1,-1],REFLEX],
+    [8,"Marcel Desailly",[84,97,74,98,85,97],[4,0,4],[1,1],INTERCEPT],
+    [10,"Zinedine Zidane",[83,86,95,69,99,99],[1,1,2],[1,0],DRIBBLE|PLAYMAKER],
+    [12,"Thierry Henry",[97,85,96,53,98,97],[4,0,4],[1,-1],DRIBBLE|RUN],
+    [7,"Kylian Mbappé",[99,83,96,49,97,94],[4,0,3],[0,0],DRIBBLE|RUN],
+    [1,"Hugo Lloris",[69,81,52,97,79,95],[0,1,1],[1,-1],REFLEX],
+    [20,"Michel Platini",[80,78,98,72,98,99],[1,1,5],[0,0],PLAYMAKER|LONG_SHOT],
+    [18,"Jean-Pierre Papin",[88,83,98,53,93,94],[1,2,2],[-1,0],LONG_SHOT|RUN],
   ]),
-  squad(5,"Japan","JPN","#316fa1",4,"Short combinations","Keeps close passing options moving around the ball.",[
-    ["Haruto Senda","reflex",[1,0,1],[0,-1]],["Naoki Kuze","reader",[2,0,4],[1,0]],
-    ["Junpei Hara","maker",[1,1,2],[-1,-1]],["Ren Saiki","runner",[0,0,5],[0,-1]],
-    ["Sōta Mano","finisher",[2,1,3],[-1,1]],["Kenta Arai","keeper",[2,0,2],[1,1]],
-    ["Yūki Mori","worker",[1,2,1],[0,1]],["Daichi Yano","carrier",[3,0,4],[0,-1]],
+  squad(5,"Japan","JPN","#316fa1",4,"Short combinations","Nakata offers short passes while Miura and Okazaki trade runs.",[
+    [23,"Yoshikatsu Kawaguchi",[68,79,54,95,78,92],[1,0,5],[-1,-1],REFLEX],
+    [22,"Yuji Nakazawa",[76,94,71,96,81,96],[2,0,5],[1,1],INTERCEPT],
+    [7,"Hidetoshi Nakata",[86,82,92,75,96,96],[2,2,2],[0,0],PLAYMAKER|LONG_SHOT],
+    [11,"Kazuyoshi Miura",[85,79,95,52,96,95],[2,0,5],[0,-1],DRIBBLE|RUN],
+    [9,"Shinji Okazaki",[89,83,89,65,88,97],[2,1,1],[-1,0],RUN],
+    [1,"Eiji Kawashima",[64,87,53,95,76,94],[1,0,2],[0,1],REFLEX],
+    [10,"Shunsuke Nakamura",[75,72,97,69,98,97],[1,0,5],[0,-1],PLAYMAKER|LONG_SHOT],
+    [8,"Keisuke Honda",[81,86,95,64,94,93],[2,3,3],[0,1],LONG_SHOT|TARGET],
   ]),
-  squad(6,"Netherlands","NED","#f88539",2,"Use the width","Carries wide before passing back into the middle.",[
-    ["Siem Prins","keeper",[0,3,2],[1,1]],["Bram van Loon","reader",[1,2,4],[1,-1]],
-    ["Elias Bakker","carrier",[4,0,1],[-1,0]],["Joost de Bruin","runner",[0,3,5],[0,-1]],
-    ["Milan Bos","punch",[2,1,3],[1,0]],["Koen van Es","reflex",[0,2,2],[1,-1]],
-    ["Niels Smit","maker",[2,0,4],[0,1]],["Dani Post","finisher",[3,0,3],[-1,0]],
+  squad(6,"Netherlands","NED","#f88539",2,"Use the width","Cruyff drifts wide and Van Basten finds the space he leaves.",[
+    [1,"Edwin van der Sar",[63,83,65,98,88,98],[0,2,2],[1,-1],REFLEX],
+    [4,"Ronald Koeman",[74,92,99,95,93,98],[0,3,3],[0,1],INTERCEPT|LONG_SHOT],
+    [8,"Clarence Seedorf",[85,95,97,87,97,97],[4,0,4],[0,1],PLAYMAKER|LONG_SHOT],
+    [14,"Johan Cruyff",[94,76,94,61,99,99],[0,1,5],[0,-1],DRIBBLE|PLAYMAKER],
+    [9,"Marco van Basten",[88,88,99,54,98,97],[0,2,1],[1,-1],LONG_SHOT|RUN],
+    [12,"Hans van Breukelen",[62,91,56,94,76,94],[1,2,3],[1,1],REFLEX],
+    [10,"Ruud Gullit",[92,98,97,84,97,97],[4,0,5],[1,1],TARGET|RUN],
+    [18,"Dennis Bergkamp",[86,81,95,53,99,98],[0,3,2],[1,-1],DRIBBLE|PLAYMAKER],
   ]),
-  squad(7,"Mexico","MEX","#29834d",1,"Wide support","The two sides stretch the diamond and offer square passes.",[
-    ["Julián Vela","reflex",[3,0,3],[1,0]],["Héctor Solís","anchor",[2,0,4],[0,1]],
-    ["Iker Flores","carrier",[1,2,1],[-1,-1]],["Elías Pardo","worker",[4,0,2],[0,-1]],
-    ["Tomás León","punch",[2,0,5],[-1,1]],["Sergio Cota","keeper",[2,1,1],[1,1]],
-    ["Gael Nava","maker",[0,2,3],[0,0]],["Dante Lira","runner",[3,0,4],[0,-1]],
+  squad(7,"Mexico","MEX","#29834d",1,"Wide support","Pardo opens the angle before the strikers attack the box.",[
+    [13,"Guillermo Ochoa",[66,82,56,97,79,94],[1,0,5],[0,0],REFLEX],
+    [4,"Rafael Márquez",[78,90,85,98,93,99],[2,0,2],[1,0],INTERCEPT|PLAYMAKER],
+    [8,"Pável Pardo",[79,83,93,85,92,96],[2,0,3],[0,0],PLAYMAKER|LONG_SHOT],
+    [9,"Hugo Sánchez",[91,83,99,52,98,95],[2,0,5],[-1,0],LONG_SHOT|RUN],
+    [14,"Javier Hernández",[94,76,92,52,87,96],[1,1,2],[0,-1],RUN],
+    [1,"Jorge Campos",[79,72,75,95,89,93],[2,0,5],[-1,-1],REFLEX],
+    [18,"Andrés Guardado",[86,75,88,83,93,96],[2,0,2],[-1,-1],PLAYMAKER],
+    [10,"Cuauhtémoc Blanco",[76,82,97,53,97,96],[2,0,4],[0,1],DRIBBLE|LONG_SHOT],
   ]),
-  squad(8,"Morocco","MAR","#c94649",5,"Low block","Protects the centre, then counters into open space.",[
-    ["Nabil Amghar","keeper",[3,0,4],[1,1]],["Anis Aït El Haj","anchor",[2,0,2],[0,1]],
-    ["Youssef Lahlou","maker",[1,1,1],[-1,-1]],["Rayan Bennani","runner",[4,0,3],[1,-1]],
-    ["Ilyan Idrissi","finisher",[2,0,5],[0,0]],["Amine Kabbaj","reflex",[3,0,3],[0,-1]],
-    ["Noureddine Mazari","worker",[5,0,4],[0,1]],["Faris Alaoui","target",[2,1,2],[1,1]],
+  squad(8,"Morocco","MAR","#c94649",5,"Low block","Naybet protects the centre, then Hadji starts the counter.",[
+    [1,"Yassine Bounou",[65,85,58,97,82,96],[2,1,2],[1,-1],REFLEX],
+    [4,"Noureddine Naybet",[78,94,74,97,86,96],[3,0,4],[1,1],INTERCEPT],
+    [7,"Mustapha Hadji",[88,77,92,69,97,94],[2,0,5],[1,-1],DRIBBLE|PLAYMAKER],
+    [10,"Ahmed Faras",[87,79,97,56,95,96],[2,0,1],[-1,0],LONG_SHOT],
+    [19,"Youssef En-Nesyri",[92,89,92,58,84,90],[3,0,2],[1,0],TARGET|RUN],
+    [12,"Badou Zaki",[65,89,55,96,76,96],[2,0,2],[1,1],REFLEX],
+    [8,"Hakim Ziyech",[83,73,96,67,97,94],[2,1,3],[0,-1],PLAYMAKER|LONG_SHOT],
+    [9,"Salaheddine Bassir",[89,77,93,56,89,92],[3,0,4],[-1,1],RUN],
   ]),
-  squad(9,"England","ENG","#ede9df",3,"Patient build-up","Uses the back of the diamond to recycle under pressure.",[
-    ["Alfie Vale","keeper",[0,3,3],[1,1]],["Haris Wells","reader",[3,0,2],[1,0]],
-    ["Reuben Shaw","maker",[5,0,1],[-1,-1]],["Archie Moss","worker",[1,5,5],[0,-1]],
-    ["Isaac Cole","target",[4,0,4],[0,1]],["Ollie Marsh","reflex",[1,2,1],[0,-1]],
-    ["Kiran Wells","carrier",[3,0,2],[-1,0]],["Louis Fenwick","punch",[0,2,3],[1,1]],
+  squad(9,"England","ENG","#ede9df",3,"Patient build-up","Moore recycles the ball to Gerrard when the route forward closes.",[
+    [1,"Gordon Banks",[64,85,52,98,75,99],[0,2,1],[1,0],REFLEX],
+    [6,"Bobby Moore",[78,86,75,99,94,99],[0,3,2],[0,0],INTERCEPT|PLAYMAKER],
+    [4,"Steven Gerrard",[88,90,98,86,95,98],[0,2,3],[1,0],PLAYMAKER|LONG_SHOT],
+    [10,"Wayne Rooney",[88,94,97,71,97,95],[0,5,4],[-1,1],TARGET|LONG_SHOT],
+    [9,"Gary Lineker",[93,76,97,49,92,97],[0,2,2],[0,-1],RUN],
+    [12,"Peter Shilton",[60,87,50,97,74,97],[0,1,5],[1,1],REFLEX],
+    [7,"David Beckham",[78,78,98,75,98,97],[0,3,5],[0,0],PLAYMAKER|LONG_SHOT],
+    [18,"Harry Kane",[79,91,98,57,95,98],[0,2,2],[1,1],TARGET|LONG_SHOT],
   ]),
 ];
 export const localPlayer=(id)=>Number.isInteger(id)&&id>=1000?
