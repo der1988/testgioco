@@ -2,7 +2,7 @@ import { keyboard as K, directions, movement, navigation } from "../keyboard-lay
 import { createFootballMenuAudio } from "./menu-audio.js?v=kickoff1";
 import { mountMenuPlayer } from "./menu-player.js?v=kickoff2";
 
-import { matchUI } from "./match-ui.js?v=replay1";
+import { matchUI } from "./match-ui.js?v=formazione1";
 
 const menuAudio = createFootballMenuAudio();
 menuAudio.setMenuActive(true);

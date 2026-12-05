@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./football/section.css?v=replay1">
   <link rel="stylesheet" href="./football/match.css?v=effetto2">
   <link rel="stylesheet" href="./football/front-menu.css?v=provincia1">
-  <link rel="stylesheet" href="./football/setup-menu.css?v=esa1">
+  <link rel="stylesheet" href="./football/setup-menu.css?v=formazione1">
 </head>
 <body>
   <main id="football" class="shell">
@@ -111,47 +111,54 @@
         </footer>
       </div>
       <div id="match-formation-step" hidden>
+        <div class="formation-toolbar">
+          <div id="match-team-toggle" class="match-clubs" aria-label="Squadra da schierare"></div>
+          <div class="formation-settings">
       <div id="match-rules" class="match-selects match-rules" role="group" aria-label="Regole dell’amichevole">
-        <label id="match-difficulty-control" for="match-difficulty">Difficoltà avversaria
-          <select id="match-difficulty"><option value="0">Facile</option><option value="1" selected>Normale</option><option value="2">Difficile</option></select>
+        <label id="match-difficulty-control" for="match-difficulty">Difficoltà
+          <select id="match-difficulty" aria-label="Difficoltà avversaria"><option value="0">Facile</option><option value="1" selected>Normale</option><option value="2">Difficile</option></select>
         </label>
-        <label for="match-duration">Durata per tempo
-          <select id="match-duration"><option value="60">1 minuto</option><option value="120">2 minuti</option><option value="180" selected>3 minuti</option><option value="300">5 minuti</option><option value="480">8 minuti</option><option value="600">10 minuti</option></select>
+        <label for="match-duration">Durata
+          <select id="match-duration" aria-label="Durata per tempo"><option value="60">1 minuto</option><option value="120">2 minuti</option><option value="180" selected>3 minuti</option><option value="300">5 minuti</option><option value="480">8 minuti</option><option value="600">10 minuti</option></select>
         </label>
         <p id="match-duration-note">Due tempi · 6 minuti di gioco</p>
       </div>
       <label id="match-speed-control" class="match-speed">
-        <span>Velocità di gioco <output id="match-speed-value" for="match-speed">1,8</output></span>
+        <span>Velocità <output id="match-speed-value" for="match-speed">1,8</output></span>
         <input id="match-speed" aria-label="Velocità di gioco" type="range" min="0.1" max="2" step="0.1" value="1.8">
         <small>0,1 · rallentatore <span>2,0 · velocità originale</span></small>
       </label>
-      <div id="match-team-toggle" class="match-clubs" aria-label="Squadra da schierare"></div>
-      <div class="match-prep">
-        <div class="match-lineup">
-          <div class="match-selects">
+          <div class="match-selects formation-tactics">
             <label id="match-formation-control">Modulo <select id="match-formation"></select></label>
-            <label>Tattica della tua squadra <select id="match-tactic"><option value="0">Equilibrata</option><option value="1">Pressing alto</option><option value="2">Blocco compatto</option></select></label>
+            <label>Tattica <select id="match-tactic" aria-label="Tattica della tua squadra"><option value="0">Equilibrata</option><option value="1">Pressing alto</option><option value="2">Blocco compatto</option></select></label>
           </div>
-          <p class="match-ratings-note" id="match-style-note"></p>
-          <p class="match-ratings-note" id="match-pattern-note" hidden></p>
-          <div class="match-lineup-board">
-            <div id="match-tactical" class="match-pitch" aria-label="Formazione sul campo"></div>
-            <div id="match-eleven" class="match-eleven" role="group" aria-label="Undici titolari"></div>
           </div>
         </div>
-        <div class="match-dossier">
-          <figure id="match-other-side" class="match-other-side">
-            <figcaption></figcaption><div class="match-mini-pitch" role="img"></div>
-          </figure>
-          <div id="match-scout"></div>
-          <label class="match-roster-label"><span id="match-roster-label">Cambia giocatore</span> <select id="match-roster"></select></label>
-          <small class="match-ratings-note">Valori di gioco del Lab, non statistiche ufficiali.</small>
+        <div class="match-prep">
+          <section class="match-lineup" aria-labelledby="formation-board-label">
+            <h3 id="formation-board-label">11 TITOLARI · CAMPO TATTICO</h3>
+            <div class="match-lineup-board">
+              <div id="match-tactical" class="match-pitch" aria-label="Formazione sul campo"></div>
+              <div id="match-eleven" class="match-eleven" role="group" aria-label="Undici titolari"></div>
+            </div>
+          </section>
+          <section class="match-dossier" aria-labelledby="formation-dossier-label">
+            <h3 id="formation-dossier-label">GIOCATORE SELEZIONATO</h3>
+            <div id="match-scout"></div>
+            <label class="match-roster-label"><span id="match-roster-label">Cambia giocatore</span> <select id="match-roster"></select></label>
+            <figure id="match-other-side" class="match-other-side">
+              <figcaption></figcaption><div class="match-mini-pitch" role="img"></div>
+            </figure>
+          </section>
         </div>
-      </div>
-      <footer class="match-prep-footer">
-        <div><p id="match-setup-hint"></p><small class="match-pointer-hint">Controller: levetta destra sposta la freccia · × clicca</small></div>
-        <button id="match-start" class="pixel-button prominent" type="button">▶ ENTRA IN CAMPO</button>
-      </footer>
+        <footer class="match-prep-footer">
+          <div>
+            <p id="match-setup-hint"></p><small class="match-pointer-hint">Controller: levetta destra sposta la freccia · × clicca</small>
+            <p class="match-ratings-note" id="match-style-note"></p>
+            <p class="match-ratings-note" id="match-pattern-note" hidden></p>
+          </div>
+          <button id="match-start" class="pixel-button prominent" type="button">▶ ENTRA IN CAMPO</button>
+        </footer>
       </div>
     </section>
 
@@ -291,6 +298,6 @@
     <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=replay1"></script>
+  <script type="module" src="./football/section.js?v=formazione1"></script>
 </body>
 </html>

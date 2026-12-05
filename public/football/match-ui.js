@@ -289,6 +289,7 @@ function setMode(local){
   rules.setAttribute("aria-label",localMatch?"Regole del calcio a cinque":"Regole dell’amichevole");
   patternNote.hidden=!localMatch;
   eleven.setAttribute("aria-label",localMatch?"Cinque titolari":"Undici titolari");
+  fill($("#formation-board-label"),localMatch?"5 TITOLARI · CAMPO TATTICO":"11 TITOLARI · CAMPO TATTICO");
   mountPickers();
 }
 teamSelects.forEach((select,side)=>{
@@ -381,7 +382,7 @@ function open(inGame=false, local=false){
     difficulty.disabled=duration.disabled=true;rules.hidden=true;
   }
   fill($("#match-start"),inGame?"✓ CONFERMA":"▶ ENTRA IN CAMPO");
-  if(!inGame)fill($("#match-setup-hint"),"Scegli un giocatore sul campo o nella lista per vedere valori e panchina.");
+  if(!inGame)fill($("#match-setup-hint"),"Scegli un titolare per vedere i suoi valori o cambiarlo.");
   setup.hidden=false;
   stage(inGame?"formation":localMatch?"ground":"home");
 }
@@ -446,7 +447,7 @@ function close(apply=false){
 }
 function options(){
   const controls=!groundPick.hidden?[...groundGrid.querySelectorAll("button"),groundNext]:teamPick.hidden
-    ?[difficulty,duration,speed,...teams.children,formation,tactic,...eleven.querySelectorAll("button"),roster,$("#match-start")]
+    ?[...teams.children,difficulty,duration,formation,tactic,speed,...eleven.querySelectorAll("button"),roster,$("#match-start")]
     :[...(localMatch?localGrid.querySelectorAll("button"):teamPick.querySelectorAll(".team-picker-grid button,select")),nextTeam];
   return [$("#match-back"),...controls].filter(el=>el?.getClientRects().length&&!el.disabled);
 }

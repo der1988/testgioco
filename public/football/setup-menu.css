@@ -381,3 +381,210 @@ body:has(#match-setup:not([hidden])) #setup-lab-return,body:has(#drill-setup:not
     position:static;margin-top:6px;padding-block:4px;
   }
 }
+
+/* Formation (match prep and pause): one compact, responsive tactical console. */
+body:has(#match-setup:not([hidden]) #match-formation-step:not([hidden])) .masthead {display:none;}
+#match-setup:has(#match-formation-step:not([hidden])) .match-intro {
+  margin-bottom:clamp(5px,1.3dvh,12px);padding-block:clamp(5px,1.3dvh,11px);
+}
+#match-setup:has(#match-formation-step:not([hidden])) .match-intro .kicker {margin-block:0 2px;}
+#match-setup:has(#match-formation-step:not([hidden])) .match-intro h2 {margin:0;font-size:clamp(20px,4.2dvh,40px);}
+#match-formation-step {--console-gap:clamp(5px,1dvh,11px);--console-inset:clamp(5px,1dvh,12px);}
+#match-formation-step :is(.formation-toolbar,.match-prep) {display:grid;min-width:0;gap:var(--console-gap);}
+#match-formation-step .formation-toolbar {
+  grid-template-columns:minmax(0,1.06fr) minmax(0,1.65fr);
+  margin-bottom:var(--console-gap);
+}
+#match-formation-step .match-clubs {margin:0;gap:var(--console-gap);}
+#match-formation-step .match-club {
+  gap:clamp(4px,.9vw,13px);padding:4px;
+  min-height:0;
+}
+#match-formation-step .match-club img {
+  flex:none;width:clamp(16px,2.4vw,36px);height:auto;max-height:34px;
+}
+#match-formation-step .match-club strong {
+  font-size:clamp(9px,1.15vw,15px);line-height:1.2;
+}
+#match-formation-step .match-club small {
+  margin-top:1px;line-height:1.1;font-size:clamp(8px,.86vw,11px);display:block;text-wrap:pretty;
+}
+.formation-settings {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(87px,.9fr);
+  align-items:center;gap:clamp(3px,.62vw,10px);min-width:0;
+  background:#2c1b14ed;border:1px solid var(--fm-border);padding:4px;
+}
+#match-formation-step :is(.match-rules,.formation-tactics) {
+  display:contents;border:0;padding:0;margin:0;background:none;
+}
+#match-formation-step .match-rules[hidden] {display:none;}
+#match-formation-step :is(.match-rules,.formation-tactics) label {
+  gap:2px;white-space:nowrap;min-width:0;
+  font-size:clamp(8px,.88vw,11px);letter-spacing:-.02em;
+}
+#match-formation-step :is(.match-selects,.match-roster-label) select {
+  min-height:clamp(22px,4.5dvh,36px);padding:2px 3px;letter-spacing:0;
+}
+#match-formation-step #match-duration-note,
+#match-formation-step .match-speed small {display:none;}
+#match-formation-step .match-speed {
+  order:4;display:grid;align-content:center;min-width:0;padding:1px 3px;margin:0;gap:0;
+  border:0;background:none;font-size:clamp(8px,.88vw,11px);
+}
+#match-formation-step .match-speed>span {gap:2px;white-space:nowrap;line-height:1.2;}
+#match-formation-step .match-speed input {min-height:0;height:20px;}
+#match-setup[data-local] #match-formation-step .formation-settings {grid-template-columns:repeat(3,minmax(0,1fr)) minmax(87px,.9fr);}
+body[data-match-edit] #match-formation-step .formation-settings {grid-template-columns:repeat(3,minmax(0,1fr));}
+body[data-match-edit] #match-setup[data-local] #match-formation-step .formation-settings {grid-template-columns:repeat(2,minmax(0,1fr));}
+
+#match-formation-step .match-prep {
+  grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);align-items:stretch;
+}
+#match-formation-step :is(.match-lineup,.match-dossier) {padding:var(--console-inset);}
+#match-formation-step :is(#formation-board-label,#formation-dossier-label) {
+  margin:0 0 4px;color:#ffdc91;letter-spacing:.07em;
+  font:normal clamp(8px,1vw,12px)/1.15 var(--fm-font);
+}
+#match-formation-step .match-lineup-board {
+  grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:var(--console-gap);
+  min-height:clamp(170px,57dvh,520px);
+}
+#match-formation-step :is(.match-pitch,.match-eleven) {min-height:0;}
+#match-formation-step .match-pitch {
+  border-color:#806e53;box-shadow:inset 0 0 0 2px #1e3d31;
+}
+#match-formation-step .match-eleven {
+  grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(11,minmax(0,1fr));min-height:0;
+}
+#match-setup[data-local] #match-formation-step .match-eleven {grid-template-rows:repeat(5,minmax(0,1fr));}
+#match-formation-step .match-eleven button {
+  grid-template-columns:clamp(13px,1.9vw,22px) minmax(0,1fr) auto;gap:2px;padding:1px 3px;
+  line-height:1.11;font-size:clamp(8px,1.13vw,14px);
+}
+#match-formation-step .match-eleven button span {overflow-wrap:anywhere;}
+#match-formation-step .match-dossier {
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;align-content:start;gap:var(--console-gap);
+  background:linear-gradient(145deg,#2c1e19,#241713 78%);border-color:#98714f;
+}
+#match-formation-step #formation-dossier-label {margin:0;}
+#match-formation-step .match-scout-name {min-height:0;gap:4px;}
+#match-formation-step .match-scout-name h3 {font-size:clamp(12px,2.25vw,24px);}
+#match-formation-step .match-scout-name b {font-size:clamp(13px,3vw,26px);}
+#match-formation-step .match-scout-name .kicker {font-size:clamp(7px,.92vw,11px);}
+#match-formation-step #match-scout>.match-ratings-note {margin:2px 0;}
+#match-formation-step .match-radar {height:clamp(54px,21dvh,152px);}
+#match-formation-step #match-scout dl {
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 6px;margin:0 0 4px;
+}
+#match-formation-step #match-scout dl div {padding:2px 0;font-size:clamp(8px,.97vw,13px);line-height:1.1;}
+#match-formation-step .match-roster-label {
+  display:grid;gap:3px;padding:5px;border:1px solid #806242;background:#231a17;
+  font-size:clamp(8px,.95vw,12px);
+}
+#match-formation-step .match-other-side {display:block;margin:0;border-bottom:0;padding:0;}
+#match-formation-step .match-mini-pitch {height:clamp(25px,6dvh,64px);}
+#match-formation-step .match-skill-cards {margin:3px 0 0;padding-top:3px;}
+#match-formation-step :is(.match-skill-cards h4,.match-skill-cards ul) {margin:0;}
+#match-setup #match-formation-step .match-prep-footer {
+  position:static;gap:5px;padding:4px 6px;margin:var(--console-gap) 0 0;
+}
+#match-formation-step .match-prep-footer :is(p,small) {font-size:clamp(8px,.93vw,11px);line-height:1.15;}
+#match-formation-step .match-prep-footer .match-ratings-note {margin:2px 0 0;color:#e1c4a2;}
+#match-formation-step .match-prep-footer .match-pointer-hint {margin-top:2px;}
+
+@media (max-height:670px) and (orientation:landscape) {
+  body:has(#match-setup:not([hidden]) #match-formation-step:not([hidden])) #football {
+    padding-top:4px;padding-bottom:max(4px,env(safe-area-inset-bottom));
+  }
+  #match-formation-step .match-club small {font-size:8px;}
+  #match-formation-step .match-skill-cards ul {display:flex;flex-wrap:wrap;gap:3px;}
+  #match-formation-step .match-skill-cards li {gap:2px;padding:1px 3px;}
+  #match-formation-step .match-skill-cards li div span {display:none;}
+  #match-formation-step .match-other-side {display:none;}
+  #match-formation-step .match-dossier {grid-template-rows:auto minmax(0,1fr) auto;}
+  #match-formation-step .match-shirt span {height:17px;line-height:17px;min-width:24px;font-size:10px;}
+  #match-formation-step .match-shirt small {font-size:8px;white-space:nowrap;max-width:none;}
+  #match-formation-step .match-shirt em {height:2px;}
+}
+@media (max-height:490px) and (orientation:landscape) {
+  #match-formation-step {--console-gap:4px;--console-inset:4px;}
+  #match-setup:has(#match-formation-step:not([hidden])) .match-intro {padding-block:2px;margin-bottom:4px;}
+  #match-setup:has(#match-formation-step:not([hidden])) :is(#match-back,#match-start) {min-height:24px;}
+  #match-formation-step .match-lineup-board {min-height:clamp(154px,50dvh,245px);}
+  #match-formation-step .match-radar {height:clamp(52px,16dvh,78px);}
+  #match-formation-step .match-prep-footer .match-pointer-hint {display:none;}
+  #match-formation-step .match-dossier :is(.match-roster-label,.match-skill-cards) {padding-block:2px;}
+  #match-formation-step .match-scout-name h3 {font-size:clamp(10px,1.7vw,15px);}
+  #match-formation-step .match-scout-name b {font-size:clamp(11px,2vw,17px);}
+  #match-formation-step .match-skill-cards h4 {display:none;}
+}
+@media (max-width:620px) and (orientation:portrait) {
+  #match-formation-step {--console-gap:5px;--console-inset:5px;}
+  #match-formation-step .formation-toolbar,#match-formation-step .match-prep {grid-template-columns:minmax(0,1fr);}
+  #match-formation-step .formation-settings {grid-template-columns:repeat(2,minmax(0,1fr)) minmax(87px,1fr);}
+  #match-setup[data-local] #match-formation-step .formation-settings {grid-template-columns:repeat(2,minmax(0,1fr)) minmax(74px,1fr);}
+  #match-formation-step .match-lineup-board {min-height:clamp(180px,30dvh,280px);}
+  #match-formation-step .match-shirt span {min-width:22px;height:17px;line-height:17px;font-size:9px;}
+  #match-formation-step .match-shirt small {display:none;}
+  #match-formation-step .match-dossier {grid-template-rows:auto auto auto;}
+  #match-formation-step .match-other-side {display:none;}
+  #match-formation-step #match-scout {display:grid;grid-template-columns:.73fr 1fr;gap:2px 6px;align-items:center;}
+  #match-formation-step #match-scout>.match-scout-name,#match-formation-step #match-scout>.match-ratings-note,
+  #match-formation-step #match-scout>.match-skill-cards {grid-column:1/-1;}
+  #match-formation-step .match-radar {height:70px;}
+  #match-formation-step .match-skill-cards ul {display:flex;flex-wrap:wrap;gap:3px;}
+  #match-formation-step .match-skill-cards li {gap:2px;padding:1px 3px;}
+  #match-formation-step .match-skill-cards li div span {display:none;}
+  #match-formation-step .match-skill-cards h4,#match-formation-step .match-prep-footer .match-pointer-hint {display:none;}
+}
+/* Fit all essential actions comfortably on short viewports, without creating
+   a fixed-height clipping pane which would hide keyboard or enlarged text. */
+#match-setup[data-local] #match-formation-step .formation-settings {
+  grid-template-columns:repeat(4,minmax(0,1fr)) minmax(74px,.88fr);
+}
+body[data-match-edit] #match-setup[data-local] #match-formation-step .formation-settings {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+}
+@media (max-height:670px) and (orientation:landscape) {
+  #match-formation-step .match-prep-footer :is(#match-style-note,#match-pattern-note) {
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+}
+@media (max-height:490px) and (orientation:landscape) {
+  #match-formation-step .match-lineup-board {min-height:clamp(150px,49dvh,230px);}
+  #match-formation-step .formation-toolbar {grid-template-columns:minmax(0,1.05fr) minmax(0,1.85fr);}
+  #match-formation-step #match-scout {display:grid;grid-template-columns:.73fr 1.25fr;gap:2px 6px;align-items:center;}
+  #match-formation-step #match-scout>:is(.match-scout-name,.match-ratings-note,.match-skill-cards) {grid-column:1/-1;}
+  #match-formation-step #match-scout dl {margin-bottom:0;}
+}
+@media (max-width:620px) and (orientation:portrait) {
+  #match-setup:has(#match-formation-step:not([hidden])) .match-intro {padding-block:3px;margin-bottom:5px;}
+  #match-setup:has(#match-formation-step:not([hidden])) :is(#match-back,#match-start) {min-height:27px;}
+  #match-setup[data-local] #match-formation-step .formation-settings {
+    grid-template-columns:repeat(2,minmax(0,1fr)) minmax(74px,1fr);
+  }
+  #match-formation-step .match-lineup-board {min-height:clamp(154px,25.5dvh,230px);}
+  #match-formation-step :is(.match-selects,.match-roster-label) select {min-height:23px;}
+  #match-formation-step .match-radar {height:59px;}
+  #match-formation-step .match-prep-footer :is(#match-style-note,#match-pattern-note) {
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+}
+@media (max-width:620px) and (orientation:portrait) {
+  body:has(#match-setup:not([hidden]) #match-formation-step:not([hidden])) #football {
+    padding-top:5px;padding-bottom:max(4px,env(safe-area-inset-bottom));
+  }
+  #match-formation-step .match-lineup-board {min-height:clamp(150px,24.5dvh,230px);}
+  #match-formation-step .match-dossier {gap:3px;}
+}
+@media (max-height:490px) and (orientation:landscape) {
+  #match-formation-step .match-lineup-board {min-height:clamp(145px,46dvh,230px);}
+  #match-formation-step .match-prep-footer {margin-bottom:0;}
+}
+@media (max-height:490px) and (orientation:landscape) {
+  #match-formation-step .match-scout-name .kicker {display:block;line-height:1.08;}
+  #match-formation-step .match-radar {height:clamp(43px,14dvh,68px);}
+  #match-formation-step .match-roster-label {
+    grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px;
+  }
+}
