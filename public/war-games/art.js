@@ -1,3 +1,4 @@
+import {forestFloor,understory,paintTreeShadow,paintTree} from "./jungle.js?v=chioma1";
 import {soldier} from "./soldiers.js?v=3";
 import {width,height,entry,beacon,exit,river,riverHalf,bridges,cabins,rocks,trees,rng} from "./mission.js?v=3";
 const W=384,H=216;
@@ -9,27 +10,11 @@ const oval=(c,x,y,w,h,color)=>{
 const segment=(c,x,y,toX,toY,color)=>{
   c.strokeStyle=color;c.beginPath();c.moveTo(Math.round(x)+.5,Math.round(y)+.5);c.lineTo(Math.round(toX)+.5,Math.round(toY)+.5);c.stroke();
 };
-function leaf(c,x,y,v){
-  rect(c,x-5,y+2,11,2,"#344b31");
-  rect(c,x-4,y,2,2,"#70834a");rect(c,x+3,y-1,2,2,"#9ba05b");
-  rect(c,x-2,y+1,2,2,"#637c3f");rect(c,x,y-3,2,6,v?"#b2a371":"#7d9952");
-}
-function tree(c,{x,y,s,v}){
-  oval(c,x+3,y+1,s+3,4,"#253d2f");
-  rect(c,x-3,y-20,6,22,"#514933");rect(c,x,y-19,2,20,"#877451");
-  const shades=[["#294631","#34573a","#4d7147","#749052"],["#233f34","#2e5440","#45724e","#69935c"],["#344933","#445c35","#62804b","#899854"]][v];
-  oval(c,x,y-s-1,s+1,Math.floor(s*.67),shades[0]);
-  oval(c,x-5,y-s-3,Math.floor(s*.78),Math.floor(s*.56),shades[1]);
-  oval(c,x+4,y-s-4,Math.floor(s*.72),Math.floor(s*.54),shades[1]);
-  oval(c,x-1,y-s-7,Math.floor(s*.66),Math.floor(s*.44),shades[2]);
-  for(let i=0;i<5;i++){
-    const dx=((i*5+x)%11)-5,dy=((i*7+y)%7)-3;
-    rect(c,x+dx,y-s-7+dy,2+(i%2),1,shades[3]);
-  }
-}
 function cabin(c,o){
   const {x,y,w,h}=o,roof=Math.round(h*.49);
-  rect(c,x+6,y+3,w+9,h+7,"#293e31");
+  rect(c,x+6,y+3,w+12,h+10,"#293e31a0");
+  rect(c,x+w-2,y+7,9,h,"#3d4d39");
+  rect(c,x+w+3,y+8,3,h-2,"#313f34");
   rect(c,x,y+roof-4,w,h-roof+4,"#756445");rect(c,x+1,y+h-6,w-2,6,"#544734");
   for(let i=1;i<w;i+=8)rect(c,x+i,y+roof,1,h-roof-2,"#685338");
   rect(c,x+w-24,y+h-19,15,19,"#2e3027");
@@ -39,6 +24,12 @@ function cabin(c,o){
   rect(c,x-3,y,w+6,roof,"#3e4c40");
   for(let i=0;i<roof-1;i+=3)rect(c,x-2,y+i,w+4,2,i<roof/2?"#8b9165":"#586653");
   rect(c,x-2,y+Math.round(roof*.45),w+4,2,"#b5a978");rect(c,x-3,y+roof-2,w+6,3,"#283c32");
+  for(let i=8;i<w-8;i+=9)rect(c,x+i,y+2,1,roof-4,i%2?"#667258":"#787358");
+  for(let i=0;i<5;i++){
+    rect(c,x+6+i*11,y+roof+1,2,h-roof-6,"#826c49");
+    rect(c,x+7+i*11,y+roof+2,1,h-roof-9,"#a18c61");
+  }
+  rect(c,x+w-24,y+h,19,3,"#8b7b62");rect(c,x+w-22,y+h+3,17,1,"#575a4a");
 }
 function stone(c,{x,y,s}){
   oval(c,x+3,y+4,s+3,Math.max(3,Math.round(s*.29)),"#303f36");
@@ -51,19 +42,33 @@ function stone(c,{x,y,s}){
 export function makeGround(){
   const cn=document.createElement("canvas");cn.width=width;cn.height=height;
   const c=cn.getContext("2d");const R=rng(63);
-  rect(c,0,0,width,height,"#516448");
-  for(let i=0;i<1850;i++){
-    const x=R()*width,y=R()*height;
-    oval(c,x,y,4+Math.floor(R()*22),2+Math.floor(R()*9),["#4b6044","#5d7149","#536c46","#606e4b","#68744e","#475c42"][i%6]);
-  }
+  forestFloor(c,width,height);
+  const trackY=x=>1.6*(228+33*Math.sin(x*.022/1.6)+7*Math.cos(x*.055/1.6))+3*Math.sin(x*.14);
   for(let x=14;x<width-10;x+=2){
-    const y=1.6*(228+33*Math.sin(x*.022/1.6)+7*Math.cos(x*.055/1.6));
-    rect(c,x,y-11,2,23,"#777252");rect(c,x,y-8,2,16,"#89805c");
+    const y=trackY(x), variation=2*Math.sin(x*.077)+Math.sin(x*.29)*1.5;
+    rect(c,x,y-11-variation,2,23+variation*2,"#676c4e");
+    rect(c,x,y-8-variation,2,16+variation*2,"#807b5b");
+    rect(c,x,y-4+Math.sin(x*.16)*2,2,1,"#94896a");
+    if(R()>.52)rect(c,x,y+R()*14-7,1+Math.floor(R()*2),1,R()>.51?"#a99d79":"#66664f");
+  }
+  for(let x=82;x<991;x+=2){
+    const y=150+35*Math.sin(x*.009)+12*Math.cos(x*.019);
+    if(Math.abs(x-river(y))>riverHalf+8){
+      rect(c,x,y-6,2,12,"#717555");
+      rect(c,x,y-3,2,7,"#797a5a");
+      if(R()>.7)rect(c,x,y+R()*6-3,1,1,"#a29878");
+    }
   }
   for(let y=0;y<height;y++){
     const x=river(y);
-    rect(c,x-riverHalf-8,y,(riverHalf+8)*2,1,"#5a6950");rect(c,x-riverHalf-4,y,(riverHalf+4)*2,1,"#888565");
-    rect(c,x-riverHalf,y,riverHalf*2,1,"#396560");rect(c,x-18,y,36,1,"#3d716d");rect(c,x+6,y,13,1,"#457b72");
+    const bank=2*Math.sin(y*.14),glow=Math.sin(y*.048)*5;
+    rect(c,x-riverHalf-8-bank,y,(riverHalf+8)*2+bank*2,1,"#636b4e");
+    rect(c,x-riverHalf-4-bank,y,(riverHalf+4)*2+bank*2,1,"#8b8666");
+    rect(c,x-riverHalf,y,riverHalf*2,1,"#53766a");
+    rect(c,x-riverHalf+4,y,riverHalf*2-8,1,"#356865");
+    rect(c,x-15+glow*.42,y,34,1,"#2d5a5a");
+    rect(c,x+3+glow,y,12,1,"#3a726e");
+    if(y%5===1)rect(c,x-riverHalf+1,y,4+Math.floor(R()*4),1,"#6e9782");
     if(y%5===0)rect(c,x+Math.floor(R()*36)-18,y,3+R()*6,1,"#68a090");
     if(y%7===0)rect(c,x-riverHalf-3,y,4,1,"#a2a27b");
   }
@@ -77,12 +82,8 @@ export function makeGround(){
       for(let z=0;z<115;z+=16)rect(c,x-1+z,b.y+dy-1,2,4,"#5d5038");
     }
   }
-  for(let i=0;i<2100;i++){
-    const x=R()*width,y=R()*height;
-    if(Math.abs(x-river(y))<riverHalf+6)continue;
-    rect(c,x,y,1+Math.floor(R()*3),1,["#3e573a","#596d45","#879153","#a2a06b"][i%4]);
-    if(i%11===0)leaf(c,x,y,i%2);
-  }
+  understory(c,width,height,trackY);
+  for(const t of trees)paintTreeShadow(c,t);
   oval(c,entry.x,entry.y+5,23,11,"#777959");oval(c,entry.x,entry.y+5,19,9,"#74785a");
   for(let i=0;i<14;i++){const a=i*Math.PI/7;rect(c,exit.x+Math.cos(a)*15,exit.y+Math.sin(a)*8,3,2,"#c4bf83");}
   return cn;
@@ -109,7 +110,7 @@ export function draw(c,ground,m,seeAll=false){
   if(!seeAll){for(let i=0;i<4;i++){const a=i*Math.PI/2;rect(c,goal.x+Math.cos(a)*(9+pulse)-1,goal.y+Math.sin(a)*(5+pulse)-1,2,2,"#f7d67b");}}
   const visible=(a,margin=35)=>seeAll||a.x>=camX-margin&&a.y>=camY-margin&&a.x<=camX+W+margin&&a.y<=camY+H+margin;
   const objects=[
-    ...trees.filter(a=>visible(a)).map(a=>[a.y,()=>tree(c,a)]),
+    ...trees.filter(a=>visible(a,95)).map(a=>[a.y,()=>paintTree(c,a,seeAll?null:p)]),
     ...rocks.filter(a=>visible(a)).map(a=>[a.y,()=>stone(c,a)]),
     ...cabins.filter(a=>visible(a,105)).map(a=>[a.y+a.h,()=>cabin(c,a)]),
     ...m.allies.filter(a=>visible(a)).map(a=>[a.y,()=>soldier(c,a,a.kit.portrait,m.time)]),

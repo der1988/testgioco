@@ -1,7 +1,7 @@
 import {mountPlayPause} from "../play-pause.js?v=1";
 import {soldiers,defaultSquad,checkSquad} from "./squad.js?v=3";
 import {createMission,update,exit} from "./mission.js?v=3";
-import {makeGround,draw} from "./art.js?v=3";
+import {makeGround,draw} from "./art.js?v=chioma1";
 import {portrait} from "./soldiers.js?v=3";
 import {createSectionMenuMusic} from "../section-menu-music.js";
 const $=s=>document.getElementById(s);
