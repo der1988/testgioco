@@ -1,4 +1,5 @@
 import { normalizeMasterPlan, equalMasterPlan } from "./master-plan.js?v=tattiche1";
+import {localFormations} from "./local-grounds.js";
 import { playerOverall, teamOverall } from "./match-overall.js";
 import {createDevelopment,readDevelopment,developMatchday,developmentYear,trainDevelopment,
   masterHash,masterPerformance,masterAvailable,masterPlayerProfile,masterMatchPlayer,masterSeasonStats} from "./master-development.js?v=career2";
@@ -17,7 +18,8 @@ const validIndex=(value,count)=>Number.isInteger(value)&&value>=0&&value<count;
 const nonnegative=(value)=>Number.isSafeInteger(value)&&value>=0;
 const goals=(value)=>nonnegative(value)&&value<=MAX_SCORE;
 const gk=p=>p?.role==="POR";
-const defaultFormation=c=>validIndex(c.formation,FORMATION_COUNT)?c.formation:0;
+const formationCount=format=>format===5?localFormations.length:FORMATION_COUNT;
+const defaultFormation=(c,format=11)=>validIndex(c.formation,formationCount(format))?c.formation:0;
 
 function makeCalendar(){
   const ring=Array.from({length:MASTER_CLUB_COUNT+1},(_,i)=>i);
@@ -55,28 +57,29 @@ export function masterNext(campaign){
     milanHome:!next?null:home===MASTER_MILAN,competition:"league",name:"Serie A"};
 }
 
-function viable(roster){
-  return Array.isArray(roster)&&roster.some(gk)&&roster.filter(p=>!gk(p)).length>=10;
+function viable(roster,size=11){
+  return Array.isArray(roster)&&roster.some(gk)&&roster.filter(p=>!gk(p)).length>=size-1;
 }
-function validEleven(roster,starters){
-  return Array.isArray(starters)&&starters.length===11&&new Set(starters).size===11&&
+function validLineup(roster,starters,size=11){
+  return Array.isArray(starters)&&starters.length===size&&new Set(starters).size===size&&
     starters.every((i,slot)=>validIndex(i,roster.length)&&(slot===0)===gk(roster[i]));
 }
-function clubCopy(c){
+function clubCopy(c,format){
   const roster=c.roster.map(p=>({...p,ratings:[...p.ratings],look:[...p.look],body:[...p.body]}));
-  const starters=validEleven(roster,c.starters)?[...c.starters]:makeEleven(roster,[]);
-  return {...c,roster,starters,formation:defaultFormation(c)};
+  const starters=validLineup(roster,c.starters,format)?[...c.starters]:makeLineup(roster,[],format);
+  return {...c,roster,starters,formation:format===5?0:defaultFormation(c)};
 }
-export function createMasterLeague(clubs,seed=DEFAULT_SEED){
-  if(!Array.isArray(clubs)||clubs.length!==MASTER_CLUB_COUNT||clubs.some(c=>!c||!viable(c.roster)))
-    throw new TypeError("Master League requires 15 clubs with a valid eleven.");
+export function createMasterLeague(clubs,seed=DEFAULT_SEED,format=11){
+  if(format!==5&&format!==11)throw new TypeError("Master League format must be 5 or 11.");
+  if(!Array.isArray(clubs)||clubs.length!==MASTER_CLUB_COUNT||clubs.some(c=>!c||!viable(c.roster,format)))
+    throw new TypeError("Master League requires 15 clubs with a valid lineup.");
   if(clubs[MASTER_MILAN].roster.length>MASTER_ROSTER_LIMIT)
     throw new TypeError("Milan's Master League squad is limited to 32 players.");
   const players=clubs.flatMap(c=>c.roster);
   if(players.some(p=>!nonnegative(p.id))||new Set(players.map(p=>p.id)).size!==players.length)
     throw new TypeError("Master League player IDs must be unique non-negative integers.");
-  const campaign={version:VERSION,seed:Number.isSafeInteger(seed)?seed>>>0:DEFAULT_SEED,season:1,round:0,coins:0,
-    clubs:clubs.map((c,i)=>i===MASTER_MILAN?{...clubCopy(c),gamePlan:normalizeMasterPlan(c.gamePlan)}:clubCopy(c)),results:[],archive:[],freeAgents:[],watchlist:[],transfers:[],
+  const campaign={version:VERSION,format,seed:Number.isSafeInteger(seed)?seed>>>0:DEFAULT_SEED,season:1,round:0,coins:0,
+    clubs:clubs.map((c,i)=>i===MASTER_MILAN?{...clubCopy(c,format),gamePlan:normalizeMasterPlan(c.gamePlan)}:clubCopy(c,format)),results:[],archive:[],freeAgents:[],watchlist:[],transfers:[],
     cohesion:clubs.map(()=>55),developmentReport:[],trained:null,cup:newCup(),retired:[]};
   campaign.freeAgents=Array.from({length:10},(_,i)=>createYouth(campaign,20,i+1,false));
   campaign.profiles=createDevelopment([...players,...campaign.freeAgents]);
@@ -187,28 +190,28 @@ function roleGroup(role){
   return role==="POR"?0:/^(DC|TD|TS|DF|LD|RD|CB|D[SD])$/.test(role)?1:
     /^(ATT|AD|AS|ASX|ADX|ALA|PC|CF|SP|FW)$/.test(role)?3:2;
 }
-function makeEleven(roster,requested){
+function makeLineup(roster,requested,size=11){
   const picked=new Set();
   const indices=roster.map((p,i)=>i);
   function choose(slot){
-    const old=requested[slot];
+    const old=requested[slot], fallbackGroup=size===5?[0,1,2,2,3][slot]:null;
     const previous=roster.findIndex(p=>p.id===old?.id);
     if(previous>=0&&!picked.has(previous)&&(slot===0)===gk(roster[previous]))return previous;
     const reserve=new Set(requested.slice(slot+1).map(p=>p?.id));
     const pool=indices.filter(i=>!picked.has(i)&&(slot===0)===gk(roster[i]));
     const fit=i=>{
       const p=roster[i];
-      return (reserve.has(p.id)?-100:0) + (p.role===old?.role?70:roleGroup(p.role)===roleGroup(old?.role)?31:0) + playerOverall(p)*.25;
+      return (reserve.has(p.id)?-100:0) + (p.role===old?.role?70:roleGroup(p.role)===(old?roleGroup(old.role):fallbackGroup??roleGroup(old?.role))?31:0) + playerOverall(p)*.25;
     };
     pool.sort((i,j)=>fit(j)-fit(i)||i-j);
     return pool[0];
   }
-  return Array.from({length:11},(_,slot)=>{const index=choose(slot);picked.add(index);return index;});
+  return Array.from({length:size},(_,slot)=>{const index=choose(slot);picked.add(index);return index;});
 }
 export function masterRosterForMatch(c,index){
-  const team=c.clubs[index], pool=team.roster.map(p=>masterMatchPlayer(c,p,index,c.cohesion?.[index]??55));
+  const size=c.format??11,team=c.clubs[index], pool=team.roster.map(p=>masterMatchPlayer(c,p,index,c.cohesion?.[index]??55));
   const usable=pool.filter(p=>p.available);
-  const needKeeper=!usable.some(gk), needOut=Math.max(0,10-usable.filter(p=>!gk(p)).length);
+  const needKeeper=!usable.some(gk), needOut=Math.max(0,size-1-usable.filter(p=>!gk(p)).length);
   // If such an injury crisis occurs, allow the least unfit players to field a legal XI.
   const emergency=pool.filter(p=>!p.available).sort((a,b)=>{
     const x=masterPlayerProfile(c,a), y=masterPlayerProfile(c,b);
@@ -216,7 +219,7 @@ export function masterRosterForMatch(c,index){
   });
   const called=new Set([...(needKeeper?emergency.filter(gk).slice(0,1):[]),...emergency.filter(p=>!gk(p)).slice(0,needOut)].map(p=>p.id));
   const eligible=pool.filter(p=>p.available||called.has(p.id));
-  const starters=makeEleven(eligible,team.starters.map(i=>pool[i])).map(i=>pool.findIndex(p=>p.id===eligible[i].id));
+  const starters=makeLineup(eligible,team.starters.map(i=>pool[i]),size).map(i=>pool.findIndex(p=>p.id===eligible[i].id));
   return {...team,starters,roster:pool.map(p=>called.has(p.id)?{...p,available:true,unavailable:false}:p)};
 }
 function transferCandidate(c,sellerIndex,playerId){
@@ -227,7 +230,7 @@ function transferCandidate(c,sellerIndex,playerId){
   const price=seller?masterPrice(player,c):freePrice(c,player);
   if(c.coins<price)return null;
   const remaining=seller?.roster.filter(p=>p.id!==playerId);
-  return !seller||viable(remaining)?{remaining,player,seller,price}:null;
+  return !seller||viable(remaining,c.format)?{remaining,player,seller,price}:null;
 }
 export function canBuyMasterPlayer(c,sellerIndex,playerId){return transferCandidate(c,sellerIndex,playerId)!==null;}
 function milanShirt(player,used){
@@ -241,7 +244,7 @@ export function buyMasterPlayer(c,sellerIndex,playerId){
   const transfer=transferCandidate(c,sellerIndex,playerId);
   if(!transfer)return c;
   const clubs=[...c.clubs], {remaining,player,seller,price}=transfer, milan=clubs[MASTER_MILAN];
-  if(seller)clubs[sellerIndex]={...seller,roster:remaining,starters:makeEleven(remaining,seller.starters.map(i=>seller.roster[i]))};
+  if(seller)clubs[sellerIndex]={...seller,roster:remaining,starters:makeLineup(remaining,seller.starters.map(i=>seller.roster[i]),c.format)};
   const shirt=milanShirt(player,new Set(milan.roster.map(p=>p.number)));
   clubs[MASTER_MILAN]={...milan,roster:[...milan.roster,shirt]};
   return {...c,clubs,coins:c.coins-price,freeAgents:seller?c.freeAgents:c.freeAgents.filter(p=>p.id!==playerId),
@@ -254,7 +257,7 @@ function transferHistory(c,row){
 export function canSellMasterPlayer(c,id){
   if(!c)return false;
   const {roster}=c.clubs[MASTER_MILAN];
-  return roster.some(p=>p.id===id)&&viable(roster.filter(p=>p.id!==id));
+  return roster.some(p=>p.id===id)&&viable(roster.filter(p=>p.id!==id),c.format);
 }
 export function masterSalePrice(c,id){
   const p=c?.clubs?.[MASTER_MILAN]?.roster.find(p=>p.id===id);
@@ -264,14 +267,14 @@ export function sellMasterPlayer(c,id){
   if(!canSellMasterPlayer(c,id))return c;
   const clubs=[...c.clubs], club=clubs[MASTER_MILAN], p=club.roster.find(p=>p.id===id), price=masterSalePrice(c,id);
   const roster=club.roster.filter(p=>p.id!==id);
-  clubs[MASTER_MILAN]={...club,roster,starters:makeEleven(roster,club.starters.map(i=>club.roster[i]))};
+  clubs[MASTER_MILAN]={...club,roster,starters:makeLineup(roster,club.starters.map(i=>club.roster[i]),c.format)};
   return {...c,clubs,coins:c.coins+price,freeAgents:[...c.freeAgents,p],
     transfers:transferHistory(c,{kind:"out",id,club:-1,price,name:p.name})};
 }
 export function setMasterLineup(c,starters,formation=c?.clubs[MASTER_MILAN]?.formation,gamePlan=c?.clubs[MASTER_MILAN]?.gamePlan){
   if(!c)return c;
   const milan=c.clubs[MASTER_MILAN];
-  if(!validEleven(milan.roster,starters)||!validIndex(formation,FORMATION_COUNT))return c;
+  if(!validLineup(milan.roster,starters,c.format)||!validIndex(formation,formationCount(c.format)))return c;
   const plan=normalizeMasterPlan(gamePlan);
   if(formation===milan.formation&&starters.every((index,slot)=>index===milan.starters[slot])&&equalMasterPlan(plan,normalizeMasterPlan(milan.gamePlan)))return c;
   const clubs=[...c.clubs];
@@ -350,12 +353,12 @@ export function startMasterSeason(c){
     const roster=club.roster.filter(p=>{if(!oldEnough(p))return true;retired.push(p.id);return false;});
     const numbers=new Set(roster.map(p=>p.number));
     const plan=Math.min(23,Math.max(index===0?17:19,club.roster.length+(masterHash(c.seed,c.season,index)%3===0?1:0)));
-    for(let i=0;i<MASTER_ROSTER_LIMIT&&(!viable(roster)||roster.length<plan);i++){
+    for(let i=0;i<MASTER_ROSTER_LIMIT&&(!viable(roster,c.format)||roster.length<plan);i++){
       const p=milanShirt(createYouth(nextBase,index,i+1,!roster.some(gk)),numbers);
       profiles[p.id]=createDevelopment([p])[p.id];
       profiles[p.id].history[0].season=nextBase.season;roster.push(p);
     }
-    const matchClub={...club,roster,starters:makeEleven(roster,club.starters.map(i=>club.roster[i]))};
+    const matchClub={...club,roster,starters:makeLineup(roster,club.starters.map(i=>club.roster[i]),c.format)};
     if(index===MASTER_MILAN)return matchClub;
     const starting=new Set(matchClub.starters);
     const ratings=roster.map(p=>masterPlayerProfile(nextBase,p).overall);
@@ -381,8 +384,8 @@ export function startMasterSeason(c){
 
 function snapshot(c){
   const all=[...c.clubs.flatMap(t=>t.roster),...c.freeAgents];
-  return {version:VERSION,season:c.season,seed:c.seed,round:c.round,coins:c.coins,results:c.results,archive:c.archive,
-    teams:c.clubs.map((club,index)=>({code:club.code,formation:defaultFormation(club),roster:club.roster.map(p=>p.id),
+  return {version:VERSION,format:c.format??11,season:c.season,seed:c.seed,round:c.round,coins:c.coins,results:c.results,archive:c.archive,
+    teams:c.clubs.map((club,index)=>({code:club.code,formation:defaultFormation(club,c.format),roster:club.roster.map(p=>p.id),
       ...(index===MASTER_MILAN?{gamePlan:normalizeMasterPlan(club.gamePlan)}:{}),
       numbers:club.roster.map(p=>p.number),starters:club.starters.map(i=>club.roster[i].id)})),
     extra:all.filter(p=>p.id>=3000000),freeAgents:c.freeAgents.map(p=>[p.id,p.number]),
@@ -398,6 +401,8 @@ function validExtra(p){
 }
 function decode(s,base){
   if(s?.version===1)return decodeLegacy(s,base);
+  const format=s?.format===undefined?11:s.format;
+  if(format!==5&&format!==11)return null;
   if(!s||s.version!==VERSION||!nonnegative(s.season)||s.season<1||s.season>10000||!nonnegative(s.seed)||s.seed>0xffffffff||
       !validIndex(s.round,MASTER_MATCHDAYS+1)||!nonnegative(s.coins)||
       !Array.isArray(s.teams)||s.teams.length!==MASTER_CLUB_COUNT||
@@ -415,11 +420,11 @@ function decode(s,base){
   for(const [index,entry] of s.teams.entries()){
     if(!entry||entry.code!==base.clubs[index].code||!Array.isArray(entry.roster)||!Array.isArray(entry.numbers)||
         entry.roster.length!==entry.numbers.length||entry.roster.length>MASTER_ROSTER_LIMIT||
-        !Array.isArray(entry.starters)||!validIndex(entry.formation,FORMATION_COUNT))return null;
+        !Array.isArray(entry.starters)||!validIndex(entry.formation,formationCount(format)))return null;
     const roster=entry.roster.map((id,i)=>from(id,entry.numbers[i]));
-    if(roster.some(p=>!p)||new Set(entry.numbers).size!==roster.length||!viable(roster))return null;
+    if(roster.some(p=>!p)||new Set(entry.numbers).size!==roster.length||!viable(roster,format))return null;
     const starters=entry.starters.map(id=>roster.findIndex(p=>p.id===id));
-    if(!validEleven(roster,starters))return null;
+    if(!validLineup(roster,starters,format))return null;
     clubs.push({...base.clubs[index],roster,starters,formation:entry.formation,
       ...(index===MASTER_MILAN?{gamePlan:normalizeMasterPlan(entry.gamePlan)}:{})});
   }
@@ -444,7 +449,7 @@ function decode(s,base){
   const players=[...clubs.flatMap(c=>c.roster),...freeAgents];
   const profiles=readDevelopment(s.profiles,players);
   const cohesion=Array.from({length:MASTER_CLUB_COUNT},(_,i)=>clamp(Number.isFinite(s.cohesion?.[i])?s.cohesion[i]:55,28,96));
-  return {...base,seed:s.seed,season:s.season,round:s.round,coins:s.coins,clubs,results:s.results,archive:s.archive,
+  return {...base,format,seed:s.seed,season:s.season,round:s.round,coins:s.coins,clubs,results:s.results,archive:s.archive,
     freeAgents,profiles,cohesion,cup,retired:s.retired,
     watchlist:Array.isArray(s.watchlist)?s.watchlist.filter(id=>keys.has(id)&&!s.retired.includes(id)).slice(-64):[],
     transfers:Array.isArray(s.transfers)?s.transfers.slice(-96):[],
@@ -473,7 +478,7 @@ function decodeLegacy(s,base){
       seen.add(id);
     }
     const starters=entry.starters.map(id=>roster.findIndex(p=>p.id===id));
-    if(!viable(roster)||!validEleven(roster,starters))return null;
+    if(!viable(roster)||!validLineup(roster,starters))return null;
     clubs.push({...base.clubs[index],roster,starters,formation:entry.formation});
   }
   if(seen.size!==rosterKeys.size)return null;
@@ -497,12 +502,17 @@ function decodeLegacy(s,base){
   }
   return progressCup(migrated);
 }
-export function loadMasterLeague(storage,clubs){
-  const base=createMasterLeague(clubs);
+export function readMasterLeagueSave(storage,clubs){
   try{
     const raw=storage?.getItem(MASTER_STORAGE_KEY);
-    return raw?decode(JSON.parse(raw),base)??base:base;
-  }catch{return base;}
+    if(!raw)return null;
+    const saved=JSON.parse(raw);
+    const format=saved?.version!==1&&saved?.format===5?5:11;
+    return decode(saved,createMasterLeague(clubs,DEFAULT_SEED,format));
+  }catch{return null;}
+}
+export function loadMasterLeague(storage,clubs){
+  return readMasterLeagueSave(storage,clubs)??createMasterLeague(clubs);
 }
 export function saveMasterLeague(storage,campaign){
   try{

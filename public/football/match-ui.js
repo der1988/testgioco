@@ -67,10 +67,13 @@ const groundPick=$("#match-ground-pick"), groundGrid=$("#match-ground-grid");
 const patternNote=$("#match-pattern-note");
 const grouping=[0,2,3,5,1,4,6,7,8,9];
 const regularPlans=[...tactic.options].map(opt=>[opt.textContent,""]);
-let masterMatch=false, masterBase=null, localMatch=false, practiceMatch=false, ground=localGrounds[0];
+let masterMatch=false, masterFive=false, masterBase=null, localMatch=false, practiceMatch=false, ground=localGrounds[0];
+const fiveGround=localGrounds.find(g=>g.kind==="park");
+const smallSide=()=>localMatch||masterFive;
+const activeGround=()=>masterFive?fiveGround:ground;
 const savedModes={};
 const listOf=()=>localMatch?localNations:catalog;
-const shapeOf=side=>(localMatch?localFormations:formations)[shapes[side]];
+const shapeOf=side=>(smallSide()?localFormations:formations)[shapes[side]];
 const footballer=id=>practiceMatch?clubPlayer(id):masterMatch?(id>=200?clubs[1].roster[id-200]:id>=100?clubs[0].roster[id-100]:null):localMatch?localPlayer(id):clubPlayer(id);
 const slotCount=()=>elevens[0].length;
 const lastSlot=()=>slotCount()-1;
@@ -117,7 +120,7 @@ function svgRadar(p,color){
 }
 function formationTokens(side){
   const lineup=shapeOf(side).lines;
-  const rotate=localMatch&&shapes[side]===3;
+  const rotate=smallSide()&&shapes[side]===3;
   const tokens=[[.5,.9]];
   lineup.forEach((count,row)=>{
     for(let i=0;i<count;i++){
@@ -281,9 +284,9 @@ function redraw(){
   });
   formation.value=String(shapes[team]);
   fill($("#match-style-note"),masterMatch?"Istruzioni di squadra e caratteristiche individuali si combinano.":clubs[team].styleNote??"");
-  if(localMatch){
+  if(smallSide()){
     const note=shapeOf(team).note;
-    const plan=localPlans[Number(tactic.value)]?.[1];
+    const plan=masterMatch?null:localPlans[Number(tactic.value)]?.[1];
     fill(patternNote,note+(team===0&&plan?" "+plan:""));
   }
   pitchDraw();scoutDraw();syncFootballChoices(setup);
@@ -315,12 +318,16 @@ function setMode(local){
   mountTactics();
   tactic.value=snapshot?.plan??"0";
   durationLabel();speedLabel();
-  setup.toggleAttribute("data-local",localMatch);
-  rules.setAttribute("aria-label",localMatch?"Regole del calcio a cinque":"Regole dell’amichevole");
-  patternNote.hidden=!localMatch;
-  eleven.setAttribute("aria-label",localMatch?"Cinque titolari":"Undici titolari");
-  fill($("#formation-board-label"),localMatch?"5 TITOLARI · CAMPO TATTICO":"11 TITOLARI · CAMPO TATTICO");
+  paintSize();
   mountPickers();
+}
+function paintSize(){
+  const five=smallSide();
+  setup.toggleAttribute("data-local",five);
+  rules.setAttribute("aria-label",five?"Regole del calcio a cinque":"Regole della partita");
+  patternNote.hidden=!five;
+  eleven.setAttribute("aria-label",five?"Cinque titolari":"Undici titolari");
+  fill($("#formation-board-label"),five?"5 TITOLARI · CAMPO TATTICO":"11 TITOLARI · CAMPO TATTICO");
 }
 function commitClub(side,index){
   if(editing)return;
@@ -354,7 +361,7 @@ groundGrid.addEventListener("click",ev=>{
 });
 speedLabel();
 function mountTactics(){
-  formation.innerHTML=(localMatch?localFormations:formations).map((f,i)=>'<option value="'+i+'">'+f.name+'</option>').join("");
+  formation.innerHTML=(smallSide()?localFormations:formations).map((f,i)=>'<option value="'+i+'">'+f.name+'</option>').join("");
   tactic.innerHTML=(localMatch?localPlans:regularPlans).map(([label],i)=>'<option value="'+i+'">'+label+'</option>').join("");
 }
 mountTactics();
@@ -383,14 +390,16 @@ function leaveMaster(){
   ({elevens,shapes}=masterBase);
   clubs.splice(0,2,...masterBase.teams);
   difficulty.value=masterBase.difficulty;duration.value=masterBase.duration;
-  tactic.value=masterBase.tactic;durationLabel();
-  masterMatch=false;masterBase=null;teams.children[1].disabled=false;masterPanel();
+  const previousTactic=masterBase.tactic;
+  masterMatch=false;masterFive=false;masterBase=null;
+  mountTactics();paintSize();tactic.value=previousTactic;durationLabel();
+  teams.children[1].disabled=false;masterPanel();
 }
-function openMaster(home,away){
+function openMaster(home,away,format=11){
   leaveMaster();
   setMode(false);
   masterBase={teams:[...clubs],elevens,shapes,difficulty:difficulty.value,duration:duration.value,tactic:tactic.value};
-  masterMatch=true;
+  masterMatch=true;masterFive=format===5;mountTactics();paintSize();
   const nativeClub=(c,side)=>({...c,roster:c.roster.map((p,i)=>({...p,persistentId:p.id,id:(side+1)*100+i}))});
   clubs.splice(0,2,nativeClub(home,0),nativeClub(away,1));
   elevens=clubs.map(c=>[...c.starters]);
@@ -446,7 +455,7 @@ function stage(which){
   fill($("#match-setup-title"),title);
   const stages=localMatch?["ground","home","away","formation"]:["home","away","formation"];
   const step=String(stages.indexOf(which)+1).padStart(2,"0");
-  fill($("#match-setup-kicker"),editing?"IN PAUSA · "+fullName(clubs[0]):masterMatch?"MASTER LEAGUE · "+clubs[0].label+" / "+clubs[1].label:(localMatch?"LOCAL GROUNDS":"AMICHEVOLE")+" · "+step+" / 0"+stages.length);
+  fill($("#match-setup-kicker"),editing?"IN PAUSA · "+fullName(clubs[0]):masterMatch?"MASTER LEAGUE "+(masterFive?"5v5":"11v11")+" · "+clubs[0].label+" / "+clubs[1].label:(localMatch?"LOCAL GROUNDS":"AMICHEVOLE")+" · "+step+" / 0"+stages.length);
   fill($("#match-back"),editing?"← PAUSA":masterMatch?"← CAMPIONATO":onGround?"← MENU":away?"← LA TUA SQUADRA":choosing?(localMatch?"← CAMPO":"← MENU"):"← AVVERSARIA");
   fill($("#match-step-note"),away?"Tu: "+fullName(clubs[0])+" · Scegli chi affrontare.":"Scegli la tua squadra per continuare.");
   fill(nextTeam,away?"FORMAZIONI ▶":"AVVERSARIA ▶");
@@ -553,16 +562,17 @@ function configure(engine,{fixture=null,practice=null}={}){
   if(typeof engine._football_lab_match_speed!=="function"||typeof engine._football_lab_match_kits!=="function"||
      typeof engine._football_lab_match_style!=="function"||typeof engine._football_lab_match_switch!=="function"||
      typeof engine._football_lab_match_duration!=="function"||
-     localMatch&&typeof engine._football_lab_match_ground!=="function")return false;
+     smallSide()&&typeof engine._football_lab_match_ground!=="function")return false;
   const matchClubs=practice?catalog.slice(0,2):clubs;
-  engine._football_lab_match_ground?.(!practice&&localMatch?ground.id:0);
+  const matchGround=!practice&&smallSide()?activeGround().id:0;
+  engine._football_lab_match_ground?.(matchGround);
   engine._football_lab_match_style(matchClubs[0].style,matchClubs[1].style,+difficulty.value);
   engine._football_lab_match_duration(Number(duration.value));
   engine._football_lab_match_speed(practice?18:speedTenths());
   const matchKits=practice?[0,1]:kits();
   engine._football_lab_match_kits(...matchKits);
   const stadiumHost=fixture&&!fixture.milanHome?matchClubs[1]:matchClubs[0];
-  const venue=stadiumFor(stadiumHost,!practice&&localMatch?ground.id:0);
+  const venue=stadiumFor(stadiumHost,matchGround);
   engine._football_lab_set_venue?.(venue.id);
   engine._football_lab_set_venue_host?.(stadiumHost===matchClubs[1]?1:0);
   engine._football_lab_freekick_practice?.(...(practice?[practice.distance,practice.angle,practice.taker,practice.wall]:[0,0,0,0]));
@@ -575,7 +585,7 @@ function configure(engine,{fixture=null,practice=null}={}){
     engine._football_lab_development_player?.(p.id,Math.round((p.startingEnergy??1)*100),
       ...progressionFields.map(k=>Math.round(attrs[k]??65)),p.dominantFoot==="left"?-1:1);
   }
-  radarMode=!practice&&localMatch?{ground:ground.id, colors:clubs.map((c,i)=>matchKits[i]===7?"#f8e9c1":matchKits[i]===8?"#b484d8":c.color)}:null;
+  radarMode=matchGround?{ground:matchGround, colors:clubs.map((c,i)=>matchKits[i]===7?"#f8e9c1":matchKits[i]===8?"#b484d8":c.color)}:null;
   engine._football_lab_match_config(...(practice?matchClubs.map(c=>c.formation):shapes),practice?0:+tactic.value);
   const lineups=practice?matchClubs.map(c=>c.starters):elevens;
   for(const [side,xi] of lineups.entries())xi.forEach((index,i)=>{
@@ -643,7 +653,7 @@ function animate(){
   banner.hidden=phase===0||phase===10;
   banner.dataset.phase=String(phase);
   let text=phaseText[phase]??"", message="";
-  if(phase===1){text=masterMatch?"MASTER LEAGUE":localMatch?"LOCAL GROUNDS":"AMICHEVOLE";message=clubs.map(fullName).join(" vs ")+(localMatch?" · "+ground.name:"");}
+  if(phase===1){text=masterMatch?"MASTER LEAGUE "+(masterFive?"5v5":"11v11"):localMatch?"LOCAL GROUNDS":"AMICHEVOLE";message=clubs.map(fullName).join(" vs ")+(localMatch?" · "+ground.name:"");}
   if(phase===3)message=(footballer(read(12,0))?.name??"")+(person===1?" · autogol":"");
   if(phase===9)message=home+" : "+away+" · Cambio campo";
   if(phase===2||phase>=4&&phase<=8){

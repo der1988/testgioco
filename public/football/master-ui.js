@@ -1,9 +1,9 @@
 import {choiceFocus,choiceFor,stepChoice,syncFootballChoices} from "./menu-choices.js?v=pixel1";
 import {masterClubs} from "./master-rosters.js?v=carriera2";
-import {createMasterLeague,loadMasterLeague,saveMasterLeague,masterStandings,masterNext,masterFixtures,canBuyMasterPlayer,
+import {createMasterLeague,readMasterLeagueSave,saveMasterLeague,masterStandings,masterNext,masterFixtures,canBuyMasterPlayer,
   recordMasterResult,advanceMasterBye,buyMasterPlayer,startMasterSeason,setMasterLineup,setMasterTactics,masterPlayerProfile,masterRosterForMatch,
   masterDevelopmentReport,masterTeamCondition,masterMarket,masterSalePrice,sellMasterPlayer,canSellMasterPlayer,toggleMasterWatch,
-  trainMasterPlayer,masterSeasonStats,masterCup,masterAttributes as attributes} from "./master-league.js?v=tattiche1";
+  trainMasterPlayer,masterSeasonStats,masterCup,masterAttributes as attributes} from "./master-league.js?v=formato1";
 import {playerOverall} from "./match-overall.js?v=ovr1";
 
 const integer=n=>Math.round(Number(n)||0);
@@ -19,7 +19,7 @@ export function createMasterMenu({prepare,exit,sound}){
   let storage;
   try{storage=window.localStorage;}catch{}
   let league, stored=true, tab="season", notice="", squadId=null, scoutId=null, compareId=null, devId=null;
-  let marketFilters=false;
+  let marketFilters=false, loaded=false, careerScreen="campaign", replacement=null;
   const pages=Object.create(null), detailTabs=Object.create(null);
   const compactLayout=matchMedia("(max-width:620px), (max-height:500px) and (orientation:landscape)");
   let trainingId=null, trainingAttr="control", stat="scorers", archive=false, archiveSeason=null, marketPage=0;
@@ -50,13 +50,74 @@ export function createMasterMenu({prepare,exit,sound}){
   const profile=p=>masterPlayerProfile(league,p);
   const fixtureLine=f=>f.bye?"Il Milan riposa":label(f.home)+"  vs  "+label(f.away);
   const scoreLine=r=>label(r.home)+" "+r.homeGoals+" : "+r.awayGoals+" "+label(r.away);
+  const formatLabel=n=>n===5?"5 contro 5":"11 contro 11";
   function open(){
-    if(!league){
-      try{league=loadMasterLeague(storage,masterClubs);}catch{}
-      league??=createMasterLeague(masterClubs);
-      stored=saveMasterLeague(storage,league);
+    if(!loaded){
+      league=readMasterLeagueSave(storage,masterClubs);
+      loaded=true;
     }
+    replacement=null;
+    careerScreen=league?"campaign":"format";
     panel.hidden=false;render();
+  }
+  function newCareer(){
+    notice="";replacement=null;careerScreen="format";render("master-format-11");
+  }
+  function cancelCareer(){
+    notice="";replacement=null;
+    if(league){careerScreen="campaign";render("master-restart");}
+    else exit();
+  }
+  function beginCareer(format){
+    const fresh=createMasterLeague(masterClubs,Date.now()>>>0,format);
+    const saved=saveMasterLeague(storage,fresh);
+    if(league&&stored&&!saved){
+      notice="Il salvataggio non è riuscito. La carriera precedente non è stata sostituita.";
+      render("master-confirm-restart");return;
+    }
+    league=fresh;stored=saved;careerScreen="campaign";replacement=null;
+    tab="season";notice="";squadId=scoutId=compareId=devId=trainingId=archiveSeason=null;
+    stat="scorers";archive=false;marketPage=0;marketFilters=false;
+    seller=role=age=minimum=price="all";sort="price";watched=affordable=false;trainingAttr="control";
+    for(const k of Object.keys(pages))delete pages[k];
+    for(const k of Object.keys(detailTabs))delete detailTabs[k];
+    const f=current();
+    if(f&&!f.bye)start(f);else render();
+  }
+  function drawCareerStart(focusId){
+    panel.dataset.section="career-start";
+    const head=el("header","match-intro ml-header ml-career-header");
+    const title=el("div");title.append(el("p","kicker","FOOTBALL GAME · NUOVA CARRIERA"),el("h2","","Master League"));
+    title.lastChild.id="master-title";
+    head.append(title,button(league?"← CARRIERA":"← MENU",cancelCareer,"pixel-button","master-back"));
+    const body=el("section","ml-body ml-career");
+    if(replacement!==null){
+      body.append(el("h3","","Ricominciare da zero?"),
+        el("p","",formatLabel(league.format)+" · Stagione "+league.season+" · "+league.coins+" ◈"),
+        el("p","","La nuova carriera "+formatLabel(replacement)+" sostituirà il salvataggio di questo browser."));
+      const actions=el("div","ml-career-actions");
+      actions.append(button("ANNULLA",()=>{replacement=null;notice="";render("master-format-11");},"pixel-button","master-cancel-restart"),
+        button("RICOMINCIA ▶",()=>beginCareer(replacement),"pixel-button prominent","master-confirm-restart"));
+      body.append(actions);
+    }else{
+      body.append(el("h3","","Scegli il formato"),
+        el("p","","Parti con il Milan di sconosciuti. Il formato resta lo stesso per tutta la carriera."));
+      const cards=el("div","ml-format-choices");
+      for(const [size,sub] of [[11,"Campo grande · moduli classici"],[5,"Campo ridotto · moduli da calcio a 5"]]){
+        const tile=button("",()=>{
+          sound("confirm");
+          if(league){replacement=size;render("master-cancel-restart");}else beginCareer(size);
+        },"pixel-button ml-format","master-format-"+size);
+        const icon=el("span","ml-format-pitch");icon.setAttribute("aria-hidden","true");icon.dataset.format=String(size);
+        for(let i=0;i<size;i++)icon.append(el("i"));
+        tile.append(icon,el("strong","",formatLabel(size)),el("small","",sub));
+        cards.append(tile);
+      }
+      body.append(cards);
+    }
+    if(notice){const msg=el("p","ml-status",notice);msg.setAttribute("role","status");body.append(msg);}
+    panel.replaceChildren(head,body);
+    focus(focusId??(replacement!==null?"master-cancel-restart":"master-format-11"));
   }
   function focus(id){
     const target=panel.querySelector("#"+id);
@@ -65,10 +126,11 @@ export function createMasterMenu({prepare,exit,sound}){
     else panel.querySelector("#master-tab-"+tab)?.focus({preventScroll:true});
   }
   function render(focusId){
+    if(careerScreen==="format"){drawCareerStart(focusId);return;}
     const fixture=current();
     panel.dataset.section=tab;
     const head=el("header","match-intro ml-header");
-    const title=el("div");title.append(el("p","kicker","FOOTBALL GAME · CAMPIONATO"),el("h2","","Master League"));
+    const title=el("div");title.append(el("p","kicker","FOOTBALL GAME · "+formatLabel(league.format).toUpperCase()),el("h2","","Master League"));
     title.lastChild.id="master-title";
     const purse=el("strong","ml-coins",league.coins+" ◈");purse.setAttribute("aria-label",league.coins+" monete");
     const wallet=el("div","ml-wallet");
@@ -106,7 +168,7 @@ export function createMasterMenu({prepare,exit,sound}){
   function start(f){
     if(!f||f.bye)return;
     sound("confirm");panel.hidden=true;
-    prepare(masterRosterForMatch(league,0),masterRosterForMatch(league,f.opponentIndex),f);
+    prepare(masterRosterForMatch(league,0),masterRosterForMatch(league,f.opponentIndex),f,league.format);
   }
   function table(title,columns,rows){
     const node=el("table","ml-table");node.setAttribute("aria-label",title);
@@ -155,7 +217,7 @@ export function createMasterMenu({prepare,exit,sound}){
       text="NUOVA STAGIONE ▶";fn=()=>{update(startMasterSeason(league));render();};
       block.append(el("p","","Campione: "+label(ladder[0].index)+" · Milan: "+(rank+1)+"° posto"));
     }
-    block.append(button(text,fn,"pixel-button prominent","master-next"));
+    block.append(button(text,fn,"pixel-button prominent","master-next"),button("RICOMINCIA",newCareer,"pixel-button","master-restart"));
     const c=masterTeamCondition(league);
     const summary=el("div","ml-cards");
     const card=(title,value)=>{const a=el("div","ml-mini");a.append(el("span","",title),el("b","",value));return a;};

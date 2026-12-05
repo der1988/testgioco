@@ -3,9 +3,9 @@ import { keyboard as K, directions, movement, navigation } from "../keyboard-lay
 import { createFootballMenuAudio } from "./menu-audio.js?v=pixelcue1";
 import { mountMenuPlayer } from "./menu-player.js?v=kickoff2";
 
-import { matchUI } from "./match-ui.js?v=pixel1";
+import { matchUI } from "./match-ui.js?v=formato1";
 import { createStadiumIntro } from "./stadium-intro.js?v=stadi1";
-import { createMasterMenu } from "./master-ui.js?v=pixel1";
+import { createMasterMenu } from "./master-ui.js?v=formato1";
 
 const menuAudio = createFootballMenuAudio();
 menuAudio.setMenuActive(true);
@@ -63,7 +63,7 @@ const clamp = (n,low,high) => Math.min(high,Math.max(low,n));
 const isMatch=n=>n===6||n===7||n===8;
 let masterFixture=null;
 const master=createMasterMenu({
-  prepare:(home,away,fixture)=>{masterFixture=fixture;matchUI.openMaster(home,away);},
+  prepare:(home,away,fixture,format)=>{masterFixture=fixture;matchUI.openMaster(home,away,format);},
   exit:()=>{master.close();list.hidden=false;menuSelect(current,true);menuAudio.sound("back");},
   sound:kind=>menuAudio.sound(kind),
 });
@@ -749,6 +749,7 @@ function openPause(){
   if(!started){menu();return;}
   matchUI.pointer.reset();
   paused=true;menuAudio.setEffectsActive?.(true);menuAudio.sound("confirm");pausePanel.hidden=false;pauseFormation.hidden=!isMatch(mode);
+  $("#pause-exit").textContent=mode===8?"← CAMPIONATO":"← ESERCIZI";
   document.body.dataset.paused="";
   engine._football_lab_input(0,0,0);engine._football_lab_setpiece_input?.(0,0);
   engine._football_lab_cancel_kick_charge?.();

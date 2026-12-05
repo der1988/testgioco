@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MASTER_MATCHDAYS, MASTER_ROSTER_LIMIT, MASTER_STORAGE_KEY, createMasterLeague, loadMasterLeague, saveMasterLeague,
+import { MASTER_MATCHDAYS, MASTER_ROSTER_LIMIT, MASTER_STORAGE_KEY, createMasterLeague, loadMasterLeague, readMasterLeagueSave, saveMasterLeague,
   masterFixtures, masterStandings, masterNext, masterPrice, recordMasterResult, advanceMasterBye,
   buyMasterPlayer, canBuyMasterPlayer, setMasterLineup, startMasterSeason,masterAttributes,masterPlayerProfile,
   masterMatchPlayer,masterRosterForMatch,masterTeamCondition,masterDevelopmentReport,masterSeasonStats,masterMarket,
@@ -298,4 +298,38 @@ test("the three Milan instructions survive reload without changing the opponent 
   st.setItem(MASTER_STORAGE_KEY,JSON.stringify(old));
   assert.deepEqual(loadMasterLeague(st,clubs()).clubs[0].gamePlan,{style:0,line:0,intent:0});
   assert.deepEqual(setMasterTactics(first,{style:12,line:-3,intent:4}).clubs[0].gamePlan,{style:0,line:0,intent:0});
+});
+
+test("5v5 careers save the format, five unique starters and futsal formations",()=>{
+  const roster=clubs(), storage=wallet();
+  assert.equal(readMasterLeagueSave(storage,roster),null);
+  const c=createMasterLeague(roster,321,5);
+  for(const [i,t] of c.clubs.entries()){
+    assert.equal(t.starters.length,5);
+    assert.equal(new Set(t.starters).size,5);
+    assert.equal(t.roster[t.starters[0]].role,"POR");
+    assert.equal(t.roster[t.starters[4]].role,"ATT");
+    assert.equal(masterRosterForMatch(c,i).starters.length,5);
+  }
+  assert.equal(setMasterLineup(c,c.clubs[0].starters,5),c);
+  assert.equal(setMasterLineup(c,roster[0].starters,0),c);
+  const picked=setMasterLineup(c,c.clubs[0].starters,4,{style:3,line:1,intent:2});
+  const played=closeNext(picked);
+  assert.equal(played.coins,3);
+  assert.equal(played.round,1);
+  assert.equal(saveMasterLeague(storage,played),true);
+  assert.deepEqual(readMasterLeagueSave(storage,roster),played);
+  const season2=startMasterSeason(advance(played,30));
+  assert.equal(season2.season,2);
+  assert.equal(season2.format,5);
+  assert(season2.clubs.every(x=>x.starters.length===5));
+});
+test("existing saves without a format remain 11-a-side and preserve progress",()=>{
+  const storage=wallet(), teams=clubs();
+  const previous=closeNext(createMasterLeague(teams,987));
+  saveMasterLeague(storage,previous);
+  const old=JSON.parse(storage.getItem(MASTER_STORAGE_KEY));
+  delete old.format;
+  storage.setItem(MASTER_STORAGE_KEY,JSON.stringify(old));
+  assert.deepEqual(readMasterLeagueSave(storage,teams),previous);
 });
