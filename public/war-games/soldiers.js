@@ -4,6 +4,7 @@ const uniforms=[
   {shade:"#375548",base:"#548174",light:"#8aab91",pants:"#485d50",skin:["#633d36","#a8694b","#c99368"],cap:"beret"},
   {shade:"#575845",base:"#858260",light:"#b2a57a",pants:"#65684c",skin:["#8e5e4d","#d29578","#f0bf98"],cap:"stripe"},
   {shade:"#67473d",base:"#8f6350",light:"#b58363",pants:"#51463b",skin:["#4c443b","#756a58","#b3a68a"],cap:"robot"},
+  {shade:"#54533c",base:"#8a7652",light:"#d0a76e",pants:"#626c52",skin:["#7b5544","#b8835e","#e8b17a"],cap:"beret"},
 ];
 const px=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
 const dot=(c,p,s,color)=>px(c,p.x-(s-1)*.5,p.y-(s-1)*.5,s,s,color);

@@ -41,3 +41,33 @@ h1{font-size:clamp(38px,9vw,100px);line-height:.98;letter-spacing:-.08em;margin:
   #squad-rail[data-split] .soldier-plate:not([data-active]){border-color:#a57b58}
 }
 @media(pointer:coarse){#touch button{-webkit-tap-highlight-color:transparent}}
+
+#briefing{width:min(920px,100%);min-height:100svh;margin:auto;padding:clamp(12px,4vw,48px);display:flex;flex-direction:column;justify-content:center;gap:8px}
+#briefing header button,#briefing-start{padding:7px 12px;border:2px solid #7d905b;background:#263b2b;color:var(--paper)}
+#briefing-title{font-size:clamp(23px,6vw,48px);letter-spacing:-.04em;margin:0;color:var(--gold);line-height:1.04}
+#briefing>p{margin:0;color:var(--quiet);font-size:clamp(12px,1.8vw,15px)}
+#briefing-roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.soldier-choice{border:2px solid var(--line);background:#23382d;color:var(--paper);text-align:left;display:grid;grid-template-columns:clamp(33px,6vw,60px) minmax(0,1fr);align-content:center;align-items:center;gap:4px 8px;padding:7px;min-width:0}
+.soldier-choice[aria-pressed=true]{border-color:#d4be79;background:#354334;color:var(--paper)}
+.soldier-choice canvas{width:100%;height:auto;grid-row:span 2}
+.soldier-choice strong,.soldier-choice small{display:block;min-width:0}
+.soldier-choice strong{font-size:clamp(11px,1.65vw,16px);line-height:1.12}
+.soldier-choice small{line-height:1.2;color:var(--gold);font-size:clamp(9px,1.4vw,13px)}
+.soldier-choice>span{grid-column:2;font-size:clamp(9px,1.4vw,12px);line-height:1.2;color:var(--quiet)}
+.briefing-footer{display:flex;align-items:center;justify-content:space-between;gap:5px;color:var(--gold);font-size:clamp(10px,1.65vw,14px)}
+#briefing-start:not(:disabled){background:#dbb66d;color:#232a1f}
+#briefing-start:disabled{opacity:.55;cursor:not-allowed}
+.soldier-copy [data-health]{grid-column:1}
+.soldier-copy.meter-hidden [data-health]{display:none}
+#touch-swap{bottom:calc(10% + clamp(125px,29vmin,218px))}
+@media(max-height:500px) and (orientation:landscape){
+  #briefing{padding:8px max(14px,env(safe-area-inset-right));gap:5px}
+  #briefing-title{font-size:clamp(20px,7vh,35px)}
+  .soldier-choice{grid-template-columns:40px minmax(0,1fr);padding:4px 7px}
+}
+@media(max-width:500px) and (orientation:portrait){
+  #briefing{gap:7px}
+  .soldier-choice{padding:4px;gap:2px 4px;grid-template-columns:31px minmax(0,1fr)}
+  .soldier-choice>span{grid-column:1/-1}
+}
+.soldier-plate[data-active] [data-order]{color:var(--gold)}

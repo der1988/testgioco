@@ -1,21 +1,29 @@
-export const width=640,height=344;
-export const entry={x:56,y:267}, beacon={x:540,y:69}, exit={x:574,y:271};
-export const bridges=[{y:100,h:30},{y:248,h:36}];
-export const river=y=>288+Math.round(23*Math.sin(y*.025)+12*Math.cos(y*.014));
-export const cabins=[{x:391,y:55,w:58,h:32},{x:490,y:142,w:57,h:35},{x:152,y:177,w:51,h:34},{x:452,y:252,w:45,h:28}];
+import {defaultSquad,checkSquad,soldierFor} from "./squad.js?v=3";
+export const width=1088,height=594, riverHalf=27;
+const scale=1.6;
+const point=(x,y)=>({x:Math.round(x*scale),y:Math.round(y*scale)});
+export const entry=point(56,267), beacon=point(540,69), exit=point(574,271);
+export const bridges=[{y:160,h:46},{y:397,h:54},{y:524,h:37}];
+export const river=y=>Math.round(scale*(288+23*Math.sin(y/scale*.025)+12*Math.cos(y/scale*.014)));
+export const cabins=[
+  ...[[391,55,58,32],[490,142,57,35],[152,177,51,34],[452,252,45,28],[342,310,36,23],[72,79,41,26]]
+    .map(([x,y,w,h])=>({...point(x,y),w:Math.round(w*scale),h:Math.round(h*scale)})),
+];
+export const rocks=[{x:171,y:52,s:23},{x:226,y:67,s:12},{x:632,y:347,s:28},{x:651,y:364,s:14},
+  {x:263,y:511,s:19},{x:817,y:521,s:23},{x:1000,y:132,s:22},{x:1010,y:150,s:11},{x:704,y:79,s:23}];
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 export function rng(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);}
 const random=rng(71);
 export const trees=[];
-while(trees.length<116){
-  const x=9+random()*622,y=9+random()*326;
-  if((x>32&&x<606&&y>40&&y<292&&random()>.29) ||
-    Math.abs(x-river(y))<25 || cabins.some(b=>x>b.x-18&&x<b.x+b.w+18&&y>b.y-15&&y<b.y+b.h+16) ||
-    [entry,beacon,exit].some(p=>dist(p,{x,y})<36)) continue;
-  trees.push({x:Math.floor(x),y:Math.floor(y),s:7+Math.floor(random()*8),v:Math.floor(random()*3)});
+while(trees.length<172){
+  const x=13+random()*(width-26),y=18+random()*(height-32);
+  if((x>56&&x<width-75&&y>65&&y<height-88&&random()>.43) ||
+    Math.abs(x-river(y))<riverHalf+21 || cabins.some(b=>x>b.x-28&&x<b.x+b.w+27&&y>b.y-27&&y<b.y+b.h+21) ||
+    rocks.some(p=>dist(p,{x,y})<p.s+8)||[entry,beacon,exit].some(p=>dist(p,{x,y})<51)) continue;
+  trees.push({x:Math.floor(x),y:Math.floor(y),s:11+Math.floor(random()*13),v:Math.floor(random()*3)});
 }
-export const inWater=(x,y)=>Math.abs(x-river(y))<18 && !bridges.some(b=>Math.abs(y-b.y)<b.h*.5);
+export const inWater=(x,y)=>Math.abs(x-river(y))<riverHalf && !bridges.some(b=>Math.abs(y-b.y)<b.h*.5);
 function wall(x,y,r){
   return x<r||x>width-r||y<r||y>height-r ||
     cabins.some(o=>x+r>o.x&&x-r<o.x+o.w&&y+r>o.y&&y-r<o.y+o.h);
@@ -54,34 +62,59 @@ function nextWaypoint(a,b){
   }
   return b;
 }
-export function createMission(){
+export function createMission(ids=defaultSquad){
+  const squad=(checkSquad(ids)?ids:defaultSquad).map((id,i)=>({
+    x:entry.x-(i?15:0),y:entry.y+(i?(i===1?-10:11):0),health:5,a:0,walk:0,flash:0,cool:i*.09,kit:soldierFor(id)
+  }));
   return {
-    player:{...entry,health:5,a:0,walk:0,flash:0,cool:0},
-    allies:[{x:40,y:258,a:0,walk:0,cool:0},{x:40,y:276,a:0,walk:0,cool:.32}],
-    bots:[[130,222],[222,246],[252,123],[355,117],[436,120],[549,97],[580,180],[560,231]].map(([x,y],i)=>({x,y,ox:x,oy:y,a:i-.25,walk:i,i,health:2,cool:0.6+i*.14,flash:0})),
+    squadMembers:squad,player:squad[0],allies:squad.slice(1),
+    bots:[[124,225],[220,244],[247,123],[355,117],[431,115],[547,102],[579,180],[565,230],[309,304],[436,295],[634,78]].map(([x,y],i)=>{
+      const p=point(x,y);return {...p,ox:p.x,oy:p.y,a:i-.25,walk:i,i,health:2,cool:.6+i*.14,flash:0};
+    }),
     time:0,squad:true,radio:false,result:null,shots:[],fx:[],aim:0,events:[],
   };
 }
-function shoot(m,a,angle,team){
-  const speed=team?163:285,c=Math.cos(angle),s=Math.sin(angle);
-  m.shots.push({x:a.x+8*c,y:a.y+8*s,dx:speed*c,dy:speed*s,ttl:team?1.12:.66,team});
-  m.fx.push({x:a.x+8*c,y:a.y+8*s,t:.08,n:angle,kind:team?"red":"flash"});
+const arcadeBolts={
+  burst:{speed:285},blast:{speed:164,blast:20},precision:{speed:495},pulse:{speed:256}
+};
+function shoot(m,a,angle,enemy){
+  const kit=a.kit,model=enemy?{speed:146}:arcadeBolts[kit.mode],speed=model.speed;
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const x=a.x+8*c,y=a.y+8*s,range=enemy?148:kit.range;
+  m.shots.push({x,y,dx:speed*c,dy:speed*s,ttl:range/speed,team:enemy?1:0,
+    power:enemy?1:kit.power,blast:model.blast??0,color:enemy?"#ff8e52":kit.color});
+  m.fx.push({x,y,t:.08,n:angle,kind:enemy?"red":"flash"});
+}
+function damage(m,p,power){
+  p.health=Math.max(0,p.health-power);p.flash=.12;
+}
+function burst(m,shot){
+  const r=shot.blast;
+  m.fx.push({x:shot.x,y:shot.y,t:.36,kind:"burst",r});
+  for(const bot of m.bots)if(bot.health>0&&dist(shot,bot)<r&&clearShot(shot,bot))damage(m,bot,shot.power);
 }
 export function update(m,input,dt){
   m.events.length=0;
   if(m.result)return;
   m.time+=dt;
+  if(input.swap && m.squadMembers.includes(m.player)){
+    const index=m.squadMembers.indexOf(m.player);
+    m.player=m.squadMembers[(index+1)%m.squadMembers.length];
+    m.allies=m.squadMembers.filter(a=>a!==m.player);
+    for(const a of m.squadMembers){a.route=null;a.routeUntil=0;}
+    m.events.push("swap");
+  }
   const p=m.player;
   if(input.group){m.squad=!m.squad;m.events.push(m.squad?"join":"split");}
   if(Math.hypot(input.ax,input.ay)>.12)m.aim=Math.atan2(input.ay,input.ax);
   p.a=m.aim; p.cool=Math.max(0,p.cool-dt);p.flash=Math.max(0,p.flash-dt);
   const mag=Math.hypot(input.x,input.y);
   if(mag>.04){
-    const speed=inWater(p.x,p.y)?39:84,d=speed/Math.max(1,mag);
+    const speed=inWater(p.x,p.y)?p.kit.speed*.48:p.kit.speed,d=speed/Math.max(1,mag);
     move(p,input.x*d,input.y*d,dt);p.walk+=dt*(inWater(p.x,p.y)?8:14);
     if(inWater(p.x,p.y)&&Math.floor(p.walk)!==Math.floor(p.walk-dt*8))m.fx.push({x:p.x,y:p.y,t:.38,kind:"ripple"});
   }
-  if(input.fire && !p.cool){shoot(m,p,m.aim,0);p.cool=.17;m.events.push("shot");}
+  if(input.fire && !p.cool){shoot(m,p,m.aim,0);p.cool=p.kit.cadence;m.events.push(p.kit.mode);}
   for(const [i,a] of m.allies.entries()){
     if(m.squad){
       const offset=(i===0?-.63:.63),tx=p.x-18*Math.cos(p.a+offset),ty=p.y-18*Math.sin(p.a+offset);
@@ -92,10 +125,10 @@ export function update(m,input,dt){
       const dx=a.route.x-a.x,dy=a.route.y-a.y,d=Math.hypot(dx,dy);
       if(d>2){const speed=Math.min(100,d*5.5);move(a,dx/d*speed,dy/d*speed,dt);a.walk+=dt*12;}
     }
-    const target=m.bots.filter(b=>b.health>0&&dist(a,b)<68&&clearShot(a,b)).sort((l,r)=>dist(a,l)-dist(a,r))[0];
+    const target=m.bots.filter(b=>b.health>0&&dist(a,b)<a.kit.range*.75&&clearShot(a,b)).sort((l,r)=>dist(a,l)-dist(a,r))[0];
     a.a=target?Math.atan2(target.y-a.y,target.x-a.x):m.aim;
     a.cool-=dt;
-    if(target&&a.cool<=0){a.cool=.67+i*.08;shoot(m,a,a.a,0);}
+    if(target&&a.cool<=0){a.cool=Math.max(.4,a.kit.cadence*1.35)+i*.06;shoot(m,a,a.a,0);}
   }
   for(const b of m.bots){
     if(b.health<=0)continue;
@@ -112,12 +145,16 @@ export function update(m,input,dt){
   }
   for(const s of m.shots){
     s.x+=s.dx*dt;s.y+=s.dy*dt;s.ttl-=dt;
-    if(s.ttl<=0||wall(s.x,s.y,0)){s.ttl=0;continue;}
+    if(s.ttl<=0||wall(s.x,s.y,0)){
+      if(s.blast){s.x-=s.dx*dt;s.y-=s.dy*dt;burst(m,s);}
+      s.ttl=0;continue;
+    }
     const victim=s.team?(dist(s,p)<6?p:null):m.bots.find(b=>b.health>0&&dist(s,b)<7);
     if(!victim)continue;
     s.ttl=0;
     if(s.team&&p.flash>0)continue;
-    victim.health--;victim.flash=s.team?.75:.11;
+    if(s.blast){burst(m,s);continue;}
+    damage(m,victim,s.power??1);if(s.team)victim.flash=.85;
     m.fx.push({x:s.x,y:s.y,t:.38,kind:"spark",n:Math.atan2(s.dy,s.dx)});
     if(s.team)m.events.push("hit");
   }
