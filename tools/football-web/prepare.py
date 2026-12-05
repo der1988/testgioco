@@ -41,7 +41,25 @@ g = replace_once(g, 'system_players_off_the_ball(game_state);',
 human = (src/'system_player_control_human.c').read_text()
 human = replace_once(human, 'case PS_NORMAL: {',
     'case PS_NORMAL: {\n'
-    '\t\t\tif (football_lab_give_go_request(game_state, entity, game_controller, player_controls->steering)) break;')
+    '\t\t\tif (football_lab_give_go_request(game_state, entity, game_controller, player_controls->steering)) break;\n'
+    '\t\t\tconst b32 r1_held = game_controller_state->current[GAME_CONTROL_STOP].digital.down;\n'
+    '\t\t\tconst b32 ball_owned = game_state->vars.ball.possession_at_tick_start.entity_id == entity->header.id;\n'
+    '\t\t\tconst b32 face_ball = r1_held && !ball_owned;')
+human = replace_once(human,
+    '\t\t\t\t\tplayer_controls->steering = entity_player_steer_pursuit(\n'
+    '\t\t\t\t\t\tentity, ball_transform->position, V3_TO_V2(ball_physics_3d->velocity));\n'
+    '\t\t\t\t\tplayer_controls->steering_assisted = true;',
+    '\t\t\t\t\tif (!face_ball) {\n'
+    '\t\t\t\t\t\tplayer_controls->steering = entity_player_steer_pursuit(\n'
+    '\t\t\t\t\t\t\tentity, ball_transform->position, V3_TO_V2(ball_physics_3d->velocity));\n'
+    '\t\t\t\t\t\tplayer_controls->steering_assisted = true;\n'
+    '\t\t\t\t\t}')
+human = replace_once(human,
+    '!action_button_pressed && IS_V2_ZERO(player_controls->steering)',
+    '!face_ball && !action_button_pressed && IS_V2_ZERO(player_controls->steering)')
+human = replace_once(human,
+    'if (game_controller_state->current[GAME_CONTROL_STOP].digital.down) {',
+    'if (r1_held && ball_owned) {')
 (out/'system_player_control_human.c').write_text('#include "football_lab_give_go.h"\n' + human)
 
 on_ball = (src/'system_player_on_the_ball.c').read_text()
@@ -65,8 +83,25 @@ selection = replace_once(selection,
 (out/'system_player_selection.c').write_text('#include "football_lab_give_go.h"\n'
     'int football_lab_direction_holds(struct game_state *);\n' + selection)
 g = '#include "football_lab_match.h"\n#include "football_lab_local_art.h"\n' + g
+# The 5v5 game can use 240Hz contact resolution without the full 11v11
+# budget. Training remains at 480Hz to preserve existing rewind samples.
+g = replace_once(g, 'fg_time_t fixed_timestep = 1 / 480.0;',
+    'fg_time_t fixed_timestep = lab_match_local_step(game_config.gameplay_mode);')
 g = replace_once(g, 'game_state->accumulator += frame_time;',
-    'game_state->accumulator += (game_state->gameplay.mode==GPM_MATCH ? fmin(frame_time, 0.05) * lab_match_time_scale(game_state) : frame_time);')
+    'game_state->accumulator += fmin(frame_time, 0.05) * lab_match_time_scale(game_state);')
+# Drop timing calls and formatting for the native debugger, which isn't
+# drawn by the web edition. This used to format five strings per frame.
+for debug_line in ('f64 total_update_time = 0;', 'u32 physics_iterations = 0;', 'f64 update_time = GetTime();',
+                   'total_update_time += GetTime() - update_time;', 'physics_iterations++;'):
+ g = replace_once(g, debug_line, '')
+begin = g.index('\t\tif (physics_iterations > 0) {')
+end = g.index('\n\t} break;', begin)
+g = g[:begin] + g[end:]
+# The low-res render is positioned at integer world pixels. Its fractional
+# follow correction must be in zoomed output pixels, including 5v5 zoom.
+for axis in ('x','y'):
+ g = replace_once(g, f'game_state->camera.target.{axis} *= virtual_ratio;',
+    f'game_state->camera.target.{axis} *= virtual_ratio * game_state->virtual_camera.zoom;')
 g = replace_once(g, 'system_ball(game_state);', 'system_ball(game_state);\n\tlab_match_tick(game_state);')
 g = replace_once(g, 'DrawTexture(pitch_texture, 0, 0, WHITE);',
     'if (!football_lab_draw_local_pitch(game_state, lab_match_ground_mode(game_state))) DrawTexture(pitch_texture, 0, 0, WHITE);\n\tlab_match_draw(game_state);')
@@ -150,6 +185,34 @@ patch_file('system_render.c', [
 patch_file('system_player_physics.c', [
  ('DECLARE_ENTITY_COMPONENT(entity, transform);',
   'if (lab_match_skip_native_motion(game_state, entity)) continue;\n\t\tDECLARE_ENTITY_COMPONENT(entity, transform);'),
+ ('b32 charging_kick = false;', 'b32 charging_kick = false;\n\t\t\tb32 face_ball = false;'),
+ ('if (input_charge_lock_is_held(gc)) {',
+  'face_ball = gc->state.current[GAME_CONTROL_STOP].digital.down && possession.entity_id != entity_id;\n'
+  '\t\t\t\tif (!face_ball && input_charge_lock_is_held(gc)) {'),
+ ('else if (!player_controls->steering_assisted &&',
+  'else if (!face_ball && !player_controls->steering_assisted &&'),
+ ('if (player_controls->stop) {', 'if (player_controls->stop && !face_ball) {'),
+ ('if (normal_state_data->dribble.active) {',
+  'if (face_ball) normal_state_data->dribble.active = false;\n'
+  '\t\t\tif (normal_state_data->dribble.active) {'),
+ ('const b32 is_goalie = entity_player_is_goalie(entity);\n\t\t\t\tentity_player_anim_calculate_running_frame(',
+  '''const b32 is_goalie = entity_player_is_goalie(entity);
+                v2 facing = physics->velocity;
+                if (face_ball) {
+                    // Face the live ball independently of the unassisted stick and velocity.
+                    const v2 to_ball = Vector2Subtract(ball_transform->position, transform->position);
+                    if (Vector2LengthSqr(to_ball) > .25f) {
+                        facing = to_ball;
+                        sprite->orientation = sprite_calculate_orientation(facing);
+                    } else {
+                        facing = ORIENTATION_VECTORS[sprite->orientation];
+                    }
+                }
+                entity_player_anim_calculate_running_frame('''),
+ ('\n\t\t\t\t\tphysics->velocity,\n\t\t\t\t\t3,',
+  '\n\t\t\t\t\tfacing,\n\t\t\t\t\t3,'),
+ ('if (entity_player_should_dribble(entity, player_controls->steering, game_state)) {',
+  'if (!face_ball && entity_player_should_dribble(entity, player_controls->steering, game_state)) {'),
 ])
 patch_file('system_player_collisions.c', [
  ('entity_player_update_colliders(entity);',

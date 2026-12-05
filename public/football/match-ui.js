@@ -1,9 +1,9 @@
 import { skillCards } from "./match-cards.js?v=carte1";
-import { createFieldRadar } from "./match-field-radar.js?v=grounds1";
+import { createFieldRadar } from "./match-field-radar.js?v=tempo2";
 import { createMatchPointer } from "./match-pointer.js?v=squadre2";
 import { clubs as catalog, roles, formations, clubPlayer, bodyLabel } from "./match-rosters.js?v=fisico2";
 import { localNations, localKits, localPlayer } from "./local-rosters.js?v=grounds1";
-import { localGrounds } from "./local-grounds.js?v=grounds1";
+import { localGrounds, localFormations, localPlans } from "./local-grounds.js?v=tempo2";
 import { createMatchAudio } from "./match-audio.js?v=amichevole2";
 
 const $=s=>document.querySelector(s);
@@ -24,13 +24,13 @@ const cpuPanel=$("#match-cpu-panel"), cpuName=$("#match-cpu-player");
 const radar=createFieldRadar(radarCanvas), pointer=createMatchPointer($("#match-pointer"),$("#match-pointer-options"),$("#football"));
 const teamPick=$("#match-team-pick"), nextTeam=$("#match-team-next"), formationStep=$("#match-formation-step"), eleven=$("#match-eleven"), otherSide=$("#match-other-side");
 const groundPick=$("#match-ground-pick"), groundGrid=$("#match-ground-grid"), groundNext=$("#match-ground-next");
-const formationControl=$("#match-formation-control");
+const patternNote=$("#match-pattern-note");
 const grouping=[0,2,3,5,1,4,6,7,8,9];
-const localShape={name:"1-2-1",lines:[1,2,1]};
+const regularPlans=[...tactic.options].map(opt=>[opt.textContent,""]);
 let localMatch=false, ground=localGrounds[0];
 const savedModes={};
 const listOf=()=>localMatch?localNations:catalog;
-const shapeOf=side=>localMatch?localShape:formations[shapes[side]];
+const shapeOf=side=>(localMatch?localFormations:formations)[shapes[side]];
 const footballer=id=>localMatch?localPlayer(id):clubPlayer(id);
 const slotCount=()=>elevens[0].length;
 const lastSlot=()=>slotCount()-1;
@@ -76,13 +76,15 @@ function svgRadar(p,color){
 }
 function formationTokens(side){
   const lineup=shapeOf(side).lines;
+  const rotate=localMatch&&shapes[side]===3;
   const tokens=[[.5,.9]];
   lineup.forEach((count,row)=>{
     for(let i=0;i<count;i++){
       let lane=(i+1)/(count+1);
       if(lineup[0]===3&&row===0)lane=.29+i*.21;
       if(lineup[0]===3&&row===1&&(i===0||i===count-1))lane=i===0?.09:.91;
-      tokens.push([lane,.69-row*(lineup.length===4?.175:.24)]);
+      if(rotate)lane=row===0?.34+i*.41:.18+i*.41;
+      tokens.push([lane,.69-row*(lineup.length===4?.175:.24)-(rotate&&i===1?.06:0)]);
     }
   });
   const down=editing?Boolean(controller._football_lab_match_get(21,side)):side===1;
@@ -170,6 +172,11 @@ function redraw(){
   });
   formation.value=String(shapes[team]);
   fill($("#match-style-note"),clubs[team].styleNote??"");
+  if(localMatch){
+    const note=shapeOf(team).note;
+    const plan=localPlans[Number(tactic.value)]?.[1];
+    fill(patternNote,note+(team===0&&plan?" "+plan:""));
+  }
   pitchDraw();scoutDraw();
 }
 teams.innerHTML=clubs.map((c,i)=>'<button type="button" class="match-club" data-team="'+i+'" aria-pressed="false">'+crest(c)+
@@ -185,7 +192,7 @@ function mountPickers(){
 }
 function setMode(local){
   if(local===localMatch)return;
-  savedModes[localMatch]={clubs:[...clubs],elevens,shapes,difficulty:difficulty.value,duration:duration.value,speed:speed.value,plan:tactic.value};
+  savedModes[localMatch]={clubs:[...clubs],elevens,shapes,difficulty:difficulty.value,duration:duration.value,plan:tactic.value};
   localMatch=local;
   const pool=listOf(), snapshot=savedModes[localMatch];
   clubs.splice(0,2,...(snapshot?.clubs??pool.slice(0,2)));
@@ -194,12 +201,12 @@ function setMode(local){
   team=0;slot=lastSlot();
   difficulty.value=snapshot?.difficulty??"1";
   duration.value=snapshot?.duration??"180";
-  speed.value=snapshot?.speed??"1";
+  mountTactics();
   tactic.value=snapshot?.plan??"0";
   durationLabel();speedLabel();
   setup.toggleAttribute("data-local",localMatch);
   rules.setAttribute("aria-label",localMatch?"Regole del calcio a cinque":"Regole dell’amichevole");
-  formationControl.hidden=localMatch;
+  patternNote.hidden=!localMatch;
   eleven.setAttribute("aria-label",localMatch?"Cinque titolari":"Undici titolari");
   mountPickers();
 }
@@ -243,13 +250,18 @@ groundGrid.addEventListener("click",ev=>{
 });
 groundNext.addEventListener("click",()=>stage("home"));
 speedLabel();
-formation.innerHTML=formations.map((f,i)=>'<option value="'+i+'">'+f.name+'</option>').join("");
+function mountTactics(){
+  formation.innerHTML=(localMatch?localFormations:formations).map((f,i)=>'<option value="'+i+'">'+f.name+'</option>').join("");
+  tactic.innerHTML=(localMatch?localPlans:regularPlans).map(([label],i)=>'<option value="'+i+'">'+label+'</option>').join("");
+}
+mountTactics();
 teams.addEventListener("click",e=>{const b=e.target.closest("[data-team]");if(b){team=Number(b.dataset.team);redraw();}});
 for(const board of [pitch,eleven]) board.addEventListener("click",e=>{
   const b=e.target.closest("[data-slot]");if(!b)return;
   slot=Number(b.dataset.slot);redraw();
 });
-formation.addEventListener("change",()=>{shapes[team]=Number(formation.value);pitchDraw();});
+formation.addEventListener("change",()=>{shapes[team]=Number(formation.value);redraw();});
+tactic.addEventListener("change",()=>{if(localMatch)redraw();});
 roster.addEventListener("change",()=>{
   const xi=elevens[team], newcomer=Number(roster.value);
   if(editing){
@@ -263,7 +275,7 @@ roster.addEventListener("change",()=>{
   xi[slot]=newcomer;redraw();
 });
 function open(inGame=false, local=false){
-  if(!inGame)setMode(local);
+  if(!inGame){setMode(local);speed.value="1.8";speedLabel();}
   editing=inGame;
   if(inGame){
     const read=controller._football_lab_match_get;

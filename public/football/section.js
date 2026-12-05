@@ -2,7 +2,7 @@ import { keyboard as K, directions, movement, navigation } from "../keyboard-lay
 import { createFootballMenuAudio } from "./menu-audio.js?v=kickoff1";
 import { mountMenuPlayer } from "./menu-player.js?v=kickoff2";
 
-import { matchUI } from "./match-ui.js?v=grounds1";
+import { matchUI } from "./match-ui.js?v=tempo2";
 
 const menuAudio = createFootballMenuAudio();
 menuAudio.setMenuActive(true);
@@ -108,7 +108,10 @@ function startDrill() {
   if(isMatch(mode)&&!matchUI.configure(engine)){
     displayStatus("Motore partita non disponibile. Ricarica la pagina.");return;
   }
-  if(!isMatch(mode))engine._football_lab_match_ground?.(0);
+  if(!isMatch(mode)){
+    engine._football_lab_match_ground?.(0);
+    engine._football_lab_match_speed?.(18);
+  }
   if(engine._football_lab_start(isMatch(mode)?6:mode,seed)===0){
     displayStatus("Impossibile iniziare l’esercizio. Torna alla lista per riprovare.");
     return;
@@ -134,7 +137,7 @@ function loadEngine() {
     const timeout=setTimeout(()=>finish(new Error("Tempo di caricamento superato")),30000);
     window.Module={
       canvas,
-      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=grounds1":name,dir).href,
+      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=tempo2":name,dir).href,
       onRuntimeInitialized(){
         const module=window.Module;
         if(!["_football_lab_start","_football_lab_input","_football_lab_frame","_football_lab_outcome"]
@@ -151,7 +154,7 @@ function loadEngine() {
       },
     };
     const script=document.createElement("script"); script.async=true;
-    script.src=new URL("football-engine.js?v=grounds1",dir).href;
+    script.src=new URL("football-engine.js?v=tempo2",dir).href;
     script.addEventListener("error",()=>finish(new Error("Impossibile caricare il motore")));
     document.head.append(script);
   });

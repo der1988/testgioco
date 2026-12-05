@@ -15,7 +15,7 @@ export function createFieldRadar(canvas) {
     };
     g.clearRect(0,0,W,H);
     g.fillStyle="#182a2999";g.fillRect(0,0,W,H);
-    g.fillStyle=local?["","#685d6589","#397a6c89","#57724889","#80694f89"][local.ground]:"#39584889";
+    g.fillStyle=local?["","#685d6589","#397a6c89","#57724889"][local.ground]:"#39584889";
     g.fillRect(left,top,width,height);
     g.strokeStyle="#b6d2b6b0";g.lineWidth=1.2;
     g.strokeRect(left,top,width,height);
@@ -30,7 +30,7 @@ export function createFieldRadar(canvas) {
     const cam=xy(23);
     if(cam){
       g.save();g.beginPath();g.rect(left,top,width,height);g.clip();
-      const w=width*360/(local?740*.88:1078),h=height*640/(local?520*.88:856);
+      const w=width*360/(local?740*.96:1078),h=height*640/(local?520*.96:856);
       g.fillStyle="#e9f2d520";g.fillRect(cam[0]-w/2,cam[1]-h/2,w,h);
       g.strokeStyle="#e3ebbf80";g.setLineDash([3,4]);g.strokeRect(cam[0]-w/2,cam[1]-h/2,w,h);g.restore();
     }

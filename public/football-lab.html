@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./football/section.css">
   <link rel="stylesheet" href="./football/match.css?v=carte1">
   <link rel="stylesheet" href="./football/front-menu.css?v=provincia1">
-  <link rel="stylesheet" href="./football/setup-menu.css?v=grounds1">
+  <link rel="stylesheet" href="./football/setup-menu.css?v=tempo2">
 </head>
 <body>
   <main id="football" class="shell">
@@ -43,7 +43,7 @@
             </button>
             <button type="button" class="drill-card" data-mode="7" tabindex="-1">
               <span class="mode-number" aria-hidden="true">02</span>
-              <span class="card-copy"><strong lang="en">Local Grounds</strong><span>Calcio a cinque: quattro campi e dieci nazionali.</span></span>
+              <span class="card-copy"><strong lang="en">Local Grounds</strong><span>Calcio a cinque: tre campi e dieci nazionali.</span></span>
               <span class="card-enter" aria-hidden="true">›</span>
             </button>
             <button type="button" class="drill-card" data-mode="3" tabindex="-1">
@@ -113,8 +113,8 @@
         <p id="match-duration-note">Due tempi · 6 minuti di gioco</p>
       </div>
       <label id="match-speed-control" class="match-speed">
-        <span>Velocità di gioco <output id="match-speed-value" for="match-speed">1,0</output></span>
-        <input id="match-speed" aria-label="Velocità di gioco" type="range" min="0.1" max="2" step="0.1" value="1">
+        <span>Velocità di gioco <output id="match-speed-value" for="match-speed">1,8</output></span>
+        <input id="match-speed" aria-label="Velocità di gioco" type="range" min="0.1" max="2" step="0.1" value="1.8">
         <small>0,1 · rallentatore <span>2,0 · velocità originale</span></small>
       </label>
       <div id="match-team-toggle" class="match-clubs" aria-label="Squadra da schierare"></div>
@@ -125,6 +125,7 @@
             <label>Tattica della tua squadra <select id="match-tactic"><option value="0">Equilibrata</option><option value="1">Pressing alto</option><option value="2">Blocco compatto</option></select></label>
           </div>
           <p class="match-ratings-note" id="match-style-note"></p>
+          <p class="match-ratings-note" id="match-pattern-note" hidden></p>
           <div class="match-lineup-board">
             <div id="match-tactical" class="match-pitch" aria-label="Formazione sul campo"></div>
             <div id="match-eleven" class="match-eleven" role="group" aria-label="Undici titolari"></div>
@@ -234,7 +235,7 @@
           </div>
           <div class="touch-actions">
             <button type="button" data-bit="16">CAMBIA</button>
-            <button type="button" data-bit="32">FERMA</button>
+            <button type="button" data-bit="32" aria-label="Ferma con palla, mantieni il volto verso la palla senza possesso">LOCK / FERMA</button>
             <button type="button" data-bit="8">LUNGO<span> / SCIVOLATA</span></button>
             <button type="button" data-bit="4">MANUALE</button>
             <button type="button" data-bit="20">UNO-DUE</button>
@@ -250,7 +251,8 @@
           <span><kbd>△</kbd> Passaggio manuale <small>Y</small></span>
           <span><kbd>L1 + △</kbd> Uno-due <small>Z + Y</small></span>
           <span><kbd>○</kbd> Lungo / scivolata <small>J</small></span>
-          <span><kbd>L1 / R1</kbd> Cambia / ferma <small>Z / C</small></span>
+          <span><kbd>L1</kbd> Cambia <small>Z</small></span>
+          <span><kbd>R1</kbd> Fermo con palla / corri guardando la palla senza possesso <small>C</small></span>
           </span>
           <span id="match-switch-guide" hidden><kbd>RS</kbd> Cambio direzionale <small>Frecce</small></span>
           <span><kbd>OPTIONS</kbd> <b id="option-label">Esercizi</b> <small>Esc</small></span>
@@ -265,6 +267,6 @@
     <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=grounds1"></script>
+  <script type="module" src="./football/section.js?v=tempo2"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@ int lab_match_outfielders(const struct game_state *g);
 void lab_match_ground_roll(struct game_state *g, v3 p,v3 v,f32 radius, f32 *resistance,f32 *cr,v3 *a);
 void lab_match_ground_bounce(struct game_state *g,v3 *p,v3 *v, f32 radius);
 void lab_match_ground_keep_in(struct game_state *g,struct entity *p);
+double lab_match_local_step(int mode);
 float lab_match_time_scale(const struct game_state *g);
 void lab_match_begin(struct game_state *g);
 int lab_match_is_running(struct game_state *g);

@@ -2,5 +2,16 @@ export const localGrounds = [
  {id:1,kind:"concrete",name:"Concrete Hall",note:"Cemento liscio e muri a bordo campo. La palla corre e torna in gioco con rimbalzi netti.",tag:"INDOOR · MURI"},
  {id:2,kind:"turf",name:"Caged Turf",note:"Sintetico regolare e reti laterali. La rete smorza i rimbalzi e rimette la palla in gioco.",tag:"INDOOR · RETI"},
  {id:3,kind:"park",name:"Park Grass",note:"Erba bassa e media, terreno irregolare. Velocità e traiettoria cambiano da una zona all’altra.",tag:"OUTDOOR · ERBA"},
- {id:4,kind:"mud",name:"Muddy Field",note:"Erba rada, terra e chiazze di fango. La palla rallenta di più e cambiare direzione è meno preciso.",tag:"OUTDOOR · FANGO"},
+];
+
+export const localFormations=[
+ {name:"1-2-1 · Rombo",lines:[1,2,1],note:"Un ultimo, due laterali e un pivot. Appoggi corti e copertura centrale."},
+ {name:"2-2 · Quadrato",lines:[2,2],note:"Due bassi e due alti, con appoggi larghi e diagonali tra le coppie."},
+ {name:"3-1 · Pivot",lines:[3,1],note:"Tre giocatori costruiscono sotto palla, uno dà profondità."},
+ {name:"4-0 · Rotazione",lines:[2,2],note:"Quattro giocatori sfalsati si scambiano le posizioni. Nessun pivot fisso."},
+];
+export const localPlans=[
+ ["Equilibrata","Ricomponi le diagonali e copri il centro."],
+ ["Pressing alto","Sali e accorcia subito dopo aver perso palla."],
+ ["Blocco basso","Chiudi il centro e cerca un’uscita rapida dopo il recupero."],
 ];

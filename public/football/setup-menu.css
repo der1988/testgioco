@@ -177,7 +177,7 @@ body:has(#match-setup:not([hidden])) #setup-lab-return,body:has(#drill-setup:not
 
 /* Local Grounds: little ground postcards, shared with the football dressing room. */
 .match-ground-grid {
-  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(7px,1vw,14px);
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(7px,1vw,14px);
 }
 .match-ground-grid button {
   min-width:0;display:grid;grid-template-rows:auto auto auto 1fr;align-content:start;gap:6px;
@@ -225,10 +225,6 @@ body:has(#match-setup:not([hidden])) #setup-lab-return,body:has(#drill-setup:not
   --surface:radial-gradient(ellipse at 29% 42%,#759451 0 18%,transparent 19%),radial-gradient(ellipse at 70% 66%,#6f8f4c 0 16%,transparent 17%),#466d49;
   --frame:#80955e;
 }
-[data-surface=mud] .ground-preview {
-  --surface:radial-gradient(ellipse at 83% 26%,#826a50 0 16%,transparent 17%),radial-gradient(ellipse at 35% 77%,#50453e 0 11%,#785b48 12% 19%,transparent 20%),radial-gradient(ellipse at 53% 42%,#564944 0 12%,#8d6a53 13% 25%,transparent 26%),#686b48;
-  --frame:#665840;--mark:#f1ddac9c;
-}
 #match-setup[data-local] .team-picker-grid button:disabled { opacity:.38; cursor:not-allowed; }
 #match-setup[data-local] :is(.team-picker-grid,.team-picker-selected,.match-club,.match-other-side) img {
   height:auto;aspect-ratio:3/2;image-rendering:pixelated;
@@ -242,3 +238,5 @@ body:has(#match-setup:not([hidden])) #setup-lab-return,body:has(#drill-setup:not
   .match-ground-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   #match-setup[data-local] .match-eleven { grid-template-rows:none; }
 }
+
+#match-pattern-note { margin-top:-1px; color:#ffe4b2; }

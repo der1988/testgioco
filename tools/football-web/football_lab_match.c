@@ -1,5 +1,6 @@
 #include "football_lab_match.h"
 #include "football_lab_tactical.h"
+#include "football_lab_five.h"
 #include "football_lab_decisions.h"
 #include "football_lab_body.h"
 #include "football_lab_surface.h"
@@ -23,7 +24,7 @@ enum { WHISTLE, KICK, POST, CHEER };
 enum { SLOTS=11, MAX_GOALS=64 };
 static int ground_mode;
 EMSCRIPTEN_KEEPALIVE void football_lab_match_ground(int ground){
-    ground_mode=ground>=LAB_GROUND_STADIUM&&ground<=LAB_GROUND_MUD?ground:LAB_GROUND_STADIUM;
+    ground_mode=ground>=LAB_GROUND_STADIUM&&ground<=LAB_GROUND_PARK?ground:LAB_GROUND_STADIUM;
 }
 int lab_match_ground_mode(const struct game_state *g) {
     return g->config.gameplay_mode==GPM_MATCH ? ground_mode : LAB_GROUND_STADIUM;
@@ -53,17 +54,12 @@ static struct match_profile { int id, pace, strength, shot, defense, technique, 
 static int formation[2]={0,2}, tactic, kits[2]={0,1};
 static struct lab_role_slot role_at(int team,int i){
     if(!ground_mode)return lab_role_for(formation[team],i);
-    static const struct lab_role_slot roles[5]={
-      {LAB_GK,.5f,0,0,1},{LAB_CB,.5f,0,0,1},{LAB_CM,.24f,1,0,2},
-      {LAB_CM,.76f,1,1,2},{LAB_ST,.5f,2,0,1}
-    };
-    return roles[i>=0&&i<5?i:0];
+    return lab_five_role(formation[team],i);
 }
 static struct lab_pos starting_spot(int team,int i){
-    if(!ground_mode)return lab_restart_spot(formation[team],i);
-    const struct lab_role_slot r=role_at(team,i);
-    return (struct lab_pos){r.lane,i?.17f+r.row*.145f:.028f};
+    return ground_mode?lab_five_start(formation[team],i):lab_restart_spot(formation[team],i);
 }
+
 
 static int styles[2]={LAB_SACCHI,LAB_CHIVU}, difficulty=1;
 EMSCRIPTEN_KEEPALIVE void football_lab_match_style(int home,int away,int level){
@@ -71,9 +67,15 @@ EMSCRIPTEN_KEEPALIVE void football_lab_match_style(int home,int away,int level){
     styles[1]=away>=0&&away<LAB_STYLE_COUNT?away:LAB_CHIVU;
     difficulty=(int)Clamp(level,0,2);
 }
-static float match_speed=.5f;
+enum { LAB_LOCAL_HZ=240, LAB_REGULAR_HZ=480 };
+#define LAB_LOCAL_ZOOM .96f
+double lab_match_local_step(int mode){
+    return 1.0/(mode==GPM_MATCH&&ground_mode?LAB_LOCAL_HZ:LAB_REGULAR_HZ);
+}
+static float match_speed=.90f;
 float lab_match_time_scale(const struct game_state *g) {
-    return g->gameplay.mode==GPM_MATCH ? match_speed : 1.f;
+    (void)g;
+    return match_speed;
 }
 EMSCRIPTEN_KEEPALIVE void football_lab_match_speed(int tenths) {
     match_speed=Clamp(tenths,1,20)*.05f;
@@ -127,8 +129,8 @@ static int skin_colors[][3]={{247,208,171},{224,173,131},{184,128,91},{144,91,62
 static int hair_colors[][3]={{29,22,22},{72,45,33},{121,77,44},{203,150,71},{60,55,49},{100,51,32}};
 
 EMSCRIPTEN_KEEPALIVE void football_lab_match_config(int home, int away, int plan) {
-    formation[0]=home>=0&&home<LAB_SHAPES?home:0;
-    formation[1]=away>=0&&away<LAB_SHAPES?away:2;
+    formation[0]=ground_mode?lab_five_shape(home):(home>=0&&home<LAB_SHAPES?home:0);
+    formation[1]=ground_mode?lab_five_shape(away):(away>=0&&away<LAB_SHAPES?away:2);
     tactic=Clamp(plan,0,2);
 }
 static struct match_profile rated(int id,int pace,int strength,int shot,int defense,int technique,int iq,int skin,int hair,int style,int height,int build,unsigned cards){
@@ -195,7 +197,66 @@ static int is_back(enum lab_role r){return r==LAB_CB||r==LAB_FB||r==LAB_WB;}
 static float breakaway(struct game_state *g,int t){
     return m.possession==t ? timed(1.f-(float)(g->time-m.regained[t])/3.4f):0;
 }
+static int five_plan(int t){return t==TS_HOME?tactic:lab_five_cpu_plan(styles[t]);}
+static void plan_five(struct game_state *g,int t,const struct entity *holder){
+    const int shape=formation[t];
+    const struct lab_style_profile identity=lab_five_identity(styles[t],shape);
+    const struct lab_pos ball=attack_space(g,t,g->vars.ball.entity->transform.position);
+    struct lab_pos opponents[5];
+    float cost[2]={9.f,9.f};
+    int left=0,right=0,runner=0;
+    float runner_score=-9.f;
+    const float spent=(m.possession==t)?fmaxf(0,(float)(g->time-m.regained[t])):0.f;
+    const float rotation=spent*.38f;
+    for(int i=1;i<5;i++){
+        struct entity *p=m.players[t][i];
+        opponents[i]=attack_space(g,t,m.players[1-t][i]->transform.position);
+        if(p==holder)continue;
+        const struct lab_pos pos=attack_space(g,t,p->transform.position);
+        const struct lab_role_slot role=role_at(t,i);
+        const float playmaker=(cards_of(p)&LAB_CARD_PLAYMAKER)?.05f:0.f;
+        if(shape!=LAB_FIVE_PIVOT||i!=4){
+            const float dx=fabsf(pos.x-lab_clamp(ball.x-.23f,.09f,.91f));
+            const float v=dx+fabsf(pos.z-ball.z+.075f)*.74f-playmaker-(m.support[t]==i?.074f:0.f);
+            if(v<cost[0]){cost[0]=v;left=i;}
+        }
+        const float run=pos.z+(role.role==LAB_ST?.19f:0)+((cards_of(p)&LAB_CARD_RUN)?.07f:0);
+        if(run>runner_score){runner_score=run;runner=i;}
+    }
+    for(int i=1;i<5;i++){
+        struct entity *p=m.players[t][i];
+        if(i==left||p==holder||(shape==LAB_FIVE_PIVOT&&i==4))continue;
+        const struct lab_pos pos=attack_space(g,t,p->transform.position);
+        const float playmaker=(cards_of(p)&LAB_CARD_PLAYMAKER)?.05f:0.f;
+        const float v=fabsf(pos.x-lab_clamp(ball.x+.23f,.09f,.91f))+
+            fabsf(pos.z-ball.z-.065f)*.74f-playmaker-(m.support2[t]==i?.074f:0.f);
+        if(v<cost[1]){cost[1]=v;right=i;}
+    }
+    m.support[t]=left;m.support2[t]=right;m.runner[t]=runner;
+    unsigned marked=0;
+    for(int i=1;i<5;i++){
+        struct lab_five_context c={.ball=ball,.attacking=m.momentum[t],
+            .counter=breakaway(g,t),.rotation=rotation,.width=identity.width,
+            .cover_depth=-1.f,.cover_lane=.5f,.plan=five_plan(t),.support=i==left?1:i==right?2:0};
+        const struct lab_role_slot role=role_at(t,i);
+        if(m.momentum[t]<.55f&&role.row==0){
+            float best=.44f;
+            int threat=0;
+            for(int j=1;j<5;j++){
+                if(marked&(1u<<j)||opponents[j].z>.62f)continue;
+                const float v=fabsf(opponents[j].x-role.lane)+.37f*opponents[j].z;
+                if(v<best){best=v;threat=j;}
+            }
+            if(threat){
+                marked|=1u<<threat;
+                c.cover_depth=opponents[threat].z;c.cover_lane=opponents[threat].x;
+            }
+        }
+        m.desired[t][i]=world(g,t,lab_five_target(shape,i,c));
+    }
+}
 static void plan_team(struct game_state *g,int t,const struct entity *holder){
+    if(ground_mode){plan_five(g,t,holder);return;}
     const struct lab_style_profile identity=lab_style_profile(styles[t]);
     const float counter=breakaway(g,t);
     const struct lab_pos ball=attack_space(g,t,g->vars.ball.entity->transform.position);
@@ -305,6 +366,16 @@ int lab_match_press(struct game_state *g,struct entity *p){
     const enum lab_role r=role_at(TS_AWAY,slot(p)).role;
     const float dist=Vector2Distance(p->transform.position,ball->transform.position);
     const struct lab_style_profile identity=lab_style_profile(styles[TS_AWAY]);
+    if(ground_mode){
+        int has_cover=0;
+        for(int i=1;i<5;i++){
+            const struct entity *spare=m.players[TS_AWAY][i];
+            if(p!=spare&&attack_space(g,TS_AWAY,spare->transform.position).z<b.z-.05f){has_cover=1;break;}
+        }
+        const float lost=m.possession==TS_HOME?(float)(g->time-m.lost[TS_AWAY]):-1.f;
+        return lab_five_press(five_plan(TS_AWAY),b.z,dist,lost,identity.press,
+            (cards_of(p)&LAB_CARD_ANTICIPATE)!=0,difficulty,has_cover);
+    }
     const float base=is_forward(r)&&b.z>.40f?176.f:is_back(r)?(b.z<.34f?136.f:82.f):146.f;
     // A compact block waits until the ball enters its half; a counterpress looks
     // for a quick recovery where possession was just lost, without dragging the entire line out.
@@ -334,7 +405,8 @@ int lab_match_on_ball(struct game_state *g,struct entity *p,v2 goal,struct playe
     const int i=slot(p), iq=profile[TS_AWAY][i].iq;
     const unsigned cards=cards_of(p);
     const float energy=m.stamina[TS_AWAY][i];
-    const struct lab_style_profile identity=lab_style_profile(styles[TS_AWAY]);
+    const int shape=formation[TS_AWAY];
+    const struct lab_style_profile identity=ground_mode?lab_five_identity(styles[TS_AWAY],shape):lab_style_profile(styles[TS_AWAY]);
     const float counter=breakaway(g,TS_AWAY);
     const v2 here=p->transform.position;
     const struct lab_pos src=attack_space(g,TS_AWAY,here);
@@ -355,7 +427,7 @@ int lab_match_on_ball(struct game_state *g,struct entity *p,v2 goal,struct playe
     const float ready=lab_style_scan(identity,difficulty,iq,pressure,counter);
     const float angle=fabsf(Vector2Angle(facing,toward));
     const float offset=fabsf(src.x-.5f);
-    const float shot_range=difficulty==0?.93f:difficulty==2?1.03f:1.f;
+    const float shot_range=(difficulty==0?.93f:difficulty==2?1.03f:1.f)*(ground_mode?.88f:1.f);
     if(age>=ready&&lab_take_shot(distance/shot_range,shot_lane,fabsf(Vector2Angle(facing,toward)),
                                 fabsf(src.x-.5f),pressure,age))
         return 0; // clear chance: native shot, with its normal strength and accuracy
@@ -410,6 +482,8 @@ int lab_match_on_ball(struct game_state *g,struct entity *p,v2 goal,struct playe
             if(cards&LAB_CARD_PLAYMAKER)score+=5.f+lane*.036f+fmaxf(0,advance)*18.f;
             if((cards_of(other)&LAB_CARD_RUN)&&j==m.runner[TS_AWAY]&&advance>.065f)score+=12.f;
             if((cards_of(other)&LAB_CARD_HOLD)&&len<146&&pressure<60)score+=7.f;
+            if(ground_mode&&shape==LAB_FIVE_PIVOT&&j==4&&lane>28&&advance>.045f)score+=12.f;
+            if(ground_mode&&shape==LAB_FIVE_ROTATION&&support)score+=6.f;
             const struct entity *ball=g->vars.ball.entity;
             if(other->header.id==ball->ball.last_play_entity_id&&pressure>43)
                 score-=18*identity.triangles; // don't bounce every ball straight back to its sender
@@ -1240,10 +1314,10 @@ int lab_match_frame(struct game_state *g,float dt,float x,float y,int buttons) {
     m.stride=0;
     m.hold+=dt;
     if(m.phase==ENTRY){
-        g->virtual_camera.zoom=ground_mode?.54f+.34f*timed((m.hold-1.6f)/2.8f):.46f+.54f*timed((m.hold-1.6f)/2.8f);
+        g->virtual_camera.zoom=ground_mode?.54f+(LAB_LOCAL_ZOOM-.54f)*timed((m.hold-1.6f)/2.8f):.46f+.54f*timed((m.hold-1.6f)/2.8f);
         walkout(g);
         if(m.hold>=4.5f||(m.hold>1.3f&&(edge&2))){
-            g->virtual_camera.zoom=ground_mode?.88f:1.0f;
+            g->virtual_camera.zoom=ground_mode?LAB_LOCAL_ZOOM:1.0f;
             restart(g,KICKOFF,0,g->vars.pitch.midfield_spot);
         }
     }else if(m.phase==HALF){
@@ -1643,7 +1717,7 @@ void lab_match_qa(struct game_state *g, int code){
         }
         m.phase=FULL;g->vars.camera_entity->transform.position=mid;
         g->vars.camera_entity->physics.velocity=(v2){0};
-        g->virtual_camera.zoom=ground_mode?.88f:1.0f;
+        g->virtual_camera.zoom=ground_mode?LAB_LOCAL_ZOOM:1.0f;
 
     }else if(code==20){
         // Isolate the same player and geometry with and without each card.

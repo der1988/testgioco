@@ -2,7 +2,7 @@
 
 Stadio avvia il codice C di Football Game tramite WebAssembly e Raylib. La fisica,
 le collisioni con la porta, l’IA, i controlli in possesso e il rendering usano i
-moduli originali. Nel Lab ci sono solo l’adattatore, tre modalità e i file
+moduli originali. Nel Lab ci sono solo l’adattatore, quattro modalità e i file
 compilati necessari all’esecuzione, non il repository sorgente di Football Game.
 
 Per ricompilare serve l’archivio sorgente di Football Game, l’SDK Emscripten
@@ -59,10 +59,17 @@ Lo Stadio riusa il motore del gioco originale:
   scarico diagonale e un attaccante alterna la profondità all'appoggio.
   L'IA avversaria cerca un passaggio libero quando viene pressata.
   I falli e le riprese restano attivi, senza uno sprite dell'arbitro.
+- **Local Grounds** è il 5 contro 5 con dieci nazionali, su cemento con
+  muri, sintetico con reti o erba irregolare. Rombo 1-2-1, quadrato 2-2,
+  pivot 3-1 e rotazione 4-0 cambiano le opzioni di passaggio e la copertura.
+  Il 5 contro 5 usa un passo fisso a 240 Hz; Allenamento resta a 480 Hz
+  per mantenere il buffer di riavvolgimento a 30 Hz.
 In tutte le modalità, L1 + Triangolo (Z + Y) serve un compagno e gli
 passa subito il controllo, mentre chi ha passato scatta verso la porta.
 La palla continua a usare la fisica originale, quindi il passaggio è
-intercettabile.
+intercettabile. R1 (C) in possesso mantiene la frenata originale; senza
+possesso la levetta continua a dirigere la corsa e R1 orienta il volto
+verso la palla. La velocità predefinita è 1,8 in tutte le modalità.
 
 In allenamento, `football_lab_history.c` salva a 30 Hz lo stato e la memoria
 della partita. Inclinando la levetta destra a sinistra si riavvolge sugli
