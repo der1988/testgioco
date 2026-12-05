@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="./football/stadium-intro.css?v=stadi1">
   <link rel="stylesheet" href="./football/free-kick.css?v=nuove1">
   <link rel="stylesheet" href="./football/front-menu.css?v=provincia1">
-  <link rel="stylesheet" href="./football/setup-menu.css?v=squadre1">
+  <link rel="stylesheet" href="./football/setup-menu.css?v=tattiche1">
 </head>
 <body>
   <main id="football" class="shell">
@@ -142,9 +142,15 @@
       </label>
           <div class="match-selects formation-tactics">
             <label id="match-formation-control">Modulo <select id="match-formation"></select></label>
-            <label>Tattica <select id="match-tactic" aria-label="Tattica della tua squadra"><option value="0">Equilibrata</option><option value="1">Pressing alto</option><option value="2">Blocco compatto</option></select></label>
+            <label id="match-legacy-tactics">Tattica <select id="match-tactic" aria-label="Tattica della tua squadra"><option value="0">Equilibrata</option><option value="1">Pressing alto</option><option value="2">Blocco compatto</option></select></label>
           </div>
           </div>
+        </div>
+        <div id="master-tactics" class="match-selects master-tactics" role="group" aria-label="Istruzioni della squadra" hidden>
+          <label>Stile di gioco <select id="master-tactics-style"></select></label>
+          <label>Linea difensiva <select id="master-tactics-line"></select></label>
+          <label>Atteggiamento <select id="master-tactics-intent"></select></label>
+          <p id="master-tactics-note" aria-live="polite"></p>
         </div>
         <div class="match-prep">
           <section class="match-lineup" aria-labelledby="formation-board-label">
@@ -166,7 +172,10 @@
             <p class="match-ratings-note" id="match-style-note"></p>
             <p class="match-ratings-note" id="match-pattern-note" hidden></p>
           </div>
-          <button id="match-start" class="pixel-button prominent" type="button">▶ ENTRA IN CAMPO</button>
+          <div class="formation-actions">
+            <button id="master-save-plan" class="pixel-button" type="button" hidden>✓ SALVA E TORNA</button>
+            <button id="match-start" class="pixel-button prominent" type="button">▶ ENTRA IN CAMPO</button>
+          </div>
         </footer>
       </div>
     </section>
@@ -310,6 +319,6 @@
     <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=calcio2"></script>
+  <script type="module" src="./football/section.js?v=tattiche1"></script>
 </body>
 </html>

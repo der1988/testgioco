@@ -281,3 +281,21 @@ test("version one saves retain points, coins, purchased players and lineup on mi
   assert(saveMasterLeague(storage,migrated));
   assert.deepEqual(loadMasterLeague(storage,catalog),migrated);
 });
+
+test("the three Milan instructions survive reload without changing the opponent or save schema",async()=>{
+  const {setMasterTactics}=await import("../public/football/master-league.js");
+  const original=createMasterLeague(clubs());
+  const milan=original.clubs[0];
+  const first=setMasterLineup(original,milan.starters,milan.formation,{style:3,line:1,intent:-1});
+  assert.deepEqual(first.clubs[0].gamePlan,{style:3,line:1,intent:-1});
+  assert.equal(first.clubs[1],original.clubs[1]);
+  const st=wallet();assert(saveMasterLeague(st,first));
+  assert.deepEqual(loadMasterLeague(st,clubs()).clubs[0].gamePlan,first.clubs[0].gamePlan);
+  const midMatch=setMasterTactics(first,{style:2,line:-1,intent:1});
+  assert.deepEqual(midMatch.clubs[0].starters,first.clubs[0].starters);
+  assert.deepEqual(midMatch.clubs[0].gamePlan,{style:2,line:-1,intent:1});
+  const old=JSON.parse(st.getItem(MASTER_STORAGE_KEY));delete old.teams[0].gamePlan;
+  st.setItem(MASTER_STORAGE_KEY,JSON.stringify(old));
+  assert.deepEqual(loadMasterLeague(st,clubs()).clubs[0].gamePlan,{style:0,line:0,intent:0});
+  assert.deepEqual(setMasterTactics(first,{style:12,line:-3,intent:4}).clubs[0].gamePlan,{style:0,line:0,intent:0});
+});

@@ -2,9 +2,9 @@ import { keyboard as K, directions, movement, navigation } from "../keyboard-lay
 import { createFootballMenuAudio } from "./menu-audio.js?v=kickoff1";
 import { mountMenuPlayer } from "./menu-player.js?v=kickoff2";
 
-import { matchUI } from "./match-ui.js?v=calcio2";
+import { matchUI } from "./match-ui.js?v=tattiche1";
 import { createStadiumIntro } from "./stadium-intro.js?v=stadi1";
-import { createMasterMenu } from "./master-ui.js?v=carriera2";
+import { createMasterMenu } from "./master-ui.js?v=tattiche1";
 
 const menuAudio = createFootballMenuAudio();
 menuAudio.setMenuActive(true);
@@ -172,6 +172,7 @@ function startDrill() {
   if(!matchEngine(mode)){
     engine._football_lab_freekick_practice?.(0,0,0,0);
     engine._football_lab_development?.(0);
+    engine._football_lab_master_tactics?.(0,0,0,0);
     engine._football_lab_match_ground?.(0);
     engine._football_lab_match_speed?.(18);
   }
@@ -208,7 +209,7 @@ function loadEngine() {
     const timeout=setTimeout(()=>finish(new Error("Tempo di caricamento superato")),30000);
     window.Module={
       canvas,
-      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=calcio2":name,dir).href,
+      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=tattiche1":name,dir).href,
       onRuntimeInitialized(){
         const module=window.Module;
         if(!["_football_lab_start","_football_lab_input","_football_lab_frame","_football_lab_outcome"]
@@ -225,7 +226,7 @@ function loadEngine() {
       },
     };
     const script=document.createElement("script"); script.async=true;
-    script.src=new URL("football-engine.js?v=calcio2",dir).href;
+    script.src=new URL("football-engine.js?v=tattiche1",dir).href;
     script.addEventListener("error",()=>finish(new Error("Impossibile caricare il motore")));
     document.head.append(script);
   });
@@ -539,14 +540,22 @@ function reopenMatchSetup(){
   const n=mode;menu();if(n===8)return;openCard(cards.findIndex(c=>Number(c.dataset.mode)===n));
 }
 $("#match-back").addEventListener("click",closeMatchSetup);
+function saveMasterLineup(){
+  const {starters,formation,plan}=matchUI.masterLineup;
+  master.lineup(starters,formation,plan);
+}
+$("#master-save-plan").addEventListener("click",()=>{
+  if(!matchUI.isMaster||matchUI.editing)return;
+  saveMasterLineup();closeMatchSetup();
+});
 $("#match-start").addEventListener("click",()=>{
-  if(matchUI.editing){matchUI.close(true);resumePlay();return;}
+  if(matchUI.editing){
+    if(matchUI.isMaster)master.tactics(matchUI.masterLineup.plan);
+    matchUI.close(true);resumePlay();return;
+  }
   menuAudio.sound("confirm");
   const n=matchUI.isMaster?8:matchUI.isLocal?7:6;
-  if(n===8){
-    const {starters,formation}=matchUI.masterLineup;
-    master.lineup(starters,formation);
-  }
+  if(n===8)saveMasterLineup();
   venueIntro.unlockAudio();matchUI.audio.init();matchUI.close();void launch(n);
 });
 $("#match-replay").addEventListener("click",reopenMatchSetup);

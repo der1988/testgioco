@@ -7,6 +7,7 @@ import { localGrounds, localFormations, localPlans } from "./local-grounds.js?v=
 import { playerOverall, teamOverall } from "./match-overall.js?v=ovr1";
 import { skillHex, meanSkills } from "../skill-hex.js?v=esa1";
 import { masterKits } from "./master-rosters.js?v=carriera2";
+import { masterStyles, defensiveLines, mentalities, normalizeMasterPlan } from "./master-plan.js?v=tattiche1";
 import { stadiumFor } from "./stadium-intro.js?v=stadi1";
 import { createMatchAudio } from "./match-audio.js?v=amichevole2";
 
@@ -22,6 +23,31 @@ const audio=createMatchAudio();
 const setup=$("#match-setup"), tv=$("#match-scoreboard"), end=$("#match-fulltime"), banner=$("#match-call");
 const teams=$("#match-team-toggle"), pitch=$("#match-tactical"), scout=$("#match-scout"), roster=$("#match-roster");
 const formation=$("#match-formation"), tactic=$("#match-tactic"), difficulty=$("#match-difficulty");
+const masterControls=["#master-tactics-style","#master-tactics-line","#master-tactics-intent"].map($);
+const masterGroup=$("#master-tactics"), saveMasterPlan=$("#master-save-plan");
+for(const [i,entries] of [masterStyles.map(([label],idx)=>[idx,label]),defensiveLines,mentalities].entries())
+  masterControls[i].replaceChildren(...entries.map(([key,label])=>new Option(label,String(key))));
+const readMasterPlan=()=>normalizeMasterPlan(Object.fromEntries(["style","line","intent"].map((key,i)=>[key,+masterControls[i].value])));
+function masterPlanNote(){
+  const p=readMasterPlan(), note=$("#master-tactics-note");
+  fill(note,masterStyles[p.style][1]);
+}
+function paintMasterPlan(plan){
+  const p=normalizeMasterPlan(plan);
+  for(const [i,k] of ["style","line","intent"].entries())masterControls[i].value=String(p[k]);
+  masterPlanNote();
+}
+function masterPanel(){
+  setup.toggleAttribute("data-master",masterMatch);
+  masterGroup.hidden=!masterMatch;$("#match-legacy-tactics").hidden=masterMatch;
+  saveMasterPlan.hidden=!masterMatch||editing;
+}
+function configureMasterPlan(engine,enabled,plan){
+  const {style,line,intent}=normalizeMasterPlan(plan);
+  engine._football_lab_master_tactics?.(enabled?1:0,style,line,intent);
+}
+for(const control of masterControls)control.addEventListener("change",masterPlanNote);
+
 const rules=$("#match-rules"), duration=$("#match-duration");
 const radarCanvas=$("#match-pitch-radar"), liveStamina=$("#match-stamina"), meter=$("#match-stamina-meter");
 const cpuPanel=$("#match-cpu-panel"), cpuName=$("#match-cpu-player");
@@ -70,7 +96,7 @@ durationLabel();
 const speedTenths=()=>Math.round(Number(speed.value)*10);
 const changeCall=$("#match-change-call");
 const MAX_CHANGES=5;
-let editing=false,saved=null,live=null,benchUsed=[],stamina=[],matchShapes,matchPlan,substitutions=0,previousSubs=0,noticeUntil=0;
+let editing=false,saved=null,live=null,benchUsed=[],stamina=[],matchShapes,matchPlan,matchMasterPlan,substitutions=0,previousSubs=0,noticeUntil=0;
 const edits=()=>live?elevens[0].filter((v,i)=>v!==live[i]).length:0;
 const available=()=>MAX_CHANGES-substitutions;
 const staminaFor=(i)=>editing?(live[i]===elevens[0][i]?stamina[i]:100):null;
@@ -253,7 +279,7 @@ function redraw(){
     el.querySelector(".football-overall").outerHTML=overallChip(teamOverall(starterPlayers(c,elevens[i])),"formation-team-overall");
   });
   formation.value=String(shapes[team]);
-  fill($("#match-style-note"),clubs[team].styleNote??"");
+  fill($("#match-style-note"),masterMatch?"Istruzioni di squadra e caratteristiche individuali si combinano.":clubs[team].styleNote??"");
   if(localMatch){
     const note=shapeOf(team).note;
     const plan=localPlans[Number(tactic.value)]?.[1];
@@ -357,7 +383,7 @@ function leaveMaster(){
   clubs.splice(0,2,...masterBase.teams);
   difficulty.value=masterBase.difficulty;duration.value=masterBase.duration;
   tactic.value=masterBase.tactic;durationLabel();
-  masterMatch=false;masterBase=null;teams.children[1].disabled=false;
+  masterMatch=false;masterBase=null;teams.children[1].disabled=false;masterPanel();
 }
 function openMaster(home,away){
   leaveMaster();
@@ -369,10 +395,11 @@ function openMaster(home,away){
   elevens=clubs.map(c=>[...c.starters]);
   shapes=clubs.map(c=>c.formation);
   team=0;slot=lastSlot();editing=false;
+  paintMasterPlan(home.gamePlan);masterPanel();
   speed.value="1.8";speedLabel();
   difficulty.value="1";duration.value="180";tactic.value="0";durationLabel();
   fill($("#match-start"),"▶ ENTRA IN CAMPO");
-  fill($("#match-setup-hint"),"Scegli titolari e modulo. La rosa avversaria è già schierata.");
+  fill($("#match-setup-hint"),"Scegli modulo, titolari e piano di gioco. Puoi salvare senza iniziare.");
   teams.children[1].disabled=true;
   setup.hidden=false;stage("formation");
 }
@@ -381,7 +408,7 @@ function open(inGame=false, local=false){
   editing=inGame;
   if(inGame){
     const read=controller._football_lab_match_get;
-    saved={elevens,shapes,team,slot,plan:tactic.value,pace:speed.value};
+    saved={elevens,shapes,team,slot,plan:tactic.value,pace:speed.value,master:readMasterPlan()};
     live=Array.from({length:slotCount()},(_,i)=>clubs[0].roster.findIndex(p=>p.id===read(16,i)));
     const proposed=live.map((v,i)=>{
       const id=read(15,i);
@@ -391,6 +418,7 @@ function open(inGame=false, local=false){
     benchUsed=clubs[0].roster.map(p=>Boolean(read(18,p.id)));
     substitutions=read(17,0);
     elevens=[proposed,[...elevens[1]]]; shapes=[...matchShapes]; tactic.value=matchPlan;
+    if(masterMatch)paintMasterPlan(matchMasterPlan);
     team=0;
     const i=controller._football_lab_match_selected_slot();
     slot=i>=0&&i<slotCount()?i:lastSlot();
@@ -398,6 +426,7 @@ function open(inGame=false, local=false){
     teams.children[1].hidden=true;
     difficulty.disabled=duration.disabled=true;rules.hidden=true;
   }
+  masterPanel();
   fill($("#match-start"),inGame?"✓ CONFERMA":"▶ ENTRA IN CAMPO");
   if(!inGame)fill($("#match-setup-hint"),"Scegli un titolare per vedere i suoi valori o cambiarlo.");
   setup.hidden=false;
@@ -447,19 +476,23 @@ function close(apply=false){
       }
       matchShapes=[...shapes];matchPlan=tactic.value;
       controller._football_lab_match_config(...matchShapes,+matchPlan);
+      if(masterMatch){
+        matchMasterPlan=readMasterPlan();
+        configureMasterPlan(controller,true,matchMasterPlan);
+      }
     }
     ({elevens,shapes,team,slot}=saved);
     if(!apply){speed.value=saved.pace;speedLabel();}
-    tactic.value=saved.plan;saved=null;
+    tactic.value=saved.plan;paintMasterPlan(saved.master);saved=null;
     difficulty.disabled=duration.disabled=false;rules.hidden=false;
-    editing=false;live=null;teams.children[1].hidden=false;
+    editing=false;live=null;masterPanel();teams.children[1].hidden=false;
     teams.children[1].disabled=masterMatch;
     delete document.body.dataset.matchEdit;
   }
 }
 function options(){
   const controls=!groundPick.hidden?[...groundGrid.querySelectorAll("button")]:teamPick.hidden
-    ?[...teams.children,difficulty,duration,formation,tactic,speed,...eleven.querySelectorAll("button"),roster,$("#match-start")]
+    ?[...teams.children,difficulty,duration,formation,tactic,speed,...masterControls,...eleven.querySelectorAll("button"),roster,saveMasterPlan,$("#match-start")]
     :[...localGrid.querySelectorAll("button"),nextTeam];
   return [$("#match-back"),...controls].filter(el=>el?.getClientRects().length&&!el.disabled);
 }
@@ -533,6 +566,8 @@ function configure(engine,{fixture=null,practice=null}={}){
   engine._football_lab_set_venue_host?.(stadiumHost===matchClubs[1]?1:0);
   engine._football_lab_freekick_practice?.(...(practice?[practice.distance,practice.angle,practice.taker,practice.wall]:[0,0,0,0]));
   engine._football_lab_development?.(masterMatch&&!practice?1:0);
+  matchMasterPlan=readMasterPlan();
+  configureMasterPlan(engine,masterMatch&&!practice,matchMasterPlan);
   if(masterMatch&&!practice)for(const c of clubs)for(const p of c.roster){
     const attrs=p.attributes;
     if(!attrs)continue;
@@ -640,7 +675,7 @@ export const matchUI={open,openMaster,leaveMaster,developmentStats,
   get practicePlayers(){return catalog[0].starters.map(i=>catalog[0].roster[i]);},
   takerName:id=>footballer(id)?.name??"",
   get isMaster(){return masterMatch;},
-  get masterLineup(){return {starters:[...elevens[0]],formation:shapes[0]};},close,navigate,accept,advance,configure,show,animate,pause,pointer,
+  get masterLineup(){return {starters:[...elevens[0]],formation:shapes[0],plan:readMasterPlan()};},close,navigate,accept,advance,configure,show,animate,pause,pointer,
   returnToTeams:()=>{
     if(masterMatch||editing||setupStep==="ground"||setupStep==="home"&&!localMatch)return false;
     stage(setupStep==="formation"?"away":setupStep==="away"?"home":"ground");return true;

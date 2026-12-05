@@ -1,3 +1,4 @@
+import { normalizeMasterPlan, equalMasterPlan } from "./master-plan.js?v=tattiche1";
 import { playerOverall, teamOverall } from "./match-overall.js";
 import {createDevelopment,readDevelopment,developMatchday,developmentYear,trainDevelopment,
   masterHash,masterPerformance,masterAvailable,masterPlayerProfile,masterMatchPlayer,masterSeasonStats} from "./master-development.js?v=career2";
@@ -75,7 +76,7 @@ export function createMasterLeague(clubs,seed=DEFAULT_SEED){
   if(players.some(p=>!nonnegative(p.id))||new Set(players.map(p=>p.id)).size!==players.length)
     throw new TypeError("Master League player IDs must be unique non-negative integers.");
   const campaign={version:VERSION,seed:Number.isSafeInteger(seed)?seed>>>0:DEFAULT_SEED,season:1,round:0,coins:0,
-    clubs:clubs.map(clubCopy),results:[],archive:[],freeAgents:[],watchlist:[],transfers:[],
+    clubs:clubs.map((c,i)=>i===MASTER_MILAN?{...clubCopy(c),gamePlan:normalizeMasterPlan(c.gamePlan)}:clubCopy(c)),results:[],archive:[],freeAgents:[],watchlist:[],transfers:[],
     cohesion:clubs.map(()=>55),developmentReport:[],trained:null,cup:newCup(),retired:[]};
   campaign.freeAgents=Array.from({length:10},(_,i)=>createYouth(campaign,20,i+1,false));
   campaign.profiles=createDevelopment([...players,...campaign.freeAgents]);
@@ -267,14 +268,20 @@ export function sellMasterPlayer(c,id){
   return {...c,clubs,coins:c.coins+price,freeAgents:[...c.freeAgents,p],
     transfers:transferHistory(c,{kind:"out",id,club:-1,price,name:p.name})};
 }
-export function setMasterLineup(c,starters,formation=c?.clubs[MASTER_MILAN]?.formation){
+export function setMasterLineup(c,starters,formation=c?.clubs[MASTER_MILAN]?.formation,gamePlan=c?.clubs[MASTER_MILAN]?.gamePlan){
   if(!c)return c;
   const milan=c.clubs[MASTER_MILAN];
   if(!validEleven(milan.roster,starters)||!validIndex(formation,FORMATION_COUNT))return c;
-  if(formation===milan.formation&&starters.every((index,slot)=>index===milan.starters[slot]))return c;
+  const plan=normalizeMasterPlan(gamePlan);
+  if(formation===milan.formation&&starters.every((index,slot)=>index===milan.starters[slot])&&equalMasterPlan(plan,normalizeMasterPlan(milan.gamePlan)))return c;
   const clubs=[...c.clubs];
-  clubs[MASTER_MILAN]={...milan,starters:[...starters],formation};
+  clubs[MASTER_MILAN]={...milan,starters:[...starters],formation,gamePlan:plan};
   return {...c,clubs};
+}
+export function setMasterTactics(c,plan){
+  if(!c)return c;
+  const club=c.clubs[MASTER_MILAN];
+  return setMasterLineup(c,club.starters,club.formation,plan);
 }
 const cupDays=[6,13,20,27], cupNames=["Ottavi","Quarti","Semifinale","Finale"];
 function newCup(){return {stage:0,teams:[0,14,1,13,2,12,3,11,4,10,5,9,6,8,7,null],results:[],champion:null};}
@@ -375,7 +382,8 @@ export function startMasterSeason(c){
 function snapshot(c){
   const all=[...c.clubs.flatMap(t=>t.roster),...c.freeAgents];
   return {version:VERSION,season:c.season,seed:c.seed,round:c.round,coins:c.coins,results:c.results,archive:c.archive,
-    teams:c.clubs.map(club=>({code:club.code,formation:defaultFormation(club),roster:club.roster.map(p=>p.id),
+    teams:c.clubs.map((club,index)=>({code:club.code,formation:defaultFormation(club),roster:club.roster.map(p=>p.id),
+      ...(index===MASTER_MILAN?{gamePlan:normalizeMasterPlan(club.gamePlan)}:{}),
       numbers:club.roster.map(p=>p.number),starters:club.starters.map(i=>club.roster[i].id)})),
     extra:all.filter(p=>p.id>=3000000),freeAgents:c.freeAgents.map(p=>[p.id,p.number]),
     profiles:c.profiles,cohesion:c.cohesion,watchlist:c.watchlist,transfers:c.transfers,developmentReport:c.developmentReport,
@@ -412,7 +420,8 @@ function decode(s,base){
     if(roster.some(p=>!p)||new Set(entry.numbers).size!==roster.length||!viable(roster))return null;
     const starters=entry.starters.map(id=>roster.findIndex(p=>p.id===id));
     if(!validEleven(roster,starters))return null;
-    clubs.push({...base.clubs[index],roster,starters,formation:entry.formation});
+    clubs.push({...base.clubs[index],roster,starters,formation:entry.formation,
+      ...(index===MASTER_MILAN?{gamePlan:normalizeMasterPlan(entry.gamePlan)}:{})});
   }
   const freeAgents=s.freeAgents.map(row=>Array.isArray(row)?from(row[0],row[1]):null);
   if(freeAgents.some(p=>!p))return null;

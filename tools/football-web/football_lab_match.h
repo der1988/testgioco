@@ -31,6 +31,7 @@ int lab_match_setpiece_active(struct game_state *g);
 int lab_match_setpiece_charge(struct game_state *g);
 void lab_match_setpiece_cancel_charge(struct game_state *g);
 void lab_match_prepare_shape(struct game_state *g);
+int lab_match_master_auto_press(struct game_state *g,struct entity *p);
 int lab_match_press(struct game_state *g, struct entity *p);
 struct player_ai_decision;
 int lab_match_on_ball(struct game_state *g, struct entity *p, v2 goal, struct player_ai_decision *out);

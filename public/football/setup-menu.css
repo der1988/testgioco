@@ -760,3 +760,65 @@ body[data-match-edit] #match-setup[data-local] #match-formation-step .formation-
   #match-setup:not([data-local]) .local-preview-players .preview-shirt-number {display:none;}
   #match-team-pick .match-prep-footer #match-team-next {min-height:29px;}
 }
+
+#match-formation-step #master-tactics {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;
+  padding:4px 6px;margin:4px 0;background:#292220;border:1px solid #87684d;
+}
+#match-formation-step #master-tactics label {min-width:0;gap:2px;font-size:clamp(8px,1vw,12px);}
+#match-formation-step #master-tactics-note {
+  grid-column:1/-1;margin:0;color:#e5cbaa;font-size:clamp(8px,1vw,12px);line-height:1.15;
+}
+#match-setup[data-master] #match-formation-step .formation-settings {grid-template-columns:repeat(4,minmax(0,1fr));}
+body[data-match-edit] #match-setup[data-master] #match-formation-step .formation-settings {grid-template-columns:repeat(2,minmax(0,1fr));}
+#match-setup[data-master] #match-formation-step .match-lineup-board {min-height:clamp(160px,48dvh,450px);}
+.formation-actions {display:flex;gap:5px;align-items:stretch;flex-wrap:wrap;justify-content:end;}
+@media(max-height:475px) and (orientation:landscape) {
+  #match-formation-step #master-tactics {padding:2px 4px;margin:2px 0;gap:2px 4px;}
+  #match-setup[data-master] #match-formation-step .match-lineup-board {min-height:139px;}
+  #match-setup[data-master] #match-tactical {min-height:125px;}
+  #match-setup[data-master] .formation-actions .pixel-button {padding:3px 4px;}
+}
+/* Keep the tactical controls and both actions on the same small-screen view. */
+@media(max-width:620px) and (orientation:portrait) {
+  #match-setup[data-master] {padding-block:5px;}
+  #match-setup[data-master] #match-formation-step .match-lineup-board {
+    min-height:0;height:clamp(165px,28dvh,195px);
+  }
+  #match-setup[data-master] #match-formation-step .match-dossier {gap:3px;}
+  #match-setup[data-master] #match-formation-step .match-roster-label {
+    grid-template-columns:auto minmax(0,1fr);align-items:center;
+  }
+  #match-setup[data-master] #match-formation-step .match-prep-footer>div:first-child {display:none;}
+  #match-setup[data-master] #match-formation-step .formation-actions {width:100%;flex-wrap:nowrap;}
+  #match-setup[data-master] #match-formation-step .formation-actions button {flex:1;min-width:0;}
+}
+@media(max-height:475px) and (orientation:landscape) {
+  #match-setup[data-master] {padding-block:4px;}
+  #match-setup[data-master] .match-intro {padding-block:0;margin-bottom:3px;}
+  #match-setup[data-master] .match-intro>div {display:flex;gap:6px;align-items:center;}
+  #match-setup[data-master] .match-intro h2 {font-size:clamp(14px,4.6dvh,24px);}
+  #match-setup[data-master] #match-formation-step .formation-toolbar {margin-bottom:2px;}
+  #match-setup[data-master] #master-tactics-note {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  #match-setup[data-master] #match-formation-step .match-radar {height:37px;}
+  #match-setup[data-master] #match-formation-step .match-prep-footer {margin-top:3px;padding-block:2px;}
+  #match-setup[data-master] #match-formation-step .match-prep-footer>div:first-child {display:none;}
+  #match-setup[data-master] #match-formation-step .formation-actions {margin-left:auto;}
+}
+@media(max-width:620px) and (orientation:portrait), (max-height:475px) and (orientation:landscape) {
+  #match-setup[data-master]:has(#match-formation-step:not([hidden])) .match-intro {padding-block:0;margin-block:0 3px;}
+  #match-setup[data-master]:has(#match-formation-step:not([hidden])) .match-intro h2 {font-size:clamp(16px,4.35dvh,24px);line-height:1.04;}
+  #match-setup[data-master] #match-formation-step .match-club small {display:none;}
+  #match-setup[data-master] #match-formation-step :is(#formation-board-label,#formation-dossier-label) {font-size:8px;line-height:1;margin-bottom:2px;}
+  #match-setup[data-master] #match-formation-step :is(#match-start,#master-save-plan) {font-size:10px;padding-block:2px;min-height:27px;}
+}
+@media(max-height:475px) and (orientation:landscape) {
+  #match-setup[data-master] #match-formation-step {--console-gap:3px;--console-inset:3px;}
+  #match-setup[data-master] #match-formation-step .match-lineup-board {min-height:132px;}
+  #match-setup[data-master] #match-formation-step .match-roster-label {padding-block:1px;}
+  #match-setup[data-master] #match-formation-step .match-scout dl div {padding-block:1px;}
+}
+@media(max-height:475px) and (orientation:landscape) {
+  body:has(#match-setup[data-master]:not([hidden])) #football {padding-top:2px;padding-bottom:max(2px,env(safe-area-inset-bottom));}
+  #match-setup[data-master] {padding-block:2px;margin-block:0;}
+}

@@ -174,7 +174,8 @@ patch_file('ai_player.c', [
   'if ((game_state->gameplay.mode == GPM_MATCH &&\n'
   '             ((!team_has_humans && lab_match_press(game_state, player_entity) &&\n'
   '               game_state->vars.teams[player_entity->player.team_side].play_context.player_nearest_to_the_ball == player_entity->header.id) ||\n'
-  '              (team_has_humans && game_state->vars.teams[player_entity->player.team_side].play_context.player_in_charge_of_pressing == player_entity->header.id))) ||\n'
+  '              (team_has_humans && (game_state->vars.teams[player_entity->player.team_side].play_context.player_in_charge_of_pressing == player_entity->header.id ||\n'
+  '                  lab_match_master_auto_press(game_state, player_entity))))) ||\n'
   '            (game_state->gameplay.mode != GPM_MATCH && (game_state->vars.teams[player_entity->player.team_side]\n'),
  (' .play_context.player_nearest_to_the_ball == player_entity->header.id)) {'.lstrip(),
   '.play_context.player_nearest_to_the_ball == player_entity->header.id)))) {'),

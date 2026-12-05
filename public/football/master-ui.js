@@ -1,8 +1,8 @@
 import {masterClubs} from "./master-rosters.js?v=carriera2";
 import {createMasterLeague,loadMasterLeague,saveMasterLeague,masterStandings,masterNext,masterFixtures,canBuyMasterPlayer,
-  recordMasterResult,advanceMasterBye,buyMasterPlayer,startMasterSeason,setMasterLineup,masterPlayerProfile,masterRosterForMatch,
+  recordMasterResult,advanceMasterBye,buyMasterPlayer,startMasterSeason,setMasterLineup,setMasterTactics,masterPlayerProfile,masterRosterForMatch,
   masterDevelopmentReport,masterTeamCondition,masterMarket,masterSalePrice,sellMasterPlayer,canSellMasterPlayer,toggleMasterWatch,
-  trainMasterPlayer,masterSeasonStats,masterCup,masterAttributes as attributes} from "./master-league.js?v=carriera2";
+  trainMasterPlayer,masterSeasonStats,masterCup,masterAttributes as attributes} from "./master-league.js?v=tattiche1";
 import {playerOverall} from "./match-overall.js?v=ovr1";
 
 const integer=n=>Math.round(Number(n)||0);
@@ -473,7 +473,8 @@ export function createMasterMenu({prepare,exit,sound}){
     body.append(box);
   }
   return {open,close(){panel.hidden=true;},get isOpen(){return !panel.hidden;},
-    lineup(starters,formation){return update(setMasterLineup(league,starters,formation));},
+    lineup(starters,formation,plan){return update(setMasterLineup(league,starters,formation,plan));},
+    tactics(plan){return update(setMasterTactics(league,plan));},
     finish(f,milan,opponent,stats=[]){
       if(!f||!league)return null;
       const before=league.coins;

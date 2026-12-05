@@ -7,6 +7,7 @@
 #include "football_lab_body.h"
 #include "football_lab_surface.h"
 #include "football_lab_cards.h"
+#include "football_lab_master_tactics.h"
 #include "ai.h"
 #include "entity_ball.h"
 #include "sprite.h"
@@ -73,6 +74,18 @@ static struct lab_pos starting_spot(int team,int i){
 
 
 static int styles[2]={LAB_SACCHI,LAB_CHIVU}, difficulty=1;
+static int master_plan_enabled;
+static struct lab_master_plan master_plan;
+EMSCRIPTEN_KEEPALIVE void football_lab_master_tactics(int enabled,int style,int line,int intent){
+    master_plan_enabled=!!enabled;
+    master_plan=lab_master_plan(style,line,intent);
+}
+static int master_side(int t){return master_plan_enabled&&!ground_mode&&t==TS_HOME;}
+static struct lab_style_profile tactical_identity(int t){
+    return master_side(t)?lab_master_identity(master_plan):lab_style_profile(styles[t]);
+}
+static int false_nine_style(int t){return master_side(t)?master_plan.style==ML_TIKI:styles[t]==LAB_TIKI;}
+
 EMSCRIPTEN_KEEPALIVE void football_lab_match_style(int home,int away,int level){
     styles[0]=home>=0&&home<LAB_STYLE_COUNT?home:LAB_SACCHI;
     styles[1]=away>=0&&away<LAB_STYLE_COUNT?away:LAB_CHIVU;
@@ -123,7 +136,7 @@ static struct match_session {
     struct lab_restart_aim restart_aim;
     int restart_buttons, restart_ready, whistle_done, native_settling;
     float staging_time, restart_zoom;
-    int restart_camera_low_goal;
+    int restart_camera_low_goal, master_presser;
     v2 staged_positions[2][SLOTS];
     struct entity *foul_offender, *foul_victim;
     int foul_slide, foul_played;
@@ -280,7 +293,8 @@ static void plan_five(struct game_state *g,int t,const struct entity *holder){
 }
 static void plan_team(struct game_state *g,int t,const struct entity *holder){
     if(ground_mode){plan_five(g,t,holder);return;}
-    const struct lab_style_profile identity=lab_style_profile(styles[t]);
+    const int career=master_side(t);
+    const struct lab_style_profile identity=tactical_identity(t);
     const float counter=breakaway(g,t);
     const struct lab_pos ball=attack_space(g,t,g->vars.ball.entity->transform.position);
     struct lab_pos opposition[SLOTS];
@@ -308,7 +322,7 @@ static void plan_team(struct game_state *g,int t,const struct entity *holder){
                 support_cost=score;support=i;
             }else if(score<extra_cost){extra_cost=score;support2=i;}
         }
-        if(is_forward(role.role)&&!(styles[t]==LAB_TIKI&&role.role==LAB_ST)){
+        if(is_forward(role.role)&&!(false_nine_style(t)&&role.role==LAB_ST)){
             const float separation=fabsf(role.lane-ball.x);
             float score=fabsf(separation-.32f-identity.channel*.14f)*.69f+
                 fabsf(pos.z-fmaxf(front-.04f,ball.z))*.30f;
@@ -325,11 +339,11 @@ static void plan_team(struct game_state *g,int t,const struct entity *holder){
     for(int i=1;i<slots();i++){
         const struct lab_role_slot role=role_at(t,i);
         struct lab_shape_context c={.ball=ball,.attacking=m.momentum[t],.front=front,
-            .cover_depth=-1,.cover_lane=.5f,.plan=t==TS_HOME?tactic:0,
+            .cover_depth=-1,.cover_lane=.5f,.plan=t==TS_HOME&&!career?tactic:0,
             .runner=i==runner,.support=i==support?1:i==m.support2[t]?2:0,
             .wing_go=(role.lane<.5f)==(ball.x<.5f),.identity=&identity,.transition=counter,
             .support_side=i==m.support2[t]?-support_side:(identity.triangles>.78f?support_side:0),
-            .false_nine=styles[t]==LAB_TIKI&&role.role==LAB_ST};
+            .false_nine=false_nine_style(t)&&role.role==LAB_ST};
         if(is_back(role.role)&&m.momentum[t]<.72f){
             int threat=0;float best=.51f;
             for(int j=1;j<slots();j++){
@@ -353,9 +367,14 @@ static void plan_team(struct game_state *g,int t,const struct entity *holder){
         if((card&LAB_CARD_ANTICIPATE)&&is_back(role.role)&&m.momentum[t]<.5f&&c.cover_depth>=0){
             target.z=lab_mix(target.z,fmaxf(.11f,c.cover_depth-.023f),.21f);
         }
+        if(career){
+            const struct match_profile *p=&profile[t][i];
+            target=lab_master_shape(master_plan,role,c,target,card,p->pace,p->technique,p->iq);
+        }
         m.desired[t][i]=world(g,t,target);
     }
 }
+static int master_pick_presser(struct game_state *g);
 void lab_match_prepare_shape(struct game_state *g){
     if(!active(g)||m.phase!=RUN)return;
     struct entity *ball=g->vars.ball.entity,*holder=find(g,g->vars.ball.possession_at_tick_start.entity_id);
@@ -365,11 +384,12 @@ void lab_match_prepare_shape(struct game_state *g){
         m.possession=poss;m.regained[poss]=g->time;
     }
     for(int t=0;t<2;t++){
-        const float rate=holder?3.7f+breakaway(g,t)*lab_style_profile(styles[t]).runs*2.7f:1.55f;
+        const float rate=holder?3.7f+breakaway(g,t)*tactical_identity(t).runs*2.7f:1.55f;
         m.momentum[t]=Lerp(m.momentum[t],t==poss?1.f:0.f,timed(rate*g->dt));
     }
     if(!m.shape_ready||g->time>=m.next_shape){
         for(int t=0;t<2;t++)plan_team(g,t,holder);
+        m.master_presser=master_pick_presser(g);
         m.next_shape=g->time+.135;
         if(!m.shape_ready){
             memcpy(m.target,m.desired,sizeof m.target);
@@ -378,6 +398,32 @@ void lab_match_prepare_shape(struct game_state *g){
     }
     for(int t=0;t<2;t++)for(int i=1;i<slots();i++)
         m.target[t][i]=Vector2Lerp(m.target[t][i],m.desired[t][i],timed(7.5f*g->dt));
+}
+int lab_match_master_auto_press(struct game_state *g,struct entity *p){
+    if(!master_side(TS_HOME)||!active(g)||m.phase!=RUN||!p||
+       p->player.team_side!=TS_HOME||entity_player_is_goalie(p)||m.possession!=TS_AWAY||
+       p->header.id==g->human_players[0].controlled_player.entity_id)return 0;
+    return m.master_presser==slot(p);
+}
+static int master_pick_presser(struct game_state *g){
+    if(!master_side(TS_HOME)||m.possession!=TS_AWAY||
+       g->vars.teams[TS_HOME].play_context.player_in_charge_of_pressing!=EID_NOT_VALID)return 0;
+    const v2 ball=g->vars.ball.entity->transform.position;
+    const float depth=attack_space(g,TS_HOME,ball).z;
+    const float elapsed=(float)(g->time-m.lost[TS_HOME]);
+    float best=1e6f;int result=0;
+    for(int i=1;i<slots();i++){
+        const struct entity *p=m.players[TS_HOME][i];
+        if(p->header.id==g->human_players[0].controlled_player.entity_id||m.stamina[TS_HOME][i]<.23f)continue;
+        const int back=is_back(role_at(TS_HOME,i).role);
+        const float run=Vector2Distance(p->transform.position,ball);
+        const unsigned card=cards_of(p);
+        if(run>lab_master_press_range(master_plan,back,depth,elapsed,card))continue;
+        const float cost=run+(back?26.f:0.f)+(1.f-m.stamina[TS_HOME][i])*36.f-
+            ((card&LAB_CARD_ANTICIPATE)?10.f:0.f)-(m.master_presser==i?20.f:0.f);
+        if(cost<best){best=cost;result=i;}
+    }
+    return result;
 }
 int lab_match_press(struct game_state *g,struct entity *p){
     if(!active(g))return 0;
@@ -1935,6 +1981,34 @@ void lab_match_draw(struct game_state *g){
 }
 
 #ifdef LAB_MATCH_QA
+EMSCRIPTEN_KEEPALIVE int football_lab_master_tactics_qa(int scenario,int index,int axis){
+    struct game_state *g=m.qa_game;
+    if(!g||!master_side(TS_HOME)||index<0||index>=slots())return -1;
+    const int own=scenario==0, team=own?TS_HOME:TS_AWAY;
+    const v2 spot=world(g,TS_HOME,(struct lab_pos){.49f,.52f});
+    struct entity *holder=m.players[team][6];
+    ball_at(g,spot,4);
+    set_pos(holder,spot);
+    m.phase=RUN;m.possession=team;m.regained[team]=g->time-.15;m.lost[1-team]=g->time-.15;
+    m.momentum[TS_HOME]=own?1.f:0.f;
+    m.support[TS_HOME]=m.support2[TS_HOME]=m.runner[TS_HOME]=0;
+    if(scenario==2){
+        set_pos(m.players[TS_HOME][6],Vector2Add(spot,(v2){34,0}));
+        set_pos(m.players[TS_HOME][7],Vector2Add(spot,(v2){63,9}));
+        g->human_players[0].controlled_player.entity_id=m.players[TS_HOME][6]->header.id;
+        g->vars.teams[TS_HOME].play_context.player_in_charge_of_pressing=EID_NOT_VALID;
+        m.master_presser=master_pick_presser(g);
+        return (m.master_presser>0&&lab_match_master_auto_press(g,m.players[TS_HOME][m.master_presser]))?
+            m.master_presser:0;
+    }
+    plan_team(g,TS_HOME,holder);
+    if(axis==2)return m.runner[TS_HOME];
+    if(axis==3)return m.support[TS_HOME];
+    if(axis==4)return m.support2[TS_HOME];
+    if(index==0)return 0;
+    const struct lab_pos target=attack_space(g,TS_HOME,m.desired[TS_HOME][index]);
+    return (int)roundf((axis==0?target.x:target.z)*1000);
+}
 // Free-kick test fixture: sample the native flight and current wall.
 EMSCRIPTEN_KEEPALIVE double football_lab_freekick_qa(int key){
     if(!m.free_game)return 0;
