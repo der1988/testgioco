@@ -2,7 +2,7 @@ import { keyboard as K, directions, movement, navigation } from "../keyboard-lay
 import { createFootballMenuAudio } from "./menu-audio.js?v=kickoff1";
 import { mountMenuPlayer } from "./menu-player.js?v=kickoff2";
 
-import { matchUI } from "./match-ui.js?v=potenza1";
+import { matchUI } from "./match-ui.js?v=esa1";
 
 const menuAudio = createFootballMenuAudio();
 menuAudio.setMenuActive(true);
@@ -146,7 +146,7 @@ function loadEngine() {
     const timeout=setTimeout(()=>finish(new Error("Tempo di caricamento superato")),30000);
     window.Module={
       canvas,
-      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=effetto2":name,dir).href,
+      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=esa1":name,dir).href,
       onRuntimeInitialized(){
         const module=window.Module;
         if(!["_football_lab_start","_football_lab_input","_football_lab_frame","_football_lab_outcome"]
@@ -163,7 +163,7 @@ function loadEngine() {
       },
     };
     const script=document.createElement("script"); script.async=true;
-    script.src=new URL("football-engine.js?v=effetto2",dir).href;
+    script.src=new URL("football-engine.js?v=esa1",dir).href;
     script.addEventListener("error",()=>finish(new Error("Impossibile caricare il motore")));
     document.head.append(script);
   });

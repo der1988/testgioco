@@ -25,7 +25,8 @@ static float stick(float v){
 }
 void lab_guided_aim_step(struct lab_restart_aim *a,float dt,float x,float y){
     a->angle=Clamp(a->angle+stick(x)*1.12f*dt,-1.27f,1.27f);
-    a->loft=Clamp(a->loft-stick(y)*1.24f*dt,-1.f,1.f);
+    // Positive browser/gamepad Y is the stick pulled back toward the player.
+    a->loft=Clamp(a->loft+stick(y)*1.24f*dt,-1.f,1.f);
     a->curve=curve_input;
 }
 v2 lab_guided_direction(v2 base,const struct lab_restart_aim *a){
@@ -122,16 +123,15 @@ static void predict(struct game_state *g,v3 start,v3 velocity,float curve){
 
 void lab_guided_draw(struct game_state *g,v3 start,v3 velocity,float curve){
     predict(g,start,velocity,curve);
-    const Color shade={25,36,39,164};
+    const Color shade={23,31,37,206};
     for(int i=0;i<cache.count;i++){
         const v3 p=cache.point[i];
         const int x=(int)roundf(p.x), y=(int)roundf(p.z), z=(int)roundf(p.y);
-        const unsigned char opacity=(unsigned char)(196-i*6);
-        const Color tip={255,222,140,opacity}, grass={192,220,183,105};
+        const unsigned char opacity=(unsigned char)(248-i*3);
+        const Color tip={255,232,159,opacity}, grass={193,221,186,129};
         if(z>6&&i%3==2)DrawPixel(x,y,grass);
-        DrawPixel(x+1,y-z+1,shade);
-        if(i==cache.count-1)DrawRectangle(x,y-z,2,2,tip);
-        else DrawPixel(x,y-z,tip);
+        DrawRectangle(x-1,y-z-1,4,4,shade);
+        DrawRectangle(x,y-z,2,2,tip);
     }
 }
 

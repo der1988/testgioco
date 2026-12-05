@@ -75,7 +75,7 @@ intercettabile. R1 (C) in possesso mantiene la frenata originale; senza
 possesso la levetta continua a dirigere la corsa e R1 orienta il volto
 verso la palla. La velocità predefinita è 1,8 in tutte le modalità.
 Nelle riprese a favore, LS orizzontale regola la direzione e LS verticale
-regola l'altezza; L2 e R2 applicano un effetto proporzionale alla pressione
+regola l'altezza (tira indietro per alzare, spingi avanti per abbassare); L2 e R2 applicano un effetto proporzionale alla pressione
 (su tastiera WASD, Q ed E). La traccia mostra solo l’inizio della traiettoria e si aggiorna prima di battere;
 nelle punizioni segue anche la potenza fino al rilascio del comando.
 La barra sopra nome e stamina segue la carica effettiva del motore

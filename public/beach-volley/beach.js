@@ -2,7 +2,8 @@ import { keyboard as K, navigation } from "../keyboard-layout.js";
 import { createVolley, volley } from "../atletica/volley.js?v=tramonto1";
 import { createVolleyMusic } from "../atletica/volley-music.js?v=sabbia1";
 import { beachNations, beachRounds, beachMatchTarget, createBeachTournament } from "./tournament.js?v=tramonto1";
-import { playerPortrait } from "../team-portraits.js?v=figu1";
+import { skillHex, meanSkills } from "../skill-hex.js?v=esa1";
+import { beachProfile, beachSkills } from "./scouting.js?v=esa1";
 import { mountBeachScenery } from "./scenery.js?v=tramonto1";
 
 const $=id=>document.getElementById(id);
@@ -95,13 +96,15 @@ function previewSquad(screenName,id){
   picker.preview.style.setProperty("--team-alt",n.colors[1]);
   put(picker.nation,n.flag+" "+n.name);
   put(picker.abbr,n.abbr);
-  picker.faces.replaceChildren(...n.players.map((name,index)=>{
-    const card=document.createElement("figure"), art=document.createElement("div"), caption=document.createElement("figcaption");
-    art.className="squad-portrait";
-    art.setAttribute("aria-hidden","true");
-    art.innerHTML=playerPortrait(name,{color:n.colors[0],accent:n.colors[1],index});
+  const abilities=n.players.map((_,index)=>beachProfile(n,index));
+  const graph=(stats,label,color)=>skillHex(stats,{labels:beachSkills,title:label,color,compact:true});
+  picker.summary.innerHTML=graph(meanSkills(abilities), "Media della coppia: "+n.name, "#84efe0");
+  picker.cards.replaceChildren(...n.players.map((name,index)=>{
+    const card=document.createElement("figure"), chart=document.createElement("div"), caption=document.createElement("figcaption");
+    chart.className="squad-chart";
+    chart.innerHTML=graph(abilities[index], "Profilo di "+name, index===0?"#ffc387":"#ff9fc5");
     caption.textContent=name;
-    card.append(art,caption);
+    card.append(caption,chart);
     return card;
   }));
 }
@@ -135,7 +138,14 @@ function mountPicker(screenName,id){
   root.innerHTML=`<aside class="squad-preview" aria-label="Anteprima della coppia">
       <header><span>LA COPPIA</span><b data-squad-abbr></b></header>
       <h3 data-squad-name></h3>
-      <div class="squad-faces"></div>
+      <div class="squad-skills">
+        <div class="squad-average">
+          <div class="squad-average-copy"><strong>Media squadra</strong><small>Valori di scouting</small></div>
+          <div class="squad-team-chart"></div>
+        </div>
+        <div class="squad-cards"></div>
+      </div>
+      <p class="squad-legend">BAT Battuta · RIC Ricezione · ALZ Alzata · ATT Attacco · MUR Muro · DIF Difesa</p>
     </aside>
     <div class="squad-catalog">
       <p class="squad-instructions">Passa su una nazionale per vedere la coppia. Selezionala con ✕ o con un clic.</p>
@@ -143,7 +153,7 @@ function mountPicker(screenName,id){
     </div>`;
   const grid=root.querySelector(".beach-nations"), preview=root.querySelector(".squad-preview");
   const picker={grid,preview,nation:preview.querySelector("[data-squad-name]"),abbr:preview.querySelector("[data-squad-abbr]"),
-    faces:preview.querySelector(".squad-faces"),shown:null,buttons:new Map()};
+    summary:preview.querySelector(".squad-team-chart"),cards:preview.querySelector(".squad-cards"),shown:null,buttons:new Map()};
   squads.set(screenName,picker);
   for(const n of nations){
     const b=document.createElement("button"), flag=document.createElement("span"), label=document.createElement("b");

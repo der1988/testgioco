@@ -4,7 +4,7 @@ import { createMatchPointer } from "./match-pointer.js?v=squadre2";
 import { clubs as catalog, roles, formations, clubPlayer, bodyLabel } from "./match-rosters.js?v=fisico2";
 import { localNations, localKits, localPlayer } from "./local-rosters.js?v=traiettoria1";
 import { localGrounds, localFormations, localPlans } from "./local-grounds.js?v=traiettoria1";
-import { playerPortrait } from "../team-portraits.js?v=figu1";
+import { skillHex, meanSkills } from "../skill-hex.js?v=esa1";
 import { createMatchAudio } from "./match-audio.js?v=amichevole2";
 
 const $=s=>document.querySelector(s);
@@ -26,6 +26,12 @@ const radar=createFieldRadar(radarCanvas), pointer=createMatchPointer($("#match-
 const teamPick=$("#match-team-pick"), nextTeam=$("#match-team-next"), formationStep=$("#match-formation-step"), eleven=$("#match-eleven"), otherSide=$("#match-other-side");
 const localBoard=$("#match-local-team-board"), localGrid=$("#match-local-team-grid"), localPreview=$("#match-local-team-preview");
 const localFlag=$("#local-preview-flag"), localName=$("#local-preview-name"), localState=$("#local-preview-state"), localPlayers=$("#local-preview-players");
+const footballHexLabels=roles.map((name,i)=>({name,short:["VEL","FOR","TIR","DIF","TEC","INT"][i]}));
+const localOverview=document.createElement("div");
+localOverview.className="local-team-hex";
+localPreview.querySelector("header").append(localOverview);
+const ratingInk=color=>"#"+color.slice(1).match(/../g).map(ch=>
+  Math.round(parseInt(ch,16)*.59+255*.41).toString(16).padStart(2,"0")).join("");
 let seenLocalPreview=null, localPointerCard=null;
 const groundPick=$("#match-ground-pick"), groundGrid=$("#match-ground-grid"), groundNext=$("#match-ground-next");
 const patternNote=$("#match-pattern-note");
@@ -171,10 +177,15 @@ function previewNation(index){
   fill(localState,confirmed?(side===0?"LA TUA SQUADRA":"AVVERSARIA"):"ANTEPRIMA");
   localState.toggleAttribute("data-confirmed",confirmed);
   const label={POR:"POR",DC:"DIF",CC:"CEN",ATT:"ATT"};
-  localPlayers.replaceChildren(...lineup.map((id,i)=>{
-    const p=c.roster[id], item=document.createElement("li"), name=document.createElement("strong");
-    item.innerHTML='<div class="local-portrait"><b aria-hidden="true">'+String(p.number).padStart(2,"0")+'</b>'+
-      playerPortrait(p.name,{look:p.look,body:p.body,color:i===0?"#41464d":c.color,accent:c.color,index:id})+
+  const players=lineup.map(id=>c.roster[id]), color=ratingInk(c.color);
+  const average=meanSkills(players.map(p=>p.ratings));
+  localOverview.innerHTML='<span>MEDIA SQUADRA</span>'+skillHex(average,{
+    color,labels:footballHexLabels,title:"Media titolari "+c.label,compact:true
+  });
+  localPlayers.replaceChildren(...players.map(p=>{
+    const item=document.createElement("li"), name=document.createElement("strong");
+    item.innerHTML='<div class="local-player-hex"><b aria-hidden="true">'+String(p.number).padStart(2,"0")+'</b>'+
+      skillHex(p.ratings,{color,labels:footballHexLabels,title:"Valori di "+p.name,compact:true})+
       '</div><span class="local-position">'+(label[p.role]??p.role)+'</span>';
     name.textContent=p.name;
     item.append(name);

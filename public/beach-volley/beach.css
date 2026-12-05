@@ -86,26 +86,39 @@ a{color:inherit}
 .beach-nations button[aria-pressed=true].is-preview{box-shadow:inset 0 2px #79ddc78c,0 0 0 1px #ffbc9b}
 .squad-preview{
   grid-row:1;grid-column:2;min-width:0;
-  display:grid;grid-template-rows:auto auto 1fr;
+  display:grid;align-content:start;grid-template-rows:auto auto 1fr auto;
   padding:clamp(5px,1vw,12px);border:1px solid #bd8f9b;box-shadow:inset 0 0 0 2px #402340;
   background:linear-gradient(130deg,#55305a30,#121a2d4d),#281a3b;
 }
 .squad-preview header{display:flex;align-items:center;justify-content:space-between;gap:3px;font:normal clamp(8px,1vw,12px)/1.1 var(--pixel);letter-spacing:.08em;color:#ffd9bc}
 .squad-preview header b{font-weight:400;border:1px solid color-mix(in srgb,var(--team) 55%,#ffd1aa);padding:2px 4px;color:#fef5d6}
 .squad-preview h3{min-height:1em;margin:4px 0 5px;color:#fff4d5;font:normal clamp(17px,2.4vw,32px)/1 var(--pixel);overflow-wrap:anywhere}
-.squad-faces{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-height:0;gap:5px}
-.squad-faces figure{
-  margin:0;min-width:0;display:grid;grid-template-rows:minmax(0,1fr) auto;
+.squad-skills{display:grid;gap:4px;min-width:0;align-content:center}
+.squad-average{
+  min-width:0;display:grid;grid-template-columns: minmax(0,1.3fr) minmax(0,1fr);align-items:center;
+  gap:4px;padding:3px 5px 2px;background:#282c46;border:1px solid #759d9c;
+  box-shadow:inset 2px 0 #82d8c9;
+}
+.squad-average-copy{display:grid;gap:3px;padding-left:4px}
+.squad-average-copy strong{font:normal clamp(13px,1.5vw,19px)/1.07 var(--pixel);color:#aff7e5}
+.squad-average-copy small{color:#d8e6e1;font:500 clamp(8px,.88vw,11px)/1.05 ui-monospace,monospace}
+.squad-team-chart,.squad-chart{display:grid;min-width:0;place-items:center}
+.squad-team-chart svg{display:block;width:100%;height:auto;max-height:87px}
+.squad-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-height:0;gap:5px}
+.squad-cards figure{
+  margin:0;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr);
   border:1px solid #b78496;background:#321f41;box-shadow:inset 0 -2px #261731;
 }
-.squad-portrait{
-  display:grid;align-items:end;justify-items:center;position:relative;overflow:hidden;min-height:0;isolation:isolate;
-  background:repeating-linear-gradient(0deg,#ff9cb720 0 1px,transparent 1px 5px),
-    radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--team) 50%,#9c4c72),var(--team-alt) 114%);
+.squad-chart{
+  padding:0 3px 1px;
+  background:repeating-linear-gradient(0deg,#ff9cb711 0 1px,transparent 1px 5px),#392744;
 }
-.squad-portrait::before{content:"";z-index:-1;position:absolute;inset:calc(50% - 30%) 8% 0;aspect-ratio:1;border:1px solid #ffdaa294;border-radius:50%;background:repeating-linear-gradient(0deg,#ffd3a4b0 0 2px,transparent 2px 6px);opacity:.58}
-.squad-portrait svg{display:block;width:100%;height:auto;max-height:147px;aspect-ratio:1;shape-rendering:crispEdges;filter:drop-shadow(3px 2px #31203860)}
-.squad-faces figcaption{min-width:0;padding:4px 3px;border-top:1px solid #d093ab;color:#fff1d2;font:normal clamp(11px,1.32vw,17px)/1.1 var(--pixel);text-align:center;overflow-wrap:anywhere}
+.squad-chart svg{display:block;width:100%;height:auto;max-height:92px}
+.squad-cards figcaption{
+  display:grid;place-items:center;min-height:2em;min-width:0;padding:4px 3px;border-bottom:1px solid #ba819d;
+  color:#fff1d2;font:normal clamp(11px,1.34vw,17px)/1.05 var(--pixel);text-align:center;overflow-wrap:anywhere;
+}
+.squad-legend{margin:5px 0 0;color:#e5bed5;font:500 clamp(8px,.94vw,11px)/1.2 ui-monospace,monospace}
 .practice-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .practice-list button{text-align:left;min-height:54px}
 .practice-list :is(strong,span){display:block}
@@ -171,7 +184,8 @@ body[data-screen=result] .beach-touch{display:none}
   .squad-picker{grid-template-columns:minmax(0,1fr)}
   .squad-preview{grid-row:1;grid-column:1}
   .squad-catalog{grid-row:2;grid-column:1}
-  .squad-portrait svg{max-height:92px}
+  .squad-team-chart svg{max-height:70px}
+  .squad-chart svg{max-height:71px}
   .beach-nations button{min-height:43px}
 }
 @media (max-height:540px) and (orientation:landscape){
@@ -179,7 +193,9 @@ body[data-screen=result] .beach-touch{display:none}
   .beach-nations button{min-height:34px}
   .beach-nations button span{font-size:17px}
   .squad-preview h3{font-size:clamp(17px,4dvh,23px)}
-  .squad-portrait svg{max-height:100px}
+  .squad-team-chart svg{max-height:54px}
+  .squad-chart svg{max-height:62px}
+  .squad-cards figcaption{min-height:1.75em}
   .friendly-sides button{min-height:36px}
   .panel>p{margin:4px 0 7px;font-size:11px}
 }
