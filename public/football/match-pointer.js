@@ -1,7 +1,7 @@
 export function createMatchPointer(cursor,popup,scope) {
   let x=0,y=0,active=false,hover=null,select=null;
   const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
-  const menus="#drill-list,#master-league,#match-setup,#drill-setup,#pause-menu,#match-fulltime,#match-pointer-options";
+  const menus="#drill-list,#master-league,#freekick-setup,#match-setup,#drill-setup,#pause-menu,#match-fulltime,#match-pointer-options";
   const isControl=(n)=>n&&scope.contains(n)&&!n.disabled&&n.getClientRects().length&&(n.closest(menus)||n.id==="setup-lab-return");
   function target(){
     const n=document.elementFromPoint(x,y)?.closest('button,a,select,input[type="range"],label');

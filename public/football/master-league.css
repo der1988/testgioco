@@ -31,3 +31,87 @@
 .ml-calendar li { display:grid; grid-template-columns:2em minmax(0,1fr) 4em; gap:.3em; padding:.46em; border-bottom:1px solid #674b43; }
 .ml-calendar-result { text-align:center; }
 .ml-calendar .is-next { background:#644534; color:#ffe4a6; font-weight:bold; }
+/* Season hub: preserve game typography and expose only one focused section at a time. */
+#master-league { width:min(100%,1080px); }
+#master-league .ml-header { justify-content:space-between; }
+.ml-wallet { display:flex; align-items:center; gap:8px; margin-left:auto; }
+.ml-wallet .pixel-button { padding:.28rem .4rem; white-space:nowrap; font-size:.72rem; color:#bcd49b; }
+.ml-tabs .pixel-button { min-width:0; flex:1 0 auto; padding:.38rem .55rem; }
+.ml-tabs .is-pointer-over,.ml-link.is-pointer-over { box-shadow:inset 0 0 0 2px #f4cb76; }
+.ml-body { min-width:0; }
+.ml-status { margin:.3em 0; padding:.45em .65em; color:#ccdc9c; background:#262f23; border-left:3px solid #9fa95f; }
+.ml-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; margin:.6em 0; }
+.ml-mini { display:grid; gap:2px; padding:.28em .4em; border:1px solid #674b43; background:#312625; }
+.ml-mini span,.ml-note { color:#e0bb9d; font-size:.82em; }
+.ml-mini b { color:#ffe7b0; }
+.ml-recent-summary span { display:inline-block; padding:0 .25em; }
+.ml-gain,.ml-form.gain,.ml-recent .gain { color:#bede87; }
+.ml-form.loss,.ml-recent .loss { color:#f29482; }
+.ml-form { min-width:1.2em; text-align:center; font-size:1.25em; font-weight:bold; }
+.ml-detail-layout { grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr); }
+.ml-player button.ml-link { min-width:0; overflow-wrap:anywhere; text-align:left; color:inherit; border:1px solid transparent; background:none; padding:.25em .36em; font:inherit; font-weight:bold; cursor:pointer; }
+.ml-player button.ml-link[aria-pressed=true] { border-color:#af8555; background:#473b31; color:#ffe2a8; }
+.ml-player button.ml-link small { margin-top:.12em; font-weight:normal; }
+.ml-price { color:#ffd481; white-space:nowrap; font-size:.88em; }
+.ml-scroll-mirror,.ml-scout { min-width:0; }
+.ml-scout .ml-profile { display:grid; gap:.3em; }
+.ml-scout .ml-profile h3,.ml-scout .ml-profile p { margin:.16em 0; }
+.ml-profile-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.ml-profile-head .ml-ovr { white-space:nowrap; }
+.ml-profile-conditions { display:flex; gap:.35em .6em; flex-wrap:wrap; align-items:center; color:#ead3ad; }
+.ml-profile-conditions small { border:1px solid #795949; background:#2e2429; padding:.1em .3em; }
+.ml-attributes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.18em .55em; list-style:none; margin:.3em 0 .45em; padding:0; }
+.ml-attr-name { display:flex; align-items:baseline; gap:.2em .35em; flex-wrap:wrap; font-size:.8em; }
+.ml-attr-name b { margin-left:auto; }
+.ml-meter { width:100%; display:block; height:.5em; appearance:none; border:none; background:#3a312f; color:#aab87e; }
+.ml-meter::-webkit-meter-bar { background:#3a312f; border:none; border-radius:0; height:.5em; }
+.ml-meter::-webkit-meter-optimum-value { background:#aab87e; border-radius:0; }
+.ml-meter::-moz-meter-bar { background:#aab87e; }
+.ml-history-chart { width:100%; max-height:105px; display:block; background:#1b201d; border:1px solid #4f5945; }
+.ml-history-chart .grid { fill:none; stroke:#475744; stroke-width:1; }
+.ml-history-chart .line { fill:none; stroke:#bede87; stroke-width:2; }
+.ml-history-chart .point { fill:#e2f1aa; }
+.ml-history-chart text { fill:#d5c091; font:11px monospace; }
+.ml-actions,.ml-pagination,.ml-confirm { display:flex; gap:.38em; align-items:center; flex-wrap:wrap; }
+.ml-actions .pixel-button,.ml-filter .pixel-button { font-size:.76em; padding:.34em .5em; }
+.ml-actions .pixel-button[aria-pressed=true],.ml-filters .pixel-button[aria-pressed=true] { background:#473b31; border-color:#f0bb70; }
+.ml-pagination { justify-content:space-between; margin-bottom:.2em; }
+.ml-pagination span { text-align:center; font-size:.8em; }
+.ml-pagination .pixel-button { font-size:.75em; padding:.24em .44em; }
+.ml-inventory,.ml-market-layout .ml-scout { padding:clamp(7px,1vw,12px); }
+.ml-inventory .ml-player-list { max-height:min(42vh,455px); }
+.ml-market-layout .ml-scout .ml-history-chart { max-height:73px; }
+.ml-confirm { padding:.4em; margin-top:.4em; border:1px solid #a87b63; }
+.ml-confirm p { flex:1 0 100%; margin:.18em 0; }
+.ml-next { color:#ffe29d!important; }
+.ml-calendar.ml-cup li { grid-template-columns:minmax(0,.5fr) minmax(0,1.5fr); overflow-wrap:anywhere; }
+.ml-calendar.ml-cup small { color:#eac48f; }
+.ml-comparison .ml-table { table-layout:fixed; }
+.ml-comparison th,.ml-comparison td { overflow-wrap:anywhere; }
+.ml-comparison td:first-child,.ml-comparison th:first-child { text-align:left; }
+.ml-comparison td:nth-child(2),.ml-comparison th:nth-child(2) { text-align:right; }
+.ml-inline-tabs { margin:.4em 0; }
+@media(max-width:620px){
+  .ml-detail-layout { grid-template-columns:1fr; }
+  .ml-inventory .ml-player-list { max-height:min(230px,37vh); }
+  .ml-wallet { margin-left:0; }
+  .ml-header .kicker { font-size:.68em; }
+  .ml-tabs { gap:3px; margin:7px 0; }
+  .ml-tabs .pixel-button { padding:.3em .42em; font-size:.75em; }
+  .ml-comparison th,.ml-comparison td { padding:.22em .28em; }
+}
+@media (max-height:520px) and (orientation:landscape){
+  .ml-tabs { margin:5px 0; }
+  #master-title { font-size:1.5em; }
+  .ml-scout,.ml-standings { max-height:65vh; overflow:auto; overscroll-behavior:contain; }
+  .ml-attributes { gap:.13em .42em; }
+  .ml-history-chart { max-height:65px; }
+}
+@media(prefers-reduced-motion:no-preference){
+  .ml-gain { animation:ml-highlight .26s ease-out; }
+  @keyframes ml-highlight { from { opacity:.45; } to { opacity:1; } }
+}
+.ml-meter-xp { margin-top:1px; height:.23em; }
+.ml-meter-xp::-webkit-meter-bar { height:.23em; }
+.ml-meter-xp::-webkit-meter-optimum-value { background:#e6c668; }
+.ml-meter-xp::-moz-meter-bar { background:#e6c668; }

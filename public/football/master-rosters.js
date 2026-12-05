@@ -1,4 +1,5 @@
 import { Card, skillMaskFor } from "./match-cards.js?v=carte1";
+import { masterPlayerBio } from "./master-player-bio.js?v=carriera2";
 
 // 2026/27 season squad snapshot, Lega Serie A official team squad pages,
 // retrieved 5 December 2026. Starting XIs, archetypes, portraits and ratings
@@ -74,7 +75,7 @@ function team(index,[slug,label,code,color,kit,formation,style,strength,entries]
     const look=establishedLooks[name]??[rand%6,(rand>>>7)%6,(rand>>>14)%6];
     return {id:2000+index*100+i,number:shirt,name,role,ratings,look,body:[heightTier,buildTier],
       skillMask:fictional?0:(standoutCards[name]??skillMaskFor(name,role,ratings)),
-      ...(fictional?{}:{height,weight}),fictional};
+      ...(fictional?{}:{height,weight,...masterPlayerBio(2000+index*100+i,masterRosterSnapshot)}),fictional};
   });
   const [styleLabel,styleNote]=traits[style];
   return {id:code.toLowerCase(),label,code,edition,coach:fictional?"Master League":"Serie A Enilive",

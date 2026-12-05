@@ -39,6 +39,7 @@ void lab_match_sprite_scale(const struct game_state *g,const struct entity *p,v2
 void lab_match_palette(struct game_state *g, struct entity *p, u32 *palette, Shader shader);
 float lab_match_run_touch(struct game_state *g,entity_id_t id);
 float lab_match_ground_pass_lift(struct game_state *g,const struct entity *p);
+v2 lab_match_skill_direction(struct game_state *g,entity_id_t entity,v2 dir,int shot);
 float lab_match_shot(struct game_state *g, entity_id_t player);
 
 #endif

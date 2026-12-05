@@ -191,6 +191,10 @@ patch_file('football_tactics.c', [(
 patch_file('entity_player.c', [
  ('physics_apply_velocity(&player_entity->transform, &player_entity->physics, game_state->dt);',
   'physics_apply_velocity(&player_entity->transform, &player_entity->physics, game_state->dt);\n\tlab_match_ground_keep_in(game_state,player_entity);'),
+ ('\tconst f32 distance = Vector2Length(to_aim);\n\treturn (struct player_pass){',
+  '\tconst f32 distance = Vector2Length(to_aim);\n\tconst v2 adjusted=lab_match_skill_direction(game_state,passer_entity->header.id,Vector2Normalize(to_aim),0);\n\treturn (struct player_pass){'),
+ ('V2_TO_V3(Vector2Normalize(to_aim), pass_lift(pass_height, distance, max_distance))),',
+  'V2_TO_V3(adjusted, pass_lift(pass_height, distance, max_distance))),'),
  ('const f32 max_distance = game_state->constants.ball_pass_auto_max_distance;',
   'pass_height *= lab_match_ground_pass_lift(game_state, passer_entity);\n\tconst f32 max_distance = game_state->constants.ball_pass_auto_max_distance;'),
  (
@@ -198,7 +202,9 @@ patch_file('entity_player.c', [
  'lab_match_palette(game_state, entity, palette, assets_shader->shader);\n\tSetShaderValueV(assets_shader->shader, location_idx, palette, SHADER_UNIFORM_IVEC4, 12);')])
 patch_file('system_goal.c', [('if (collision.woodwork != GW_NONE) {',
  'if (collision.woodwork != GW_NONE) {\n\t\t\tlab_match_woodwork(game_state);')])
-patch_file('entity_ball.c', [('shot_force = game_state->constants.ball_shot_force * power;',
+patch_file('entity_ball.c', [
+ ('\tv3 shot_direction;','\tdirection=lab_match_skill_direction(game_state,kicker_entity_id,direction,1);\n\tv3 shot_direction;'),
+ ('shot_force = game_state->constants.ball_shot_force * power;',
  'shot_force = game_state->constants.ball_shot_force * power * lab_match_shot(game_state, kicker_entity_id);'),
  ('math_ext_split_lerp(game_state->constants.ball_run_force, 0.25f, difficulty));',
   'math_ext_split_lerp(game_state->constants.ball_run_force, 0.25f, difficulty) *\n\t\t\t\t\t lab_match_run_touch(game_state, player_entity_id));'),

@@ -1,0 +1,13 @@
+.stadium-intro {position:absolute;left:50%;top:50%;width:min(100cqw,177.7778cqh);height:min(100cqh,56.25cqw);transform:translate(-50%,-50%);z-index:15;overflow:hidden;isolation:isolate;background:#252943;color:#fae3b2}
+.stadium-intro[hidden] {display:none!important}
+.stadium-intro .stadium-camera {position:absolute;display:block;inset:0;width:100%;height:100%;image-rendering:pixelated;object-fit:contain}
+.stadium-identity {position:absolute;inset:0;display:flex;align-items:end;justify-content:space-between;gap:8px;
+  padding:clamp(7px,2.8vw,30px);pointer-events:none;background:linear-gradient(0deg,#1d1b278f,transparent 35%)}
+.stadium-caption {max-width:76%;padding:clamp(6px,1vw,12px) clamp(9px,2vw,20px);background:#201c2ae8;border-left:3px solid #e8af70;box-shadow:2px 3px #20192499}
+.stadium-kicker {margin:0 0 .1em;color:#e4a77b;font-size:clamp(8px,2vw,14px);line-height:1.1;letter-spacing:.13em}
+.stadium-name {display:block;color:#ffdea6;font:clamp(16px,4.0vw,42px)/1.07 var(--pixel-ui,monospace);text-shadow:2px 2px #19151c}
+.stadium-opponents,.stadium-team {display:flex;align-items:center;gap:clamp(4px,1vw,10px)}
+.stadium-opponents {margin:.3em 0 0;color:#e8d1b6;font-size:clamp(10px,1.7vw,17px)}
+.stadium-crest {width:clamp(15px,3vw,32px);height:clamp(16px,3.25vw,35px);object-fit:contain}
+.stadium-versus {opacity:.68}
+.stadium-skip {flex:0 0 auto;pointer-events:auto;font-size:clamp(8px,1.35vw,15px);max-width:40%;white-space:normal}

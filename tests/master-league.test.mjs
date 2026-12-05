@@ -2,13 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MASTER_MATCHDAYS, MASTER_ROSTER_LIMIT, MASTER_STORAGE_KEY, createMasterLeague, loadMasterLeague, saveMasterLeague,
   masterFixtures, masterStandings, masterNext, masterPrice, recordMasterResult, advanceMasterBye,
-  buyMasterPlayer, canBuyMasterPlayer, setMasterLineup, startMasterSeason } from "../public/football/master-league.js";
+  buyMasterPlayer, canBuyMasterPlayer, setMasterLineup, startMasterSeason,masterAttributes,masterPlayerProfile,
+  masterMatchPlayer,masterRosterForMatch,masterTeamCondition,masterDevelopmentReport,masterSeasonStats,masterMarket,
+  masterSalePrice,sellMasterPlayer,toggleMasterWatch,trainMasterPlayer,masterCup } from "../public/football/master-league.js";
 
 const starterRoles=["POR","TS","DC","DC","TD","CC","CC","ES","ED","ATT","ATT","POR","DC","CC","ATT"];
 function clubs(){
   return Array.from({length:15},(_,i)=>({code:`C${i}`,label:i===0?"Milan":`Team ${i}`,formation:i%8,
     strength:i===4?94:i===0?68:71+i%4,starters:Array.from({length:11},(_,n)=>n),
-    roster:starterRoles.map((role,n)=>({id:2000+i*100+n,name:`Player ${i}:${n}`,role,look:[0,0,0],body:[0,0],number:n+1,
+    roster:starterRoles.map((role,n)=>({id:2000+i*100+n,name:`Player ${i}:${n}`,role,look:[0,0,0],body:[0,0],number:n+1,fictional:i===0,age:i===0?19:undefined,
       ratings:Array(6).fill(i===4?95:i===0?68:68+i%5+n%3),skillMask:0}))}));
 }
 function wallet(){
@@ -112,7 +114,7 @@ test("a fixed-price purchase moves the player, repairs seller's XI and preserves
   assert(c.coins>=cost);
   assert(canBuyMasterPlayer(c,seller,target.id));
   const next=buyMasterPlayer(c,seller,target.id);
-  assert.equal(next.coins,c.coins-cost);
+  assert.equal(next.coins,c.coins-masterPrice(target,c));
   assert(next.clubs[0].roster.some(p=>p.id===target.id));
   assert.notEqual(next.clubs[0].roster.find(p=>p.id===target.id).number,target.number);
   assert.equal(new Set(next.clubs[0].roster.map(p=>p.number)).size,next.clubs[0].roster.length);
@@ -165,7 +167,8 @@ test("lineup and wallet survive reload and continuation into another season",()=
   assert.equal(next.coins,c.coins);
   assert.equal(next.archive.length,1);
   assert.equal(next.archive[0].season,1);
-  assert.equal(next.clubs,c.clubs);
+  assert.equal(next.clubs[0].formation,c.clubs[0].formation);
+  assert(next.clubs.some((club,i)=>club.roster.length!==c.clubs[i].roster.length));
   assert.equal(recordMasterResult(next,masterNext(c)?.token,3,0),next);
   const storage=wallet();
   assert(saveMasterLeague(storage,next));
@@ -198,4 +201,83 @@ test("unknown versions, invalid JSON and malformed records recover without inval
   const denied={getItem(){throw Error("denied");},setItem(){throw Error("full");}};
   assert.equal(saveMasterLeague(denied,done),false);
   assert.deepEqual(loadMasterLeague(denied,catalog),base);
+});
+
+test("minute, goal and passing events award fractional role-specific development and feed native attributes",()=>{
+  const base=createMasterLeague(clubs()), p=base.clubs[0].roster[10], q=base.clubs[0].roster[9];
+  const initial=masterPlayerProfile(base,p);
+  let c=base;
+  for(let n=0;n<5;n++){
+    const f=masterNext(c);
+    c=recordMasterResult(c,f.token,2,0,[{id:p.id,started:true,minutes:90,goals:2,passes:33,dribbles:3},{id:q.id,started:true,minutes:90}]);
+  }
+  assert.equal(Object.keys(masterAttributes).length,15);
+  const a=masterPlayerProfile(c,p), b=masterPlayerProfile(c,q);
+  assert(a.attributes.finishing>initial.attributes.finishing);
+  assert(masterDevelopmentReport(c).find(row=>row.id===p.id).xp.passing>0);
+  assert.equal(b.stats.minutes,450);
+  assert.equal(a.stats.goals,10);
+  assert(masterDevelopmentReport(c).find(row=>row.id===p.id).rating>7);
+  assert(masterSeasonStats(c).scorers.some(row=>row.id===p.id&&row.goals===10));
+  assert(masterMatchPlayer(c,p).startingEnergy<1);
+  assert(masterTeamCondition(c).fatigue>0);
+});
+test("targeted training, suspension, recovery, and viable replacement selection",()=>{
+  const base=createMasterLeague(clubs()), p=base.clubs[0].roster[10];
+  const trained=trainMasterPlayer(base,p.id,"setPieces");
+  assert(masterPlayerProfile(trained,p).xp.setPieces>0);
+  assert.equal(trainMasterPlayer(trained,p.id,"passing"),trained);
+  const f=masterNext(trained), c=recordMasterResult(trained,f.token,1,1,[{id:p.id,minutes:78,red:1}]);
+  assert.equal(masterPlayerProfile(c,p).suspension,2);
+  assert.equal(masterMatchPlayer(c,p).available,false);
+  const match=masterRosterForMatch(c,0);
+  assert(!match.starters.some(i=>match.roster[i].id===p.id));
+  const recovered=closeNext(closeNext(c));
+  assert.equal(masterPlayerProfile(recovered,p).suspension,0);
+});
+test("cup bracket plays four knockout rounds alongside the league without altering its table",()=>{
+  let c=createMasterLeague(clubs());
+  const recorded=[];
+  while(c.round<29){
+    const f=masterNext(c);
+    const before=c;
+    c=closeNext(c,2,0);
+    if(f.competition==="cup"){
+      assert.equal(c.round,before.round);
+      assert.equal(c.results,before.results);
+      assert.equal(c.coins,before.coins+3);
+      recorded.push(f.stageName);
+    }
+  }
+  assert.deepEqual(recorded,["Ottavi","Quarti","Semifinale","Finale"]);
+  assert.equal(masterCup(c).champion,0);
+  assert.equal(masterCup(c).results.length,14);
+});
+test("scouted free agents can be signed, transferred out and loaded without losing player progression",()=>{
+  const catalog=clubs(), initial=createMasterLeague(catalog), c={...initial,coins:35};
+  const {player,price}=masterMarket(c).find(r=>r.seller===-1);
+  const watch=toggleMasterWatch(c,player.id);
+  assert(watch.watchlist.includes(player.id));
+  const signed=buyMasterPlayer(watch,-1,player.id);
+  assert.equal(signed.coins,35-price);
+  assert(!signed.freeAgents.some(p=>p.id===player.id));
+  assert(!signed.watchlist.includes(player.id));
+  const paid=masterSalePrice(signed,player.id), sold=sellMasterPlayer(signed,player.id);
+  assert.equal(sold.coins,signed.coins+paid);
+  assert(sold.freeAgents.some(p=>p.id===player.id));
+  assert(!sold.clubs[0].roster.some(p=>p.id===player.id));
+  const storage=wallet();assert(saveMasterLeague(storage,sold));
+  assert.deepEqual(loadMasterLeague(storage,catalog),sold);
+});
+test("version one saves retain points, coins, purchased players and lineup on migration",()=>{
+  const catalog=clubs(), base=createMasterLeague(catalog,812);
+  const old=buyMasterPlayer({...closeNext(base),coins:35},1,base.clubs[1].roster[4].id), storage=wallet();
+  const data={version:1,round:old.round,season:old.season,seed:old.seed,coins:old.coins,results:old.results,archive:[],
+    teams:old.clubs.map(c=>({code:c.code,formation:c.formation,roster:c.roster.map(p=>p.id),starters:c.starters.map(i=>c.roster[i].id)}))};
+  storage.setItem(MASTER_STORAGE_KEY,JSON.stringify(data));
+  const migrated=loadMasterLeague(storage,catalog);
+  assert.equal(migrated.version,2);assert.equal(migrated.coins,old.coins);assert.deepEqual(migrated.results,data.results);
+  assert.deepEqual(migrated.clubs,old.clubs);assert(migrated.profiles[migrated.clubs[0].roster.at(-1).id]);
+  assert(saveMasterLeague(storage,migrated));
+  assert.deepEqual(loadMasterLeague(storage,catalog),migrated);
 });
