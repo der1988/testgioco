@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./football/section.css?v=traiettoria1">
   <link rel="stylesheet" href="./football/match.css?v=carte1">
   <link rel="stylesheet" href="./football/front-menu.css?v=provincia1">
-  <link rel="stylesheet" href="./football/setup-menu.css?v=tempo2">
+  <link rel="stylesheet" href="./football/setup-menu.css?v=figu1">
 </head>
 <body>
   <main id="football" class="shell">
@@ -96,6 +96,14 @@
             <div class="team-picker-grid" role="group" aria-label="Scegli la squadra avversaria"></div>
             <label class="picker-fallback"><span>Elenco</span><select id="match-away-club"></select></label>
           </div>
+        </div>
+        <div id="match-local-team-board" class="local-team-board" hidden>
+          <div class="local-team-strip"><strong>SELEZIONE NAZIONALI</strong><small>LEGGENDE · CINQUE CONTRO CINQUE</small></div>
+          <div id="match-local-team-grid" class="local-team-grid" role="group" aria-label="Nazionali"></div>
+          <section id="match-local-team-preview" class="local-team-preview" aria-labelledby="local-preview-name">
+            <header><img id="local-preview-flag" alt=""><div><p>QUINTETTO TITOLARE</p><h3 id="local-preview-name"></h3></div><b id="local-preview-state"></b></header>
+            <ol id="local-preview-players" class="local-preview-players"></ol>
+          </section>
         </div>
         <footer class="match-prep-footer">
           <small class="match-pointer-hint">Controller: levetta destra sposta la freccia · × clicca</small>
@@ -277,6 +285,6 @@
     <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=traiettoria1"></script>
+  <script type="module" src="./football/section.js?v=figu1"></script>
 </body>
 </html>

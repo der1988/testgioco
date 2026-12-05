@@ -2,6 +2,7 @@ import { keyboard as K, navigation } from "../keyboard-layout.js";
 import { createVolley, volley } from "../atletica/volley.js?v=tramonto1";
 import { createVolleyMusic } from "../atletica/volley-music.js?v=sabbia1";
 import { beachNations, beachRounds, beachMatchTarget, createBeachTournament } from "./tournament.js?v=tramonto1";
+import { playerPortrait } from "../team-portraits.js?v=figu1";
 import { mountBeachScenery } from "./scenery.js?v=tramonto1";
 
 const $=id=>document.getElementById(id);
@@ -10,7 +11,9 @@ const pointer=$("beach-pointer"), context=court.getContext("2d",{alpha:false});
 const panels=["map","friendly","teams","bracket","practice"];
 const routes=[...document.querySelectorAll("[data-route]")];
 const nations=beachNations;
-const teams=$("beach-nations"), homeSelect=$("beach-home"), awaySelect=$("beach-away");
+const friendlyIds=nations.slice(0,2).map(n=>n.id), friendlySides=[...document.querySelectorAll("[data-side]")];
+let friendlySide=0;
+const squads=new Map();
 const practiceLabels={rally:"Scambio libero",receive:"Ricezione",spike:"Schiacciata",serve:"Battuta"};
 const findNation=id=>nations.find(n=>n.id===id)??nations[0];
 const audio=createVolleyMusic();
@@ -53,15 +56,14 @@ function panel(name){
   clear();resetPointer();
   board.dataset.panel=name;
   for(const id of panels)$("beach-"+id).hidden=id!==name;
-  if(name==="teams")paintTeams();
+  if(name==="teams"||name==="friendly")paintSquads(name);
   if(name==="bracket")paintBracket();
   menu.hidden=false;play.hidden=true;result.hidden=true;
   game=null;gameSpec=null;completion=null;
   window.scrollTo(0,0);
   if(name==="map")routeFocus(chosen,true);
-  else if(name==="teams")teams.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+  else if(name==="teams"||name==="friendly")focusNation(name);
   else if(name==="bracket")$("bracket-next").focus({preventScroll:true});
-  else if(name==="friendly")homeSelect.focus({preventScroll:true});
   else $("beach-"+name).querySelector("[data-drill]")?.focus({preventScroll:true});
 }
 function back(hardware=false){
@@ -80,35 +82,93 @@ for(const [i,b] of routes.entries()){
   });
 }
 
-function updateFriendly(changed){
-  if(homeSelect.value===awaySelect.value){
-    const select=changed===homeSelect?awaySelect:homeSelect;
-    select.value=nations.find(n=>n.id!==changed.value).id;
+const squadId=screenName=>screenName==="teams"?selected:friendlyIds[friendlySide];
+function focusNation(screenName){
+  squads.get(screenName).buttons.get(squadId(screenName))?.focus({preventScroll:true});
+}
+function previewSquad(screenName,id){
+  const picker=squads.get(screenName), n=findNation(id);
+  if(picker.shown===n.id)return;
+  picker.shown=n.id;
+  for(const [code,button] of picker.buttons)button.classList.toggle("is-preview",code===n.id);
+  picker.preview.style.setProperty("--team",n.colors[0]);
+  picker.preview.style.setProperty("--team-alt",n.colors[1]);
+  put(picker.nation,n.flag+" "+n.name);
+  put(picker.abbr,n.abbr);
+  picker.faces.replaceChildren(...n.players.map((name,index)=>{
+    const card=document.createElement("figure"), art=document.createElement("div"), caption=document.createElement("figcaption");
+    art.className="squad-portrait";
+    art.setAttribute("aria-hidden","true");
+    art.innerHTML=playerPortrait(name,{color:n.colors[0],accent:n.colors[1],index});
+    caption.textContent=name;
+    card.append(art,caption);
+    return card;
+  }));
+}
+function paintSquads(name){
+  const active=squadId(name), picker=squads.get(name);
+  for(const [id,b] of picker.buttons){
+    const reserved=name==="friendly"&&id===friendlyIds[1-friendlySide];
+    b.setAttribute("aria-pressed",String(id===active));
+    b.setAttribute("aria-disabled",String(reserved));
   }
+  if(name==="teams")put($("nation-line"),flagName(findNation(active))+" · Iscrizione");
+  else{
+    for(const [side,b] of friendlySides.entries())b.setAttribute("aria-pressed",String(side===friendlySide));
+    put($("friendly-home-name"),flagName(findNation(friendlyIds[0])));
+    put($("friendly-away-name"),flagName(findNation(friendlyIds[1])));
+    put($("friendly-note"),friendlySide===0?"Scegli chi controlli.":"Scegli chi affronti.");
+  }
+  previewSquad(name,active);
 }
-for(const [i,select] of [homeSelect,awaySelect].entries()){
-  for(const n of nations)select.add(new Option(flagName(n),n.id));
-  select.value=nations[i].id;
-  select.addEventListener("change",()=>updateFriendly(select));
+function pickSquad(name,id){
+  if(name==="teams")selected=id;
+  else{
+    if(id===friendlyIds[1-friendlySide])return;
+    friendlyIds[friendlySide]=id;
+  }
+  paintSquads(name);
 }
+function mountPicker(screenName,id){
+  const root=$(id);
+  root.className="squad-picker";
+  root.innerHTML=`<aside class="squad-preview" aria-label="Anteprima della coppia">
+      <header><span>LA COPPIA</span><b data-squad-abbr></b></header>
+      <h3 data-squad-name></h3>
+      <div class="squad-faces"></div>
+    </aside>
+    <div class="squad-catalog">
+      <p class="squad-instructions">Passa su una nazionale per vedere la coppia. Selezionala con ✕ o con un clic.</p>
+      <div class="beach-nations" role="group" aria-label="Nazionali"></div>
+    </div>`;
+  const grid=root.querySelector(".beach-nations"), preview=root.querySelector(".squad-preview");
+  const picker={grid,preview,nation:preview.querySelector("[data-squad-name]"),abbr:preview.querySelector("[data-squad-abbr]"),
+    faces:preview.querySelector(".squad-faces"),shown:null,buttons:new Map()};
+  squads.set(screenName,picker);
+  for(const n of nations){
+    const b=document.createElement("button"), flag=document.createElement("span"), label=document.createElement("b");
+    b.type="button";b.dataset.nation=n.id;b.style.setProperty("--team",n.colors[0]);b.style.setProperty("--team-alt",n.colors[1]);
+    flag.textContent=n.flag;flag.setAttribute("aria-hidden","true");label.textContent=n.name;
+    b.append(flag,label);
+    picker.buttons.set(n.id,b);
+    b.addEventListener("pointerenter",()=>previewSquad(screenName,n.id));
+    b.addEventListener("focus",()=>previewSquad(screenName,n.id));
+    b.addEventListener("click",()=>pickSquad(screenName,n.id));
+    grid.append(b);
+  }
+  grid.addEventListener("pointerleave",()=>{
+    if(screenName===screen&&!placed?.matches("[data-nation]"))previewSquad(screenName,document.activeElement?.dataset.nation??squadId(screenName));
+  });
+  paintSquads(screenName);
+}
+mountPicker("friendly","friendly-picker");
+mountPicker("teams","tournament-picker");
+friendlySides.forEach((b,side)=>b.addEventListener("click",()=>{
+  friendlySide=side;paintSquads("friendly");focusNation("friendly");
+}));
 $("friendly-start").addEventListener("click",()=>{
-  startGame({type:"friendly",home:findNation(homeSelect.value),away:findNation(awaySelect.value),targetScore:11});
+  startGame({type:"friendly",home:findNation(friendlyIds[0]),away:findNation(friendlyIds[1]),targetScore:11});
 });
-function paintTeams(){
-  for(const b of teams.querySelectorAll("button")){
-    const on=b.dataset.nation===selected;
-    b.setAttribute("aria-pressed",String(on));
-  }
-  const n=findNation(selected);
-  put($("nation-line"),n.players.join(" / "));
-}
-for(const n of nations){
-  const b=document.createElement("button"), flag=document.createElement("span"), name=document.createElement("b");
-  b.type="button";b.dataset.nation=n.id;flag.textContent=n.flag;flag.setAttribute("aria-hidden","true");name.textContent=n.name;
-  b.append(flag,name);
-  b.addEventListener("click",()=>{selected=n.id;paintTeams();});
-  teams.append(b);
-}
 $("tournament-create").addEventListener("click",()=>{
   tournament=createBeachTournament(selected);panel("bracket");
 });
@@ -218,31 +278,23 @@ $("beach-keys").addEventListener("click",()=>{
 
 function controls(){
   const root=screen==="result"?result:board;
-  return [...root.querySelectorAll("button,select")].filter(b=>!b.disabled&&b.getClientRects().length);
+  return [...root.querySelectorAll("button")].filter(b=>!b.disabled&&b.getClientRects().length);
 }
 function navigate(dir){
   resetPointer();
   if(screen==="map"){routeFocus(chosen+(["down","right"].includes(dir)?1:-1),true);return;}
   const items=controls(), from=document.activeElement, i=items.indexOf(from), positive=["down","right"].includes(dir);
   if(i<0){items[0]?.focus({preventScroll:true});return;}
-  if(from.tagName==="SELECT"&&(dir==="left"||dir==="right")){
-    from.selectedIndex=(from.selectedIndex+(positive?1:-1)+from.options.length)%from.options.length;
-    from.dispatchEvent(new Event("change",{bubbles:true}));return;
-  }
-  if(from.dataset.nation&&(dir==="up"||dir==="down")){
-    const options=[...teams.children], cols=getComputedStyle(teams).gridTemplateColumns.split(" ").length;
+  const picker=squads.get(screen);
+  if(picker&&from.dataset.nation&&(dir==="up"||dir==="down")){
+    const options=[...picker.buttons.values()], cols=getComputedStyle(picker.grid).gridTemplateColumns.split(" ").length;
     const adjacent=options[options.indexOf(from)+(positive?cols:-cols)];
-    if(adjacent){adjacent.focus({preventScroll:false});return;}
+    if(adjacent){adjacent.focus({preventScroll:false});previewSquad(screen,adjacent.dataset.nation);return;}
   }
   items[(i+(positive?1:-1)+items.length)%items.length]?.focus({preventScroll:false});
 }
 function activate(){
   const active=placed??document.activeElement;
-  if(active instanceof HTMLSelectElement){
-    if(placed)active.focus({preventScroll:true});
-    else if(screen==="friendly")$("friendly-start").focus({preventScroll:true});
-    return;
-  }
   if(active?.matches("button,a")&&active.getClientRects().length){active.click();return;}
   if(screen==="map")routes[chosen].click();
 }
@@ -255,15 +307,17 @@ function movePointer(x,y,dt){
   pointerPos[0]=clamp(pointerPos[0]+x*dt*510,4,innerWidth-15);
   pointerPos[1]=clamp(pointerPos[1]+y*dt*510,4,innerHeight-19);
   pointer.style.transform=`translate3d(${pointerPos[0]}px,${pointerPos[1]}px,0)`;pointer.removeAttribute("hidden");
-  const over=document.elementFromPoint(...pointerPos)?.closest("button,a,select");
+  const over=document.elementFromPoint(...pointerPos)?.closest("button,a");
   if(over===placed)return;
   placed?.classList.remove("pad-over");placed=over;
   placed?.classList.add("pad-over");
+  if(squads.has(screen)){
+    previewSquad(screen,placed?.dataset.nation??document.activeElement?.dataset.nation??squadId(screen));
+  }
 }
 window.addEventListener("keydown",event=>{
   if(event.altKey||event.metaKey||event.ctrlKey)return;
   const code=event.code;
-  if(event.target instanceof HTMLSelectElement&&code!=="Escape"&&!navigation[code]&&code!==K.cross)return;
   if(screen==="play"){
     if(code==="Escape"){event.preventDefault();if(!event.repeat)back();return;}
     if(code===K.square){event.preventDefault();if(!event.repeat&&gameSpec)startGame(gameSpec);return;}
@@ -273,7 +327,7 @@ window.addEventListener("keydown",event=>{
     event.preventDefault();keys.add(code);return;
   }
   if(code==="Escape"||code===K.circle){event.preventDefault();if(!event.repeat)back(true);return;}
-  if(code===K.cross||code==="Enter"&&!event.target.closest?.("button,a,select")){
+  if(code===K.cross||code==="Enter"&&!event.target.closest?.("button,a")){
     event.preventDefault();if(!event.repeat)activate();return;
   }
   const arrow={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down"}[code];

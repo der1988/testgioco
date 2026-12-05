@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#251437">
   <title>Beach Volley · Moonybaboon LAB</title>
   <link rel="stylesheet" href="./play-controls.css">
-  <link rel="stylesheet" href="./beach-volley/beach.css?v=tramonto1">
+  <link rel="stylesheet" href="./beach-volley/beach.css?v=figu1">
 </head>
 <body data-screen="map">
 <main>
@@ -46,17 +46,19 @@
         <section id="beach-friendly" class="panel" aria-labelledby="friendly-title" hidden>
           <div class="board-heading"><div><p class="eyebrow">CAMPO 01 · PARTITA LIBERA</p><h2 id="friendly-title">Amichevole</h2></div><button type="button" class="pixel-button" data-back>← MAPPA</button></div>
           <p>Due contro due, un set a 11 punti. Servono due punti di vantaggio per chiudere.</p>
-          <div class="friendly-pickers">
-            <label>La tua coppia<select id="beach-home"></select></label>
-            <label>Avversari<select id="beach-away"></select></label>
+          <div class="friendly-sides" role="group" aria-label="Coppia da scegliere">
+            <button type="button" data-side="0" aria-pressed="true"><span>LA TUA COPPIA</span><strong id="friendly-home-name"></strong></button>
+            <span aria-hidden="true">VS</span>
+            <button type="button" data-side="1" aria-pressed="false"><span>AVVERSARI</span><strong id="friendly-away-name"></strong></button>
           </div>
-          <div class="board-actions"><button type="button" class="pixel-button hot" id="friendly-start">▶ ENTRA IN CAMPO</button></div>
+          <div id="friendly-picker"></div>
+          <div class="board-actions"><p id="friendly-note"></p><button type="button" class="pixel-button hot" id="friendly-start">▶ ENTRA IN CAMPO</button></div>
         </section>
 
         <section id="beach-teams" class="panel" aria-labelledby="teams-title" hidden>
           <div class="board-heading"><div><p class="eyebrow">SUNSET CUP · ISCRIZIONI</p><h2 id="teams-title">Scegli la nazionale</h2></div><button type="button" class="pixel-button" data-back>← MAPPA</button></div>
           <p>Un tabellone a eliminazione diretta: dagli ottavi alla finale.</p>
-          <div id="beach-nations" class="beach-nations" role="group" aria-label="Nazionali"></div>
+          <div id="tournament-picker"></div>
           <div class="board-actions"><p id="nation-line"></p><button type="button" class="pixel-button hot" id="tournament-create">▶ TABELLONE</button></div>
         </section>
 
@@ -112,6 +114,6 @@
     <path d="M2 1h2l13 11v4h-6v8H6v-8H2z" fill="#201323"/><path d="M4 4l10 9H9v8H7v-8H4z" fill="#fff4dd"/><path d="M4 4l10 9H9v2" fill="none" stroke="#ed7fba"/>
   </svg>
 </main>
-<script type="module" src="./beach-volley/beach.js?v=tramonto1"></script>
+<script type="module" src="./beach-volley/beach.js?v=figu1"></script>
 </body>
 </html>

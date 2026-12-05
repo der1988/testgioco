@@ -4,6 +4,7 @@ import { createMatchPointer } from "./match-pointer.js?v=squadre2";
 import { clubs as catalog, roles, formations, clubPlayer, bodyLabel } from "./match-rosters.js?v=fisico2";
 import { localNations, localKits, localPlayer } from "./local-rosters.js?v=traiettoria1";
 import { localGrounds, localFormations, localPlans } from "./local-grounds.js?v=traiettoria1";
+import { playerPortrait } from "../team-portraits.js?v=figu1";
 import { createMatchAudio } from "./match-audio.js?v=amichevole2";
 
 const $=s=>document.querySelector(s);
@@ -23,6 +24,9 @@ const radarCanvas=$("#match-pitch-radar"), liveStamina=$("#match-stamina"), mete
 const cpuPanel=$("#match-cpu-panel"), cpuName=$("#match-cpu-player");
 const radar=createFieldRadar(radarCanvas), pointer=createMatchPointer($("#match-pointer"),$("#match-pointer-options"),$("#football"));
 const teamPick=$("#match-team-pick"), nextTeam=$("#match-team-next"), formationStep=$("#match-formation-step"), eleven=$("#match-eleven"), otherSide=$("#match-other-side");
+const localBoard=$("#match-local-team-board"), localGrid=$("#match-local-team-grid"), localPreview=$("#match-local-team-preview");
+const localFlag=$("#local-preview-flag"), localName=$("#local-preview-name"), localState=$("#local-preview-state"), localPlayers=$("#local-preview-players");
+let seenLocalPreview=null, localPointerCard=null;
 const groundPick=$("#match-ground-pick"), groundGrid=$("#match-ground-grid"), groundNext=$("#match-ground-next");
 const patternNote=$("#match-pattern-note");
 const grouping=[0,2,3,5,1,4,6,7,8,9];
@@ -150,7 +154,73 @@ function scoutDraw(){
     return fits?'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+p.role+' · '+p.name+(i!==selected?(onField?' (scambia)':' (panchina)'):'')+'</option>':"";
   }).join("");
 }
+const activePickSide=()=>setupStep==="away"?1:0;
+const localCard=target=>target?.closest?.(".local-team-choice");
+function previewNation(index){
+  if(!localMatch||localBoard.hidden||teamPick.hidden)return;
+  const c=localNations[index];
+  if(!c)return;
+  const side=activePickSide(), confirmed=c===clubs[side], lineup=confirmed?elevens[side]:c.starters;
+  const key=c.code+":"+confirmed+":"+lineup.join(",");
+  if(key===seenLocalPreview)return;
+  seenLocalPreview=key;
+  for(const button of localGrid.children)button.toggleAttribute("data-previewed",Number(button.dataset.club)===index);
+  localPreview.style.setProperty("--nation",c.color);
+  localFlag.src=c.badge;
+  fill(localName,c.label);
+  fill(localState,confirmed?(side===0?"LA TUA SQUADRA":"AVVERSARIA"):"ANTEPRIMA");
+  localState.toggleAttribute("data-confirmed",confirmed);
+  const label={POR:"POR",DC:"DIF",CC:"CEN",ATT:"ATT"};
+  localPlayers.replaceChildren(...lineup.map((id,i)=>{
+    const p=c.roster[id], item=document.createElement("li"), name=document.createElement("strong");
+    item.innerHTML='<div class="local-portrait"><b aria-hidden="true">'+String(p.number).padStart(2,"0")+'</b>'+
+      playerPortrait(p.name,{look:p.look,body:p.body,color:i===0?"#41464d":c.color,accent:c.color,index:id})+
+      '</div><span class="local-position">'+(label[p.role]??p.role)+'</span>';
+    name.textContent=p.name;
+    item.append(name);
+    return item;
+  }));
+}
+function paintLocalPicker(){
+  const side=activePickSide();
+  for(const button of localGrid.children) {
+    const c=localNations[Number(button.dataset.club)];
+    button.setAttribute("aria-pressed",String(c===clubs[side]));
+    button.disabled=Boolean(side===1&&c===clubs[0]);
+  }
+  localGrid.setAttribute("aria-label",side===1?"Scegli la nazionale avversaria":"Scegli la tua nazionale");
+  const target=localPointerCard??localCard(document.activeElement);
+  previewNation(target&&!target.disabled?Number(target.dataset.club):localNations.indexOf(clubs[side]));
+}
+localGrid.innerHTML=localNations.map((c,i)=>'<button type="button" class="local-team-choice" data-club="'+i+'" style="--nation:'+c.color+'">'+
+  '<small aria-hidden="true">'+c.code+'</small><img alt="" src="'+c.badge+'"><strong>'+c.label+'</strong><i aria-hidden="true">✓</i></button>').join("");
+localGrid.addEventListener("pointerover",e=>{
+  if(e.pointerType!=="mouse")return;
+  const button=localCard(e.target);
+  if(button&&!button.disabled)previewNation(Number(button.dataset.club));
+});
+localGrid.addEventListener("pointerleave",e=>{
+  if(e.pointerType==="mouse")paintLocalPicker();
+});
+localGrid.addEventListener("focusin",e=>{
+  const button=localCard(e.target);
+  if(button&&!button.disabled)previewNation(Number(button.dataset.club));
+});
+localGrid.addEventListener("click",e=>{
+  const button=localCard(e.target);
+  if(button&&!button.disabled)commitClub(activePickSide(),Number(button.dataset.club));
+});
+// The right-stick cursor sets a visual hover class without touching keyboard
+// focus. Observe that class to give it the same roster preview as mouse hover.
+new MutationObserver(()=>{
+  const button=localGrid.querySelector(".is-pointer-over:not(:disabled)");
+  if(button===localPointerCard)return;
+  localPointerCard=button;
+  paintLocalPicker();
+}).observe(localGrid,{attributes:true,attributeFilter:["class"],subtree:true});
+
 function paintPickers(){
+  if(localMatch){paintLocalPicker();return;}
   for(const [side,host] of [...teamPick.querySelectorAll(".team-picker")].entries()){
     const c=clubs[side];
     host.querySelector(".team-picker-selected").innerHTML=crest(c)+'<div><strong>'+fullName(c)+'</strong><small>'+c.coach+' · '+c.styleLabel+'</small></div>';
@@ -217,26 +287,28 @@ teamSelects.forEach((select,side)=>{
     if(!button||button.disabled)return;
     select.value=button.dataset.club;select.dispatchEvent(new Event("change",{bubbles:true}));
   });
-  select.addEventListener("change",()=>{
-    if(editing)return;
-    const pool=listOf(), c=pool[Number(select.value)];
-    if(!c||localMatch&&side===1&&c===clubs[0])return;
-    if(c!==clubs[side]){
-      if(localMatch&&side===0&&c===clubs[1]){
-        clubs[1]=clubs[0];elevens[1]=[...clubs[1].starters];shapes[1]=clubs[1].formation;
-        teamSelects[1].value=String(pool.indexOf(clubs[1]));
-      }
-      clubs[side]=c;elevens[side]=[...c.starters];shapes[side]=c.formation;team=side;slot=lastSlot();
-    }
-    if(!setup.hidden&&setupStep===(side===0?"home":"away")){
-      if(side===0)stage("away");
-      else{
-        redraw();pointer.reset();
-        nextTeam.focus({preventScroll:true});
-      }
-    }else redraw();
-  });
+  select.addEventListener("change",()=>commitClub(side,Number(select.value)));
 });
+function commitClub(side,index){
+  if(editing)return;
+  const pool=listOf(), c=pool[index];
+  if(!c||localMatch&&side===1&&c===clubs[0])return;
+  teamSelects[side].value=String(index);
+  if(c!==clubs[side]){
+    if(localMatch&&side===0&&c===clubs[1]){
+      clubs[1]=clubs[0];elevens[1]=[...clubs[1].starters];shapes[1]=clubs[1].formation;
+      teamSelects[1].value=String(pool.indexOf(clubs[1]));
+    }
+    clubs[side]=c;elevens[side]=[...c.starters];shapes[side]=c.formation;team=side;slot=lastSlot();
+  }
+  if(!setup.hidden&&setupStep===(side===0?"home":"away")){
+    if(side===0)stage("away");
+    else{
+      redraw();pointer.reset();
+      nextTeam.focus({preventScroll:true});
+    }
+  }else redraw();
+}
 mountPickers();
 function paintGround(){
   for(const button of groundGrid.querySelectorAll("button"))button.setAttribute("aria-pressed",String(Number(button.dataset.ground)===ground.id));
@@ -308,7 +380,13 @@ function stage(which){
   groundPick.hidden=!onGround;
   teamPick.hidden=!choosing;
   formationStep.hidden=which!=="formation";
-  for(const picker of teamPick.querySelectorAll(".team-picker"))picker.hidden=!choosing||Number(picker.dataset.picker)!==Number(away);
+  const legacy=teamPick.querySelector(".match-fixture-step");
+  legacy.hidden=localMatch;
+  localBoard.hidden=!choosing||!localMatch;
+  localPointerCard=null;
+  seenLocalPreview=null;
+  for(const picker of legacy.querySelectorAll(".team-picker"))
+    picker.hidden=!choosing||localMatch||Number(picker.dataset.picker)!==Number(away);
   const title=onGround?"Scegli il campo":away?"Squadra avversaria":choosing?"La tua squadra":"Formazioni";
   fill($("#match-setup-title"),title);
   const stages=localMatch?["ground","home","away","formation"]:["home","away","formation"];
@@ -321,7 +399,8 @@ function stage(which){
   window.scrollTo(0,0);
   if(editing)eleven.querySelector('[data-slot="'+slot+'"]').focus({preventScroll:true});
   else if(onGround)groundGrid.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
-  else if(choosing)teamPick.querySelector('[data-picker="'+Number(away)+'"] [aria-pressed="true"]')?.focus({preventScroll:true});
+  else if(choosing)(localMatch?localGrid.querySelector('[aria-pressed="true"]')
+    :teamPick.querySelector('[data-picker="'+Number(away)+'"] [aria-pressed="true"]'))?.focus({preventScroll:true});
   else teams.children[0].focus({preventScroll:true});
 }
 function enterFormation(){
@@ -357,7 +436,7 @@ function close(apply=false){
 function options(){
   const controls=!groundPick.hidden?[...groundGrid.querySelectorAll("button"),groundNext]:teamPick.hidden
     ?[difficulty,duration,speed,...teams.children,formation,tactic,...eleven.querySelectorAll("button"),roster,$("#match-start")]
-    :[...teamPick.querySelectorAll(".team-picker-grid button,select"),$("#match-team-next")];
+    :[...(localMatch?localGrid.querySelectorAll("button"):teamPick.querySelectorAll(".team-picker-grid button,select")),nextTeam];
   return [$("#match-back"),...controls].filter(el=>el?.getClientRects().length&&!el.disabled);
 }
 function navigate(delta,change){
@@ -373,7 +452,7 @@ function navigate(delta,change){
     focused.selectedIndex=(focused.selectedIndex+delta+focused.options.length)%focused.options.length;
     focused.dispatchEvent(new Event("change",{bubbles:true}));return;
   }
-  const grid=focused.closest(".team-picker-grid,.match-ground-grid");
+  const grid=focused.closest(".team-picker-grid,.match-ground-grid,.local-team-grid");
   const increment=!change&&grid?getComputedStyle(grid).gridTemplateColumns.split(" ").length:1;
   els[(Math.max(0,i)+delta*increment+els.length)%els.length]?.focus({preventScroll:false});
 }
