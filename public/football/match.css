@@ -156,3 +156,10 @@ body[data-match-edit] .match-fixture{display:none}
 .football-power[data-maxed] {color:#fff3c8}
 .football-power[data-maxed] meter {border-color:#ffdb91;box-shadow:0 0 5px #ffe0a873}
 @media (max-width:480px){.football-power meter{height:6px}}
+
+/* Move the restart announcement off the aiming lane. */
+body[data-aiming-restart] .match-call {
+  top:var(--match-hud-y);right:var(--match-hud-x);left:auto;transform:none;
+  min-width:0;max-width:min(43%,330px);gap:2px;padding:4px 7px;text-align:right;
+  font-size:clamp(8px,1.22vw,13px);
+}
