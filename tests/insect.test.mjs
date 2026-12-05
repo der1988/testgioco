@@ -187,7 +187,7 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
     time = 0;
   const previous = {};
   const stubs = {
-    location: { search: "?specimen=19" },
+    location: { search: "?specimen=40" },
     document: {
       getElementById(id) {
         if (!elements.has(id)) elements.set(id, element());
@@ -215,19 +215,19 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
       for (let i = 0; i < frames; i++) callback((time += 16));
     };
     const grid = elements.get("grid");
-    assert.equal(grid.children.length, 15);
+    assert.equal(grid.children.length, 13);
     assert(!bodyClasses.has("playing"), "archived room link falls back to the catalog");
     tick(10);
     const names = [
       "Ragno", "Cavalletta", "Scarabeo stercorario", "Mosca",
-      "Gerride", "Onisco", "Bruco", "Pipistrello", "Medusa",
+      "Gerride", "Onisco", "Bruco", "Pipistrello",
       "Pesce arciere", "Millepiedi", "Reef Ambush",
-      "Idra", "Pulce", "Zanzara",
+      "Pulce", "Zanzara",
     ];
     const rightPad = new Set(["Pipistrello", "Pesce arciere", "Reef Ambush"]);
-    const leftPad = new Set(["Pipistrello", "Millepiedi", "Reef Ambush", "Idra", "Pulce", "Zanzara"]);
+    const leftPad = new Set(["Pipistrello", "Millepiedi", "Reef Ambush", "Pulce", "Zanzara"]);
     const xOnly = new Set(["Onisco","Reef Ambush"]);
-    const analog = new Set(["Pipistrello", "Medusa", "Idra", "Pesce arciere", "Millepiedi", "Pulce", "Zanzara"]);
+    const analog = new Set(["Pipistrello", "Pesce arciere", "Millepiedi", "Pulce", "Zanzara"]);
     for (const [index, button] of grid.children.entries()) {
       button.onclick();
       const name = names[index];
@@ -242,7 +242,7 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
         assert.equal(elements.get("action").hidden, analog.has(name));
         assert.equal(elements.get("pressure-r").hidden, !analog.has(name));
         assert.equal(elements.get("pressure-l").hidden, true);
-        assert.equal(elements.get("jump").hidden, !["Idra","Reef Ambush","Pulce"].includes(name));
+        assert.equal(elements.get("jump").hidden, !["Reef Ambush","Pulce"].includes(name));
       }
       for (const code of ["ArrowRight", "ArrowUp", "KeyX", "KeyZ"])
         window.onkeydown({ code, preventDefault() {} });
