@@ -1,3 +1,4 @@
+import { mountLabFullscreen } from "./lab-fullscreen";
 import { drawLabWarGames, labWarGames } from "./lab-war-games";
 import { attic, atticMonitor, atticStations, atticCurios } from "./lab-attic";
 import { monitorFrames, monitorFrameSize } from "./lab-monitor-frames";
@@ -41,6 +42,10 @@ const d = new Pixels(canvas.getContext("2d", { alpha: false })!);
 d.c.imageSmoothingEnabled = false;
 d.c.setTransform(1920 / 320, 0, 0, 1080 / 180, 0, 0);
 const catalogScreen = document.querySelector<HTMLElement>("#catalog-screen")!;
+mountLabFullscreen(
+  document.querySelector<HTMLButtonElement>("#lab-fullscreen")!,
+  document.querySelector<HTMLElement>("#lab-fullscreen-status")!,
+);
 const gameGrid = document.querySelector<HTMLElement>("#game-grid")!;
 const gameStage = document.querySelector<HTMLElement>("#stage")!;
 const roomLayer = document.querySelector<HTMLImageElement>("#workshop-art")!;

@@ -57,6 +57,13 @@
         <button id="monitor-expand" type="button" aria-expanded="false" aria-controls="monitor-copy">Scheda</button>
       </header>
       <div id="grid-scroll"><div id="game-grid" role="group" aria-label="Tre file di cartucce"></div></div>
+      <button id="lab-fullscreen" type="button" aria-label="Schermo intero" aria-pressed="false" title="Entra a schermo intero" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path data-fullscreen-enter d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>
+          <path data-fullscreen-exit d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6"/>
+        </svg>
+      </button>
+      <p id="lab-fullscreen-status" role="status"></p>
     </section>
   </section>
   <div id="stage" hidden>
