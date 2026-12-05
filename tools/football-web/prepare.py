@@ -64,12 +64,12 @@ selection = replace_once(selection,
     '\tif (football_lab_direction_holds(game_state)) return;')
 (out/'system_player_selection.c').write_text('#include "football_lab_give_go.h"\n'
     'int football_lab_direction_holds(struct game_state *);\n' + selection)
-g = '#include "football_lab_match.h"\n' + g
+g = '#include "football_lab_match.h"\n#include "football_lab_local_art.h"\n' + g
 g = replace_once(g, 'game_state->accumulator += frame_time;',
     'game_state->accumulator += (game_state->gameplay.mode==GPM_MATCH ? fmin(frame_time, 0.05) * lab_match_time_scale(game_state) : frame_time);')
 g = replace_once(g, 'system_ball(game_state);', 'system_ball(game_state);\n\tlab_match_tick(game_state);')
 g = replace_once(g, 'DrawTexture(pitch_texture, 0, 0, WHITE);',
-    'DrawTexture(pitch_texture, 0, 0, WHITE);\n\tlab_match_draw(game_state);')
+    'if (!football_lab_draw_local_pitch(game_state, lab_match_ground_mode(game_state))) DrawTexture(pitch_texture, 0, 0, WHITE);\n\tlab_match_draw(game_state);')
 g = replace_once(g, 'system_team_play_context(game_state);',
     'system_team_play_context(game_state);\n\tlab_match_prepare_shape(game_state);')
 
@@ -79,6 +79,37 @@ def patch_file(name, changes):
   text = replace_once(text, old, new)
  (out/name).write_text('#include "football_lab_match.h"\n' + text)
 
+patch_file('gameplay_match.c', [
+ ('gameplay_setup_common(MATCH_OUTFIELD_PLAYERS_PER_TEAM, game_state);',
+  'gameplay_setup_common(lab_match_outfielders(game_state), game_state);')])
+patch_file('football_pitch.c', [
+ ('\n\t// Set up goals', """
+    if (lab_match_ground_mode(game_state)) {
+        // Preserve the goal sprites' native 100-world-unit width, but use
+        // a real five-a-side field and proportionate penalty areas.
+        game_state->vars.pitch.field = (rect_t){299,386,520,740};
+        game_state->vars.pitch.penalty_box_width = 250;
+        game_state->vars.pitch.penalty_box_height = 102;
+        game_state->vars.pitch.goal_area_width = 148;
+        game_state->vars.pitch.goal_area_height = 34;
+        game_state->vars.pitch.midfield_spot = (v2){559,756};
+    }
+
+    // Set up goals"""),
+ ('game_state->vars.pitch.goal_area_height);',
+  """game_state->vars.pitch.goal_area_height);
+        if (lab_match_ground_mode(game_state))
+            game_state->vars.pitch.goal[i].penalty_spot.y = goal_center.y + (i == PSI_NORTH ? 68.f : -68.f);"""),
+])
+patch_file('physics.c', [
+ ('\tv3 velocity = *out_velocity;',
+  '\tv3 velocity = *out_velocity;\n\tf32 pitch_roll=game_state->constants.ball_rolling_resistance_mult, pitch_cr=game_state->constants.ball_cr;\n'
+  '\tlab_match_ground_roll(game_state,position,velocity,radius,&pitch_roll,&pitch_cr,&accel);'),
+ ('rolling_resistance = game_state->constants.ball_rolling_resistance_mult *','rolling_resistance = pitch_roll *'),
+ ('accel.y *= game_state->constants.ball_cr;','accel.y *= pitch_cr;'),
+ ('velocity.y *= -game_state->constants.ball_cr;','velocity.y *= -pitch_cr;'),
+ ('\n\t*out_velocity = velocity;','\n\tlab_match_ground_bounce(game_state,&position,&velocity,radius);\n\t*out_velocity = velocity;'),
+])
 patch_file('ai_player.c', [
  ('f32 distance_from_goal = Vector2Distance(goal_center, player_entity->transform.position);',
   """f32 distance_from_goal = Vector2Distance(goal_center, player_entity->transform.position);
@@ -98,6 +129,8 @@ patch_file('football_tactics.c', [(
  '\n\tstruct team_formation_position *team_formation_position =',
  '\n\tv2 lab_target;\n\tif (lab_match_position(game_state, player_entity, &lab_target)) return lab_target;\n\tstruct team_formation_position *team_formation_position =')])
 patch_file('entity_player.c', [
+ ('physics_apply_velocity(&player_entity->transform, &player_entity->physics, game_state->dt);',
+  'physics_apply_velocity(&player_entity->transform, &player_entity->physics, game_state->dt);\n\tlab_match_ground_keep_in(game_state,player_entity);'),
  ('const f32 max_distance = game_state->constants.ball_pass_auto_max_distance;',
   'pass_height *= lab_match_ground_pass_lift(game_state, passer_entity);\n\tconst f32 max_distance = game_state->constants.ball_pass_auto_max_distance;'),
  (

@@ -2,7 +2,7 @@ import { keyboard as K, directions, movement, navigation } from "../keyboard-lay
 import { createFootballMenuAudio } from "./menu-audio.js?v=kickoff1";
 import { mountMenuPlayer } from "./menu-player.js?v=kickoff2";
 
-import { matchUI } from "./match-ui.js?v=fisico2";
+import { matchUI } from "./match-ui.js?v=grounds1";
 
 const menuAudio = createFootballMenuAudio();
 menuAudio.setMenuActive(true);
@@ -21,6 +21,7 @@ const status = $("#engine-status"), outcome = $("#drill-outcome"), result = $("#
 const stick=$("#touch-move"), attackBar=$("#attack-bar");
 const attackStages=[[5,1],[4,1],[4,2],[3,1],[3,2],[2,2],[1,2]];
 const clamp = (n,low,high) => Math.min(high,Math.max(low,n));
+const isMatch=n=>n===6||n===7;
 let current = 0, mode = null, version = 0, engine, enginePromise;
 let seed = 0, started = false, previousOutcome = 0, playingConfig=null;
 let inSetup=false, settingIndex=0;
@@ -104,15 +105,16 @@ function startDrill() {
     const {home,away,difficulty}=playingConfig;
     engine._football_lab_configure(home,away,difficulty);
   }
-  if(mode===6&&!matchUI.configure(engine)){
+  if(isMatch(mode)&&!matchUI.configure(engine)){
     displayStatus("Motore partita non disponibile. Ricarica la pagina.");return;
   }
-  if(engine._football_lab_start(mode,seed)===0){
+  if(!isMatch(mode))engine._football_lab_match_ground?.(0);
+  if(engine._football_lab_start(isMatch(mode)?6:mode,seed)===0){
     displayStatus("Impossibile iniziare l’esercizio. Torna alla lista per riprovare.");
     return;
   }
   showOutcome(0);
-  if(mode===6){matchUI.show(true);matchUI.pause(false);}
+  if(isMatch(mode)){matchUI.show(true);matchUI.pause(false);}
   crossReady=false;
   started=true;refreshModeBar();
   displayStatus(null);
@@ -132,7 +134,7 @@ function loadEngine() {
     const timeout=setTimeout(()=>finish(new Error("Tempo di caricamento superato")),30000);
     window.Module={
       canvas,
-      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=fisico2":name,dir).href,
+      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=grounds1":name,dir).href,
       onRuntimeInitialized(){
         const module=window.Module;
         if(!["_football_lab_start","_football_lab_input","_football_lab_frame","_football_lab_outcome"]
@@ -149,7 +151,7 @@ function loadEngine() {
       },
     };
     const script=document.createElement("script"); script.async=true;
-    script.src=new URL("football-engine.js?v=fisico2",dir).href;
+    script.src=new URL("football-engine.js?v=grounds1",dir).href;
     script.addEventListener("error",()=>finish(new Error("Impossibile caricare il motore")));
     document.head.append(script);
   });
@@ -165,13 +167,15 @@ async function launch(n,config=null) {
   list.hidden=true;setup.hidden=true;inSetup=false;play.hidden=false;
   document.body.dataset.playing="";
   $("#drill-name").textContent=names.get(n);showOutcome(0);
-  matchUI.show(n===6);
-  $("#pause-open").hidden=n!==3&&n!==6;$("#drill-return").hidden=n===3||n===6;
+  const groundLabel=$("#match-ground-label");
+  groundLabel.hidden=n!==7;groundLabel.textContent=n===7?matchUI.ground.name:"";
+  matchUI.show(isMatch(n));
+  $("#pause-open").hidden=n!==3&&!isMatch(n);$("#drill-return").hidden=n===3||isMatch(n);
   $("#touch-scrub").hidden=n!==3;
-  $("#option-label").textContent=n===3||n===6?"Pausa":"Esercizi";
+  $("#option-label").textContent=n===3||isMatch(n)?"Pausa":"Esercizi";
   configureModeUI(n);
   displayStatus("Apertura del campo…");
-  $(n===3||n===6?"#pause-open":"#drill-return").focus({preventScroll:true});
+  $(n===3||isMatch(n)?"#pause-open":"#drill-return").focus({preventScroll:true});
   try {
     engine=await loadEngine();
     if(mode===n&&version===thisVersion)startDrill();
@@ -225,7 +229,7 @@ function aimSwitch(pad){
 }
 function configureModeUI(n){
   attackBar.hidden=n!==5;
-  $("#match-switch-guide").hidden=n!==6;
+  $("#match-switch-guide").hidden=!isMatch(n);
 }
 function refreshModeBar(){
   if(mode===5){
@@ -255,7 +259,7 @@ function frame(now) {
   const edges=Object.fromEntries(Object.keys(currentPad).map(key=>[key,currentPad[key]&&!previousPad[key]]));
   previousPad=currentPad;
   if(mode===null&&Object.values(edges).some(Boolean)&&navigator.userActivation?.hasBeenActive)menuAudio.unlock();
-  if(matchUI.isOpen||inSetup||mode===null||paused||mode===6&&matchUI.finished()){
+  if(matchUI.isOpen||inSetup||mode===null||paused||isMatch(mode)&&matchUI.finished()){
     matchUI.pointer.move(clamp(pad?.axes?.[2]??0,-1,1),clamp(pad?.axes?.[3]??0,-1,1),elapsed);
   }
   if(matchUI.isOpen){
@@ -322,10 +326,10 @@ function frame(now) {
     return;
   }
   if(edges.options){
-    if((mode===3||mode===6)&&started)openPause();else menu();
+    if((mode===3||isMatch(mode))&&started)openPause();else menu();
     return;
   }
-  if(mode===6&&matchUI.finished()){
+  if(isMatch(mode)&&matchUI.finished()){
     if(edges.circle)menu();
     if(edges.cross&&!matchUI.pointer.accept())reopenMatchSetup();
     return;
@@ -334,10 +338,10 @@ function frame(now) {
   if(!started||!engine||document.hidden)return;
   try {
     feed(pad);
-    if(mode===6)aimSwitch(pad);
+    if(isMatch(mode))aimSwitch(pad);
     engine._football_lab_frame();
     refreshModeBar();
-    if(mode===6)matchUI.animate();
+    if(isMatch(mode))matchUI.animate();
     const code=engine._football_lab_outcome();
     if(mode!==3&&(code===0||code===1||code===2)&&code!==previousOutcome)showOutcome(code);
   } catch (error) {
@@ -360,25 +364,26 @@ function closeMatchSetup(){
   matchUI.close();list.hidden=false;menuSelect(current,true);
 }
 function reopenMatchSetup(){
-  menu();openCard(cards.findIndex(c=>c.dataset.mode==="6"));
+  const n=mode;menu();openCard(cards.findIndex(c=>Number(c.dataset.mode)===n));
 }
 $("#match-back").addEventListener("click",closeMatchSetup);
 $("#match-start").addEventListener("click",()=>{
   if(matchUI.editing){matchUI.close(true);resumePlay();return;}
   menuAudio.sound("confirm");
-  matchUI.audio.init();matchUI.close();void launch(6);
+  const n=matchUI.isLocal?7:6;
+  matchUI.audio.init();matchUI.close();void launch(n);
 });
 $("#match-replay").addEventListener("click",reopenMatchSetup);
 $("#match-exit").addEventListener("click",menu);
 document.addEventListener("visibilitychange",()=>{
-  if(mode===6)matchUI.pause(document.hidden||paused);
+  if(isMatch(mode))matchUI.pause(document.hidden||paused);
 });
 function openCard(index){
   if(list.hidden||mode!==null)return;
   menuAudio.sound("confirm");
   matchUI.pointer.reset();
   const n=Number(cards[index].dataset.mode);
-  if(n===6){list.hidden=true;matchUI.open();}
+  if(isMatch(n)){list.hidden=true;matchUI.open(false,n===7);}
   else if(n===3)openSetup();
   else void launch(n);
 }
@@ -395,7 +400,7 @@ $("#result-reset").addEventListener("click",startDrill);
 $("#pause-open").addEventListener("click",openPause);
 $("#pause-resume").addEventListener("click",resumePlay);
 $("#pause-exit").addEventListener("click",menu);
-pauseFormation.addEventListener("click",()=>{if(mode===6&&paused){clearInputs();matchUI.open(true);}});
+pauseFormation.addEventListener("click",()=>{if(isMatch(mode)&&paused){clearInputs();matchUI.open(true);}});
 $("#touch-scrub").addEventListener("click",()=>{
   if(beginScrub("touch"))timeSlider.focus({preventScroll:true});
 });
@@ -414,7 +419,7 @@ window.addEventListener("keydown",event=>{
     if(dir){event.preventDefault();menuAudio.sound("select");matchUI.navigate(dir==="up"||dir==="left"?-1:1,dir==="left"||dir==="right");}
     return;
   }
-  if(mode===6&&matchUI.finished()&&(code===K.cross||code==="Escape")){
+  if(isMatch(mode)&&matchUI.finished()&&(code===K.cross||code==="Escape")){
     event.preventDefault(); if(code===K.cross)reopenMatchSetup();else menu();return;
   }
   if(inSetup){
@@ -437,7 +442,7 @@ window.addEventListener("keydown",event=>{
     if(["Escape",K.circle,K.l2,K.r2].includes(code)){mapExit();return;}
     if(code==="Enter"||code===K.cross){if(!event.repeat&&!matchUI.pointer.accept())openCard(current);return;}
     matchUI.pointer.hide();menuSelect(current+([K.right,K.down].includes(code)?1:-1),true);
-  }else if(!paused&&mode===6&&started&&switchArrows.has(code)){
+  }else if(!paused&&isMatch(mode)&&started&&switchArrows.has(code)){
     event.preventDefault();switchKeys.add(code);return;
   }else if(!paused&&mode===3&&started&&[K.aimLeft,K.aimRight].includes(code)&&scrub?.kind!=="touch"){
     event.preventDefault();timeKeys.add(code);return;
@@ -457,7 +462,7 @@ window.addEventListener("keydown",event=>{
     }
   }else if(playKeys.has(code)){
     event.preventDefault();
-    if(code==="Escape"){if((mode===3||mode===6)&&started)openPause();else menu();return;}
+    if(code==="Escape"){if((mode===3||isMatch(mode))&&started)openPause();else menu();return;}
     if(previousOutcome&&code===K.cross){if(!event.repeat)startDrill();return;}
     held.add(code);
   }
@@ -506,11 +511,11 @@ for(const button of document.querySelectorAll(".touch-actions button")){
 }
 
 function openPause(){
-  if(paused||(mode!==3&&mode!==6)||mode===6&&matchUI.finished())return;
-  if(mode===6)matchUI.pause(true);
+  if(paused||(mode!==3&&!isMatch(mode))||isMatch(mode)&&matchUI.finished())return;
+  if(isMatch(mode))matchUI.pause(true);
   if(!started){menu();return;}
   matchUI.pointer.reset();
-  paused=true;pausePanel.hidden=false;pauseFormation.hidden=mode!==6;
+  paused=true;pausePanel.hidden=false;pauseFormation.hidden=!isMatch(mode);
   document.body.dataset.paused="";
   engine._football_lab_input(0,0,0);clearInputs();
   selectPause(0);
@@ -520,7 +525,7 @@ function closePause(){
   paused=false;pausePanel.hidden=true;delete document.body.dataset.paused;
 }
 function resumePlay(){
-  if(mode===6)matchUI.pause(false);
+  if(isMatch(mode))matchUI.pause(false);
   if(!paused)return;
   if(scrub)endScrub(true);else engine?._football_lab_resume?.();
   closePause();clearInputs();crossReady=false;canvas.focus({preventScroll:true});

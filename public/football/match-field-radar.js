@@ -1,7 +1,7 @@
 export function createFieldRadar(canvas) {
   const g=canvas.getContext("2d");
   let next=0;
-  function paint(engine,selected,now) {
+  function paint(engine,selected,now,local=null) {
     if(now<next||!g)return;
     next=now+50;
     const W=canvas.width, H=canvas.height;
@@ -15,7 +15,8 @@ export function createFieldRadar(canvas) {
     };
     g.clearRect(0,0,W,H);
     g.fillStyle="#182a2999";g.fillRect(0,0,W,H);
-    g.fillStyle="#39584889";g.fillRect(left,top,width,height);
+    g.fillStyle=local?["","#685d6589","#397a6c89","#57724889","#80694f89"][local.ground]:"#39584889";
+    g.fillRect(left,top,width,height);
     g.strokeStyle="#b6d2b6b0";g.lineWidth=1.2;
     g.strokeRect(left,top,width,height);
     for(const goalX of [left,left+width]){
@@ -29,7 +30,7 @@ export function createFieldRadar(canvas) {
     const cam=xy(23);
     if(cam){
       g.save();g.beginPath();g.rect(left,top,width,height);g.clip();
-      const w=width*360/1078,h=height*640/856;
+      const w=width*360/(local?740*.88:1078),h=height*640/(local?520*.88:856);
       g.fillStyle="#e9f2d520";g.fillRect(cam[0]-w/2,cam[1]-h/2,w,h);
       g.strokeStyle="#e3ebbf80";g.setLineDash([3,4]);g.strokeRect(cam[0]-w/2,cam[1]-h/2,w,h);g.restore();
     }
@@ -39,7 +40,7 @@ export function createFieldRadar(canvas) {
       if(!point)return;
       const [x,y]=point;
       g.beginPath();g.arc(x,y,i===selected?5.7:3.6,0,Math.PI*2);
-      g.fillStyle=i<11?"#f3767d":"#82adff";g.fill();
+      g.fillStyle=local?.colors[i<11?0:1]??(i<11?"#f3767d":"#82adff");g.fill();
       g.lineWidth=i===selected?2:1.2;g.strokeStyle=i===selected?"#ffe09e":"#19232c";g.stroke();
     };
     for(let i=0;i<22;i++)if(i!==selected)drawPlayer(i);

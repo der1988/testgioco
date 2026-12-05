@@ -174,3 +174,71 @@ body:has(#match-setup:not([hidden])) #setup-lab-return,body:has(#drill-setup:not
   .match-fixture-step .team-picker-grid { grid-template-columns:repeat(10,minmax(0,1fr)); }
 }
 #match-team-next:focus { outline:2px solid #fff3d4;outline-offset:3px; }
+
+/* Local Grounds: little ground postcards, shared with the football dressing room. */
+.match-ground-grid {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(7px,1vw,14px);
+}
+.match-ground-grid button {
+  min-width:0;display:grid;grid-template-rows:auto auto auto 1fr;align-content:start;gap:6px;
+  padding:clamp(6px,1.04vw,12px);border:1px solid var(--fm-border);text-align:left;
+  background:#2d1e16;color:var(--fm-cream);font:inherit;
+  box-shadow:3px 4px #1e130ed9;
+}
+.match-ground-grid button[aria-pressed=true] {
+  border-color:var(--fm-gold);background:#51351f;box-shadow:inset 0 -3px #a8743f,3px 4px #1e130ed9;
+}
+.match-ground-grid button:hover { border-color:#ffcf80; }
+.match-ground-grid button>small { color:var(--fm-gold);font:normal clamp(8px,1.05vw,12px)/1.2 var(--fm-font);letter-spacing:.07em; }
+.match-ground-grid button>strong { font:normal clamp(14px,2.1vw,27px)/1.12 var(--fm-font);color:#fff1cf; }
+.match-ground-grid button>span { font:normal clamp(10px,1.15vw,14px)/1.42 var(--fm-font);color:#e7ceb0; }
+.ground-preview {
+  position:relative;display:grid;place-items:center;isolation:isolate;width:100%;aspect-ratio:2/1;
+  overflow:hidden;border:1px solid #1f1917;
+  --mark:#e9dfbcad;--frame:#715c4e;
+  background:linear-gradient(180deg,var(--frame) 10%,#1d252f30 11% 89%,var(--frame) 90%),var(--surface);
+}
+.ground-preview::before {
+  content:"";position:absolute;inset:17% 8%;border:1px solid var(--mark);
+  background:linear-gradient(90deg,transparent calc(50% - .5px),var(--mark) 50%,transparent calc(50% + 1px));
+}
+.ground-preview>i { position:relative;width:18%;aspect-ratio:1;border:1px solid var(--mark);border-radius:50%; }
+.ground-preview::after {
+  content:"";position:absolute;inset:31% 8%;margin-inline:-1px;
+  background:linear-gradient(var(--mark),var(--mark)) 0 0/14% 1px no-repeat,
+             linear-gradient(var(--mark),var(--mark)) 100% 0/14% 1px no-repeat,
+             linear-gradient(var(--mark),var(--mark)) 0 100%/14% 1px no-repeat,
+             linear-gradient(var(--mark),var(--mark)) 100% 100%/14% 1px no-repeat,
+             linear-gradient(var(--mark),var(--mark)) 14% 50%/1px 100% no-repeat,
+             linear-gradient(var(--mark),var(--mark)) 86% 50%/1px 100% no-repeat;
+}
+[data-surface=concrete] .ground-preview {
+  --surface:repeating-linear-gradient(90deg,#7c8184 0 20px,#878e91 21px 23px),#858b8e;
+  --frame:#ce8f59;--mark:#fcdea5df;
+}
+[data-surface=turf] .ground-preview {
+  --surface:repeating-linear-gradient(0deg,#43735e 0 10px,#507f64 11px 20px);
+  --frame:#236065;
+  box-shadow:inset 0 6px #9dc3bc9c,inset 0 -6px #9dc3bc9c;
+}
+[data-surface=park] .ground-preview {
+  --surface:radial-gradient(ellipse at 29% 42%,#759451 0 18%,transparent 19%),radial-gradient(ellipse at 70% 66%,#6f8f4c 0 16%,transparent 17%),#466d49;
+  --frame:#80955e;
+}
+[data-surface=mud] .ground-preview {
+  --surface:radial-gradient(ellipse at 83% 26%,#826a50 0 16%,transparent 17%),radial-gradient(ellipse at 35% 77%,#50453e 0 11%,#785b48 12% 19%,transparent 20%),radial-gradient(ellipse at 53% 42%,#564944 0 12%,#8d6a53 13% 25%,transparent 26%),#686b48;
+  --frame:#665840;--mark:#f1ddac9c;
+}
+#match-setup[data-local] .team-picker-grid button:disabled { opacity:.38; cursor:not-allowed; }
+#match-setup[data-local] :is(.team-picker-grid,.team-picker-selected,.match-club,.match-other-side) img {
+  height:auto;aspect-ratio:3/2;image-rendering:pixelated;
+}
+#match-setup[data-local] .match-eleven { grid-template-rows:repeat(5,minmax(34px,1fr)); min-height:0; }
+#match-ground-label {
+  align-self:center;color:#eed4a9;font:normal clamp(10px,1.08vw,14px)/1.2 var(--fm-font);
+  padding:4px 7px;border:1px solid #8e674a;background:#34251d;
+}
+@media (max-width:780px) {
+  .match-ground-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #match-setup[data-local] .match-eleven { grid-template-rows:none; }
+}

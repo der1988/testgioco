@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./football/section.css">
   <link rel="stylesheet" href="./football/match.css?v=carte1">
   <link rel="stylesheet" href="./football/front-menu.css?v=provincia1">
-  <link rel="stylesheet" href="./football/setup-menu.css?v=squadre2">
+  <link rel="stylesheet" href="./football/setup-menu.css?v=grounds1">
 </head>
 <body>
   <main id="football" class="shell">
@@ -41,13 +41,18 @@
               <span class="card-copy"><strong>Amichevole</strong><span>Scegli fra dieci squadre e schiera i tuoi undici.</span></span>
               <span class="card-enter" aria-hidden="true">›</span>
             </button>
-            <button type="button" class="drill-card" data-mode="3" tabindex="-1">
+            <button type="button" class="drill-card" data-mode="7" tabindex="-1">
               <span class="mode-number" aria-hidden="true">02</span>
+              <span class="card-copy"><strong lang="en">Local Grounds</strong><span>Calcio a cinque: quattro campi e dieci nazionali.</span></span>
+              <span class="card-enter" aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="drill-card" data-mode="3" tabindex="-1">
+              <span class="mode-number" aria-hidden="true">03</span>
               <span class="card-copy"><strong>Allenamento libero</strong><span>Imposta le squadre e riavvolgi l’azione per riprovare.</span></span>
               <span class="card-enter" aria-hidden="true">›</span>
             </button>
             <button type="button" class="drill-card" data-mode="5" tabindex="-1">
-              <span class="mode-number" aria-hidden="true">03</span>
+              <span class="mode-number" aria-hidden="true">04</span>
               <span class="card-copy"><strong>Attack</strong><span>Sette sfide, dal 5 contro 1 all’1 contro 2. Segna in 30 s.</span></span>
               <span class="card-enter" aria-hidden="true">›</span>
             </button>
@@ -67,6 +72,14 @@
       <div class="match-intro">
         <div><p class="kicker" id="match-setup-kicker">STADIO · AMICHEVOLE</p><h2 id="match-setup-title">Spogliatoio</h2></div>
         <button id="match-back" class="pixel-button" type="button">← STADIO</button>
+      </div>
+      <div id="match-ground-pick" hidden>
+        <p class="match-step-note">Scegli il campo. La superficie cambia il modo in cui corrono giocatori e pallone.</p>
+        <div id="match-ground-grid" class="match-ground-grid" role="group" aria-label="Tipo di campo"></div>
+        <footer class="match-prep-footer">
+          <small class="match-pointer-hint">Controller: levetta destra sposta la freccia · × clicca</small>
+          <button type="button" id="match-ground-next" class="pixel-button prominent">SQUADRE ▶</button>
+        </footer>
       </div>
       <div id="match-team-pick" class="match-team-pick">
         <p class="match-step-note" id="match-step-note">Scegli la tua squadra per continuare.</p>
@@ -108,7 +121,7 @@
       <div class="match-prep">
         <div class="match-lineup">
           <div class="match-selects">
-            <label>Modulo <select id="match-formation"></select></label>
+            <label id="match-formation-control">Modulo <select id="match-formation"></select></label>
             <label>Tattica della tua squadra <select id="match-tactic"><option value="0">Equilibrata</option><option value="1">Pressing alto</option><option value="2">Blocco compatto</option></select></label>
           </div>
           <p class="match-ratings-note" id="match-style-note"></p>
@@ -186,7 +199,7 @@
       </div>
       <footer class="game-footer">
         <div class="field-heading">
-          <h2 id="drill-name"></h2>
+          <h2 id="drill-name"></h2><span id="match-ground-label" lang="en" hidden></span>
           <div id="drill-outcome" class="outcome" role="status" hidden>
             <strong id="drill-result"></strong><button id="result-reset" type="button" class="pixel-button">RIPROVA</button>
           </div>
@@ -252,6 +265,6 @@
     <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=fisico2"></script>
+  <script type="module" src="./football/section.js?v=grounds1"></script>
 </body>
 </html>
