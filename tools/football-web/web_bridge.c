@@ -8,6 +8,7 @@
 #include "macro.h"
 #include "math_ext.h"
 #include "football_lab_history.h"
+#include "football_lab_replay.h"
 #include "football_lab_scenarios.h"
 #include "football_lab_sandbox_restart.h"
 #include "football_lab_attack.h"
@@ -103,6 +104,7 @@ static int prepare_video(void) {
 static int restart_world(void) {
     direction_until=0;
     if (!prepare_video()) return 0;
+    football_lab_replay_reset(NULL);
     lab_sandbox_restart_reset(NULL);
     if (game) game_play_destroy(game);
     memory_arena_reset(scene);
@@ -123,6 +125,7 @@ static int restart_world(void) {
     football_lab_give_go_reset(game);
     lab_sandbox_restart_reset(game);
     football_lab_history_reset(game,scenario == LAB_TRAINING);
+    football_lab_replay_reset(game);
     last_frame = game->current_time = GetTime();
     return 1;
 }
@@ -143,6 +146,13 @@ EMSCRIPTEN_KEEPALIVE void football_lab_frame(void) {
     const double now = GetTime();
     const float dt = fmaxf(0,fminf(.05,(float)(now - last_frame)));
     last_frame = now;
+    const int replay=football_lab_replay_step(game,dt);
+    if(replay==1){
+        game->current_time=now;
+        game->accumulator=0;
+        return;
+    }
+    if(replay==2&&scenario==LAB_MATCH)lab_match_finish_goal_replay(game);
     if(scenario==LAB_MATCH && !lab_match_frame(game,dt,axis_x,axis_y,input_buttons)){
         direction_until=0;
         game->current_time=now;
@@ -189,7 +199,7 @@ EMSCRIPTEN_KEEPALIVE int football_lab_attack_seconds(void) {
     return game && scenario == LAB_ATTACK ? football_lab_attack_seconds_remaining(game) : 0;
 }
 EMSCRIPTEN_KEEPALIVE int football_lab_scrub_begin(void) {
-    return football_lab_history_begin(game);
+    return !football_lab_replay_busy(game)&&football_lab_history_begin(game);
 }
 
 EMSCRIPTEN_KEEPALIVE int football_lab_scrub_span(void) {
@@ -202,7 +212,10 @@ EMSCRIPTEN_KEEPALIVE int football_lab_scrub(int delta_samples) {
 
 EMSCRIPTEN_KEEPALIVE void football_lab_resume(void) {
     if (!game) return;
-    football_lab_history_branch(game);
+    if(football_lab_history_viewing(game)){
+        football_lab_history_branch(game);
+        football_lab_replay_branch(game);
+    }
     // The branch starts from this frame, not the time spent in the pause menu.
     last_frame = game->current_time = GetTime();
     game->accumulator = 0;
@@ -272,13 +285,16 @@ EMSCRIPTEN_KEEPALIVE int football_lab_setpiece_active(void){
     if(!game)return 0;
     return scenario==LAB_MATCH?lab_match_setpiece_active(game):lab_sandbox_restart_active(game);
 }
+EMSCRIPTEN_KEEPALIVE int football_lab_replay_active(void){
+    return football_lab_replay_running(game);
+}
 EMSCRIPTEN_KEEPALIVE void football_lab_cancel_kick_charge(void){
     if(!game)return;
     if(scenario==LAB_MATCH)lab_match_setpiece_cancel_charge(game);
     for(unsigned i=0;i<MAX_GAME_CONTROLLERS;i++)input_reset(&game->input_manager->game_controllers[i]);
 }
 EMSCRIPTEN_KEEPALIVE int football_lab_power(void){
-    if(!game||football_lab_history_viewing(game)||attack_transition||attack.outcome||challenge_outcome)return 0;
+    if(!game||football_lab_replay_running(game)||football_lab_history_viewing(game)||attack_transition||attack.outcome||challenge_outcome)return 0;
     if(scenario==LAB_MATCH){
         const int restart_power=lab_match_setpiece_charge(game);
         if(restart_power||!lab_match_is_running(game))return restart_power;

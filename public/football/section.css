@@ -268,3 +268,17 @@ body[data-aiming-restart]:not([data-charging-restart]) .touch-actions button:not
 body[data-charging-restart] .touch-actions button:not([data-bit="1"]):not([data-bit="2"]):not([data-bit="8"]) {display:none}
 
 body[data-aiming-restart] .touch-actions button > span {display:none}
+
+.football-replay-mark {
+  position:absolute; z-index:4; pointer-events:none; top:var(--match-hud-y,10px); right:var(--match-hud-x,10px);
+  display:flex; align-items:center; gap:8px; padding:6px 10px;
+  color:#fff0cd; background:#172a2be8; border:1px solid #e2bd76; box-shadow:0 3px #101e22bd;
+  font:700 clamp(12px,1.8cqw,20px)/1.15 "Lab Kickoff Pixel",ui-monospace,monospace; letter-spacing:.12em;
+}
+.football-replay-mark::before {
+  content:""; width:9px; height:9px; background:#ffbe61; clip-path:polygon(0 0,100% 50%,0 100%);
+}
+#drill-play[data-replay] :is(#match-call,#match-pitch-radar,.match-player-panel,#match-change-call,#match-fulltime) {
+  display:none !important;
+}
+#drill-play[data-replay] #touch-controls { visibility:hidden; pointer-events:none; }

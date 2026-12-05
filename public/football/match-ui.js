@@ -531,7 +531,7 @@ function animate(){
   const player=footballer(controller._football_lab_match_selected());
   fill($("#match-live-player"),player?player.number+" · "+player.name:"");
   const n=controller._football_lab_match_selected_slot(), now=performance.now();
-  radarCanvas.hidden=phase===1||phase===10;
+  radarCanvas.hidden=phase===1||phase===10||(phase===7&&read(41,0)===1);
   if(!radarCanvas.hidden)radar.paint(controller,n,now,radarMode);
   liveStamina.hidden=n<0||phase===1||phase===10;
   if(!liveStamina.hidden){

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111d1d">
   <title>Football Game · Moonybaboon Lab</title>
-  <link rel="stylesheet" href="./football/section.css?v=potenza1">
+  <link rel="stylesheet" href="./football/section.css?v=replay1">
   <link rel="stylesheet" href="./football/match.css?v=effetto2">
   <link rel="stylesheet" href="./football/front-menu.css?v=provincia1">
   <link rel="stylesheet" href="./football/setup-menu.css?v=esa1">
@@ -183,6 +183,7 @@
     <section id="drill-play" aria-label="Campo di gioco" hidden>
       <div class="field">
         <canvas id="football-canvas" width="960" height="540" tabindex="-1" aria-label="Campo di calcio in pixel art"></canvas>
+        <div id="football-replay-mark" class="football-replay-mark" lang="en" role="status" hidden>REPLAY</div>
         <div id="match-scoreboard" class="match-scoreboard" aria-label="Risultato e cronometro" hidden>
           <span class="match-side match-score-home"><img src="./football/match/milan.svg" alt=""><b>MIL</b><strong id="match-home-score">0</strong></span>
           <span class="match-time"><output id="match-clock">0:00</output><small id="match-period">1° TEMPO</small></span>
@@ -290,6 +291,6 @@
     <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=esa1"></script>
+  <script type="module" src="./football/section.js?v=replay1"></script>
 </body>
 </html>

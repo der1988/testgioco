@@ -77,7 +77,14 @@ verso la palla. La velocità predefinita è 1,8 in tutte le modalità.
 Nelle riprese a favore, LS orizzontale regola la direzione e LS verticale
 regola l'altezza (tira indietro per alzare, spingi avanti per abbassare); L2 e R2 applicano un effetto proporzionale alla pressione
 (su tastiera WASD, Q ed E). La traccia mostra solo l’inizio della traiettoria e si aggiorna prima di battere;
-nelle punizioni segue anche la potenza fino al rilascio del comando.
+nelle punizioni segue anche la potenza fino al rilascio del comando. Nelle
+punizioni vicine alla porta di Amichevole e Local Grounds, la camera
+privilegia lo spazio di tiro e allarga solo quanto serve per vedere la
+porta. L’inquadratura si specchia quando la squadra attacca verso il
+basso; in quel caso il radar lascia libera la porta.
+Il replay automatico dei gol usa un buffer circolare di pose, palla e
+telecamera, senza rieseguire la simulazione. La partita resta in pausa
+tra il gol e la ripresa del gioco.
 La barra sopra nome e stamina segue la carica effettiva del motore
 anche durante passaggi e tiri in gioco aperto.
 Amichevole e Local Grounds mantengono le riprese di partita; Allenamento

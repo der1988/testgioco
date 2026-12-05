@@ -24,8 +24,8 @@ g=g.replace('\t\t\tPollInputEvents();\n\t\t\tquit |= WindowShouldClose();\n','')
 tick = "\t\t\tgame_state->physics_updates++;"
 if g.count(tick) != 1:
     raise RuntimeError("Football Game fixed-step loop changed; review rewind integration")
-g = '#include "football_lab_history.h"\n' + g.replace(
-    tick, tick + "\n\t\t\tfootball_lab_record_tick(game_state);"
+g = '#include "football_lab_history.h"\n#include "football_lab_replay.h"\n' + g.replace(
+    tick, tick + "\n\t\t\tfootball_lab_record_tick(game_state);\n\t\t\tfootball_lab_replay_capture_tick(game_state);"
 )
 # Inject the Lab-only hooks into temporary copies, not the original game.
 def replace_once(contents, old, new):
@@ -180,7 +180,11 @@ patch_file('ai_player.c', [
   '.play_context.player_nearest_to_the_ball == player_entity->header.id)))) {'),
 ])
 patch_file('gameplay.c', [('switch (event_type) {',
- 'if (lab_match_event(game_state, event_type)) return;\n\tswitch (event_type) {')])
+ 'if (lab_match_event(game_state, event_type)) return;\n'
+ '\tif (event_type==EVT_GOAL_SCORED&&game_state->gameplay.state_machine.current_state==FS_PLAY)\n'
+ '\t\tfootball_lab_replay_goal(game_state);\n\tswitch (event_type) {')])
+gameplay_native=out/'gameplay.c'
+gameplay_native.write_text('#include "football_lab_replay.h"\n'+gameplay_native.read_text())
 patch_file('football_tactics.c', [(
  '\n\tstruct team_formation_position *team_formation_position =',
  '\n\tv2 lab_target;\n\tif (lab_match_position(game_state, player_entity, &lab_target)) return lab_target;\n\tstruct team_formation_position *team_formation_position =')])

@@ -110,7 +110,8 @@ static struct match_session {
     int free_button;
     struct lab_restart_aim restart_aim;
     int restart_buttons, restart_ready, whistle_done, native_settling;
-    float staging_time;
+    float staging_time, restart_zoom;
+    int restart_camera_low_goal;
     v2 staged_positions[2][SLOTS];
     struct entity *foul_offender, *foul_victim;
     int foul_slide, foul_played;
@@ -118,6 +119,7 @@ static struct match_session {
 
 #ifdef LAB_MATCH_QA
     int qa_cards;
+    struct game_state *qa_game;
 #endif
 } m;
 EMSCRIPTEN_KEEPALIVE int football_lab_match_half_seconds(void){
@@ -125,6 +127,9 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_half_seconds(void){
 }
 static int active(struct game_state *g) { return g->gameplay.mode==GPM_MATCH; }
 int lab_match_is_running(struct game_state *g){ return active(g)&&m.phase==RUN; }
+void lab_match_finish_goal_replay(struct game_state *g){
+    if(active(g)&&m.phase==GOAL)m.hold=fmaxf(m.hold,2.65f);
+}
 static int slot(const struct entity *p) { return p->goalie.header.enabled ? 0 : p->player.team_formation_position_idx+1; }
 static struct entity *find(struct game_state *g, entity_id_t id) {
     return id==EID_NOT_VALID ? NULL : entity_get(g->entity_repository,id);
@@ -1033,6 +1038,29 @@ static void finish_restart_staging(struct game_state *g){
     if(m.side==TS_HOME)g->human_players[0].controlled_player.entity_id=m.taker->header.id;
     else g->human_players[0].controlled_player.entity_id=closest(TS_HOME,m.spot,0)->header.id;
 }
+static float match_play_zoom(void){
+    return ground_mode?LAB_LOCAL_ZOOM:1.f;
+}
+static int frame_close_free_kick(const struct game_state *g,int side,v2 ball,v2 taker,
+                                 v2 *target,float *zoom){
+    const v2 goal=g->vars.pitch.goal[g->vars.teams[1-side].play_context.pitch_side].center;
+    if(Vector2Distance(ball,goal)>(ground_mode?240.f:435.f))return 0;
+
+    // Preserve pitch orientation between halves. On a southbound attack the
+    // composition mirrors vertically: the open space still faces the goal.
+    const float forward=goal.y<taker.y?-1.f:1.f;
+    const float width=g->config.virtual_screen_width,height=g->config.virtual_screen_height;
+    const float goal_padding=ground_mode?30.f:42.f;
+    // At 70% screen height, 58% of the frame remains for the distance to
+    // the goal after reserving 12% of the far edge. Zoom out only if needed.
+    *zoom=fminf(*zoom,height*.58f/(fabsf(goal.y-taker.y)+goal_padding));
+    const float x=goal.x*.42f+taker.x*.58f;
+    const float half_x=fmaxf(fabsf(taker.x-x)+30.f,
+                             fabsf(goal.x-x)+(ground_mode?54.f:70.f));
+    *zoom=fminf(*zoom,width*.48f/half_x);
+    *target=(v2){x,taker.y+forward*height*.20f/(*zoom)};
+    return forward>0;
+}
 static void restart(struct game_state *g,int kind,int side,v2 pos) {
     m.phase=kind; m.side=side; m.spot=pos; m.hold=0;
     m.release_at=0; m.restart_buttons=0;
@@ -1042,6 +1070,9 @@ static void restart(struct game_state *g,int kind,int side,v2 pos) {
     if(kind==KICKOFF)m.responsible=-1;
     const struct restart_shape staged=restart_layout(g,kind,side,pos);
     m.restart_camera=staged.camera;
+    m.restart_zoom=match_play_zoom();
+    m.restart_camera_low_goal=kind==FREEKICK&&frame_close_free_kick(
+        g,side,pos,staged.pos[side][staged.taker],&m.restart_camera,&m.restart_zoom);
     m.taker=m.players[side][staged.taker];
     m.outlet=staged.outlet?m.players[side][staged.outlet]:NULL;
     memcpy(m.staged_positions,staged.pos,sizeof m.staged_positions);
@@ -1379,12 +1410,14 @@ int lab_match_frame(struct game_state *g,float dt,float x,float y,int buttons) {
     if(m.clock_live&&m.phase!=HALF&&m.phase!=FULL){
         m.clock=fminf(m.clock+dt,(float)m.half*m.half_seconds);
         m.foul_cooldown=fmaxf(0,m.foul_cooldown-dt);
-        if(m.clock>=m.half*m.half_seconds){
+        // A goal on the buzzer still completes its replay before the result.
+        if(m.clock>=m.half*m.half_seconds&&(m.phase!=GOAL||m.hold>=2.65f)){
             m.phase=m.half==1?HALF:FULL; m.clock_live=0; m.hold=0; ++m.audio[WHISTLE];
             return 0;
         }
     }
     if(m.phase==RUN){
+        g->virtual_camera.zoom+=(match_play_zoom()-g->virtual_camera.zoom)*timed(dt*4.6f);
         struct entity *b=g->vars.ball.entity;
         if(b->ball.last_play_type!=BPT_NONE&&b->ball.last_play_time>m.last_kick){
             m.last_kick=b->ball.last_play_time;++m.audio[KICK];
@@ -1418,8 +1451,16 @@ int lab_match_frame(struct game_state *g,float dt,float x,float y,int buttons) {
         else return 1; // keep the original net physics and celebration
     }else if(m.phase!=FULL){
         if(!m.taker)restart(g,m.phase,m.side,m.spot);
-        const v2 camera_goal=m.whistle_done?m.restart_camera:g->vars.camera_entity->transform.position;
-        g->vars.camera_entity->transform.position=Vector2Lerp(g->vars.camera_entity->transform.position,camera_goal,timed(dt*3.1f));
+        struct entity *camera=g->vars.camera_entity;
+        if(m.whistle_done){
+            const float blend=timed(dt*(m.phase==FREEKICK?5.f:3.1f));
+            camera->transform.position=Vector2Lerp(camera->transform.position,m.restart_camera,blend);
+            g->virtual_camera.zoom+=(m.restart_zoom-g->virtual_camera.zoom)*blend;
+            if(m.phase==FREEKICK){
+                camera->physics.velocity=(v2){0};
+                camera->camera.offset=(v2){0};
+            }
+        }
         if(!prepare_restart_frame(g,dt))return 0;
         if(m.queued)apply_substitutions(g);
         const int human=m.side==TS_HOME;
@@ -1491,6 +1532,7 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_get(int k,int i){
     if(k==25)return m.restart_ready;
     if(k==39)return slots();
     if(k==40)return ground_mode;
+    if(k==41)return m.phase==FREEKICK&&m.restart_camera_low_goal;
 
 #ifdef LAB_MATCH_QA
     if(k==23&&i>=0&&i<2)return styles[i];
@@ -1698,7 +1740,19 @@ void lab_match_draw(struct game_state *g){
 }
 
 #ifdef LAB_MATCH_QA
+// Actual rendered positions (per mille of the virtual screen).
+EMSCRIPTEN_KEEPALIVE int football_lab_match_qa_framing(int which){
+    if(!m.taker||m.phase!=FREEKICK)return -1;
+    struct game_state *g=m.qa_game;
+    if(!g)return -1;
+    if(which==2)return (int)roundf(g->virtual_camera.zoom*1000);
+    const v2 pos=which==0?m.taker->transform.position:
+        g->vars.pitch.goal[g->vars.teams[1-m.side].play_context.pitch_side].center;
+    return (int)roundf(500+1000*(pos.y-g->vars.camera_entity->transform.position.y)*
+        g->virtual_camera.zoom/g->config.virtual_screen_height);
+}
 void lab_match_qa(struct game_state *g, int code){
+    m.qa_game=g;
     if(!active(g))return;
     if(code==76||code==77){
         const int north=attack_south(g,TS_HOME)?PSI_NORTH:PSI_SOUTH;
@@ -1730,7 +1784,7 @@ void lab_match_qa(struct game_state *g, int code){
         m.phase=RUN;m.clock_live=1;m.taker=NULL;
         return;
     }
-    if(ground_mode && !(code==7||(code>=10&&code<=17)))return;
+    if(ground_mode && !(code==7||(code>=10&&code<=17)||(code>=21&&code<=23)))return;
     if(code==1||code==2||code==3||code==4){
         v2 mid=g->vars.pitch.midfield_spot;
         const Rectangle f=g->vars.pitch.field;
@@ -1830,6 +1884,12 @@ void lab_match_qa(struct game_state *g, int code){
         g->vars.camera_entity->physics.velocity=(v2){0};
         g->virtual_camera.zoom=ground_mode?LAB_LOCAL_ZOOM:1.0f;
 
+    }else if(code>=21&&code<=23){
+        const int side=code==22?TS_AWAY:TS_HOME;
+        const v2 goal=g->vars.pitch.goal[g->vars.teams[1-side].play_context.pitch_side].center;
+        const float dir=attack_south(g,side)?1.f:-1.f;
+        const v2 point={goal.x+38,code==23?g->vars.pitch.midfield_spot.y:goal.y-dir*(ground_mode?175:270)};
+        restart(g,FREEKICK,side,point);
     }else if(code==20){
         // Isolate the same player and geometry with and without each card.
         struct entity *p=m.players[TS_AWAY][10],*gk=m.players[TS_AWAY][0];

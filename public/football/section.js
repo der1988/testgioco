@@ -2,7 +2,7 @@ import { keyboard as K, directions, movement, navigation } from "../keyboard-lay
 import { createFootballMenuAudio } from "./menu-audio.js?v=kickoff1";
 import { mountMenuPlayer } from "./menu-player.js?v=kickoff2";
 
-import { matchUI } from "./match-ui.js?v=esa1";
+import { matchUI } from "./match-ui.js?v=replay1";
 
 const menuAudio = createFootballMenuAudio();
 menuAudio.setMenuActive(true);
@@ -17,6 +17,7 @@ const pauseFormation=$("#pause-formation");
 const pauseChoices=()=>[$("#pause-resume"),pauseFormation,$("#pause-exit")].filter(b=>!b.hidden);
 const timeline=$("#time-scrub"), timeSlider=$("#time-slider"), scrubDone=$("#scrub-done");
 const canvas = $("#football-canvas");
+const replayMark=$("#football-replay-mark");
 const status = $("#engine-status"), outcome = $("#drill-outcome"), result = $("#drill-result");
 const stick=$("#touch-move"), attackBar=$("#attack-bar");
 const attackStages=[[5,1],[4,1],[4,2],[3,1],[3,2],[2,2],[1,2]];
@@ -36,6 +37,12 @@ const touchCurve=new Map(), guide=$("#setpiece-guide"), curveControls=$("#touch-
 const power=$("#football-power"), powerAction=$("#power-action"), powerValue=$("#power-value"), powerMeter=$("#power-meter");
 const powerLabels=["Potenza","Passaggio corto","Passaggio lungo","Tiro"];
 let guided=false, chargeRestart=false;
+function paintReplay(active){
+  if(replayMark.hidden===active){
+    replayMark.hidden=!active;
+    play.toggleAttribute("data-replay",active);
+  }
+}
 const touch = {id:null,x:0,y:0};
 const keyBits = {[K.square]:1,[K.cross]:2,[K.triangle]:4,[K.circle]:8,[K.l1]:16,[K.r1]:32};
 const playKeys = new Set([...Object.keys(keyBits),...movement,K.l2,K.r2,"Escape"]);
@@ -76,7 +83,7 @@ function clearInputs() {
   document.querySelectorAll("#touch-controls .held").forEach(button=>button.classList.remove("held"));
 }
 function halt() {
-  started=false;endScrub(false);padScrubReady=false;timeKeys.clear();
+  started=false;endScrub(false);padScrubReady=false;timeKeys.clear();paintReplay(false);
   engine?._football_lab_input(0,0,0);
   engine?._football_lab_setpiece_input?.(0,0);
   paintSetpiece(false,false);
@@ -146,7 +153,7 @@ function loadEngine() {
     const timeout=setTimeout(()=>finish(new Error("Tempo di caricamento superato")),30000);
     window.Module={
       canvas,
-      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=esa1":name,dir).href,
+      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=replay1":name,dir).href,
       onRuntimeInitialized(){
         const module=window.Module;
         if(!["_football_lab_start","_football_lab_input","_football_lab_frame","_football_lab_outcome"]
@@ -163,7 +170,7 @@ function loadEngine() {
       },
     };
     const script=document.createElement("script"); script.async=true;
-    script.src=new URL("football-engine.js?v=esa1",dir).href;
+    script.src=new URL("football-engine.js?v=replay1",dir).href;
     script.addEventListener("error",()=>finish(new Error("Impossibile caricare il motore")));
     document.head.append(script);
   });
@@ -392,9 +399,11 @@ function frame(now) {
     feed(pad);
     if(isMatch(mode))aimSwitch(pad);
     engine._football_lab_frame();
-    const aiming=Boolean(engine._football_lab_setpiece_active?.());
+    const replay=Boolean(engine._football_lab_replay_active?.());
+    paintReplay(replay);
+    const aiming=!replay&&Boolean(engine._football_lab_setpiece_active?.());
     paintSetpiece(aiming,aiming&&isMatch(mode)&&engine._football_lab_match_get(0,0)===7);
-    paintPower(previousOutcome?0:engine._football_lab_power?.()??0);
+    paintPower(replay||previousOutcome?0:engine._football_lab_power?.()??0);
     refreshModeBar();
     if(isMatch(mode))matchUI.animate();
     const code=engine._football_lab_outcome();

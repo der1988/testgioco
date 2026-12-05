@@ -27,6 +27,7 @@ while IFS= read -r f; do
   srcs+=("$f")
 done < <(find src -maxdepth 1 -name '*.c' | sort)
 srcs+=(src/libs/cJSON/cJSON.c src/libs/hashmap/hashmap.c "$build/game_play.c"
+      "$recipe/football_lab_replay.c"
       "$recipe/football_lab_sandbox_restart.c"
       "$build/system_player_control_human.c" "$build/system_player_on_the_ball.c" "$build/system_player_selection.c"
       "$recipe/football_lab_give_go.c"

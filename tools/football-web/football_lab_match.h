@@ -13,6 +13,7 @@ double lab_match_local_step(int mode);
 float lab_match_time_scale(const struct game_state *g);
 void lab_match_begin(struct game_state *g);
 int lab_match_is_running(struct game_state *g);
+void lab_match_finish_goal_replay(struct game_state *g);
 int lab_match_skip_native_motion(const struct game_state *g,const struct entity *p);
 int lab_match_frame(struct game_state *g, float dt, float x, float y, int buttons);
 int lab_match_radar(struct game_state *g,int i);
