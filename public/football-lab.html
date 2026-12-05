@@ -7,6 +7,7 @@
   <title>Football Game · Moonybaboon Lab</title>
   <link rel="stylesheet" href="./football/section.css?v=replay1">
   <link rel="stylesheet" href="./football/match.css?v=effetto2">
+  <link rel="stylesheet" href="./football/master-league.css?v=master1">
   <link rel="stylesheet" href="./football/front-menu.css?v=provincia1">
   <link rel="stylesheet" href="./football/setup-menu.css?v=squadre1">
 </head>
@@ -46,13 +47,18 @@
               <span class="card-copy"><strong lang="en">Local Grounds</strong><span>Calcio a cinque: tre campi e dieci nazionali storiche.</span></span>
               <span class="card-enter" aria-hidden="true">›</span>
             </button>
-            <button type="button" class="drill-card" data-mode="3" tabindex="-1">
+            <button type="button" class="drill-card" data-mode="8" tabindex="-1">
               <span class="mode-number" aria-hidden="true">03</span>
+              <span class="card-copy"><strong lang="en">Master League</strong><span>Un Milan di sconosciuti. Gioca, guadagna e rifai la rosa.</span></span>
+              <span class="card-enter" aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="drill-card" data-mode="3" tabindex="-1">
+              <span class="mode-number" aria-hidden="true">04</span>
               <span class="card-copy"><strong>Allenamento libero</strong><span>Imposta le squadre e riavvolgi l’azione per riprovare.</span></span>
               <span class="card-enter" aria-hidden="true">›</span>
             </button>
             <button type="button" class="drill-card" data-mode="5" tabindex="-1">
-              <span class="mode-number" aria-hidden="true">04</span>
+              <span class="mode-number" aria-hidden="true">05</span>
               <span class="card-copy"><strong>Attack</strong><span>Sette sfide, dal 5 contro 1 all’1 contro 2. Segna in 30 s.</span></span>
               <span class="card-enter" aria-hidden="true">›</span>
             </button>
@@ -196,6 +202,7 @@
           <p class="kicker" id="match-full-title">FISCHIO FINALE · AMICHEVOLE</p>
           <div class="match-final-line"><img src="./football/match/milan.svg" alt="Milan"><strong id="match-final-score"></strong><img src="./football/match/inter.svg" alt="Inter"></div>
           <div class="match-final-goals"><div><b>Milan</b><ul id="match-finals-0"></ul></div><div><b>Inter</b><ul id="match-finals-1"></ul></div></div>
+          <p id="master-match-reward" hidden></p>
           <div class="match-final-actions"><button type="button" id="match-replay" class="pixel-button prominent">NUOVA AMICHEVOLE</button><button type="button" id="match-exit" class="pixel-button">← STADIO</button></div>
         </section>
         <div id="engine-status" class="engine-status" role="status" hidden></div>
@@ -280,6 +287,6 @@
     <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=attacco1"></script>
+  <script type="module" src="./football/section.js?v=master1"></script>
 </body>
 </html>

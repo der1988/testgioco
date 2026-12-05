@@ -2,7 +2,8 @@ import { keyboard as K, directions, movement, navigation } from "../keyboard-lay
 import { createFootballMenuAudio } from "./menu-audio.js?v=kickoff1";
 import { mountMenuPlayer } from "./menu-player.js?v=kickoff2";
 
-import { matchUI } from "./match-ui.js?v=squadre1";
+import { matchUI } from "./match-ui.js?v=master1";
+import { createMasterMenu } from "./master-ui.js?v=master1";
 
 const menuAudio = createFootballMenuAudio();
 menuAudio.setMenuActive(true);
@@ -22,7 +23,13 @@ const status = $("#engine-status"), outcome = $("#drill-outcome"), result = $("#
 const stick=$("#touch-move"), attackBar=$("#attack-bar");
 const attackStages=[[5,1],[4,1],[4,2],[3,1],[3,2],[2,2],[1,2]];
 const clamp = (n,low,high) => Math.min(high,Math.max(low,n));
-const isMatch=n=>n===6||n===7;
+const isMatch=n=>n===6||n===7||n===8;
+let masterFixture=null;
+const master=createMasterMenu({
+  prepare:(home,away,fixture)=>{masterFixture=fixture;matchUI.openMaster(home,away);},
+  exit:()=>{master.close();list.hidden=false;menuSelect(current,true);menuAudio.sound("back");},
+  sound:kind=>menuAudio.sound(kind),
+});
 let current = 0, mode = null, version = 0, engine, enginePromise;
 let seed = 0, started = false, previousOutcome = 0, playingConfig=null;
 let inSetup=false, settingIndex=0;
@@ -92,6 +99,7 @@ function halt() {
 }
 function menu() {
   if(mode===null)return;
+  const returnToCareer=mode===8;
   version++;
   halt();
   matchUI.pointer.reset();
@@ -103,7 +111,9 @@ function menu() {
   previousOutcome=0;
   // Triggers held in active play never become a navigation shortcut until released.
   triggerReady=false;
-  menuSelect(current,true);
+  if(returnToCareer){
+    masterFixture=null;matchUI.leaveMaster();list.hidden=true;master.open();
+  }else menuSelect(current,true);
 }
 function showOutcome(code) {
   previousOutcome=code;
@@ -321,6 +331,13 @@ function frame(now) {
   if(matchUI.isOpen||inSetup||mode===null||paused||isMatch(mode)&&matchUI.finished()){
     matchUI.pointer.move(clamp(pad?.axes?.[2]??0,-1,1),clamp(pad?.axes?.[3]??0,-1,1),elapsed);
   }
+  if(master.isOpen){
+    if(edges.circle){if(!matchUI.pointer.dismiss())$("#master-back").click();return;}
+    const direction=menuDirection(now,moving);
+    if(direction){menuAudio.sound("select");master.navigate(direction,matchUI.pointer);}
+    if(edges.cross)master.accept(matchUI.pointer);
+    return;
+  }
   if(matchUI.isOpen){
     if(edges.circle){if(!matchUI.pointer.dismiss())closeMatchSetup();return;}
     const direction=menuDirection(now,moving);
@@ -405,7 +422,15 @@ function frame(now) {
     paintSetpiece(aiming,aiming&&isMatch(mode)&&engine._football_lab_match_get(0,0)===7);
     paintPower(replay||previousOutcome?0:engine._football_lab_power?.()??0);
     refreshModeBar();
-    if(isMatch(mode))matchUI.animate();
+    if(isMatch(mode)){
+      matchUI.animate();
+      if(mode===8&&masterFixture&&matchUI.finished()){
+        const gain=master.finish(masterFixture,engine._football_lab_match_get(3,0),engine._football_lab_match_get(3,1));
+        const reward=$("#master-match-reward");
+        reward.hidden=false;reward.textContent=gain===null?"Risultato già registrato.":"+"+gain+" ◈ · Risultato registrato";
+        masterFixture=null;
+      }
+    }
     const code=engine._football_lab_outcome();
     if(mode!==3&&(code===0||code===1||code===2)&&code!==previousOutcome)showOutcome(code);
   } catch (error) {
@@ -424,17 +449,24 @@ function menuDirection(now,{x,y}){
 function closeMatchSetup(){
   menuAudio.sound("back");
   if(matchUI.editing){matchUI.close(false);selectPause(1);return;}
+  if(matchUI.isMaster){
+    matchUI.close();matchUI.leaveMaster();masterFixture=null;master.open();return;
+  }
   if(matchUI.returnToTeams())return;
   matchUI.close();list.hidden=false;menuSelect(current,true);
 }
 function reopenMatchSetup(){
-  const n=mode;menu();openCard(cards.findIndex(c=>Number(c.dataset.mode)===n));
+  const n=mode;menu();if(n===8)return;openCard(cards.findIndex(c=>Number(c.dataset.mode)===n));
 }
 $("#match-back").addEventListener("click",closeMatchSetup);
 $("#match-start").addEventListener("click",()=>{
   if(matchUI.editing){matchUI.close(true);resumePlay();return;}
   menuAudio.sound("confirm");
-  const n=matchUI.isLocal?7:6;
+  const n=matchUI.isMaster?8:matchUI.isLocal?7:6;
+  if(n===8){
+    const {starters,formation}=matchUI.masterLineup;
+    master.lineup(starters,formation);
+  }
   matchUI.audio.init();matchUI.close();void launch(n);
 });
 $("#match-replay").addEventListener("click",reopenMatchSetup);
@@ -447,7 +479,8 @@ function openCard(index){
   menuAudio.sound("confirm");
   matchUI.pointer.reset();
   const n=Number(cards[index].dataset.mode);
-  if(isMatch(n)){list.hidden=true;matchUI.open(false,n===7);}
+  if(n===8){list.hidden=true;master.open();}
+  else if(isMatch(n)){list.hidden=true;matchUI.open(false,n===7);}
   else if(n===3)openSetup();
   else void launch(n);
 }
@@ -476,6 +509,13 @@ for(const item of document.querySelectorAll(".pause-actions button"))item.addEve
 window.addEventListener("keydown",event=>{
   const {code}=event;
   const onButton=event.target.closest?.("button,a");
+  if(master.isOpen){
+    if(code==="Escape"||code===K.circle){event.preventDefault();if(!matchUI.pointer.dismiss())$("#master-back").click();return;}
+    if(code===K.cross){event.preventDefault();if(!event.repeat)master.accept(matchUI.pointer);return;}
+    const dir=navigation[code];
+    if(dir){event.preventDefault();master.navigate(dir==="up"||dir==="left"?-1:1,matchUI.pointer);}
+    return;
+  }
   if(matchUI.isOpen){
     if(code==="Escape"){event.preventDefault();if(!matchUI.pointer.dismiss())closeMatchSetup();return;}
     if(code===K.cross){event.preventDefault();if(!event.repeat)matchUI.accept();return;}

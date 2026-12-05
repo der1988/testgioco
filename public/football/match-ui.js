@@ -1,11 +1,12 @@
 import { skillCards } from "./match-cards.js?v=carte1";
 import { createFieldRadar } from "./match-field-radar.js?v=tempo2";
-import { createMatchPointer } from "./match-pointer.js?v=squadre2";
+import { createMatchPointer } from "./match-pointer.js?v=master1";
 import { clubs as catalog, roles, formations, clubPlayer, bodyLabel } from "./match-rosters.js?v=fisico2";
 import { localNations, localKits, localPlayer } from "./local-rosters.js?v=traiettoria1";
 import { localGrounds, localFormations, localPlans } from "./local-grounds.js?v=traiettoria1";
 import { playerOverall, teamOverall } from "./match-overall.js?v=ovr1";
 import { skillHex, meanSkills } from "../skill-hex.js?v=esa1";
+import { masterKits } from "./master-rosters.js?v=master1";
 import { createMatchAudio } from "./match-audio.js?v=amichevole2";
 
 const $=s=>document.querySelector(s);
@@ -14,7 +15,7 @@ const phaseText={1:"INGRESSO IN CAMPO",2:"CALCIO D’INIZIO",3:"GOL",4:"RIMESSA 
   5:"CALCIO D’ANGOLO",6:"RINVIO DAL FONDO",7:"CALCIO DI PUNIZIONE",
   8:"CALCIO DI RIGORE",9:"INTERVALLO",10:"FINE PARTITA"};
 const timeText=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
-const crestURL=c=>localMatch?c.badge:"./football/match/"+c.crest+".svg";
+const crestURL=c=>(localMatch||masterMatch)&&c.badge?c.badge:"./football/match/"+c.crest+".svg";
 const crest=c=>'<img alt="" src="'+crestURL(c)+'">';
 const audio=createMatchAudio();
 const setup=$("#match-setup"), tv=$("#match-scoreboard"), end=$("#match-fulltime"), banner=$("#match-call");
@@ -38,22 +39,23 @@ const groundPick=$("#match-ground-pick"), groundGrid=$("#match-ground-grid");
 const patternNote=$("#match-pattern-note");
 const grouping=[0,2,3,5,1,4,6,7,8,9];
 const regularPlans=[...tactic.options].map(opt=>[opt.textContent,""]);
-let localMatch=false, ground=localGrounds[0];
+let masterMatch=false, masterBase=null, localMatch=false, ground=localGrounds[0];
 const savedModes={};
 const listOf=()=>localMatch?localNations:catalog;
 const shapeOf=side=>(localMatch?localFormations:formations)[shapes[side]];
-const footballer=id=>localMatch?localPlayer(id):clubPlayer(id);
+const footballer=id=>masterMatch?(id>=200?clubs[1].roster[id-200]:id>=100?clubs[0].roster[id-100]:null):localMatch?localPlayer(id):clubPlayer(id);
 const slotCount=()=>elevens[0].length;
 const lastSlot=()=>slotCount()-1;
 
 let setupStep="home";
 const speed=$("#match-speed");
-const fullName=c=>localMatch?c.label:c.label+" "+c.edition;
+const fullName=c=>localMatch||masterMatch?c.label:c.label+" "+c.edition;
 const clubs=[catalog[0],catalog[1]];
 const shortName=c=>c.code??c.label.slice(0,3).toUpperCase();
 const lighter=k=>k===3||k===4||k===5;
 function kits(){
   if(localMatch)return localKits(...clubs);
+  if(masterMatch)return masterKits(...clubs);
   const home=clubs[0].kit??0, away=clubs[1].kit??1;
   const sameHue=home===away||[1,2].includes(home)&&[1,2].includes(away)||
     [0,6].includes(home)&&[0,6].includes(away)||[3,4].includes(home)&&[3,4].includes(away);
@@ -347,8 +349,33 @@ roster.addEventListener("change",()=>{
   if(formerSlot>=0)xi[formerSlot]=xi[slot];
   xi[slot]=newcomer;redraw();
 });
+function leaveMaster(){
+  if(!masterMatch)return;
+  ({elevens,shapes}=masterBase);
+  clubs.splice(0,2,...masterBase.teams);
+  difficulty.value=masterBase.difficulty;duration.value=masterBase.duration;
+  tactic.value=masterBase.tactic;durationLabel();
+  masterMatch=false;masterBase=null;teams.children[1].disabled=false;
+}
+function openMaster(home,away){
+  leaveMaster();
+  setMode(false);
+  masterBase={teams:[...clubs],elevens,shapes,difficulty:difficulty.value,duration:duration.value,tactic:tactic.value};
+  masterMatch=true;
+  const nativeClub=(c,side)=>({...c,roster:c.roster.map((p,i)=>({...p,id:(side+1)*100+i}))});
+  clubs.splice(0,2,nativeClub(home,0),nativeClub(away,1));
+  elevens=clubs.map(c=>[...c.starters]);
+  shapes=clubs.map(c=>c.formation);
+  team=0;slot=lastSlot();editing=false;
+  speed.value="1.8";speedLabel();
+  difficulty.value="1";duration.value="180";tactic.value="0";durationLabel();
+  fill($("#match-start"),"▶ ENTRA IN CAMPO");
+  fill($("#match-setup-hint"),"Scegli titolari e modulo. La rosa avversaria è già schierata.");
+  teams.children[1].disabled=true;
+  setup.hidden=false;stage("formation");
+}
 function open(inGame=false, local=false){
-  if(!inGame){setMode(local);speed.value="1.8";speedLabel();}
+  if(!inGame){leaveMaster();setMode(local);speed.value="1.8";speedLabel();}
   editing=inGame;
   if(inGame){
     const read=controller._football_lab_match_get;
@@ -387,8 +414,8 @@ function stage(which){
   fill($("#match-setup-title"),title);
   const stages=localMatch?["ground","home","away","formation"]:["home","away","formation"];
   const step=String(stages.indexOf(which)+1).padStart(2,"0");
-  fill($("#match-setup-kicker"),editing?"IN PAUSA · "+fullName(clubs[0]):(localMatch?"LOCAL GROUNDS":"AMICHEVOLE")+" · "+step+" / 0"+stages.length);
-  fill($("#match-back"),editing?"← PAUSA":onGround?"← MENU":away?"← LA TUA SQUADRA":choosing?(localMatch?"← CAMPO":"← MENU"):"← AVVERSARIA");
+  fill($("#match-setup-kicker"),editing?"IN PAUSA · "+fullName(clubs[0]):masterMatch?"MASTER LEAGUE · "+clubs[0].label+" / "+clubs[1].label:(localMatch?"LOCAL GROUNDS":"AMICHEVOLE")+" · "+step+" / 0"+stages.length);
+  fill($("#match-back"),editing?"← PAUSA":masterMatch?"← CAMPIONATO":onGround?"← MENU":away?"← LA TUA SQUADRA":choosing?(localMatch?"← CAMPO":"← MENU"):"← AVVERSARIA");
   fill($("#match-step-note"),away?"Tu: "+fullName(clubs[0])+" · Scegli chi affrontare.":"Scegli la tua squadra per continuare.");
   fill(nextTeam,away?"FORMAZIONI ▶":"AVVERSARIA ▶");
   if(onGround)paintGround();else redraw();
@@ -424,6 +451,7 @@ function close(apply=false){
     tactic.value=saved.plan;saved=null;
     difficulty.disabled=duration.disabled=false;rules.hidden=false;
     editing=false;live=null;teams.children[1].hidden=false;
+    teams.children[1].disabled=masterMatch;
     delete document.body.dataset.matchEdit;
   }
 }
@@ -500,8 +528,10 @@ function configure(engine){
     finalArt.src=img.src;finalArt.alt=label;
     fill(end.querySelectorAll(".match-final-goals div>b")[side],label);
   }
-  fill($("#match-full-title"),"FISCHIO FINALE · "+(localMatch?"LOCAL GROUNDS":"AMICHEVOLE"));
-  fill($("#match-replay"),localMatch?"NUOVA PARTITA":"NUOVA AMICHEVOLE");
+  fill($("#match-full-title"),"FISCHIO FINALE · "+(masterMatch?"MASTER LEAGUE":localMatch?"LOCAL GROUNDS":"AMICHEVOLE"));
+  fill($("#match-replay"),masterMatch?"TORNA AL CAMPIONATO":localMatch?"NUOVA PARTITA":"NUOVA AMICHEVOLE");
+  $("#match-exit").hidden=masterMatch;
+  $("#master-match-reward").hidden=true;
   controller=engine;previous=-1;prevAudio=[0,0,0,0];
   previousSubs=0;noticeUntil=0;
   return true;
@@ -548,7 +578,7 @@ function animate(){
   banner.hidden=phase===0||phase===10;
   banner.dataset.phase=String(phase);
   let text=phaseText[phase]??"", message="";
-  if(phase===1){text=localMatch?"LOCAL GROUNDS":"AMICHEVOLE";message=clubs.map(fullName).join(" vs ")+(localMatch?" · "+ground.name:"");}
+  if(phase===1){text=masterMatch?"MASTER LEAGUE":localMatch?"LOCAL GROUNDS":"AMICHEVOLE";message=clubs.map(fullName).join(" vs ")+(localMatch?" · "+ground.name:"");}
   if(phase===3)message=(footballer(read(12,0))?.name??"")+(person===1?" · autogol":"");
   if(phase===9)message=home+" : "+away+" · Cambio campo";
   if(phase===2||phase>=4&&phase<=8){
@@ -577,9 +607,11 @@ function animate(){
   }
   previous=phase;
 }
-export const matchUI={open,close,navigate,accept,advance,configure,show,animate,pause,pointer,
+export const matchUI={open,openMaster,leaveMaster,
+  get isMaster(){return masterMatch;},
+  get masterLineup(){return {starters:[...elevens[0]],formation:shapes[0]};},close,navigate,accept,advance,configure,show,animate,pause,pointer,
   returnToTeams:()=>{
-    if(editing||setupStep==="ground"||setupStep==="home"&&!localMatch)return false;
+    if(masterMatch||editing||setupStep==="ground"||setupStep==="home"&&!localMatch)return false;
     stage(setupStep==="formation"?"away":setupStep==="away"?"home":"ground");return true;
   },
   get isLocal(){return localMatch;},get ground(){return ground;},

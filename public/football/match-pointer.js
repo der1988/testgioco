@@ -1,7 +1,7 @@
 export function createMatchPointer(cursor,popup,scope) {
   let x=0,y=0,active=false,hover=null,select=null;
   const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
-  const menus="#drill-list,#match-setup,#drill-setup,#pause-menu,#match-fulltime,#match-pointer-options";
+  const menus="#drill-list,#master-league,#match-setup,#drill-setup,#pause-menu,#match-fulltime,#match-pointer-options";
   const isControl=(n)=>n&&scope.contains(n)&&!n.disabled&&n.getClientRects().length&&(n.closest(menus)||n.id==="setup-lab-return");
   function target(){
     const n=document.elementFromPoint(x,y)?.closest('button,a,select,input[type="range"],label');
@@ -43,8 +43,11 @@ export function createMatchPointer(cursor,popup,scope) {
         const r=popup.getBoundingClientRect();
         if(x>=r.left-10&&x<=r.right+10&&(dy>.20&&y>=r.bottom-23&&y<=r.bottom+7||dy<-.20&&y<=r.top+23&&y>=r.top-7))
           popup.scrollTop+=dy*425*dt;
-      }else if(dy>.24&&y>innerHeight-26||dy<-.24&&y<26){
-        window.scrollBy(0,dy*470*dt);
+      }else{
+        const list=document.elementFromPoint(x,y)?.closest(".ml-player-list");
+        const rect=list?.getBoundingClientRect();
+        if(rect&&(dy>.24&&y>rect.bottom-24||dy<-.24&&y<rect.top+24))list.scrollTop+=dy*425*dt;
+        else if(dy>.24&&y>innerHeight-26||dy<-.24&&y<26)window.scrollBy(0,dy*470*dt);
       }
       cursor.style.transform="translate("+Math.round(x)+"px,"+Math.round(y)+"px)";
     }
