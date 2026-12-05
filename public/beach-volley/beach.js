@@ -1,6 +1,7 @@
 import { keyboard as K, navigation } from "../keyboard-layout.js";
 import { createVolley, volley } from "../atletica/volley.js?v=tramonto1";
 import { createVolleyMusic } from "../atletica/volley-music.js?v=sabbia1";
+import { createBeachMenuMusic } from "./menu-music.js?v=wave1";
 import { beachNations, beachRounds, beachMatchTarget, createBeachTournament } from "./tournament.js?v=tramonto1";
 import { skillHex, meanSkills } from "../skill-hex.js?v=esa1";
 import { beachProfile, beachSkills } from "./scouting.js?v=esa1";
@@ -17,8 +18,8 @@ let friendlySide=0;
 const squads=new Map();
 const practiceLabels={rally:"Scambio libero",receive:"Ricezione",spike:"Schiacciata",serve:"Battuta"};
 const findNation=id=>nations.find(n=>n.id===id)??nations[0];
-const audio=createVolleyMusic();
-audio.setActive(true);
+const matchMusic=createVolleyMusic(), menuMusic=createBeachMenuMusic();
+menuMusic.setActive(true);
 const stopScenery=mountBeachScenery($("beach-scene"));
 addEventListener("pagehide",e=>{if(!e.persisted)stopScenery();});
 
@@ -59,6 +60,7 @@ function panel(name){
   for(const id of panels)$("beach-"+id).hidden=id!==name;
   if(name==="teams"||name==="friendly")paintSquads(name);
   if(name==="bracket")paintBracket();
+  matchMusic.setActive(false);menuMusic.setActive(true);
   menu.hidden=false;play.hidden=true;result.hidden=true;
   game=null;gameSpec=null;completion=null;
   window.scrollTo(0,0);
@@ -243,6 +245,7 @@ function startGame(spec){
   game=createVolley({home:kit(home),away:kit(away,kitClash(home,away)),targetScore,training,
     onMatchEnd:({winner,score})=>finishGame(spec,winner,score)});
   screen="play";document.body.dataset.screen=screen;
+  menuMusic.setActive(false);matchMusic.setActive(true);
   menu.hidden=true;play.hidden=false;result.hidden=true;$("beach-retry").hidden=false;
   put($("beach-play-title"),spec.type==="tournament"?beachRounds[spec.round]:training?practiceLabels[training]:"Amichevole");
   put($("beach-play-controls"),volley[0].controls);
@@ -257,6 +260,7 @@ function drawGame(){
 function finishGame(spec,winner,score){
   if(screen!=="play"||gameSpec!==spec)return;
   screen="result";document.body.dataset.screen=screen;clear();
+  matchMusic.setActive(false);menuMusic.setActive(true);
   const won=winner===0;
   let headline=won?"Vittoria!":"Set agli avversari", note=flagName(spec.home)+" contro "+flagName(spec.away);
   const competitive=spec.type==="tournament";
