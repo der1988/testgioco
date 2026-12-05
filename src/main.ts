@@ -1,3 +1,4 @@
+import { drawLabWarGames, labWarGames } from "./lab-war-games";
 import { attic, atticMonitor, atticStations, atticCurios } from "./lab-attic";
 import { monitorFrames, monitorFrameSize } from "./lab-monitor-frames";
 import { drawLabCurio, labCurios } from "./lab-curios";
@@ -103,6 +104,8 @@ const closeCurio = document.querySelector<HTMLButtonElement>("#close-curio")!;
 const stadiumIcon = document.createElement("canvas");
 const circuitIcon = document.createElement("canvas");
 const athleticsIcon = document.createElement("canvas");
+const warGamesIcon = document.createElement("canvas");
+drawLabWarGames(warGamesIcon);
 const beachVolleyIcon = document.createElement("canvas");
 const coverIcon = document.createElement("canvas");
 drawLabStadium(stadiumIcon);
@@ -207,6 +210,8 @@ const coverSelection=()=>entries.length+3;
 const coverSaveKey="lab:cover";
 const beachVolleySelection=()=>entries.length+4;
 const beachVolleySaveKey="lab:beach-volley";
+const warGamesSelection=()=>entries.length+5;
+const warGamesSaveKey="lab:war-games";
 type StationKey = keyof typeof atticStations;
 type Curio = (typeof labCurios)[number];
 type BenchBox = {x:number;y:number;width:number;height:number};
@@ -712,7 +717,7 @@ async function startCatalog() {
   const restoredName=formerNames.get(savedName)??savedName;
   const savedIndex=savedName===stadiumSaveKey?stadiumSelection():savedName===circuitSaveKey?circuitSelection()
     :savedName===athleticsSaveKey?athleticsSelection():savedName===coverSaveKey?coverSelection()
-    :savedName===beachVolleySaveKey?beachVolleySelection():entries.findIndex(entry=>entry.name===restoredName);
+    :savedName===beachVolleySaveKey?beachVolleySelection():savedName===warGamesSaveKey?warGamesSelection():entries.findIndex(entry=>entry.name===restoredName);
   selection=savedIndex>=0?savedIndex:catalogOrder[0]??stadiumSelection();
   const oldLink = new URL(location.href);
   if (oldLink.searchParams.has("sezione")) {
@@ -740,6 +745,7 @@ function launchSelected() {
   if (selection===athleticsSelection()) {openLandmark(labAthletics.url);return;}
   if (selection===coverSelection()) {openLandmark(labCover.url);return;}
   if (selection===beachVolleySelection()) {openLandmark(labBeachVolley.url);return;}
+  if (selection===warGamesSelection()) {openLandmark(labWarGames.url);return;}
   if (!currentEntry()) return;
   audio.unlock();
   launch(true);
@@ -1112,8 +1118,8 @@ function update(dt: number) {
 }
 function selectCard(index: number, focus = false) {
   const entry = entries[index];
-  const stadium=index===stadiumSelection(), circuit=index===circuitSelection(), athletics=index===athleticsSelection(), cover=index===coverSelection(), beachVolley=index===beachVolleySelection();
-  if (!entry && !stadium && !circuit && !athletics && !cover && !beachVolley) return;
+  const stadium=index===stadiumSelection(), circuit=index===circuitSelection(), athletics=index===athleticsSelection(), cover=index===coverSelection(), beachVolley=index===beachVolleySelection(),warGames=index===warGamesSelection();
+  if (!entry && !stadium && !circuit && !athletics && !cover && !beachVolley && !warGames) return;
   const changed = selection !== index;
   selection = index;
   if(changed)railColumn=catalogRows.find(row=>row.indices.includes(index))?.indices.indexOf(index)??0;
@@ -1194,6 +1200,22 @@ function selectCard(index: number, focus = false) {
     previewPixels.c.imageSmoothingEnabled=false;
     previewPixels.c.drawImage(beachVolleyIcon,0,0,320,180);
     monitorCopy.scrollTop=0;
+  } else if (warGames && currentPlate!==warGamesSaveKey) {
+    currentPlate=warGamesSaveKey;
+    selectionName.textContent=labWarGames.name;
+    selectionGoal.textContent="Missione 01: Il segnale perduto.";
+    selectionBio.textContent="Tre reclute, una giungla e un radiofaro da recuperare.";
+    selectionControls.textContent="✕ per aprire il menu missioni.";
+    selectionAlternate.textContent="H / Invio o Avvia.";
+    alternateGuide.hidden=false;
+    alternateGuide.open=false;
+    previewCanvas.setAttribute("aria-label","Anteprima di War Games");
+    delete previewCanvas.dataset.recorded;
+    previewCanvas.dataset.entry=labWarGames.name;
+    previewPixels.rect(0,0,320,180,"#293c30");
+    previewPixels.c.imageSmoothingEnabled=false;
+    previewPixels.c.drawImage(warGamesIcon,25,0,270,180);
+    monitorCopy.scrollTop=0;
   } else if (cover && currentPlate!==coverSaveKey) {
     currentPlate=coverSaveKey;
     selectionName.textContent=labCover.name;
@@ -1231,7 +1253,7 @@ function selectCard(index: number, focus = false) {
   playButton.setAttribute("aria-label",`Avvia ${selectionName.textContent}`);
   paintRecordedScreen();
   selectionRecord.hidden = true;
-  if (changed) store("moonybaboon.micro.selection.v1",stadium ? stadiumSaveKey : circuit ? circuitSaveKey : athletics ? athleticsSaveKey : cover ? coverSaveKey : beachVolley ? beachVolleySaveKey : entry.name);
+  if (changed) store("moonybaboon.micro.selection.v1",stadium ? stadiumSaveKey : circuit ? circuitSaveKey : athletics ? athleticsSaveKey : cover ? coverSaveKey : beachVolley ? beachVolleySaveKey : warGames ? warGamesSaveKey : entry.name);
   if (focus) {
     cards[index]?.focus({ preventScroll: true });
   }
@@ -1247,7 +1269,7 @@ function revealRailCard(card?:HTMLButtonElement){
 function mountBench() {
   if(benchTargets.length)return;
   for(const {key,label} of catalogSections) {
-    if(key==="beach-volley")continue; // This cart has its own beach hut, not a workshop machine.
+    if(key==="beach-volley"||key==="war-games")continue; // This cart has its own beach hut, not a workshop machine.
     const station=key, box=atticStations[station];
     if(!box)continue;
     const el=document.createElement("button");
@@ -1295,6 +1317,7 @@ function catalog(stamp:number) {
       {name:labAthletics.name,key:"athletics",index:athleticsSelection,draw:drawLabAthletics},
       {name:labCover.name,key:"cover",index:coverSelection,draw:drawLabCover},
       {name:labBeachVolley.name,key:"beachVolley",index:beachVolleySelection,draw:drawLabBeachVolley},
+      {name:labWarGames.name,key:"warGames",index:warGamesSelection,draw:drawLabWarGames},
     ]) {
       const card=document.createElement("button"),icon=document.createElement("canvas");
       card.type="button";

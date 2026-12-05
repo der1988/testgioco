@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#172922">
+<title>War Games · Moonybaboon LAB</title>
+<link rel="stylesheet" href="./war-games/war.css?v=1">
+</head>
+<body>
+<main id="menu">
+  <header><a href="./" id="home">‹ LAB</a><p>MOONYBABOON LAB / SALA OPERATIVA</p></header>
+  <h1>WAR GAMES</h1>
+  <h2>Seleziona missione</h2>
+  <button type="button" class="mission" id="mission">
+    <canvas id="preview" width="384" height="216" aria-hidden="true"></canvas>
+    <span class="mission-copy"><small>01 / GIUNGLA</small><strong>Il segnale perduto</strong><span>Recupera il radiofaro e porta la squadra alla zona di rientro. Le sentinelle robotiche sorvegliano la valle.</span><b id="mission-status">✕ / INVIO · PARTI</b></span>
+  </button>
+</main>
+<section id="play" hidden aria-label="War Games, missione 01">
+  <div id="stage">
+    <canvas id="screen" width="384" height="216" aria-label="Campo di gioco"></canvas>
+    <div id="touch">
+      <div class="stick" data-stick="left" aria-label="Movimento"><i></i><b>MOVE</b></div>
+      <div class="stick" data-stick="right" aria-label="Mira"><i></i><b>AIM</b></div>
+      <button type="button" id="touch-group" aria-label="Raggruppa o separa">✕</button>
+      <button type="button" id="touch-fire" aria-label="Spara">R2</button>
+    </div>
+    <div id="end" hidden>
+      <div class="result" role="dialog" aria-modal="true" aria-labelledby="outcome">
+        <small>MISSIONE 01 / RAPPORTO</small><h2 id="outcome"></h2><p id="summary"></p>
+        <div><button type="button" id="retry">Rigioca</button><button type="button" id="missions">Missioni</button></div>
+      </div>
+    </div>
+  </div>
+  <footer>
+    <div><output id="objective" aria-live="polite"></output><output id="group"></output></div>
+    <div><span>LS Muovi · RS Mira · R2 Spara · ✕ Squadra</span><span class="keyboard">WASD · Frecce · E · H</span><button type="button" id="back">Start / Esc · Missioni</button></div>
+  </footer>
+</section>
+<script type="module" src="./war-games/war.js?v=1"></script>
+</body>
+</html>

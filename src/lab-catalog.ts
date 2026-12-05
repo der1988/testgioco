@@ -1,4 +1,4 @@
-export type LabCatalogKey = "animali" | "calcio" | "atletica" | "motori" | "beach-volley" | "altro";
+export type LabCatalogKey = "animali" | "calcio" | "atletica" | "motori" | "beach-volley" | "altro" | "war-games";
 type LabCatalogTitle = { title:string; other?:boolean };
 export type LabCatalogSection={key:LabCatalogKey;label:string;indices:number[]};
 
@@ -15,6 +15,7 @@ export function groupLabCatalog(titles:readonly LabCatalogTitle[]):LabCatalogSec
     {key:"atletica",label:"Atletica",indices:[titles.length+2]},
     {key:"beach-volley",label:"Beach Volley",indices:[titles.length+4]},
     {key:"motori",label:"Motori",indices:[titles.length+1]},
+    {key:"war-games",label:"War Games",indices:[titles.length+5]},
     ...(extra.length?[{key:"altro" as const,label:"Altro",indices:extra}]:[]),
   ];
 }
@@ -45,7 +46,7 @@ export function groupLabRows(sections:readonly LabCatalogSection[]):LabCatalogRo
   const games=(...keys:LabCatalogKey[])=>keys.flatMap(key=>sections.find(section=>section.key===key)?.indices??[]);
   return [
     {key:"natura",label:"Animali, insetti e organismi",indices:games("animali")},
-    {key:"speciali",label:"Calcio, Atletica, Beach Volley e Motori",indices:games("calcio","atletica","beach-volley","motori")},
+    {key:"speciali",label:"Calcio, Atletica, Beach Volley, Motori e War Games",indices:games("calcio","atletica","beach-volley","motori","war-games")},
     {key:"altro",label:"Altro",indices:games("altro")},
   ];
 }
