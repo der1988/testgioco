@@ -22,6 +22,8 @@
 // The browser-side scout sheet configures the very same players the C engine moves.
 enum { RUN, ENTRY, KICKOFF, GOAL, THROW, CORNER, GOALKICK, FREEKICK, PENALTY, HALF, FULL };
 enum { WHISTLE, KICK, POST, CHEER };
+enum { FK_SHORT=1, FK_LONG, FK_SHOT };
+#define FK_CHARGE_MAX .72f
 enum { SLOTS=11, MAX_GOALS=64 };
 static int ground_mode;
 EMSCRIPTEN_KEEPALIVE void football_lab_match_ground(int ground){
@@ -104,7 +106,8 @@ static struct match_session {
     float stamina[2][SLOTS], sensor[2][SLOTS];
     struct player_constants base[2][SLOTS];
     struct match_profile bench[SLOTS];
-    float release_at;
+    float release_at, free_charge;
+    int free_button;
     struct lab_restart_aim restart_aim;
     int restart_buttons, restart_ready, whistle_done, native_settling;
     float staging_time;
@@ -1033,6 +1036,7 @@ static void finish_restart_staging(struct game_state *g){
 static void restart(struct game_state *g,int kind,int side,v2 pos) {
     m.phase=kind; m.side=side; m.spot=pos; m.hold=0;
     m.release_at=0; m.restart_buttons=0;
+    m.free_button=0; m.free_charge=0;
     m.restart_aim=(struct lab_restart_aim){0};
     m.staging_time=0;m.restart_ready=0;m.whistle_done=0;
     if(kind==KICKOFF)m.responsible=-1;
@@ -1243,15 +1247,34 @@ static v2 delivery_target(struct game_state *g,int team,int kind,int shot,v2 aim
     }
     return best?best->transform.position:Vector2Add(m.spot,(v2){0,sign*100});
 }
+static int free_kind(int mask){
+    return mask&1?FK_SHOT:mask&8?FK_LONG:FK_SHORT;
+}
+static float free_power(void){return timed(m.free_charge/FK_CHARGE_MAX);}
+static v2 free_long_target(struct game_state *g,int team,v2 fallback){
+    const v2 goal=g->vars.pitch.goal[g->vars.teams[1-team].play_context.pitch_side].center;
+    const float forward=goal.y<m.spot.y?-1.f:1.f, reach=ground_mode?168.f:224.f;
+    float best=1e6f;v2 target=fallback;
+    for(int i=1;i<slots();i++){
+        const struct entity *mate=m.players[team][i];
+        if(mate==m.taker)continue;
+        const v2 d=Vector2Subtract(mate->transform.position,m.spot);
+        const float distance=Vector2Length(d);
+        if(distance<75.f)continue;
+        const float advance=d.y*forward;
+        const float score=fabsf(distance-reach)-Clamp(advance,-110.f,170.f)*.36f;
+        if(score<best){best=score;target=mate->transform.position;}
+    }
+    return target;
+}
 struct restart_delivery { v3 start,velocity; v2 target; float curve; int shot,lob; };
 static struct restart_delivery build_delivery(struct game_state *g,int buttons,int guided){
     const int kind=m.phase, team=m.side;
-    const enum pitch_side against=g->vars.teams[1-team].play_context.pitch_side;
-    const v2 goal=g->vars.pitch.goal[against].center;
-    const int shot=kind!=KICKOFF&&(kind==PENALTY||(guided?
-        kind==FREEKICK&&Vector2Distance(m.spot,goal)<(ground_mode?249.f:321.f):(buttons&1)));
-    const int lob=kind!=KICKOFF&&(kind==CORNER||kind==GOALKICK||(!guided&&(buttons&8)));
-    const v2 target=delivery_target(g,team,kind,shot,(v2){0});
+    const int charge=guided&&kind==FREEKICK, action=free_kind(buttons);
+    const int shot=kind!=KICKOFF&&(kind==PENALTY||(charge?action==FK_SHOT:!guided&&(buttons&1)));
+    const int lob=kind!=KICKOFF&&(kind==CORNER||kind==GOALKICK||(charge?action==FK_LONG:!guided&&(buttons&8)));
+    v2 target=delivery_target(g,team,kind,shot,(v2){0});
+    if(charge&&action==FK_LONG)target=free_long_target(g,team,target);
     const v2 delta=Vector2Subtract(target,m.spot);
     const float dist=Vector2Length(delta);
     v2 dir=Vector2Normalize(delta);
@@ -1266,8 +1289,14 @@ static struct restart_delivery build_delivery(struct game_state *g,int buttons,i
     const struct match_profile *p=&profile[team][slot(m.taker)];
     float force=kind==KICKOFF?83:kind==PENALTY?340:kind==CORNER?Clamp(dist*.93f,205,490):
         shot?300:lob?Clamp(dist*1.1f,147,300):Clamp(85+dist*.62f,105,205);
+    float loft=kind==THROW?38:kind==PENALTY?11:kind==CORNER?Clamp(49+dist*.05f,55,78):lob?49:shot?21:0;
+    if(charge){
+        const float u=free_power();
+        if(action==FK_SHORT){force=Lerp(70.f,Clamp(173.f+dist*.32f,182.f,235.f),u);loft=0;}
+        else if(action==FK_LONG){force=Lerp(138.f,Clamp(243.f+dist*.30f,269.f,350.f),u);loft=Lerp(37.f,73.f,u);}
+        else{force=Lerp(183.f,478.f,u);loft=Lerp(10.f,41.f,u);}
+    }
     if(shot)force*=kind==FREEKICK?lab_match_shot(g,m.taker->header.id):.72f+p->shot*.0043f;
-    const float loft=kind==THROW?38:kind==PENALTY?11:kind==CORNER?Clamp(49+dist*.05f,55,78):lob?49:shot?21:0;
     const v2 pos=Vector2Add(m.spot,Vector2Scale(dir,kind==THROW?10:4));
     return (struct restart_delivery){
         .start={pos.x,kind==THROW?17:4,pos.y},
@@ -1280,9 +1309,17 @@ int lab_match_setpiece_active(struct game_state *g){
     return active(g)&&m.side==TS_HOME&&m.taker&&m.restart_ready&&
         (m.phase==KICKOFF||(m.phase>=THROW&&m.phase<=PENALTY));
 }
+int lab_match_setpiece_charge(struct game_state *g){
+    if(!g||!lab_match_setpiece_active(g)||m.phase!=FREEKICK||!m.free_button)return 0;
+    return free_kind(m.free_button)*1000+(int)roundf(free_power()*100.f);
+}
+void lab_match_setpiece_cancel_charge(struct game_state *g){
+    if(!g||!active(g)||m.phase!=FREEKICK)return;
+    m.free_button=0;m.free_charge=0;
+}
 void lab_match_draw_setpiece(struct game_state *g){
     if(!lab_match_setpiece_active(g))return;
-    const struct restart_delivery delivery=build_delivery(g,m.restart_buttons,1);
+    const struct restart_delivery delivery=build_delivery(g,m.phase==FREEKICK?m.free_button:m.restart_buttons,1);
     lab_guided_draw(g,delivery.start,delivery.velocity,delivery.curve);
 }
 static void put_in_play(struct game_state *g,int buttons,int guided) {
@@ -1386,6 +1423,27 @@ int lab_match_frame(struct game_state *g,float dt,float x,float y,int buttons) {
         if(!prepare_restart_frame(g,dt))return 0;
         if(m.queued)apply_substitutions(g);
         const int human=m.side==TS_HOME;
+        if(human&&m.phase==FREEKICK){
+            if(m.free_button&&!(buttons&m.free_button)){
+                // Release commits exactly the power/aim drawn on the last
+                // frame, not unpreviewed stick or trigger changes this frame.
+                put_in_play(g,m.free_button,1);
+                m.free_button=0;m.free_charge=0;
+                return 1;
+            }
+            const float selected_spin=m.restart_aim.curve;
+            lab_guided_aim_step(&m.restart_aim,dt,x,y);
+            if(m.free_button&&!lab_guided_curve_selected())
+                m.restart_aim.curve=selected_spin;
+            if(!m.free_button){
+                const int charge_edges=edge&(1|2|8);
+                if(charge_edges){
+                    m.free_button=charge_edges&1?1:charge_edges&8?8:2;
+                    m.free_charge=0;
+                }
+            }else m.free_charge=fminf(FK_CHARGE_MAX,m.free_charge+dt);
+            return 0;
+        }
         if(human&&!m.restart_buttons&&m.release_at==0){
             lab_guided_aim_step(&m.restart_aim,dt,x,y);
             if(edge&15)m.restart_buttons=edge&15;

@@ -166,6 +166,8 @@ static void release(struct game_state *g,struct sandbox_restart *r){
     b->ball.last_play_entity_id=r->taker;
     b->ball.last_play_type=shot.play;
     b->ball.last_play_time=g->time;
+    struct entity *kicker=entity_get(g->entity_repository,r->taker);
+    if(kicker)kicker->player.last_kick_time=g->time;
     entity_ball_set_last_touch(b,r->taker,g);
     entity_ball_end_possession(b,r->taker);
     if(shot.spin)lab_guided_spin(b,shot.spin);

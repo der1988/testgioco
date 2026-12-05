@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111d1d">
   <title>Football Game · Moonybaboon Lab</title>
-  <link rel="stylesheet" href="./football/section.css?v=traiettoria1">
-  <link rel="stylesheet" href="./football/match.css?v=carte1">
+  <link rel="stylesheet" href="./football/section.css?v=potenza1">
+  <link rel="stylesheet" href="./football/match.css?v=potenza1">
   <link rel="stylesheet" href="./football/front-menu.css?v=provincia1">
   <link rel="stylesheet" href="./football/setup-menu.css?v=figu1">
 </head>
@@ -190,6 +190,10 @@
         </div>
         <canvas id="match-pitch-radar" width="224" height="112" role="img" aria-label="Radar orizzontale: posizione dei giocatori e del pallone in tutto il campo" hidden></canvas>
         <div class="match-player-panel">
+          <div id="football-power" class="football-power" hidden>
+            <div class="power-caption"><span id="power-action">Potenza</span><output id="power-value" aria-hidden="true">0%</output></div>
+            <meter id="power-meter" min="0" max="100" value="0" aria-label="Potenza del gesto"></meter>
+          </div>
           <span id="match-live-player" class="match-live-player"></span>
           <label id="match-stamina" class="match-stamina" hidden><span>STAMINA</span><meter id="match-stamina-meter" min="0" max="100" low="38" high="68" optimum="100" value="100" aria-label="Stamina del giocatore controllato"></meter><output id="match-stamina-value">100%</output></label>
         </div>
@@ -270,7 +274,8 @@
             <span><kbd>LS ↔</kbd> Direzione <small>A / D</small></span>
             <span><kbd>LS ↕</kbd> Altezza <small>W / S</small></span>
             <span><kbd>L2 / R2</kbd> Effetto progressivo <small>Q / E</small></span>
-            <span><kbd>×</kbd> Batti <small>H</small></span>
+            <span id="restart-tap-guide"><kbd>×</kbd> Batti <small>H</small></span>
+            <span id="restart-hold-guide" hidden><kbd>× / ○ / □</kbd> Tieni per caricare, rilascia per battere <small>H / J / G</small></span>
           </span>
           <span id="match-switch-guide" hidden><kbd>RS</kbd> Cambio direzionale <small>Frecce</small></span>
           <span><kbd>OPTIONS</kbd> <b id="option-label">Esercizi</b> <small>Esc</small></span>
@@ -285,6 +290,6 @@
     <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=figu1"></script>
+  <script type="module" src="./football/section.js?v=potenza1"></script>
 </body>
 </html>

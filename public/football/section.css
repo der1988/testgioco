@@ -263,3 +263,8 @@ body[data-pieces="10"] .touch-actions button[data-bit="2"],body[data-pieces="13"
   .touch-curve { margin-left:auto; }
   .touch-curve button { min-height:27px;font-size:9px; }
 }
+
+body[data-aiming-restart]:not([data-charging-restart]) .touch-actions button:not([data-bit="2"]),
+body[data-charging-restart] .touch-actions button:not([data-bit="1"]):not([data-bit="2"]):not([data-bit="8"]) {display:none}
+
+body[data-aiming-restart] .touch-actions button > span {display:none}

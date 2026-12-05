@@ -30,5 +30,6 @@ test("production WASM exports the football match interface but not the QA hook",
   for(const name of ["config","player","get","selected","selected_slot","radar","queue","clear_queue","speed","kits","style","switch"])
     assert(glue.includes("_football_lab_match_"+name));
   assert(glue.includes("_football_lab_setpiece_input") && glue.includes("_football_lab_setpiece_active"));
+  assert(glue.includes("_football_lab_power") && glue.includes("_football_lab_cancel_kick_charge"));
   assert(!glue.includes("_football_lab_match_qa") && !glue.includes("_football_lab_setpiece_qa_guide"));
 });

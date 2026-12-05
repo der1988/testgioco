@@ -503,7 +503,7 @@ function configure(engine){
 function show(isMatch){
   tv.hidden=!isMatch;banner.hidden=true;end.hidden=true;
   radarCanvas.hidden=liveStamina.hidden=changeCall.hidden=cpuPanel.hidden=true;
-  if(!isMatch){close(false);audio.stop();controller=null;}
+  if(!isMatch){close(false);audio.stop();controller=null;fill($("#match-live-player"),"");}
 }
 function pause(paused){
   still=paused;
@@ -548,7 +548,7 @@ function animate(){
   if(phase===2||phase>=4&&phase<=8){
     message=fullName(clubs[owner])+(cause?" · Fallo di "+cause.name:"");
     if(read(25,0)===0)message+=" · I giocatori si schierano…";
-    else if(owner===0)message+=" · LS mira · L2 / R2 effetto · × batti";
+    else if(owner===0)message+=phase===7?" · Mira con LS · Rilascia per battere":" · LS mira · L2 / R2 effetto · × batti";
   }
   fill($("#match-call-title"),text);fill($("#match-call-note"),message);
   for(let i=0;i<4;i++){const value=read(9,i);if(value!==prevAudio[i])audio.event(i);prevAudio[i]=value;}

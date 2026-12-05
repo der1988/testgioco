@@ -8,13 +8,16 @@
 #include <math.h>
 
 static float curve_input;
+static int curve_selected;
 static const struct game_state *previewing;
 // Strong positive curl is right of the kicker's line, negative is left.
 EMSCRIPTEN_KEEPALIVE void football_lab_setpiece_input(float left,float right){
     left=isfinite(left)?Clamp(left,0.f,1.f):0.f;
     right=isfinite(right)?Clamp(right,0.f,1.f):0.f;
     curve_input=right-left;
+    curve_selected=left>.015f||right>.015f;
 }
+int lab_guided_curve_selected(void){return curve_selected;}
 static float stick(float v){
     if(!isfinite(v))return 0;
     const float a=Clamp(fabsf(v),0.f,1.f);

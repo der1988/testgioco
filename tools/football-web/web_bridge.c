@@ -1,8 +1,12 @@
 #include "game.h"
 #include "football_lab_match.h"
 #include "football_lab_direction.h"
+#include "entity_ball.h"
 #include "entity_player.h"
 #include "input.h"
+#include "constants.h"
+#include "macro.h"
+#include "math_ext.h"
 #include "football_lab_history.h"
 #include "football_lab_scenarios.h"
 #include "football_lab_sandbox_restart.h"
@@ -203,6 +207,7 @@ EMSCRIPTEN_KEEPALIVE void football_lab_resume(void) {
     last_frame = game->current_time = GetTime();
     game->accumulator = 0;
     football_lab_input(0, 0, 0);
+    if(scenario==LAB_MATCH)lab_match_setpiece_cancel_charge(game);
     for (unsigned i = 0; i < MAX_GAME_CONTROLLERS; ++i) {
         struct game_controller *controller = &game->input_manager->game_controllers[i];
         memset(&controller->state, 0, sizeof controller->state);
@@ -267,9 +272,34 @@ EMSCRIPTEN_KEEPALIVE int football_lab_setpiece_active(void){
     if(!game)return 0;
     return scenario==LAB_MATCH?lab_match_setpiece_active(game):lab_sandbox_restart_active(game);
 }
+EMSCRIPTEN_KEEPALIVE void football_lab_cancel_kick_charge(void){
+    if(!game)return;
+    if(scenario==LAB_MATCH)lab_match_setpiece_cancel_charge(game);
+    for(unsigned i=0;i<MAX_GAME_CONTROLLERS;i++)input_reset(&game->input_manager->game_controllers[i]);
+}
+EMSCRIPTEN_KEEPALIVE int football_lab_power(void){
+    if(!game||football_lab_history_viewing(game)||attack_transition||attack.outcome||challenge_outcome)return 0;
+    if(scenario==LAB_MATCH){
+        const int restart_power=lab_match_setpiece_charge(game);
+        if(restart_power||!lab_match_is_running(game))return restart_power;
+    }else if(game->gameplay.state_machine.current_state!=FS_PLAY)return 0;
+    const struct human_player *human=&game->human_players[0];
+    if(!human->enabled||entity_ball_team_in_possession(game->vars.ball.entity,game)!=human->team_side)return 0;
+    const struct game_controller *controller=&game->input_manager->game_controllers[human->game_controller_id];
+    const enum input_charge_lock_state state=controller->charge_lock.state;
+    if(state!=INPUT_CHARGE_LOCK_CHARGING&&state!=INPUT_CHARGE_LOCK_CHARGED)return 0;
+    const fg_time_t end=state==INPUT_CHARGE_LOCK_CHARGING?game->time:controller->charge_lock.end_time;
+    const fg_time_t held=fmax(0.,end-controller->charge_lock.start_time);
+    switch(controller->charge_lock.control_id){
+    case GAME_CONTROL_AUTOMATIC_PASS:
+    case GAME_CONTROL_PASS:return 1000+(int)roundf(PASS_POWER(held)*100.f);
+    case GAME_CONTROL_LONG_PASS:return 2000+(int)roundf(LONG_PASS_POWER(held)*100.f);
+    case GAME_CONTROL_SHOOT:return 3000+(int)roundf(SHOOT_POWER(held)*100.f);
+    default:return 0;
+    }
+}
 
 #ifdef LAB_MATCH_QA
-#include "entity_ball.h"
 #include "events_router.h"
 // Sandbox fixture: 0/1 = west/east touchline, 2/3 = north/south byline,
 // 4/5 = goal in north/south net. The normal gameplay listener sees the event.

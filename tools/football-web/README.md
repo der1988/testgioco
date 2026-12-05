@@ -45,7 +45,9 @@ Lo Stadio riusa il motore del gioco originale:
   di contatto terminano senza tagli; dopo il fischio i giocatori frenano
   e si spostano alle posizioni prima che la ripresa sia giocabile.
   × serve il compagno al calcio d’inizio, lancia la rimessa o crossa
-  dall’angolo. In punizione × passa, □ tira e ○ alza la palla.
+  dall’angolo. In punizione tieni e rilascia × per il passaggio corto,
+  ○ per quello lungo o □ per tirare. La carica raggiunge il massimo in
+  0,72 secondi; la traiettoria mostra il colpo anche mentre la barra sale.
   Il radar mostra tutti i giocatori, il pallone e la zona inquadrata.
   La stamina riduce progressivamente velocità e reattività; chi sta fermo
   recupera lentamente e tutti riposano all'intervallo. Con Start/Options
@@ -74,7 +76,10 @@ possesso la levetta continua a dirigere la corsa e R1 orienta il volto
 verso la palla. La velocità predefinita è 1,8 in tutte le modalità.
 Nelle riprese a favore, LS orizzontale regola la direzione e LS verticale
 regola l'altezza; L2 e R2 applicano un effetto proporzionale alla pressione
-(su tastiera WASD, Q ed E). La traccia si aggiorna prima di battere con ×.
+(su tastiera WASD, Q ed E). La traccia si aggiorna prima di battere;
+nelle punizioni segue anche la potenza fino al rilascio del comando.
+La barra sopra nome e stamina segue la carica effettiva del motore
+anche durante passaggi e tiri in gioco aperto.
 Amichevole e Local Grounds mantengono le riprese di partita; Allenamento
 guida le riprese native, e Attack conserva solo quelle rimaste alla squadra
 del giocatore, senza annullare i retry per perdita del possesso.

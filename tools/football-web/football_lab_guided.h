@@ -5,6 +5,7 @@
 
 struct entity;
 struct lab_restart_aim { float angle, loft, curve; };
+int lab_guided_curve_selected(void);
 void lab_guided_aim_step(struct lab_restart_aim *aim,float dt,float lsx,float lsy);
 v2 lab_guided_direction(v2 base,const struct lab_restart_aim *aim);
 float lab_guided_loft(float base,const struct lab_restart_aim *aim);

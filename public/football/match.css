@@ -136,3 +136,23 @@ body[data-match-edit] .match-fixture{display:none}
 .match-skill-cards strong{color:var(--skill);font-size:11px}
 .match-skill-cards li div span{color:#e1d8c6;margin-top:1px;font-size:10px}
 .match-skill-icon{color:var(--skill);display:grid;place-items:center;flex:none;width:15px;height:15px;border:1px solid var(--skill);font:11px monospace}
+
+/* The charge line sits directly above the existing identity and energy rows. */
+.match-player-panel:has(#football-power:not([hidden])) {display:grid}
+.football-power {min-width:0;display:grid;gap:3px;color:#ffe4a5}
+.power-caption {
+  display:flex;justify-content:space-between;align-items:baseline;gap:5px;
+  font-weight:700;font-size:clamp(7px,1.05vw,11px);text-transform:uppercase;line-height:1.04;
+}
+.power-caption span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.power-caption output {font-variant-numeric:tabular-nums}
+.football-power meter {
+  appearance:none;display:block;width:100%;height:8px;
+  background:#263041;border:1px solid #a68d6480;box-shadow:none;border-radius:0;
+}
+.football-power meter::-webkit-meter-bar {border:0;border-radius:0;background:#263041;box-shadow:none}
+.football-power meter::-webkit-meter-optimum-value {background:linear-gradient(90deg,#f1bd61,#ff9774);border-radius:0}
+.football-power meter::-moz-meter-bar {background:linear-gradient(90deg,#f1bd61,#ff9774)}
+.football-power[data-maxed] {color:#fff3c8}
+.football-power[data-maxed] meter {border-color:#ffdb91;box-shadow:0 0 5px #ffe0a873}
+@media (max-width:480px){.football-power meter{height:6px}}

@@ -2,7 +2,7 @@ import { keyboard as K, directions, movement, navigation } from "../keyboard-lay
 import { createFootballMenuAudio } from "./menu-audio.js?v=kickoff1";
 import { mountMenuPlayer } from "./menu-player.js?v=kickoff2";
 
-import { matchUI } from "./match-ui.js?v=figu1";
+import { matchUI } from "./match-ui.js?v=potenza1";
 
 const menuAudio = createFootballMenuAudio();
 menuAudio.setMenuActive(true);
@@ -33,7 +33,9 @@ let preferences={home:5,away:2,difficulty:0};
 let triggerReady = false, crossReady = false, previousPad = {cross:false,circle:false,options:false}, nextDirection = 0;
 const held = new Set(), touchButtons = new Map(), touchLatches = new Set();
 const touchCurve=new Map(), guide=$("#setpiece-guide"), curveControls=$("#touch-curve");
-let guided=false;
+const power=$("#football-power"), powerAction=$("#power-action"), powerValue=$("#power-value"), powerMeter=$("#power-meter");
+const powerLabels=["Potenza","Passaggio corto","Passaggio lungo","Tiro"];
+let guided=false, chargeRestart=false;
 const touch = {id:null,x:0,y:0};
 const keyBits = {[K.square]:1,[K.cross]:2,[K.triangle]:4,[K.circle]:8,[K.l1]:16,[K.r1]:32};
 const playKeys = new Set([...Object.keys(keyBits),...movement,K.l2,K.r2,"Escape"]);
@@ -77,7 +79,8 @@ function halt() {
   started=false;endScrub(false);padScrubReady=false;timeKeys.clear();
   engine?._football_lab_input(0,0,0);
   engine?._football_lab_setpiece_input?.(0,0);
-  paintSetpiece(false);
+  paintSetpiece(false,false);
+  paintPower(0);
   clearInputs();
 }
 function menu() {
@@ -143,7 +146,7 @@ function loadEngine() {
     const timeout=setTimeout(()=>finish(new Error("Tempo di caricamento superato")),30000);
     window.Module={
       canvas,
-      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=traiettoria1":name,dir).href,
+      locateFile:name=>new URL(name.endsWith(".wasm")?name+"?v=potenza1":name,dir).href,
       onRuntimeInitialized(){
         const module=window.Module;
         if(!["_football_lab_start","_football_lab_input","_football_lab_frame","_football_lab_outcome"]
@@ -160,7 +163,7 @@ function loadEngine() {
       },
     };
     const script=document.createElement("script"); script.async=true;
-    script.src=new URL("football-engine.js?v=traiettoria1",dir).href;
+    script.src=new URL("football-engine.js?v=potenza1",dir).href;
     script.addEventListener("error",()=>finish(new Error("Impossibile caricare il motore")));
     document.head.append(script);
   });
@@ -243,19 +246,38 @@ function aimSwitch(pad){
   directionReady=false;
   engine._football_lab_match_switch(x,y);
 }
-function paintSetpiece(active){
-  if(guided===active)return;
-  guided=active;
-  guide.hidden=curveControls.hidden=!active;
-  $("#standard-guide").hidden=active;
-  $("#match-switch-guide").hidden=active||!isMatch(mode);
-  stick.setAttribute("aria-label",active?"Tocca e trascina per scegliere direzione e altezza":"Tocca e trascina per muovere");
-  if(!active){
-    touchCurve.clear();
-    for(const b of curveControls.querySelectorAll("button")){
-      b.classList.remove("held");b.style.removeProperty("--press");
+function paintSetpiece(active,charge){
+  if(guided!==active){
+    guided=active;
+    guide.hidden=curveControls.hidden=!active;
+    document.body.toggleAttribute("data-aiming-restart",active);
+    $("#standard-guide").hidden=active;
+    $("#match-switch-guide").hidden=active||!isMatch(mode);
+    stick.setAttribute("aria-label",active?"Tocca e trascina per scegliere direzione e altezza":"Tocca e trascina per muovere");
+    if(!active){
+      touchCurve.clear();
+      for(const b of curveControls.querySelectorAll("button")){
+        b.classList.remove("held");b.style.removeProperty("--press");
+      }
     }
   }
+  if(chargeRestart!==charge){
+    chargeRestart=charge;
+    document.body.toggleAttribute("data-charging-restart",charge);
+    $("#restart-tap-guide").hidden=charge;
+    $("#restart-hold-guide").hidden=!charge;
+  }
+}
+function paintPower(packed){
+  const kind=Math.floor(packed/1000);
+  const visible=(kind>=1&&kind<=3)||chargeRestart;
+  if(power.hidden===visible)power.hidden=!visible;
+  if(!visible)return;
+  const amount=clamp(packed%1000,0,100);
+  const label=powerLabels[kind]??powerLabels[0];
+  if(powerAction.textContent!==label){powerAction.textContent=label;powerMeter.setAttribute("aria-label",label+" · Potenza");}
+  if(powerMeter.value!==amount){powerMeter.value=amount;powerValue.textContent=amount+"%";}
+  power.toggleAttribute("data-maxed",amount>=100);
 }
 function configureModeUI(n){
   attackBar.hidden=n!==5;
@@ -370,7 +392,9 @@ function frame(now) {
     feed(pad);
     if(isMatch(mode))aimSwitch(pad);
     engine._football_lab_frame();
-    paintSetpiece(Boolean(engine._football_lab_setpiece_active?.()));
+    const aiming=Boolean(engine._football_lab_setpiece_active?.());
+    paintSetpiece(aiming,aiming&&isMatch(mode)&&engine._football_lab_match_get(0,0)===7);
+    paintPower(previousOutcome?0:engine._football_lab_power?.()??0);
     refreshModeBar();
     if(isMatch(mode))matchUI.animate();
     const code=engine._football_lab_outcome();
@@ -501,7 +525,9 @@ window.addEventListener("keydown",event=>{
 });
 window.addEventListener("keyup",event=>{held.delete(event.code);timeKeys.delete(event.code);switchKeys.delete(event.code);});
 function lostFocus(){
+  engine?._football_lab_cancel_kick_charge?.();
   clearInputs();timeKeys.clear();padScrubReady=false;
+  paintPower(0);
   if(scrub&&scrub.kind!=="touch")endScrub(true);
 }
 window.addEventListener("blur",lostFocus);
@@ -536,6 +562,7 @@ for(const button of document.querySelectorAll(".touch-actions button")){
     touchButtons.set(event.pointerId,bit);touchLatches.add(bit);button.classList.add("held");
   });
   for (const type of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(type,event=>{
+    if(type==="pointercancel"&&touchButtons.has(event.pointerId))engine?._football_lab_cancel_kick_charge?.();
     touchButtons.delete(event.pointerId);
     if(![...touchButtons.values()].includes(bit))button.classList.remove("held");
   });
@@ -567,7 +594,10 @@ function openPause(){
   matchUI.pointer.reset();
   paused=true;pausePanel.hidden=false;pauseFormation.hidden=!isMatch(mode);
   document.body.dataset.paused="";
-  engine._football_lab_input(0,0,0);engine._football_lab_setpiece_input?.(0,0);clearInputs();
+  engine._football_lab_input(0,0,0);engine._football_lab_setpiece_input?.(0,0);
+  engine._football_lab_cancel_kick_charge?.();
+  clearInputs();
+  power.hidden=true;
   selectPause(0);
 }
 function closePause(){
