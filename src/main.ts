@@ -1,4 +1,4 @@
-import { mountLabFullscreen } from "./lab-fullscreen";
+import { labIsFullscreen, mountLabFullscreen } from "./lab-fullscreen";
 import { drawLabWarGames, labWarGames } from "./lab-war-games";
 import { attic, atticMonitor, atticStations, atticCurios } from "./lab-attic";
 import { monitorFrames, monitorFrameSize } from "./lab-monitor-frames";
@@ -585,6 +585,23 @@ function view(next: Scene) {
   }
   syncTouchUI();
 }
+type NativePause={open():boolean;pad(pad?:Gamepad):boolean;readonly paused:boolean};
+let nativePause:NativePause|undefined;
+const pauseURL=new URL("play-pause.js?v=1",document.baseURI);
+void import(/* @vite-ignore */ pauseURL.href).then(({mountPlayPause})=>{
+  nativePause=mountPlayPause({
+    active:()=>!fullscreenSection&&["play","paused","ready","result"].includes(scene),
+    title:()=>currentEntry()?titleOf(currentEntry()):"Moonybaboon LAB",
+    controls:()=>currentEntry()?guideOf(currentEntry()).pad:"",
+    keyboard:()=>currentEntry()?guideOf(currentEntry()).alternate:"",
+    onPause:()=>{held.clear();padHeld.clear();pending.clear();touch.clear();audio.setScene(false);},
+    onResume:()=>{
+      if(scene==="paused")view("play");
+      else {audio.setScene(scene==="play"||scene==="result");canvas.focus({preventScroll:true});}
+    },
+    onRestart:()=>launch(true),onBack:()=>view("catalog"),
+  }) as NativePause;
+}).catch(()=>{});
 function launch(instant = false) {
   if (currentEntry().classic || isTerrarium(currentEntry())) {
     openClassic();
@@ -734,9 +751,42 @@ async function startCatalog() {
   requestAnimationFrame(frame);
 }
 
+const sectionFrame=document.querySelector<HTMLIFrameElement>("#lab-section-frame")!;
+let fullscreenSection=false;
+const homeURL=new URL("./",document.baseURI);
+function closeFullscreenSection(){
+  if(!fullscreenSection)return;
+  fullscreenSection=false;landmarkOpening=false;stadiumTriggers=undefined;
+  sectionFrame.hidden=true;sectionFrame.removeAttribute("src");
+  catalogScreen.inert=false;
+  menuMusic.sync(true);
+  cards[selection]?.focus({preventScroll:true});
+}
+const isLabHome=(url:URL)=>url.origin===homeURL.origin&&(url.pathname===homeURL.pathname||url.pathname===homeURL.pathname+"index.html");
+sectionFrame.addEventListener("load",()=>{
+  if(!fullscreenSection)return;
+  try{
+    const url=new URL(sectionFrame.contentWindow?.location.href??"");
+    if(isLabHome(url)){closeFullscreenSection();return;}
+    sectionFrame.contentDocument?.addEventListener("click",event=>{
+      if(!fullscreenSection||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+      const anchor=(event.target as Element|null)?.closest?.("a[href]") as HTMLAnchorElement|null;
+      if(!anchor||anchor.target==="_blank"||!isLabHome(new URL(anchor.href)))return;
+      event.preventDefault();closeFullscreenSection();
+    },true);
+  }catch{}
+  sectionFrame.contentWindow?.focus();
+});
 function openLandmark(url:string) {
   if (scene !== "catalog" || landmarkOpening) return;
   landmarkOpening=true;
+  if(labIsFullscreen()){
+    fullscreenSection=true;catalogScreen.inert=true;
+    menuMusic.sync(false);
+    sectionFrame.title=url===footballStadium.url?"Football Game":url===circuitLandmark.url?"Circuito":selectionName.textContent||"Sezione del Moonybaboon Lab";
+    sectionFrame.hidden=false;sectionFrame.src=url;
+    return;
+  }
   window.location.assign(url);
 }
 const openFootball=()=>openLandmark(footballStadium.url);
@@ -850,6 +900,7 @@ primary.addEventListener("click", () => {
   audio.unlock();
   if (scene === "classic")
     classicCommand(classicTouchScene === "flight" ? "back" : "confirm");
+  else if(scene==="play"&&nativePause)nativePause.open();
   else menuInput(scene === "play" ? "esc" : scene === "lab" ? "d" : "enter");
 });
 secondary.addEventListener("click", () => {
@@ -857,7 +908,7 @@ secondary.addEventListener("click", () => {
   else menuInput("d");
 });
 window.addEventListener("keydown", (event) => {
-  if (event.altKey || event.metaKey || event.ctrlKey) return;
+  if (fullscreenSection||event.altKey || event.metaKey || event.ctrlKey) return;
   if (
     scene === "classic" ||
     (event.target instanceof HTMLElement &&
@@ -890,7 +941,7 @@ window.addEventListener("keyup", (event) => {
 });
 window.addEventListener("blur", () => {
   touch.clear();
-  if (scene === "play") view("paused");
+  if (scene === "play") {if(!nativePause?.paused&&!nativePause?.open())view("paused");}
   else {
     held.clear();
     padHeld.clear();
@@ -945,6 +996,7 @@ function gamepad(now: number) {
       Array.from(navigator.getGamepads?.() || []).find((p) => p?.connected) ??
       undefined;
   } catch {}
+  if(nativePause?.pad(pad))return;
   const triggerValue=(index:number)=>Math.max(pad?.buttons[index]?.value??0,Number(!!pad?.buttons[index]?.pressed));
   if (pad) {
     const {state,open}=footballTriggerEdge(stadiumTriggers,triggerValue(6),triggerValue(7),scene==="catalog");
@@ -1449,9 +1501,11 @@ function drawGame() {
 }
 
 function frame(stamp: number) {
+  if(fullscreenSection){previous=stamp;requestAnimationFrame(frame);return;}
   const dt = Math.min(0.05, (stamp - previous) / 1000);
   previous = stamp;
   gamepad(stamp);
+  if(nativePause?.paused){requestAnimationFrame(frame);return;}
   accumulator += dt * (scene === "play" ? values.pace : 1);
   while (accumulator >= 1 / 120) {
     update(1 / 120);

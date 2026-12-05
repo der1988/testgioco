@@ -1,3 +1,4 @@
+import {mountPlayPause} from "../play-pause.js?v=1";
 import { keyboard as K, navigation } from "../keyboard-layout.js";
 import { createVolley, volley } from "../atletica/volley.js?v=tramonto1";
 import { createVolleyMusic } from "../atletica/volley-music.js?v=sabbia1";
@@ -385,6 +386,7 @@ function frame(stamp){
   if(document.hidden)return;
   let pad;
   try{pad=[...(navigator.getGamepads?.()??[])].find(p=>p?.connected);}catch{}
+  if(pause.pad(pad))return;
   const axis=i=>{const n=pad?.axes?.[i]??0;return Math.abs(n)<.15?0:Math.sign(n)*(Math.abs(n)-.15)/.85;};
   const value=i=>pad?.buttons?.[i]?.value??0;
   const down=i=>Boolean(pad?.buttons?.[i]?.pressed||value(i)>.52);
@@ -421,4 +423,8 @@ function frame(stamp){
   }
   previous=now;
 }
+const pause=mountPlayPause({active:()=>screen==="play",title:()=>$("beach-play-title").textContent,
+  controls:()=>$("beach-play-controls").textContent,keyboard:()=>$("beach-key-guide").textContent,
+  onPause:()=>{clear();matchMusic.setActive(false);},onResume:()=>{matchMusic.setActive(true);court.focus({preventScroll:true});},
+  onRestart:()=>startGame(gameSpec),onBack:()=>back()});
 requestAnimationFrame(frame);

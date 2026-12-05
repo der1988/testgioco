@@ -100,20 +100,20 @@
       </section>
     </div>
     <footer class="play-controls">
-      <div class="play-controls-copy"><strong id="beach-play-title"></strong> · <span id="beach-play-controls"></span></div>
+      <div class="play-controls-copy" data-legacy-play-controls><strong id="beach-play-title"></strong> · <span id="beach-play-controls"></span></div>
       <output id="beach-score" aria-live="off"></output>
       <div class="play-controls-actions">
-        <button type="button" id="beach-keys" aria-controls="beach-key-guide" aria-expanded="false">Tastiera</button>
-        <button type="button" id="beach-retry">□ / G Riparti</button>
-        <button type="button" id="beach-back">Start / Esc Indietro</button>
+        <button type="button" id="beach-keys" data-legacy-play-controls aria-controls="beach-key-guide" aria-expanded="false">Tastiera</button>
+        <button type="button" id="beach-retry" data-legacy-play-controls>□ / G Riparti</button>
+        <button type="button" id="beach-back" data-legacy-play-controls>Start / Esc Indietro</button>
       </div>
-      <p class="play-controls-copy" id="beach-key-guide" hidden>WASD muovi · Frecce: ↓ bagher, ↑ alzata/battuta, ←/→ direzione · Q cambia giocatore · E salta · in aria carica nella direzione opposta e rilascia per schiacciare.</p>
+      <p class="play-controls-copy" id="beach-key-guide" data-legacy-play-controls hidden>WASD muovi · Frecce: ↓ bagher, ↑ alzata/battuta, ←/→ direzione · Q cambia giocatore · E salta · in aria carica nella direzione opposta e rilascia per schiacciare.</p>
     </footer>
   </section>
   <svg id="beach-pointer" viewBox="0 0 20 25" aria-hidden="true" hidden>
     <path d="M2 1h2l13 11v4h-6v8H6v-8H2z" fill="#201323"/><path d="M4 4l10 9H9v8H7v-8H4z" fill="#fff4dd"/><path d="M4 4l10 9H9v2" fill="none" stroke="#ed7fba"/>
   </svg>
 </main>
-<script type="module" src="./beach-volley/beach.js?v=wave1"></script>
+<script type="module" src="./beach-volley/beach.js?v=pausa1"></script>
 </body>
 </html>

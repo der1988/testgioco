@@ -1,0 +1,18 @@
+#football .play-guide{display:none!important}
+#football #pause-menu:not([hidden]){
+  position:fixed; z-index:90; left:50%; top:50%; transform:translate(-50%,-50%);
+  display:grid;place-content:stretch;gap:7px;box-sizing:border-box;
+  width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 20px);
+  margin:0;padding:clamp(9px,2.7vmin,22px);overflow:auto;
+  border:2px solid #bc945e;background:#2c1e19;color:#f6e5bb;
+  box-shadow:0 0 0 100vmax #100d13be,4px 4px #150f11,inset 0 0 0 2px #a4754965;
+}
+body[data-match-edit] #football #pause-menu:not([hidden]){display:none}
+body[data-paused]:not([data-match-edit]) #football #drill-play>*{pointer-events:none}
+body[data-paused]:not([data-match-edit]) #football #pause-menu{pointer-events:auto}
+#football #pause-menu .pause-title{font-size:clamp(15px,3.8vmin,28px)}
+#football #pause-menu .pause-actions:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#football #pause-menu .pause-actions button{white-space:normal;min-height:34px;text-align:left}
+#football-pause-help h3{margin:.35em 0;color:#ffdea2;font-size:1em}
+#football-pause-help ul{margin:.1em 0 .65em;padding-left:1.35em}
+#football-pause-copy{font-size:clamp(10px,2.25vmin,14px)}

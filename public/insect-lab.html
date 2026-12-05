@@ -205,13 +205,13 @@
       </div>
     </div>
     <footer class="play-controls" aria-label="Comandi dell’ambiente">
-      <p class="play-controls-copy" id="controls"></p>
+      <p class="play-controls-copy" id="controls" data-legacy-play-controls></p>
       <output id="room-status" aria-live="polite" hidden></output>
       <div class="play-controls-actions">
-        <button id="back" type="button" aria-label="Indietro, cerchio o J">○ / J Indietro</button>
-        <button id="reset" type="button" aria-label="Riavvia, quadrato o G">□ / G Riavvia</button>
+        <button id="back" data-legacy-play-controls type="button" aria-label="Indietro, cerchio o J">○ / J Indietro</button>
+        <button id="reset" data-legacy-play-controls type="button" aria-label="Riavvia, quadrato o G">□ / G Riavvia</button>
       </div>
     </footer>
   </section>
-  <script type="module" src="./insect/lab.js"></script>
+  <script type="module" src="./insect/lab.js?v=pausa1"></script>
 </html>

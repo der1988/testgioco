@@ -5,6 +5,11 @@ type PrefixedDocument = Document & {
 };
 type PrefixedElement = HTMLElement & {webkitRequestFullscreen?: () => void | Promise<void>};
 
+export function labIsFullscreen() {
+  const page=document as PrefixedDocument;
+  return Boolean(page.fullscreenElement??page.webkitFullscreenElement);
+}
+
 export function mountLabFullscreen(button:HTMLButtonElement,status:HTMLElement) {
   const page=button.ownerDocument as PrefixedDocument;
   const root=page.documentElement as PrefixedElement;
@@ -40,6 +45,10 @@ export function mountLabFullscreen(button:HTMLButtonElement,status:HTMLElement) 
   page.addEventListener("webkitfullscreenchange",paint);
   page.addEventListener("webkitfullscreenerror",()=>{status.textContent="Il browser non ha consentito lo schermo intero.";paint();});
   button.addEventListener("click",()=>void toggle());
+  page.defaultView?.addEventListener("keydown",event=>{
+    if(event.code!=="Escape"||!active()||event.altKey||event.metaKey||event.ctrlKey)return;
+    event.preventDefault();event.stopImmediatePropagation();void toggle();
+  },true);
   paint();
   button.hidden=false;
 }

@@ -1,3 +1,4 @@
+import {mountPlayPause} from "../play-pause.js?v=1";
 import { keyboard as K, directions, movement } from "../keyboard-layout.js";
 import { flyTargeting } from "./targeting.js";
 import { aquarium, beetleRace, gnats, stickHunter } from "./nature.js";
@@ -423,6 +424,7 @@ function loop(ms) {
   try {
     pad = Array.from(navigator.getGamepads?.() || []).find((p) => p?.connected);
   } catch {}
+  if(pause.pad(pad))return;
   const options = Boolean(pad?.buttons[9]?.pressed);
   if (id === 0 && options && !optionsHeld) spiderPaused = !spiderPaused;
   optionsHeld = options;
@@ -667,4 +669,9 @@ function loop(ms) {
 }
 const initialIndex = specimenKinds.indexOf(specimen);
 if (initialIndex >= 0) open(initialIndex);
+const pause=mountPlayPause({active:()=>id>=0,title:()=>specimens[id]?.[0],
+  controls:()=>$("controls").textContent,keyboard:"",
+  onPause:()=>{window.onblur?.();audio.suspend(true);},
+  onResume:()=>{audio.suspend(false);c.focus({preventScroll:true});},
+  onRestart:()=>{reset();audio.suspend(false);c.focus({preventScroll:true});},onBack:back});
 requestAnimationFrame(loop);

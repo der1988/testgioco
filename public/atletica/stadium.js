@@ -1,3 +1,4 @@
+import {mountPlayPause} from "../play-pause.js?v=1";
 import { keyboard as K, navigation } from "../keyboard-layout.js";
 import { climb } from "./climb.js?v=bandiera1";
 import { ice } from "./ice.js?v=atterraggio1";
@@ -225,6 +226,7 @@ function frame(stamp) {
   lastStamp=stamp;
   if(document.hidden)return;
   const pad = [...(navigator.getGamepads?.() || [])].find(p=>p?.connected);
+  if(pause.pad(pad))return;
   const axis=i=> {
     const v=pad?.axes[i]||0;
     return Math.abs(v)<.15?0:Math.sign(v)*(Math.abs(v)-.15)/.85;
@@ -275,4 +277,8 @@ function frame(stamp) {
 }
 select(0);
 music.sync(true);
+const pause=mountPlayPause({active:()=>Boolean(game),title:()=>$("ath-title").textContent,
+  controls:()=>$("ath-controls").textContent,keyboard:()=>$("ath-key-guide").textContent,
+  onPause:()=>{held.clear();clearTouch();sound.update(0);},onResume:()=>canvas.focus({preventScroll:true}),
+  onRestart:()=>{reset();draw();canvas.focus({preventScroll:true});},onBack:back});
 requestAnimationFrame(frame);

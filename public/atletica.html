@@ -33,7 +33,7 @@
         </div>
       </div>
       <footer class="play-controls">
-        <p class="play-controls-copy"><strong id="ath-title"></strong> · <span id="ath-controls"></span></p>
+        <p class="play-controls-copy" data-legacy-play-controls><strong id="ath-title"></strong> · <span id="ath-controls"></span></p>
         <div id="climb-hud" hidden>
           <label>SX <progress id="climb-left" max="100" value="100" aria-label="Stamina braccio sinistro"></progress><span id="climb-left-value">100%</span></label>
           <label>DX <progress id="climb-right" max="100" value="100" aria-label="Stamina braccio destro"></progress><span id="climb-right-value">100%</span></label>
@@ -41,14 +41,14 @@
         </div>
         <output id="ath-status" aria-live="polite" hidden></output>
         <div class="play-controls-actions">
-          <button type="button" id="ath-keys" aria-controls="ath-key-guide" aria-expanded="false">Tastiera</button>
-          <button type="button" id="ath-retry">□ / G Riparti</button>
-          <button type="button" id="ath-back">Start / Esc Stadio</button>
+          <button type="button" id="ath-keys" data-legacy-play-controls aria-controls="ath-key-guide" aria-expanded="false">Tastiera</button>
+          <button type="button" id="ath-retry" data-legacy-play-controls>□ / G Riparti</button>
+          <button type="button" id="ath-back" data-legacy-play-controls>Start / Esc Stadio</button>
         </div>
-        <p class="play-controls-copy" id="ath-key-guide" hidden>LS: WASD · RS: frecce · L2: Q · R2: E · ✕: H · ○: J · □: G</p>
+        <p class="play-controls-copy" id="ath-key-guide" data-legacy-play-controls hidden>LS: WASD · RS: frecce · L2: Q · R2: E · ✕: H · ○: J · □: G</p>
       </footer>
     </section>
   </main>
-  <script type="module" src="./atletica/stadium.js?v=senza-spiaggia1"></script>
+  <script type="module" src="./atletica/stadium.js?v=pausa1"></script>
 </body>
 </html>

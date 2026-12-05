@@ -71,7 +71,7 @@
       <canvas id="screen" width="1920" height="1080" tabindex="0" aria-label="Moonybaboon LAB"></canvas>
       <div id="classic" hidden>
         <iframe id="cabinet" title="Classic arcade cabinet"></iframe>
-        <button id="back" type="button">○ · CATALOGO</button>
+        <button id="back" data-legacy-play-controls type="button">○ · CATALOGO</button>
       </div>
     </div>
     <div id="touch-left" class="touch-side" hidden>
@@ -100,9 +100,9 @@
     </div>
   </div>
   <nav id="play-nav" class="play-controls" aria-label="Comandi partita">
-    <p id="native-controls-copy" class="play-controls-copy"></p>
+    <p id="native-controls-copy" data-legacy-play-controls class="play-controls-copy"></p>
     <div class="play-controls-actions">
-      <button id="catalog" type="button">○ / J Catalogo</button>
+      <button id="catalog" data-legacy-play-controls type="button">○ / J Catalogo</button>
       <button id="new-clay" type="button" hidden>Argilla nuova</button>
       <button id="native-resume" type="button" hidden>✕ Riprendi</button>
       <button id="lab" type="button" hidden disabled>LAB</button>
@@ -113,6 +113,7 @@
     </div>
   </nav>
 </main>
+<iframe id="lab-section-frame" title="Sezione del Moonybaboon Lab" hidden></iframe>
 <audio id="menu-theme" src="/audio/the-great-experiment.mp3" preload="metadata" loop aria-hidden="true"></audio>
 <script type="module" src="/src/main.ts"></script>
 </body>

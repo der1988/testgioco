@@ -1,3 +1,4 @@
+import {mountPlayPause} from "../play-pause.js?v=1";
 import { keyboard as K, movement } from "../keyboard-layout.js";
 import { layout } from "./lot.js";
 import { createParking } from "./physics.js?v=arena1";
@@ -237,6 +238,7 @@ function frame(now) {
   const dt = clamp((now-previous)/1000,0,.044);
   previous = now;
   const p = getPad();
+  if(pause.pad(p))return;
   const keys = [0,1,2,3,9].filter(n=>padLevel(p,n)>.6);
   const pressed = n=>keys.includes(n)&&!padBefore.has(n);
   if(!document.hidden){
@@ -400,4 +402,9 @@ cover.state.car.y=237;
 cover.state.car.angle=-1.24;
 drawParking(preview,viewState(cover,null,coverShoppers),layout,coverCamera);
 drawRallyOverview(rallyPreview,rallyCover.state,rallyLayout);
+const pause=mountPlayPause({active:()=>driving,title:()=>racing?"Rally sterrato":"Parcheggio",
+  controls:()=>$(racing?"#rally-controls":occupancy.state.player?"#foot-controls":"#car-controls").textContent,
+  keyboard:"I tasti corrispondenti sono indicati accanto a ogni comando.",
+  onPause:()=>{clearControls();audio.silence();},onResume:()=>canvas.focus({preventScroll:true}),
+  onRestart:()=>{newCar();canvas.focus({preventScroll:true});},onBack:finish});
 requestAnimationFrame(frame);

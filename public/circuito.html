@@ -70,17 +70,17 @@
         </div>
       </div>
       <footer class="play-controls" aria-label="Comandi di guida">
-        <p class="play-controls-copy" id="car-controls"><span><kbd>LS</kbd> Sterza A/D</span> · <span><kbd>R2</kbd> Gas E</span> · <span><kbd>L2</kbd> Frena / retro Q</span> · <span><kbd>R1</kbd> Mano C</span> · <span><kbd>△</kbd> Scendi Y</span></p>
-        <p class="play-controls-copy" id="rally-controls" hidden><span><kbd>LS</kbd> Sterza A/D</span> · <span><kbd>R2</kbd> Gas E</span> · <span><kbd>L2</kbd> Freno Q</span> · <span><kbd>R1</kbd> Mano C</span> · <span><kbd>✕</kbd> Nitro H</span></p>
-        <p class="play-controls-copy" id="foot-controls" hidden><span><kbd>LS</kbd> Cammina WASD</span> · <span><kbd>△</kbd> Sali Y</span></p>
+        <p class="play-controls-copy" id="car-controls" data-legacy-play-controls><span><kbd>LS</kbd> Sterza A/D</span> · <span><kbd>R2</kbd> Gas E</span> · <span><kbd>L2</kbd> Frena / retro Q</span> · <span><kbd>R1</kbd> Mano C</span> · <span><kbd>△</kbd> Scendi Y</span></p>
+        <p class="play-controls-copy" id="rally-controls" data-legacy-play-controls hidden><span><kbd>LS</kbd> Sterza A/D</span> · <span><kbd>R2</kbd> Gas E</span> · <span><kbd>L2</kbd> Freno Q</span> · <span><kbd>R1</kbd> Mano C</span> · <span><kbd>✕</kbd> Nitro H</span></p>
+        <p class="play-controls-copy" id="foot-controls" data-legacy-play-controls hidden><span><kbd>LS</kbd> Cammina WASD</span> · <span><kbd>△</kbd> Sali Y</span></p>
         <output id="parking-status" aria-live="polite"></output>
         <div class="play-controls-actions">
-          <button type="button" id="repair">□ / G Riparti</button>
-          <button type="button" id="drive-back">○ / Esc Circuito</button>
+          <button type="button" id="repair" data-legacy-play-controls>□ / G Riparti</button>
+          <button type="button" id="drive-back" data-legacy-play-controls>○ / Esc Circuito</button>
         </div>
       </footer>
     </section>
   </main>
-  <script type="module" src="./circuito/drive.js?v=tecnica1"></script>
+  <script type="module" src="./circuito/drive.js?v=pausa1"></script>
 </body>
 </html>

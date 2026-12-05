@@ -1,3 +1,4 @@
+import {mountPlayPause} from "../play-pause.js?v=1";
 import { covers } from "./games/catalog.js?v=sala1";
 import { keyboard as K } from "../keyboard-layout.js";
 import { createSectionMenuMusic } from "../section-menu-music.js";
@@ -256,7 +257,9 @@ function frame(now){
   const dt=last===undefined?0:Math.min(.045,(now-last)/1000);
   last=now;
   if(document.hidden)return;
-  const p=controller(), keys=[0,1,2,9].filter(n=>lvl(p,n)>.55);
+  const p=controller();
+  if(pause.pad(p))return;
+  const keys=[0,1,2,9].filter(n=>lvl(p,n)>.55);
   const hit=n=>keys.includes(n)&&!padEdges.includes(n);
   if(mode==="shelf"){
     const x=max(axis(p,0),lvl(p,15)-lvl(p,14)),y=max(axis(p,1),lvl(p,13)-lvl(p,12));
@@ -287,4 +290,7 @@ function frame(now){
   }
   padEdges=keys;
 }
+const pause=mountPlayPause({active:()=>mode==="play",title:()=>descriptor?.title,
+  controls:()=>descriptor?.controls,keyboard:()=>$("cover-key-guide").textContent,
+  onPause:clear,onResume:()=>screen.focus({preventScroll:true}),onRestart:newRun,onBack:shelf});
 requestAnimationFrame(frame);

@@ -12,7 +12,8 @@
 </head>
 <body>
 <canvas width="1920" height="1080" aria-label="Moonybaboon Arcade. Choose Shorebird or Crossline with the arrow keys or controller. Enter or A to play."></canvas>
-<script>
+<script type="module">
+import {mountPlayPause} from "./play-pause.js?v=1";
 'use strict';
 
 const canvas = document.querySelector('canvas');
@@ -153,14 +154,14 @@ function readStick(pad, offset) {
 }
 
 function pollController() {
-  if (gamepadBlocked) return;
+  if (gamepadBlocked) return pause.pad(undefined);
   let pads;
   try {
     pads = navigator.getGamepads?.();
   } catch {
     // Embedded browsers can deny the Gamepad API while allowing keyboard play.
     gamepadBlocked = true;
-    return;
+    return pause.pad(undefined);
   }
   const pad = Array.from(pads || []).find(candidate => candidate?.connected && candidate.axes.length >= 4);
   if (pad?.index !== activePad?.index) {
@@ -168,6 +169,7 @@ function pollController() {
     menuDirection = 0;
   }
   activePad = pad;
+  if (pause.pad(pad)) return true;
   if (!pad) return;
   const buttons = pad.buttons.map(button => button.pressed);
   const confirm = buttons[0] && !previousButtons[0];
@@ -1026,7 +1028,7 @@ function frame(ms) {
   const dt = Math.min(now - lastFrame, 0.04) * (labPaused ? 0 : labSettings.pace);
   lastFrame = now;
   if (labPaused) {requestAnimationFrame(frame);return;}
-  pollController();
+  if(pollController()||pause.paused){requestAnimationFrame(frame);return;}
   if (state === 'flight') flightTime += dt;
   const beat = flightTime * 2;
   if (state === 'flight') {
@@ -1050,6 +1052,13 @@ function frame(ms) {
   }
   requestAnimationFrame(frame);
 }
+const pause=mountPlayPause({
+  active:()=>state==="flight"||state==="crowd"&&!crowd.outcome,
+  title:()=>state==="crowd"?"Crossline":"Shorebird",
+  controls:()=>state==="crowd"?"Muoviti tra la folla con LS; mira con RS e usa R2 per l’azione.":"LS guida il volo, RS guarda intorno. R1 fa salire, R2 fa scendere verso l’acqua. Segui la costa e recupera le tracce.",
+  onPause:()=>{flightKeys.clear();cameraKeys.clear();touch=neutralTouch;},
+  onRestart:()=>state==="crowd"?startCrowd():start(),onBack:()=>goBack(true)
+});
 if (embeddedGame === 'crossline') startCrowd();
 requestAnimationFrame(frame);
 </script>

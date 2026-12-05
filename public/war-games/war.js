@@ -1,3 +1,4 @@
+import {mountPlayPause} from "../play-pause.js?v=1";
 import {soldiers,defaultSquad,checkSquad} from "./squad.js?v=3";
 import {createMission,update,exit} from "./mission.js?v=3";
 import {makeGround,draw} from "./art.js?v=3";
@@ -88,14 +89,14 @@ function start(){
   if(!checkSquad(selected))return;
   try{localStorage.setItem(rosterKey,JSON.stringify(selected));}catch{}
   resetInput();game=createMission(selected);menu.hidden=true;briefing.hidden=true;end.hidden=true;play.hidden=false;music.sync(false);paintRail();status();
-  $("back").focus({preventScroll:true});draw(ctx,ground,game);
+  $("screen").focus({preventScroll:true});draw(ctx,ground,game);
 }
 function shelf(){
   resetInput();game=null;end.hidden=true;play.hidden=true;briefing.hidden=true;menu.hidden=false;music.sync(true);launch.focus();
 }
 launch.addEventListener("click",openBriefing);
 briefingStart.addEventListener("click",start);$("briefing-back").addEventListener("click",shelf);
-$("back").addEventListener("click",shelf);$("retry").addEventListener("click",start);$("missions").addEventListener("click",shelf);
+$("retry").addEventListener("click",start);$("missions").addEventListener("click",shelf);
 const onKey=new Set(["KeyW","KeyA","KeyS","KeyD","KeyE","KeyH","KeyZ","ArrowUp","ArrowLeft","ArrowDown","ArrowRight"]);
 window.addEventListener("keydown",e=>{
   if(e.code==="Escape"&&!e.repeat){e.preventDefault();if(game||!briefing.hidden)shelf();else location.href="./";return;}
@@ -162,8 +163,10 @@ function result(){
   end.hidden=false;$("retry").focus({preventScroll:true});
 }
 function frame(now){
+  requestAnimationFrame(frame);
   const dt=clock===null?0:Math.min(.075,(now-clock)/1000);clock=now;
   let p;try{p=Array.from(navigator.getGamepads?.()||[]).find(Boolean);}catch{}
+  if(pause.pad(p))return;
   const buttons=p?.buttons.map(b=>b.pressed||b.value>.45)||[], edge=i=>buttons[i]&&!previous[i];
   if(!game){
     const nav=dominant(padAxis(p,0),padAxis(p,1),buttons[13]||buttons[15]?1:0,buttons[12]||buttons[14]?-1:0);
@@ -198,6 +201,9 @@ function frame(now){
     if(game.result)result();
   }
   previous=buttons;
-  requestAnimationFrame(frame);
 }
+const pause=mountPlayPause({active:()=>Boolean(game&&!game.result),title:"War Games · Il segnale perduto",
+  controls:"LS muove il soldato. RS mira. R2 spara. Con ✕ lasci la squadra sul posto o la richiami. Con L1 cambi soldato. Recupera il radiofaro e porta tutta la squadra al rientro.",
+  keyboard:"WASD muovi · Frecce mira · E spara · H raggruppa/separa · Z cambia soldato.",
+  onPause:resetInput,onRestart:start,onBack:shelf});
 requestAnimationFrame(frame);

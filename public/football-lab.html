@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111d1d">
   <title>Football Game · Moonybaboon Lab</title>
+  <link rel="stylesheet" href="./football/pause.css?v=1">
   <link rel="stylesheet" href="./football/section.css?v=replay1">
   <link rel="stylesheet" href="./football/match.css?v=effetto2">
   <link rel="stylesheet" href="./football/master-league.css?v=formato1">
@@ -262,14 +263,19 @@
             <button type="button" id="scrub-done" class="pixel-button" hidden>CONFERMA</button>
           </div>
         </div>
-        <div id="pause-menu" class="pause-menu" aria-label="Menu pausa" hidden>
-          <div class="pause-title"><b>PAUSA</b></div>
+        <div id="pause-menu" class="pause-menu" role="dialog" aria-modal="true" aria-labelledby="football-pause-heading" hidden>
+          <div class="pause-title"><b id="football-pause-heading">PAUSA</b></div>
           <div class="pause-actions">
             <button id="pause-resume" type="button" class="pixel-button prominent">▶ RIPRENDI</button>
             <button id="pause-formation" type="button" class="pixel-button" hidden>FORMAZIONE</button>
+            <button id="pause-restart" type="button" class="pixel-button">↻ RICOMINCIA</button>
+            <button id="pause-guide" type="button" class="pixel-button">COMANDI</button>
             <button id="pause-exit" type="button" class="pixel-button">← ESERCIZI</button>
           </div>
-          <p class="guide"><span><kbd>LS / ✚</kbd> Scegli</span><span><kbd>×</kbd> Conferma</span><span><kbd>OPTIONS</kbd> Riprendi <small>Esc</small></span></p>
+          <div id="football-pause-help" hidden>
+            <div id="football-pause-copy"></div>
+            <button id="pause-guide-back" type="button" class="pixel-button">← MENU PAUSA</button>
+          </div>
         </div>
         <div id="touch-controls" class="touch-controls" aria-label="Comandi touch">
           <div id="touch-move" class="touch-move" aria-label="Tocca e trascina per muovere" role="group">
@@ -320,6 +326,6 @@
     <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=formato1"></script>
+  <script type="module" src="./football/section.js?v=pausa1"></script>
 </body>
 </html>

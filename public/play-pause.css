@@ -1,0 +1,24 @@
+body[data-lab-pause-ready] [data-legacy-play-controls]{display:none!important}
+.lab-pause-toggle[hidden],.lab-pause-shade[hidden],.lab-pause-panel [hidden]{display:none!important}
+.lab-pause-toggle{
+  position:fixed;z-index:24;left:50%;bottom:max(7px,env(safe-area-inset-bottom));transform:translateX(-50%);
+  width:36px;height:30px;display:grid;place-items:center;padding:0;
+  background:#24202bec;border:1px solid #aa8762;box-shadow:2px 2px #15111a;
+  border-radius:2px;color:#ffe9af;font:900 15px/1 ui-monospace,monospace;cursor:pointer
+}
+.lab-pause-toggle:hover,.lab-pause-toggle:focus-visible{background:#554039;color:#fff4cd}
+.lab-pause-shade{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:clamp(7px,2.4vmin,22px);background:#100f18bd}
+.lab-pause-panel{
+  box-sizing:border-box;width:min(100%,420px);max-height:calc(100dvh - 2*clamp(7px,2.4vmin,22px));overflow:auto;
+  padding:clamp(10px,2.7vmin,22px);background:#30252d;color:#f5e6bf;border:2px solid #c29466;
+  box-shadow:4px 4px #18121d,inset 0 0 0 2px #674d42;
+  font:500 clamp(12px,2.4vmin,16px)/1.4 ui-monospace,monospace;
+}
+.lab-pause-panel .lab-pause-kicker{font-size:.77em;text-transform:uppercase;letter-spacing:.14em;color:#d4be95;margin:0 0 3px}
+.lab-pause-panel .lab-pause-heading{font:900 clamp(20px,5vmin,35px)/1.08 ui-monospace,monospace;letter-spacing:.035em;text-transform:uppercase;color:#ffdd98;margin:0 0 10px}
+.lab-pause-panel .lab-pause-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.lab-pause-panel .lab-pause-action{color:#ffeac1;background:#47343b;border:1px solid #a87b59;box-shadow:2px 2px #201722;min-height:36px;padding:4px 8px;cursor:pointer;font:inherit;font-weight:700;letter-spacing:0;text-align:left}
+.lab-pause-panel .lab-pause-action:first-child{border-color:#d7ac73}
+.lab-pause-panel .lab-pause-action:is(:hover,:focus-visible){background:#f2d492;color:#2d2226;outline:1px solid #fff3d4;outline-offset:1px}
+.lab-pause-panel .lab-pause-copy,.lab-pause-panel .lab-pause-keys{margin:0 0 10px}
+.lab-pause-panel .lab-pause-keys{color:#d7c6a9;font-size:.86em}

@@ -31,7 +31,7 @@
       <ol class="squad-list" id="active-squad"></ol>
     </aside>
     <div id="stage">
-    <canvas id="screen" width="384" height="216" aria-label="Campo di gioco"></canvas>
+    <canvas id="screen" tabindex="-1" width="384" height="216" aria-label="Campo di gioco"></canvas>
     <div id="touch">
       <div class="stick" data-stick="left" aria-label="Movimento"><i></i><b>MOVE</b></div>
       <div class="stick" data-stick="right" aria-label="Mira"><i></i><b>AIM</b></div>
@@ -49,9 +49,8 @@
   </div>
   <footer>
     <div><output id="objective" aria-live="polite"></output><output id="group"></output></div>
-    <div><span>LS Muovi · RS Mira · R2 Spara · ✕ Squadra · L1 Soldato</span><span class="keyboard">WASD · Frecce · E · H · Z</span><button type="button" id="back">Start / Esc · Missioni</button></div>
   </footer>
 </section>
-<script type="module" src="./war-games/war.js?v=3"></script>
+<script type="module" src="./war-games/war.js?v=pausa1"></script>
 </body>
 </html>

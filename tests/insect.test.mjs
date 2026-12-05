@@ -173,6 +173,9 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
   const element = () => ({
     children: [],
     properties: {},
+    dataset: {},
+    addEventListener() {},
+    focus() {},
     append(...children) {
       this.children.push(...children);
     },
@@ -193,14 +196,16 @@ test("the public Lab boots, draws the original Nature catalog, and handles input
         if (!elements.has(id)) elements.set(id, element());
         return elements.get(id);
       },
-      body: { classList: {
+      body: { ...element(), classList: {
         add: (value) => bodyClasses.add(value),
         remove: (value) => bodyClasses.delete(value),
       }},
+      head: element(),
+      querySelector: () => null,
       createElement: element,
       querySelectorAll: () => [],
     },
-    window: {},
+    window: { addEventListener() {} },
     requestAnimationFrame: (frame) => {
       callback = frame;
     },
