@@ -51,12 +51,12 @@ function identical(o, car) {
 }
 
 export function createShoppers(layout) {
-  const state = { people:[], props:[], events:[] };
+  const state = { people:[], props:[], events:[], stains:[] };
   const narrow = layout.width / 576, deep = layout.height / 360;
   const width = layout.width, height = layout.height;
   const staticRaw = layout.obstacles ?? [];
   const offsets = [0, .66,-.66, 1.18,-1.18, 1.64,-1.64];
-  let previousCar, elapsed, serial;
+  let previousCar, elapsed, serial, stainSerial;
   function usable(raw, active) {
     return raw.filter(o=>o && o.solid!==false && !identical(o,active))
       .map(baked).filter(o=>o.width>0 && o.length>0);
@@ -67,15 +67,15 @@ export function createShoppers(layout) {
   }
 
   function reset() {
-    state.people.length = state.props.length = state.events.length = 0;
-    previousCar = undefined; elapsed = serial = 0;
+    state.people.length = state.props.length = state.events.length = state.stains.length = 0;
+    previousCar = undefined; elapsed = serial = stainSerial = 0;
     for (let id=0;id<routes.length;id++) {
       const row = routes[id], path = row.path.map(([x,y])=>[x*narrow,y*deep]);
       const [edge,f] = row.start, a=path[edge], cursor=(edge+1)%path.length, b=path[cursor];
       const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
       const p={ id, x:a[0]+(b[0]-a[0])*f, y:a[1]+(b[1]-a[1])*f, vx:0,vy:0,angle,
         phase:id*1.07, coat:row.coat, carry:row.carry, fall:0, cart:null, path, cursor,
-        pace:14+(id*3%7), pause:id*.21, stunned:0, dodge:0, spun:0, hitAt:-1, wait:0, parcel:0 };
+        pace:14+(id*3%7), pause:id*.21, stunned:0, dodge:0, spun:0, hitAt:-1, strikeAt:-1, wait:0, parcel:0 };
       p.cart = p.carry === "cart" ? cartPoint(p) : null;
       state.people.push(p);
     }
@@ -121,6 +121,28 @@ export function createShoppers(layout) {
     }
   }
 
+  function stain(p,severity) {
+    const radius=2.2+severity*3.6;
+    state.stains.push({x:p.x,y:p.y,age:0,radius,seed:(++stainSerial*743+p.id*79)%997});
+    if(state.stains.length>72)state.stains.shift();
+  }
+
+  function strike(p,x,y,amount,blood) {
+    if(!state.people.includes(p)||elapsed<p.strikeAt)return false;
+    p.strikeAt=elapsed+.15;
+    const force=clamp(amount,.1,1);
+    p.vx+=x*(8+force*18);p.vy+=y*(8+force*18);
+    p.stunned=Math.max(p.stunned,.32+force*.84);
+    p.fall=Math.max(p.fall,blood?.23+force*.72:force*.38);
+    p.spun=(p.id%2?-1:1)*(.5+force*1.2);
+    if(blood)stain(p,force);
+    if(p.carry&&force>.32) {
+      const spot=p.cart??{x:p.x-Math.sin(p.angle)*3,y:p.y+Math.cos(p.angle)*3,angle:p.angle};
+      drop(p,spot,x*(8+13*force),y*(8+13*force),p.spun,force);
+    }
+    return true;
+  }
+
   function bumpPerson(p, car, c) {
     const over=Math.hypot(car.vx,car.vy);
     const into=(car.vx-p.vx)*c.nx+(car.vy-p.vy)*c.ny;
@@ -140,6 +162,7 @@ export function createShoppers(layout) {
     p.stunned=.30+severity*.78;
     p.fall=Math.max(p.fall,clamp((severity-.17)*1.13,0,1));
     p.hitAt=elapsed+.43+severity*.3;
+    if(severity>.21)stain(p,severity);
     if(p.carry && severity>(p.carry==="cart"?.27:.36)) {
       const spot=p.cart??{x:p.x-Math.sin(p.angle)*3,y:p.y+Math.cos(p.angle)*3,angle:p.angle};
       const cartKick = p.carry==="cart" ? .19 : .06;
@@ -242,6 +265,7 @@ export function createShoppers(layout) {
 
   function tick(dt,obs,car) {
     elapsed+=dt;
+    for(const spot of state.stains)spot.age+=dt;
     for(const p of state.people) {
       const beforeX=p.x,beforeY=p.y;
       p.stunned=Math.max(0,p.stunned-dt);
@@ -314,5 +338,5 @@ export function createShoppers(layout) {
   }
 
   reset();
-  return { state, step, reset };
+  return { state, step, reset, strike };
 }

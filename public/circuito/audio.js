@@ -246,5 +246,17 @@ export function createParkingAudio(makeContext = () => {
     master?.disconnect(); limiter?.disconnect();
     try { void a?.close?.()?.catch(() => {}); } catch {}
   }
-  return { unlock, update, silence, dispose };
+  function footCue(name) {
+    if(!admitted||a?.state!=="running"||disposed)return;
+    const tones={hand:[135,57,.09],sidearm:[290,102,.06],scatter:[180,53,.13],grenade:[313,192,.07],pop:[96,37,.19]};
+    const tone=tones[name];if(!tone)return;
+    const [high,low,len]=tone,t=a.currentTime,o=a.createOscillator(),amp=gain(limiter??a.destination);
+    o.type=name==="sidearm"?"square":"triangle";
+    o.frequency.setValueAtTime(high,t);o.frequency.exponentialRampToValueAtTime(low,t+len);
+    amp.gain.setValueAtTime(name==="sidearm"?.024:.065,t);
+    amp.gain.exponentialRampToValueAtTime(.0001,t+len);
+    o.connect(amp);o.start(t);o.stop(t+len);
+    o.onended=()=>{o.disconnect();amp.disconnect();};
+  }
+  return { unlock, update, silence, dispose, footCue };
 }

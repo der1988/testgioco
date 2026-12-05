@@ -145,3 +145,21 @@ body[data-rally] #parking-status { font-weight:750; white-space:nowrap; }
   body[data-rally] .touch-pedals { display:grid; grid-template-columns:repeat(2, 46px); }
   body[data-rally] .touch-pedals button { min-width:46px; }
 }
+
+#gear-wheel[hidden],.touch-drives [hidden]{display:none!important}
+#gear-wheel{position:absolute;inset:0;z-index:10;display:grid;place-items:center;background:#142024af;padding:4px}
+.gear-panel{width:min(100%,274px);display:grid;place-items:center;padding:5px;color:#eddfae;font-family:ui-monospace,monospace;text-align:center}
+.gear-panel h2{color:#ffe7ac;margin:0 0 4px;line-height:1;font-size:clamp(12px,3.8vmin,22px);letter-spacing:.11em;text-transform:uppercase}
+.gear-ring{width:min(100%,235px);aspect-ratio:1.04;position:relative;border:2px solid #9fa081;background:#293b3ae8;border-radius:50%;box-shadow:0 0 0 3px #162323,0 6px 15px #101b20}
+.gear-item{position:absolute;left:var(--sx);top:var(--sy);transform:translate(-50%,-50%);width:38%;height:28%;border:1px solid #7d9786;background:#354d49;color:#e3ddba;border-radius:3px;cursor:pointer;display:grid;place-content:center;justify-items:center;gap:2px;white-space:nowrap;font:750 clamp(9px,1.9vmin,12px)/1 ui-monospace,monospace}
+.gear-item[data-pick="0"]{--sx:50%;--sy:18%}.gear-item[data-pick="1"]{--sx:78%;--sy:50%}.gear-item[data-pick="2"]{--sx:50%;--sy:82%}.gear-item[data-pick="3"]{--sx:22%;--sy:50%}
+.gear-item[aria-pressed=true],.gear-item:focus-visible{border-color:#ffecaa;background:#d1b576;color:#272822;outline:none}
+.gear-item svg{width:24px;height:24px;fill:currentColor;pointer-events:none}
+.gear-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:16%;font-size:clamp(9px,2vmin,14px);color:#e6c27a;pointer-events:none}
+.gear-hint{margin:5px 0 2px;font-size:clamp(8px,2vmin,10px)}
+#gear-cancel{padding:2px 6px;color:#f5e1b5;background:#2c3d3d;border:1px solid #77938b;font:inherit;font-size:10px}
+@media (max-height:460px){.gear-ring{width:min(100%,clamp(144px,47dvh,200px))}.gear-item svg{width:17px;height:17px}}
+@media (any-pointer:coarse){
+  body[data-on-foot] #touch-aim-foot{position:relative;min-width:58px;min-height:58px;border-radius:50%;margin-left:auto}
+  #touch-aim-foot i{position:absolute;left:50%;top:50%;width:13px;height:13px;margin:-6px;background:#a9ba9a;transform:translate(var(--ax,0),var(--ay,0));pointer-events:none}
+}

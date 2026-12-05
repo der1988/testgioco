@@ -405,6 +405,58 @@ function drawPerson(g,o){
     drawBag(g,{x,y,angle:finite(o.angle)+Math.sin(phase)*.24});
   }
 }
+function stains(g,items){
+  for(const p of items){
+    if(!itemNear(g,p,12))continue;
+    const spread=.46+.54*(1-Math.exp(-p.age*2.7)),r=p.radius*spread;
+    g.oval(p.x,p.y,r,r*.75,"#532d30");
+    g.oval(p.x-.5,p.y-.5,r*.80,r*.55,"#702e35");
+    g.oval(p.x-1,p.y-1,r*.48,r*.28,"#874049");
+    for(let i=0;i<5;i++){
+      const a=i*2.39+p.seed*.12,d=r*(.85+(i*3%7)*.09);
+      g.rect(p.x+Math.cos(a)*d,p.y+Math.sin(a)*d*.82,1,1,i%2?"#7d3840":"#5f2e36");
+    }
+  }
+}
+function footActor(g,p,foot){
+  const angle=foot?.angle??p.angle,kind=foot?.equipped??0,q=orient(g,{...p,angle});
+  drawPerson(g,{...p,angle});
+  if(kind===1||kind===2){
+    q.edge("#292c2d",2.5,1.3,kind===1?6:8,1.3,1.25);
+    q.edge("#a3a99a",3.3,1,kind===1?5.8:7.6,1);
+    q.dot("#c7a185",3.1,1.9);
+  }else if(kind===3)q.dot("#929f66",2,2,2,2);
+  else if((foot?.flash??0)>.02)q.dot("#e0bc99",4.4,1.3,2,2);
+  const x=p.x+Math.cos(angle)*16,y=p.y+Math.sin(angle)*16;
+  const color=foot?.flash>0?"#ffe68e":"#d2d7b1";
+  g.rect(x-3,y,2,1,color);g.rect(x+2,y,2,1,color);
+  g.rect(x,y-3,1,2,color);g.rect(x,y+2,1,2,color);
+}
+function footEffects(g,foot){
+  if(!foot)return;
+  for(const p of foot.throws){
+    const lift=Math.sin(Math.PI*Math.min(1,p.age/(p.fuse*.63)))*9;
+    g.oval(p.x,p.y,2,1,"#24342f");
+    g.rect(p.x-1,p.y-lift-1,3,3,"#576852");
+    g.rect(p.x,p.y-lift-1,1,1,Math.floor(p.age*16)%2?"#edd58c":"#ad6d56");
+  }
+  for(const p of foot.fx){
+    const u=p.age/p.life;
+    if(p.kind==="trace"){
+      if(u<.55)g.line(p.x,p.y,p.xx,p.yy,"#e9bd7a",1);
+      if(p.stop)g.rect(p.xx,p.yy,2,2,u<.55?"#ffe9a8":"#ad8671");
+    }else if(p.kind==="burst"){
+      const r=5+u*18;
+      for(let i=0;i<14;i++){
+        const a=i*Math.PI/7,d=r*(.75+i%3*.17);
+        g.rect(p.x+Math.cos(a)*d,p.y+Math.sin(a)*d,i%2?2:3,2,u<.38?"#ffdb95":u<.72?"#be9070":"#756862");
+      }
+      if(u<.31)g.oval(p.x,p.y,4+u*9,3+u*7,"#ffdfaa");
+    }else if(p.kind==="hand"){
+      g.line(p.x+(p.xx-p.x)*.58,p.y+(p.yy-p.y)*.58,p.xx,p.yy,"#d4b28e",1);
+    }
+  }
+}
 function accentVehicle(g,car){
   const q=orient(g,car), l=finite(car.length,22)/2+1.7,w=finite(car.width,12)/2+2;
   for(const h of [-1,1])for(const s of [-1,1]){
@@ -488,6 +540,7 @@ export function drawParking(ctx,state,layout,camera){
   if(rally){cachedRally(g,ctx,layout,t);drawRallyGate(g,layout,state);}
   else {terrain(g,layout,t);marks(g,layout);}
   drawTires(g,state.tracks??[],rally);
+  if(!rally)stains(g,state.stains??[]);
   const layers=[];
   const place=(o,paint,pad=40)=>{if(itemNear(g,o,pad))layers.push([o.y,paint]);};
   for(const o of layout.obstacles??[]){
@@ -519,10 +572,11 @@ export function drawParking(ctx,state,layout,camera){
       });
     }
   }else if(car)place(car,()=>vehicleAtHeight(g,car,false,rally),rally?85:40);
-  if(state.player)place(state.player,()=>drawPerson(g,state.player),20);
+  if(state.player)place(state.player,()=>footActor(g,state.player,state.foot),22);
   layers.sort((a,b)=>a[0]-b[0]).forEach(([,draw])=>draw());
   if(rally)paintRallyMotion(g,state);
   drawSparks(g,state.sparks??[]);
+  if(!rally)footEffects(g,state.foot);
 }
 
 

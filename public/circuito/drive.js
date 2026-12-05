@@ -1,11 +1,12 @@
+import {createFootActions,inventory,wheelIndex} from "./foot-actions.js?v=radial1";
 import {mountPlayPause} from "../play-pause.js?v=1";
 import { keyboard as K, movement } from "../keyboard-layout.js";
 import { layout } from "./lot.js";
 import { createParking } from "./physics.js?v=arena1";
-import { drawParking, drawRallyOverview } from "./render.js?v=tecnica1";
-import { createParkingAudio } from "./audio.js";
+import { drawParking, drawRallyOverview } from "./render.js?v=radial1";
+import { createParkingAudio } from "./audio.js?v=radial1";
 import { createOccupancy } from "./occupancy.js";
-import { createShoppers } from "./shoppers.js";
+import { createShoppers } from "./shoppers.js?v=radial1";
 import { rallyLayout, createRally, rallyDifficulties, rallyLapRange } from "./rally.js?v=tecnica1";
 import { createSectionMenuMusic } from "../section-menu-music.js";
 
@@ -67,11 +68,43 @@ $("#rally-cancel").addEventListener("click",cancelRallySetup);
 const parking = createParking(layout), cover = createParking(layout);
 const occupancy = createOccupancy(parking,layout);
 const shoppers = createShoppers(layout), coverShoppers = createShoppers(layout);
+const foot=createFootActions(layout,shoppers);
+const wheel=$("#gear-wheel"),gearRing=$("#gear-ring"),wheelCancel=$("#gear-cancel");
+let wheelPick=0,wheelStick=null,fireArmed=false,triggerBefore=false,footTap=false,holdAim=null,holdFire=null;
+const gearButtons=inventory.map((item,i)=>{
+  const button=document.createElement("button");button.type="button";button.className="gear-item";button.dataset.pick=String(i);
+  button.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="'+item.icon+'"/></svg>';
+  button.append(document.createTextNode(item.name));
+  button.addEventListener("click",()=>{wheelPick=i;closeWheel(true);});
+  gearRing.append(button);return button;
+});
+const gearCenter=document.createElement("div");gearCenter.className="gear-center";gearCenter.textContent="RS";gearRing.append(gearCenter);
+function pickWheel(i,focus=false){
+  if(i===null||i<0||i>=gearButtons.length)return;
+  wheelPick=i;
+  gearButtons.forEach((b,j)=>b.setAttribute("aria-pressed",String(j===i)));
+  if(focus)gearButtons[i].focus({preventScroll:true});
+}
+function openWheel(){
+  if(!driving||racing||!occupancy.state.player)return;
+  clearControls();audio.silence();wheelStick=null;wheel.hidden=false;
+  pickWheel(foot.state.equipped,true);
+}
+function closeWheel(accept=false){
+  if(wheel.hidden)return;
+  if(accept)foot.select(wheelPick);
+  const wasHeld=padLevel(getPad(),7)>.24||held.has(K.r2)||holdFire!==null;
+  wheel.hidden=true;fireArmed=!wasHeld;triggerBefore=wasHeld;clearControls();
+  canvas.focus({preventScroll:true});refreshMode();
+}
+function toggleWheel(){if(wheel.hidden)openWheel();else closeWheel(true);}
+wheelCancel.addEventListener("click",()=>closeWheel(false));
+$("#touch-wheel").addEventListener("click",toggleWheel);
 const camera = {x:layout.spawn.x,y:layout.spawn.y}, coverCamera = {x:293,y:234};
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const held = new Set(), padBefore = new Set();
-const touch = {steer:0,walkY:0,throttle:0,brake:0,handbrake:0};
-const controlCodes = new Set([...movement,K.l2,K.r2,K.r1]);
+const touch = {steer:0,walkY:0,throttle:0,brake:0,handbrake:0,aimX:0,aimY:0};
+const controlCodes = new Set([...movement,K.l2,K.r2,K.r1,K.aimLeft,K.aimRight,K.aimUp,K.aimDown]);
 let driving = false, racing = false, selection = 0, navBefore = 0;
 let previous = 0, lastPreview = -Infinity;
 function selectEntry(index,focus=false) {
@@ -83,7 +116,7 @@ let footStatus = "", message = "", messageUntil = 0;
 const carLabels={compact:"Utilitaria",sedan:"Berlina",sport:"Sportiva",suv:"SUV",van:"Furgone"};
 
 function viewState(game,walk,crowd) {
-  return {...game.state,...walk?.state,people:crowd.state.people,props:crowd.state.props};
+  return {...game.state,...walk?.state,people:crowd.state.people,props:crowd.state.props,stains:crowd.state.stains,foot:walk?foot.state:null};
 }
 function refreshMode() {
   const walking=!racing && Boolean(occupancy.state.player);
@@ -92,6 +125,7 @@ function refreshMode() {
     document.body.toggleAttribute("data-on-foot",walking);
     $("#car-controls").hidden=racing||walking;
     $("#foot-controls").hidden=!walking;
+    for(const id of ["#touch-aim-foot","#touch-fire-foot","#touch-wheel"])$(id).hidden=!walking;
     $("#touch-steer").setAttribute("aria-label",walking?"Trascina per camminare":"Sterza verso sinistra o destra");
     $("#touch-toggle").setAttribute("aria-label",walking?"Sali sull’auto vicina":"Scendi dall’auto");
   }
@@ -110,7 +144,7 @@ function refreshMode() {
   const near=walking?parking.state.vehicles?.find(v=>v.id===occupancy.state.nearVehicle):null;
   const label=v=>v?.label??carLabels[v?.type]??"Auto";
   const line=performance.now()<messageUntil?message:
-    walking?(near?"△ Sali: "+label(near):"A piedi") : label(car);
+    walking?inventory[foot.state.equipped].name+(near?" · △ "+label(near):"") : label(car);
   if(target.textContent!==line)target.textContent=line;
 }
 function toggleVehicle() {
@@ -118,8 +152,10 @@ function toggleVehicle() {
   const transition=occupancy.interact();
   if(transition==="exit"||transition==="enter") {
     messageUntil=0;
+    const wasHeld=padLevel(getPad(),7)>.24||held.has(K.r2)||holdFire!==null;
     clearControls();
-    if(transition==="exit")audio.silence();
+    closeWheel(false);fireArmed=!wasHeld;triggerBefore=wasHeld;
+    if(transition==="exit"){audio.silence();foot.enterFoot(occupancy.state.player);}
     canvas.focus({preventScroll:true});
   } else {
     message=transition==="moving"?"Fermati per scendere":
@@ -136,14 +172,17 @@ function setCamera(dt, snap = false) {
   const {vx,vy}=subject;
   const {x,y}=subject;
   const halfW = canvas.width / 2, halfH = canvas.height / 2;
-  const tx = clamp(x + clamp(vx*.26,-29,29),halfW,track.width-halfW);
-  const ty = clamp(y + clamp(vy*.26,-23,23),halfH,track.height-halfH);
+  const focus=occupancy.state.player?foot.state.look:0, angle=foot.state.angle??0;
+  const tx = clamp(x + clamp(vx*.26,-29,29)+Math.cos(angle)*focus*21,halfW,track.width-halfW);
+  const ty = clamp(y + clamp(vy*.26,-23,23)+Math.sin(angle)*focus*17,halfH,track.height-halfH);
   const blend = snap ? 1 : 1 - Math.exp(-dt*5.7);
   camera.x += (tx-camera.x)*blend;
   camera.y += (ty-camera.y)*blend;
 }
 function clearControls() {
-  held.clear();
+  held.clear();footTap=false;holdAim=null;holdFire=null;
+  touch.aimX=touch.aimY=0;
+  $("#touch-aim-foot").style.removeProperty("--ax");$("#touch-aim-foot").style.removeProperty("--ay");
   touch.steer = touch.walkY = touch.throttle = touch.brake = touch.handbrake = 0;
   $("#touch-steer").style.setProperty("--steer-x","0px");
   $("#touch-steer").style.setProperty("--steer-y","0px");
@@ -154,7 +193,7 @@ function newCar() {
   else {
     parking.reset();
     occupancy.reset();
-    shoppers.reset();
+    shoppers.reset();foot.reset();closeWheel(false);fireArmed=false;
   }
   clearControls();
   messageUntil=0;
@@ -189,7 +228,7 @@ function start(mode=selection, configured=false) {
 }
 function finish() {
   if(!driving) return;
-  driving = false;
+  driving = false;closeWheel(false);
   menu.hidden = false;
   play.hidden = true;
   delete document.body.dataset.driving;
@@ -225,13 +264,18 @@ function input(pad) {
 function walkingInput(pad) {
   const key=(...codes)=>Number(codes.some(code=>held.has(code)));
   const digital={
-    x:key(K.right)-key(K.left)+padLevel(pad,15)-padLevel(pad,14),
-    y:key(K.down)-key(K.up)+padLevel(pad,13)-padLevel(pad,12),
+    x:key(K.right)-key(K.left),
+    y:key(K.down)-key(K.up),
   };
   const x=pad?.axes?.[0]??0,y=pad?.axes?.[1]??0, m=Math.hypot(x,y);
   const scaled=m>.12?clamp((m-.12)/.88,0,1)/m:0;
   const vectors=[digital,{x:x*scaled,y:y*scaled},{x:touch.steer,y:touch.walkY}];
   return vectors.reduce((a,b)=>Math.hypot(a.x,a.y)>=Math.hypot(b.x,b.y)?a:b);
+}
+function aimingInput(pad){
+  const level=(p,n)=>Number(held.has(p))-Number(held.has(n));
+  const options=[{x:pad?.axes?.[2]??0,y:pad?.axes?.[3]??0},{x:level(K.aimRight,K.aimLeft),y:level(K.aimDown,K.aimUp)},{x:touch.aimX,y:touch.aimY}];
+  return options.reduce((a,b)=>Math.hypot(a.x,a.y)>=Math.hypot(b.x,b.y)?a:b);
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -239,8 +283,21 @@ function frame(now) {
   previous = now;
   const p = getPad();
   if(pause.pad(p))return;
-  const keys = [0,1,2,3,9].filter(n=>padLevel(p,n)>.6);
+  const keys = [0,1,2,3,9,13].filter(n=>padLevel(p,n)>.6);
   const pressed = n=>keys.includes(n)&&!padBefore.has(n);
+  if(!document.hidden&&driving&&!racing&&occupancy.state.player){
+    if(pressed(13)){
+      toggleWheel();padBefore.clear();for(const n of keys)padBefore.add(n);return;
+    }
+    if(!wheel.hidden){
+      const look=aimingInput(p);const choice=wheelIndex(look.x,look.y);
+      if(choice!==null&&choice!==wheelStick)pickWheel(choice,true);
+      wheelStick=choice;
+      if(pressed(0))closeWheel(true);
+      else if(pressed(1))closeWheel(false);
+      padBefore.clear();for(const n of keys)padBefore.add(n);return;
+    }
+  }
   if(!document.hidden){
     if(driving){
       if(pressed(1)||pressed(9))finish();
@@ -260,7 +317,17 @@ function frame(now) {
             const {x,y}=walkingInput(p);
             occupancy.step(dt,x,y);
           }
-          shoppers.step(dt,walking?null:parking.state.car,parking.solids);
+          const solids=parking.solids;
+          shoppers.step(dt,walking?null:parking.state.car,solids);
+          const actor=occupancy.state.player, trigger=padLevel(p,7)>.24||held.has(K.r2)||holdFire!==null||footTap;
+          if(!trigger)fireArmed=true;
+          if(actor){
+            const aim=aimingInput(p);
+            foot.aim(actor,aim.x,aim.y,dt);
+          }
+          foot.step(dt,actor,trigger&&fireArmed&&(!triggerBefore||footTap),solids);
+          triggerBefore=trigger;footTap=false;
+          if(document.hasFocus())for(const cue of foot.state.events)audio.footCue(cue);
           refreshMode();
           setCamera(dt);
           drawParking(ctx,viewState(parking,occupancy,shoppers),layout,camera);
@@ -339,6 +406,17 @@ window.addEventListener("keydown",event=>{
     else if((code===K.cross||(!onButton&&code==="Enter"))&&!event.repeat){event.preventDefault();start();}
     return;
   }
+  if(!wheel.hidden){
+    if(code==="Escape"||code===K.circle){event.preventDefault();if(!event.repeat)closeWheel(false);return;}
+    const direction={ArrowUp:0,ArrowRight:1,ArrowDown:2,ArrowLeft:3}[code];
+    if(direction!==undefined){event.preventDefault();pickWheel(direction,true);return;}
+    if(code==="KeyI"||code===K.cross||code==="Enter"){
+      event.preventDefault();if(!event.repeat)closeWheel(true);return;
+    }
+    if(code==="Tab"){event.preventDefault();pickWheel((wheelPick+(event.shiftKey?3:1))%4,true);}
+    return;
+  }
+  if(code==="KeyI"&&occupancy.state.player&&!racing){event.preventDefault();if(!event.repeat)openWheel();return;}
   if(code==="Escape"||code===K.circle){event.preventDefault();if(!event.repeat)finish();return;}
   if(code===K.square){event.preventDefault();if(!event.repeat)newCar();return;}
   if(code===K.cross&&racing){event.preventDefault();if(!event.repeat)rally.boost();return;}
@@ -396,6 +474,26 @@ touchControl("#touch-throttle","throttle",pedal);
 touchControl("#touch-brake","brake",pedal);
 touchControl("#touch-handbrake","handbrake",()=>1);
 $("#touch-nitro").addEventListener("click",()=>{if(driving&&racing)rally.boost();});
+const aimPad=$("#touch-aim-foot"),firePad=$("#touch-fire-foot");
+function touchAim(e){
+  const r=aimPad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/Math.max(1,r.width*.40),y=(e.clientY-r.top-r.height/2)/Math.max(1,r.height*.40);
+  const d=Math.max(1,Math.hypot(x,y));
+  touch.aimX=x/d;touch.aimY=y/d;
+  aimPad.style.setProperty("--ax",Math.round(x/d*16)+"px");aimPad.style.setProperty("--ay",Math.round(y/d*16)+"px");
+}
+aimPad.addEventListener("pointerdown",e=>{
+  if(!occupancy.state.player||holdAim!==null)return;e.preventDefault();
+  holdAim=e.pointerId;aimPad.setPointerCapture(holdAim);touchAim(e);
+});
+aimPad.addEventListener("pointermove",e=>{if(holdAim===e.pointerId)touchAim(e);});
+firePad.addEventListener("pointerdown",e=>{
+  if(!occupancy.state.player||holdFire!==null)return;e.preventDefault();
+  holdFire=e.pointerId;footTap=true;firePad.setPointerCapture(holdFire);
+});
+for(const event of ["pointerup","pointercancel","lostpointercapture"]){
+  aimPad.addEventListener(event,e=>{if(holdAim!==e.pointerId)return;holdAim=null;touch.aimX=touch.aimY=0;aimPad.style.removeProperty("--ax");aimPad.style.removeProperty("--ay");});
+  firePad.addEventListener(event,e=>{if(holdFire===e.pointerId)holdFire=null;});
+}
 
 cover.state.car.x=288;
 cover.state.car.y=237;
@@ -405,6 +503,6 @@ drawRallyOverview(rallyPreview,rallyCover.state,rallyLayout);
 const pause=mountPlayPause({active:()=>driving,title:()=>racing?"Rally sterrato":"Parcheggio",
   controls:()=>$(racing?"#rally-controls":occupancy.state.player?"#foot-controls":"#car-controls").textContent,
   keyboard:"I tasti corrispondenti sono indicati accanto a ogni comando.",
-  onPause:()=>{clearControls();audio.silence();},onResume:()=>canvas.focus({preventScroll:true}),
+  onPause:()=>{closeWheel(false);clearControls();audio.silence();},onResume:()=>canvas.focus({preventScroll:true}),
   onRestart:()=>{newCar();canvas.focus({preventScroll:true});},onBack:finish});
 requestAnimationFrame(frame);

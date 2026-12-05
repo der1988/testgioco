@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#181e20">
   <title>Circuito · Moonybaboon LAB</title>
   <link rel="stylesheet" href="./play-controls.css">
-  <link rel="stylesheet" href="./circuito/drive.css?v=arena1">
+  <link rel="stylesheet" href="./circuito/drive.css?v=radial1">
 </head>
 <body>
   <main>
@@ -60,7 +60,10 @@
         <canvas id="car-canvas" width="384" height="216" tabindex="-1" aria-label="Auto e parcheggio visti dall’alto"></canvas>
         <div class="touch-drives" aria-label="Comandi touch">
           <button type="button" id="touch-steer" aria-label="Sterza verso sinistra o destra"><span class="touch-west">◀</span><i></i><span class="touch-east">▶</span><span class="touch-north">▲</span><span class="touch-south">▼</span></button>
+          <button type="button" id="touch-aim-foot" aria-label="Mira e guarda attorno" hidden><i></i></button>
           <div class="touch-pedals">
+            <button type="button" id="touch-wheel" aria-label="Apri inventario" hidden>INV</button>
+            <button type="button" id="touch-fire-foot" aria-label="Usa oggetto" hidden>R2</button>
             <button type="button" id="touch-brake" aria-label="Frena o attiva la retromarcia">FRENO</button>
             <button type="button" id="touch-throttle" aria-label="Accelera">GAS</button>
             <button type="button" id="touch-handbrake" aria-label="Freno a mano">MANO</button>
@@ -68,11 +71,19 @@
             <button type="button" id="touch-toggle" aria-label="Scendi dall’auto">△</button>
           </div>
         </div>
+        <div id="gear-wheel" hidden>
+          <section class="gear-panel" role="dialog" aria-modal="true" aria-labelledby="gear-title">
+            <h2 id="gear-title">Inventario</h2>
+            <div id="gear-ring" class="gear-ring"></div>
+            <p class="gear-hint">RS Scegli · ✕ / ↓ Equipaggia · ○ Annulla</p>
+            <button type="button" id="gear-cancel">Annulla</button>
+          </section>
+        </div>
       </div>
       <footer class="play-controls" aria-label="Comandi di guida">
         <p class="play-controls-copy" id="car-controls" data-legacy-play-controls><span><kbd>LS</kbd> Sterza A/D</span> · <span><kbd>R2</kbd> Gas E</span> · <span><kbd>L2</kbd> Frena / retro Q</span> · <span><kbd>R1</kbd> Mano C</span> · <span><kbd>△</kbd> Scendi Y</span></p>
         <p class="play-controls-copy" id="rally-controls" data-legacy-play-controls hidden><span><kbd>LS</kbd> Sterza A/D</span> · <span><kbd>R2</kbd> Gas E</span> · <span><kbd>L2</kbd> Freno Q</span> · <span><kbd>R1</kbd> Mano C</span> · <span><kbd>✕</kbd> Nitro H</span></p>
-        <p class="play-controls-copy" id="foot-controls" data-legacy-play-controls hidden><span><kbd>LS</kbd> Cammina WASD</span> · <span><kbd>△</kbd> Sali Y</span></p>
+        <p class="play-controls-copy" id="foot-controls" data-legacy-play-controls hidden><span><kbd>LS</kbd> Cammina WASD</span> · <span><kbd>RS</kbd> Guarda e mira (frecce)</span> · <span><kbd>R2</kbd> Usa oggetto o pugno (E)</span> · <span><kbd>D-pad ↓</kbd> Apri o chiudi l’inventario (I)</span> · <span><kbd>RS + ✕</kbd> Scegli e conferma (frecce + Invio)</span> · <span><kbd>△</kbd> Sali Y</span></p>
         <output id="parking-status" aria-live="polite"></output>
         <div class="play-controls-actions">
           <button type="button" id="repair" data-legacy-play-controls>□ / G Riparti</button>
@@ -81,6 +92,6 @@
       </footer>
     </section>
   </main>
-  <script type="module" src="./circuito/drive.js?v=pausa1"></script>
+  <script type="module" src="./circuito/drive.js?v=radial1"></script>
 </body>
 </html>
