@@ -144,6 +144,7 @@ static struct match_session {
 
 #ifdef LAB_MATCH_QA
     int qa_cards;
+    v3 qa_free_velocity;
     struct game_state *qa_game;
 #endif
 } m;
@@ -1483,7 +1484,7 @@ static v2 free_long_target(struct game_state *g,int team,v2 fallback){
     return target;
 }
 struct restart_delivery { v3 start,velocity; v2 target; float curve,dip; int shot,lob; };
-static struct restart_delivery build_delivery(struct game_state *g,int buttons,int guided,int live){
+static struct restart_delivery build_delivery(struct game_state *g,int buttons,int guided){
     const int kind=m.phase, team=m.side;
     const int charge=guided&&kind==FREEKICK, action=buttons?free_kind(buttons):FK_SHOT;
     const int shot=kind!=KICKOFF&&(kind==PENALTY||(charge?action==FK_SHOT:!guided&&(buttons&1)));
@@ -1492,9 +1493,14 @@ static struct restart_delivery build_delivery(struct game_state *g,int buttons,i
     if(charge&&action==FK_LONG)target=free_long_target(g,team,target);
     const v2 delta=Vector2Subtract(target,m.spot);
     const float dist=Vector2Length(delta);
-    v2 dir=Vector2Normalize(delta);
+    // Keep a single sightline from the moment the dots appear. In particular,
+    // a short pass or cross from deep can use a teammate's distance for
+    // force, but that teammate must never rotate a line the player aimed.
+    const enum pitch_side defended=g->vars.teams[1-team].play_context.pitch_side;
+    const v2 reference=charge?Vector2Subtract(g->vars.pitch.goal[defended].center,m.spot):delta;
+    v2 dir=Vector2Normalize(reference);
     if(guided){
-        dir=lab_guided_direction(delta,&m.restart_aim);
+        dir=lab_guided_direction(reference,&m.restart_aim);
         if(kind==THROW||kind==CORNER){
             const float inward=m.spot.x<g->vars.pitch.midfield_spot.x?1.f:-1.f;
             dir.x=fmaxf(dir.x*inward,.13f)*inward;
@@ -1520,17 +1526,8 @@ static struct restart_delivery build_delivery(struct game_state *g,int buttons,i
             curve=Clamp(curve*(.43f+.0042f*bend+.0020f*set)*
                 (.65f+.35f*u)*foot_fit*(.87f+.0013f*accuracy),-1.f,1.f);
             dip=118.f*Clamp((u-.34f)/.37f,0.f,1.f);
-            if(live){
-                // Small deterministic miss cone; the dotted guide forecasts
-                // only the initial line, not the exact landing coordinate.
-                const unsigned key=((unsigned)(int)m.spot.x*2654435761u)^
-                    ((unsigned)(int)m.spot.y*2246822519u)^((unsigned)p->id*3266489917u)^
-                    ((unsigned)roundf(m.free_charge*325.f)*374761393u)^(unsigned)m.practice_attempts;
-                const float sample=((float)((key^(key>>13))&1023)/511.5f)-1.f;
-                const float cone=(.055f-.00027f*accuracy-.00019f*set)*
-                    (1.f+.9f*Clamp((u-.81f)/.19f,0.f,1.f));
-                dir=Vector2Rotate(dir,sample*cone);
-            }
+            // The chosen angle is intentional; attributes still set
+            // kick force and curl without an invisible heading correction.
         }
         loft=free_loft(action,u);
     }
@@ -1557,14 +1554,17 @@ void lab_match_setpiece_cancel_charge(struct game_state *g){
 }
 void lab_match_draw_setpiece(struct game_state *g){
     if(!lab_match_setpiece_active(g))return;
-    const struct restart_delivery delivery=build_delivery(g,m.phase==FREEKICK?m.free_button:m.restart_buttons,1,0);
+    const struct restart_delivery delivery=build_delivery(g,m.phase==FREEKICK?m.free_button:m.restart_buttons,1);
     lab_guided_draw_kick(g,delivery.start,delivery.velocity,delivery.curve,delivery.dip);
 }
 static void put_in_play(struct game_state *g,int buttons,int guided) {
     const int kind=m.phase, team=m.side;
-    const struct restart_delivery delivery=build_delivery(g,buttons,guided,1);
+    const struct restart_delivery delivery=build_delivery(g,buttons,guided);
     const int shot=delivery.shot,lob=delivery.lob;
     const v2 target=delivery.target;
+#ifdef LAB_MATCH_QA
+    if(kind==FREEKICK&&guided)m.qa_free_velocity=delivery.velocity;
+#endif
     struct entity *b=g->vars.ball.entity;
     ball_at(g,(v2){delivery.start.x,delivery.start.z},delivery.start.y);
     b->physics3d.velocity=delivery.velocity;
@@ -2027,6 +2027,14 @@ EMSCRIPTEN_KEEPALIVE double football_lab_freekick_qa(int key){
                 jumps+=m.players[TS_AWAY][i]->player.state_machine.current_state==PS_HEADER;
             return jumps;
         }
+        case 7:case 8:{
+            if(!m.taker||m.phase!=FREEKICK)return 0;
+            const v3 preview=build_delivery(m.free_game,m.free_button,1).velocity;
+            return key==7?preview.x:preview.z;
+        }
+        case 9:return m.qa_free_velocity.x;
+        case 10:return m.qa_free_velocity.z;
+        case 11:return b->physics3d.velocity.x;
     }
     return -1;
 }
@@ -2166,7 +2174,7 @@ void lab_match_qa(struct game_state *g, int code){
         m.phase=RUN;m.clock_live=1;m.taker=NULL;
         return;
     }
-    if(ground_mode && !(code==7||(code>=10&&code<=17)||(code>=21&&code<=23)))return;
+    if(ground_mode && !(code==7||(code>=10&&code<=17)||(code>=21&&code<=25)))return;
     if(code==1||code==2||code==3||code==4){
         v2 mid=g->vars.pitch.midfield_spot;
         const Rectangle f=g->vars.pitch.field;
@@ -2266,6 +2274,11 @@ void lab_match_qa(struct game_state *g, int code){
         g->vars.camera_entity->physics.velocity=(v2){0};
         g->virtual_camera.zoom=ground_mode?LAB_LOCAL_ZOOM:1.0f;
 
+    }else if(code==24||code==25){
+        g->vars.teams[TS_HOME].play_context.pitch_side=code==24?PSI_NORTH:PSI_SOUTH;
+        g->vars.teams[TS_AWAY].play_context.pitch_side=code==24?PSI_SOUTH:PSI_NORTH;
+        const v2 point=world(g,TS_HOME,(struct lab_pos){code==24?.29f:.71f,.34f});
+        restart(g,FREEKICK,TS_HOME,point);
     }else if(code>=21&&code<=23){
         const int side=code==22?TS_AWAY:TS_HOME;
         const v2 goal=g->vars.pitch.goal[g->vars.teams[1-side].play_context.pitch_side].center;
