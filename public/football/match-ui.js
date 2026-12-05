@@ -1,6 +1,7 @@
+import {choiceFocus,choiceFor,stepChoice,syncFootballChoices} from "./menu-choices.js?v=pixel1";
 import { skillCards } from "./match-cards.js?v=carte1";
 import { createFieldRadar } from "./match-field-radar.js?v=tempo2";
-import { createMatchPointer } from "./match-pointer.js?v=calcio2";
+import { createMatchPointer } from "./match-pointer.js?v=pixel1";
 import { clubs as catalog, roles, formations, clubPlayer, bodyLabel } from "./match-rosters.js?v=fisico2";
 import { localNations, localKits, localPlayer } from "./local-rosters.js?v=traiettoria1";
 import { localGrounds, localFormations, localPlans } from "./local-grounds.js?v=traiettoria1";
@@ -285,7 +286,7 @@ function redraw(){
     const plan=localPlans[Number(tactic.value)]?.[1];
     fill(patternNote,note+(team===0&&plan?" "+plan:""));
   }
-  pitchDraw();scoutDraw();
+  pitchDraw();scoutDraw();syncFootballChoices(setup);
 }
 teams.innerHTML=clubs.map((c,i)=>'<button type="button" class="match-club" data-team="'+i+'" aria-pressed="false">'+crest(c)+
   '<span class="formation-team-name"><strong></strong><small></small></span>'+overallChip(0,"formation-team-overall")+'</button>').join("");
@@ -494,19 +495,20 @@ function options(){
   const controls=!groundPick.hidden?[...groundGrid.querySelectorAll("button")]:teamPick.hidden
     ?[...teams.children,difficulty,duration,formation,tactic,speed,...masterControls,...eleven.querySelectorAll("button"),roster,saveMasterPlan,$("#match-start")]
     :[...localGrid.querySelectorAll("button"),nextTeam];
-  return [$("#match-back"),...controls].filter(el=>el?.getClientRects().length&&!el.disabled);
+  return [$("#match-back"),...controls].map(choiceFocus).filter(el=>el?.getClientRects().length&&!el.disabled);
 }
 function navigate(delta,change){
   if(pointer.navigatePopup(delta))return;
   pointer.hide();
   const els=options(), focused=document.activeElement;
-  const i=els.indexOf(focused);
+  const i=els.indexOf(choiceFocus(focused));
   if(change&&focused===speed){
     speed.value=String((speedTenths()+delta)/10);speedLabel();return;
   }
-  if(change&&focused.tagName==="SELECT"){
-    focused.selectedIndex=(focused.selectedIndex+delta+focused.options.length)%focused.options.length;
-    focused.dispatchEvent(new Event("change",{bubbles:true}));return;
+  if(change&&choiceFor(focused)){
+    const source=choiceFor(focused);
+    if(stepChoice(source,delta))choiceFocus(source)?.focus({preventScroll:true});
+    return;
   }
   if(!teamPick.hidden&&localGrid.contains(focused)&&!change){
     const cards=[...localGrid.children];
@@ -523,7 +525,6 @@ function navigate(delta,change){
 function accept(){
   if(pointer.accept())return;
   const el=document.activeElement;
-  if(el.tagName==="SELECT"){pointer.open(el);return;}
   if(el.tagName==="BUTTON")el.click();
 }
 function advance(){

@@ -115,3 +115,154 @@
 .ml-meter-xp::-webkit-meter-bar { height:.23em; }
 .ml-meter-xp::-webkit-meter-optimum-value { background:#e6c668; }
 .ml-meter-xp::-moz-meter-bar { background:#e6c668; }
+
+/* Manager's console: short screens, square controls and hard pixel shadows. */
+#master-league {
+  --ml-ink:#131b1c;--ml-felt:#203031;--ml-card:#202b2c;--ml-grid:#4e615a;
+  --ml-amber:#f6cb74;--ml-paper:#f6ebd0;--ml-muted:#c6c7ad;
+  --ml-bright:#aee3be;--ml-pixel:"Lab Kickoff Pixel", "Cascadia Mono",monospace;
+  width:min(100%,1080px);padding:clamp(7px,1.35vw,15px);
+  background:var(--ml-felt); color:var(--ml-paper); border:2px solid #aa9565;
+  box-shadow:inset 0 0 0 2px var(--ml-ink),4px 4px 0 #111715;
+}
+body:has(#master-league:not([hidden])) .masthead {display:none;}
+#master-league .ml-header {
+  background:#293632;border:1px solid #7d805e;border-bottom:3px solid #171d1d;
+  padding:clamp(4px,.9vw,10px);margin:0;gap:4px 9px;
+}
+#master-league .ml-header .kicker {margin:0;color:#b9ccae;font-size:clamp(8px,1.15vw,12px);}
+#master-title {font:clamp(21px,4vw,36px)/.95 var(--ml-pixel);text-transform:uppercase;text-shadow:2px 2px #121919;letter-spacing:.025em;margin:.1em 0;color:#ffe2a1;}
+#master-league .pixel-button {
+  border-radius:0;font:clamp(11px,1.49vw,15px)/1 var(--ml-pixel);
+  padding:.42em .65em; color:var(--ml-paper);
+  background:#31423f;border:1px solid #77917f;box-shadow:2px 2px #101a18,inset 0 -2px #25322c;
+  text-shadow:1px 1px #16221d;
+}
+#master-league .pixel-button:hover,
+#master-league button[aria-pressed=true],
+#master-league .pixel-button.is-pointer-over {background:#524b30;border-color:#c3a464;color:#fff4ce;}
+#master-league .pixel-button.prominent {background:#606849;border-color:#c9b979;color:#fff7d9;}
+#master-league .pixel-button.prominent:hover {background:#847745;}
+#master-league .pixel-button:disabled {opacity:.55;}
+#master-league .pixel-button:focus-visible {outline-color:#fff1a8;outline-offset:1px;}
+#master-league .ml-wallet {gap:5px;}
+#master-league .ml-wallet .pixel-button {color:#b9e2b1;font-size:clamp(9px,1.25vw,12px);}
+#master-league .ml-coins {font-family:var(--ml-pixel);line-height:1;color:#ffdd91;}
+#master-league .ml-tabs {border-bottom:1px solid #75866a;padding-bottom:5px;margin:6px 0;gap:4px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));}
+#master-league .ml-inline-tabs {grid-template-columns:repeat(5,minmax(0,1fr));}
+#master-league .ml-tabs .pixel-button {
+  display:flex;align-items:center;justify-content:center;gap:.22em;padding:.35em .18em;
+  font-size:clamp(9px,1.38vw,16px);min-height:25px;white-space:nowrap;letter-spacing:0;
+}
+.ml-tab-index {color:#b9c9ad;font-size:.73em;}
+.ml-tab-label {min-width:0;}
+#master-league .ml-box {background:var(--ml-card);padding:clamp(5px,.9vw,11px);border-color:#738075;box-shadow:inset 0 1px #43524b,2px 2px #161f20;}
+#master-league .ml-box h3 {font:clamp(14px,2.1vw,25px)/1 var(--ml-pixel);text-transform:uppercase;color:#ffdc91;margin:.13em 0 .45em;}
+#master-league .ml-box p {color:var(--ml-paper);margin:.35em 0;}
+#master-league .ml-box .ml-note {color:var(--ml-muted);}
+#master-league .ml-box .kicker {color:#b9d1c5;font-size:.72em;}
+#master-league .ml-layout {gap:6px;}
+#master-league .ml-table {color:var(--ml-paper);font-size:clamp(10px,1.28vw,14px);}
+#master-league .ml-table :is(td,th) {padding:.18em .28em;border-color:#516059;}
+#master-league .ml-table thead {background:#34413b;color:#f7d894;}
+#master-league .ml-table tbody tr:not(.is-milan):nth-child(even) {background:#283632;}
+#master-league .ml-table .is-milan {background:#774748;}
+#master-league .ml-cards {gap:3px;}
+#master-league .ml-mini {background:#324239;border-color:#60796b;gap:1px;padding:.2em .32em;}
+#master-league .ml-mini span {color:#d2d3b8;}
+#master-league .ml-recent {margin-top:5px;border-color:#61796a;}
+#master-league .ml-recent p {margin:.2em 0;}
+#master-league .ml-player-list,#master-league .ml-calendar {max-height:none;overflow:visible;margin-top:3px;}
+#master-league .ml-player {border-color:#53675d;padding:.15em .22em;gap:.3em .6em;}
+#master-league .ml-player .ml-link {padding:.2em .25em;}
+#master-league .ml-player:nth-child(even) {background:#2b3833;}
+#master-league .ml-player .ml-link small {color:#d1ccb0;}
+#master-league .ml-ovr {color:#fcdfa2;background:#504a30;border-color:#9c9063;}
+#master-league .ml-calendar li {border-color:#53675d;padding:.26em .32em;}
+#master-league .ml-profile-head h3 {overflow-wrap:anywhere;}
+#master-league .ml-history-chart {background:#192423;border-color:#607665;image-rendering:pixelated;}
+#master-league .ml-history-chart :is(.grid,.line) {shape-rendering:crispEdges;}
+#master-league .ml-meter {background:#121f1d;}
+#master-league .ml-status {background:#294537;color:var(--ml-bright);border-left-color:#8ecfa6;margin-bottom:5px;}
+#master-league .ml-section-head {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;}
+#master-league .ml-section-head h3 {margin:0;}
+#master-league .ml-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 7px;align-items:start;}
+#master-league .ml-filters label {min-width:0;color:#e8e0be;}
+#master-league .ml-filters .football-choice {max-width:100%;min-width:0;}
+#master-league .ml-filter-toggles {margin-top:8px;}
+#master-league .ml-training .ml-filters {grid-template-columns:1fr;}
+#master-league .ml-fixture .pixel-button {margin-top:2px;}
+#master-league .ml-inventory,#master-league .ml-scout {max-height:none;overflow:visible;}
+@media(max-width:620px){
+  body:has(#master-league:not([hidden])) .shell {padding:5px 7px;}
+  #master-league .ml-tabs {grid-template-columns:repeat(4,minmax(0,1fr));}
+  #master-league .ml-inline-tabs {grid-template-columns:repeat(5,minmax(0,1fr));}
+  #master-league .ml-filters {grid-template-columns:repeat(2,minmax(0,1fr));}
+  #master-league .ml-scout .ml-history-chart {max-height:53px;}
+  #master-league .ml-player {font-size:11px;}
+  #master-league .ml-card h3 {font-size:14px;}
+}
+@media(max-height:500px) and (orientation:landscape){
+  body:has(#master-league:not([hidden])) .shell {padding:3px 12px;}
+  #master-league {font-size:10px;padding-block:5px;}
+  #master-league .ml-tabs {margin:4px 0;padding-bottom:3px;}
+  #master-league .ml-tabs .pixel-button {min-height:21px;}
+  #master-league .ml-table {font-size:10px;line-height:1.04;}
+  #master-league .ml-box .kicker {font-size:9px;}
+  #master-league .ml-box h3 {font-size:17px;}
+  #master-league .ml-profile .ml-history-chart {max-height:26px;}
+  #master-league .ml-attributes {grid-template-columns:repeat(3,minmax(0,1fr));}
+  #master-league .ml-attr-name {font-size:9px;}
+  #master-league .ml-player {line-height:1.12;}
+  #master-league .ml-comparison th,#master-league .ml-comparison td {padding-block:1px;}
+}
+@media(min-width:621px) {
+  #master-league .ml-attributes {grid-template-columns:repeat(3,minmax(0,1fr));}
+  #master-league .ml-profile .ml-history-chart {max-height:76px;}
+}
+@media (max-width:620px) and (orientation:portrait){
+  #master-league[data-section="season"] .ml-layout {grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);}
+  #master-league:is([data-section="squad"],[data-section="market"]) .ml-detail-layout {grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr);}
+  #master-league[data-section="training"] .ml-layout {grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);}
+  #master-league .ml-fixture .pixel-button {width:100%;margin:.3em 0;white-space:normal;}
+  #master-league .ml-table :is(td,th) {padding-inline:.15em;}
+  #master-league .ml-profile .ml-history-chart {max-height:38px;}
+  #master-league .ml-scout .ml-profile-conditions {gap:2px;line-height:1.12;}
+  #master-league .ml-scout .ml-profile-conditions small {padding:.1em .2em;}
+  #master-league .ml-player {grid-template-columns:minmax(0,1fr) auto;gap:2px;padding-inline:0;}
+  #master-league .ml-player .ml-link {grid-row:span 2;line-height:1.15;}
+  #master-league .ml-player .ml-price {text-align:center;line-height:1;}
+  #master-league .ml-player .ml-ovr,#master-league .ml-player .ml-form {text-align:center;padding:1px;}
+  #master-league .ml-player .ml-form {font-size:10px;}
+  #master-league .ml-pagination {gap:2px;}
+  #master-league .ml-pagination .pixel-button {padding:.25em .34em;}
+  #master-league .ml-pagination span {font-size:9px;}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #master-league .ml-profile .ml-history-chart {max-height:23px;}
+  #master-league .ml-scout .ml-profile {gap:.22em;}
+  #master-league .ml-detail-layout {grid-template-columns:minmax(0,.83fr) minmax(0,1.17fr);}
+  #master-league .ml-profile .ml-note {font-size:9px;}
+  #master-league .ml-profile-conditions {line-height:1;}
+}
+#master-league #master-player-detail {justify-self:start;margin:.16em 0;min-height:22px;}
+@media (max-width:620px) and (orientation:portrait){
+  #master-league .ml-attr-name {font-size:10px;line-height:1.04;}
+  #master-league .ml-attributes {gap:.22em .55em;}
+  #master-league .ml-profile-head h3 {line-height:1;}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #master-league .ml-header {padding-block:3px;}
+  #master-league .ml-header .kicker {letter-spacing:.07em;margin:0;}
+  #master-league .ml-scout>.ml-actions {gap:3px;}
+  #master-league .ml-profile .ml-profile-conditions {gap:4px;}
+  #master-league #master-player-detail {justify-self:start;margin:1px 0;min-height:17px;}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #master-league .ml-market .ml-profile-head h3,#master-league .ml-market .ml-profile p {margin:0;}
+  #master-league .ml-market .ml-scout>.kicker {margin:.22em 0;line-height:1;}
+  #master-league .ml-market .ml-profile-head .ml-ovr {align-self:start;}
+  #master-league .ml-market .ml-profile .ml-history-chart {max-height:19px;}
+  #master-league .ml-market .ml-scout {padding-block:5px;}
+  #master-league .ml-market .ml-profile {gap:2px;}
+}

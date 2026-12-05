@@ -1,0 +1,89 @@
+/* Square pixel chrome. No translucent popup or browser-dependent lists. */
+select.football-choice-source {display:none!important;}
+.football-choice {--choice-border:#957447;--choice-lit:#f6cb7e;--choice-ink:#fff1ce;--choice-base:#362823;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;align-items:stretch;width:100%;min-width:0;}
+.football-choice[data-choice-type="stepper"] {grid-template-columns:clamp(16px,2.4vw,25px) minmax(0,1fr) clamp(16px,2.4vw,25px);}
+.football-choice[data-choice-type="pills"]:has(> :only-child) {grid-template-columns:minmax(0,1fr);}
+.football-choice[data-choice-type="pills"]:has(> :nth-child(2):last-child) {grid-template-columns:repeat(2,minmax(0,1fr));}
+.football-choice>button {
+  font:700 clamp(9px,.98vw,14px)/1.16 var(--fm-font,monospace);
+  display:grid;place-items:center;min-height:clamp(25px,4.2dvh,39px);height:auto;min-width:0;padding:2px 3px;border-radius:0;
+  background:var(--choice-base);color:var(--choice-ink);border:1px solid var(--choice-border);
+  box-shadow:inset 0 2px #8762495e,inset 0 -2px #211719;white-space:normal;
+}
+.football-choice>button:where(:hover,.is-pointer-over){background:#5b4129;color:#fff4d4;}
+.football-choice>button[aria-pressed=true],.football-choice>.choice-current {
+  background:#735338;color:#fff3cb;border-color:#bc945c;box-shadow:inset 0 -2px #3a281c,inset 0 2px #d4a97655;
+}
+.football-choice>button:focus-visible {outline:2px solid #ffe4a0;outline-offset:1px;z-index:1;}
+.football-choice>button.is-pointer-over {outline:2px dashed #ffe4a0;outline-offset:0;z-index:1;}
+.football-choice>button:disabled {opacity:.55;}
+.football-choice>.choice-arrow {font-size:clamp(8px,1vw,11px);color:var(--choice-lit);padding-inline:1px;}
+.choice-current span {max-width:100%;overflow-wrap:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-align:center;}
+.choice-current small {font-size:.76em;line-height:1;color:#ffe1a6;}
+#freekick-setup .football-choice>.choice-arrow,.ml-filters .football-choice>.choice-arrow {min-width:20px;}
+#match-formation-step #master-tactics .football-choice>button {font-size:clamp(8px,1.08vw,13px);}
+#match-formation-step .match-roster-label>.football-choice {align-self:center;}
+#match-formation-step .match-roster-label .choice-current small {font-family:ui-monospace,monospace;}
+#match-setup,#drill-setup,#freekick-setup,#master-league,.pause-menu,.match-fulltime {font-family:var(--fm-font);}
+body:is(:has(#match-setup:not([hidden])),:has(#drill-setup:not([hidden])),:has(#freekick-setup:not([hidden])),:has(#master-league:not([hidden]))) {
+  background:#211a1b;
+  background-image:repeating-linear-gradient(0deg,#302320 0 2px,#272020 2px 11px,#332723 11px 12px);
+}
+#football :is(.match-intro,.setup-heading,.formation-settings,#master-tactics,.match-lineup,.match-dossier,.match-prep-footer,.local-team-board,.match-ground-grid button,.setup-row) {
+  border-radius:0;box-shadow:inset 2px 2px #ac855552,inset -2px -2px #201718,2px 2px #150f11;}
+#football :is(.match-intro,.setup-heading,.formation-settings,#master-tactics,.match-lineup,.match-dossier,.match-prep-footer,.local-team-board) {
+  background:#382923;
+}
+#football :is(.match-intro,.setup-heading) {
+  border-left:4px solid #e8ad62;
+  background:repeating-linear-gradient(90deg,#4c3328 0 9px,#493027 9px 10px,#4c3328 10px 24px);
+}
+#football .match-pitch {
+  border-width:3px;background:repeating-linear-gradient(#315443 0 12.5%,#2b4d3c 12.5% 25%);
+  box-shadow:inset 0 0 0 2px #24372f;}
+#football .match-shirt span {border-radius:0;box-shadow:2px 2px #222320;}
+#football :is(.local-team-choice,.match-club,.match-eleven button,.pixel-button,.setup-row) {border-radius:0;}
+#football :is(.local-team-choice,.match-club,.match-eleven button).is-pointer-over {outline:2px dashed #ffe4a0;}
+#football #freekick-setup :is(.match-intro>div,h2) {line-height:1.04;}
+#football #freekick-setup p:not(.kicker) {font-size:clamp(12px,1.6vw,17px);}
+#football #freekick-setup .freekick-settings {margin-block:clamp(6px,1.5dvh,14px);}
+#football #freekick-setup label {color:#ffdc9a;}
+@media (max-width:620px) {
+  .football-choice>button {font-size:clamp(8px,2.4vw,12px);}
+  #match-formation-step .football-choice>button {min-height:24px;padding-inline:1px;}
+  #match-formation-step .choice-current:has(small:not([hidden])) {display:flex;align-items:center;justify-content:center;gap:3px;}
+  #match-formation-step .choice-current small {font-size:6px;max-width:28%;}
+  #freekick-setup {margin-block:5px;}
+  #freekick-setup .freekick-settings {gap:6px;}
+}
+@media (max-height:475px) and (orientation:landscape) {
+  #match-formation-step .football-choice>button {min-height:23px;padding:1px;}
+  #match-formation-step .choice-current:has(small:not([hidden])) {display:flex;align-items:center;justify-content:center;gap:4px;}
+  #match-formation-step .choice-current small {font-size:7px;}
+  #freekick-setup {padding-block:7px;}
+  #freekick-setup .match-intro {padding-block:4px;margin-bottom:4px;}
+}
+#football :is(.pause-menu,.match-fulltime) {border-radius:0;box-shadow:4px 4px #150f11,inset 2px 2px #a4754965;}
+@media (max-width:620px) and (orientation:portrait) {
+  #match-setup:not([data-master]):not([data-local]) #match-formation-step .match-lineup-board {
+    min-height:0;height:clamp(152px,24.5dvh,177px);
+  }
+  #match-setup:not([data-master]) #match-formation-step .match-roster-label {
+    grid-template-columns:auto minmax(0,1fr);align-items:center;
+  }
+}
+@media (max-height:475px) and (orientation:landscape) {
+  body:has(#freekick-setup:not([hidden])) .masthead {display:none;}
+  body:has(#freekick-setup:not([hidden])) #football,
+  body:has(#drill-setup:not([hidden])) #football {padding-block:5px;}
+  #drill-setup .setup-heading {padding-block:5px;margin-bottom:6px;}
+  #drill-setup .setup-panel {padding:8px 10px;margin-top:0;}
+  #drill-setup .setup-rows {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;}
+  #drill-setup .setup-row {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:4px 5px;}
+  #drill-setup .setup-note {margin:6px 0;font-size:12px;line-height:1.24;}
+  #drill-setup .guide {margin-block:5px 0;}
+}
+@media (max-height:475px) and (orientation:landscape) {
+  #match-formation-step #master-tactics {padding-block:0;margin-block:1px;}
+}

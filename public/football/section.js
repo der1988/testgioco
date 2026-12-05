@@ -1,10 +1,11 @@
+import {choiceFocus,choiceFor,stepChoice,syncFootballChoices,installFootballChoices} from "./menu-choices.js?v=pixel1";
 import { keyboard as K, directions, movement, navigation } from "../keyboard-layout.js";
-import { createFootballMenuAudio } from "./menu-audio.js?v=kickoff1";
+import { createFootballMenuAudio } from "./menu-audio.js?v=pixelcue1";
 import { mountMenuPlayer } from "./menu-player.js?v=kickoff2";
 
-import { matchUI } from "./match-ui.js?v=tattiche1";
+import { matchUI } from "./match-ui.js?v=pixel1";
 import { createStadiumIntro } from "./stadium-intro.js?v=stadi1";
-import { createMasterMenu } from "./master-ui.js?v=tattiche1";
+import { createMasterMenu } from "./master-ui.js?v=pixel1";
 
 const menuAudio = createFootballMenuAudio();
 menuAudio.setMenuActive(true);
@@ -22,35 +23,37 @@ const canvas = $("#football-canvas"), venueIntro=createStadiumIntro(canvas);
 const practiceSetup=$("#freekick-setup"), practiceScore=$("#freekick-practice-score");
 const practiceTaker=$("#freekick-taker");
 for(const [i,p] of matchUI.practicePlayers.entries())if(i>0)practiceTaker.add(new Option(p.name,String(i),false,i===9));
-const practiceControls=()=>[...practiceSetup.querySelectorAll("button,select")];
+const practiceControls=()=>[...practiceSetup.querySelectorAll("button,select")].filter(x=>!x.closest(".football-choice")).map(choiceFocus).filter(x=>x?.getClientRects().length&&!x.disabled);
 const practiceActive=()=>!practiceSetup.hidden;
 const matchEngine=n=>isMatch(n)||n===9;
 function showPracticeSetup(open){
   practiceSetup.hidden=!open;list.hidden=open;
   matchUI.pointer.reset();
-  if(open)$("#freekick-distance").focus({preventScroll:true});
-  else menuSelect(current,true);
+  if(open){syncFootballChoices(practiceSetup);choiceFocus($("#freekick-distance")).focus({preventScroll:true});}
+  else{menuAudio.sound("back");menuSelect(current,true);}
 }
 function practiceNav(delta,change=false){
   if(matchUI.pointer.navigatePopup(delta))return;
   matchUI.pointer.hide();
   const focus=document.activeElement, items=practiceControls();
-  if(change&&focus.tagName==="SELECT"){
-    focus.selectedIndex=(focus.selectedIndex+delta+focus.options.length)%focus.options.length;return;
+  if(change&&choiceFor(focus)){
+    const source=choiceFor(focus);
+    if(stepChoice(source,delta))choiceFocus(source)?.focus({preventScroll:true});
+    return;
   }
-  items[(items.indexOf(focus)+delta+items.length)%items.length]?.focus();
+  menuAudio.sound("select");
+  items[(items.indexOf(choiceFocus(focus))+delta+items.length)%items.length]?.focus();
 }
 function practiceAccept(){
   if(matchUI.pointer.accept())return;
   const focus=document.activeElement;
-  if(focus.tagName==="SELECT")matchUI.pointer.open(focus);
-  else if(focus.tagName==="BUTTON")focus.click();
+  if(focus.tagName==="BUTTON")focus.click();
 }
 $("#freekick-back").onclick=()=>showPracticeSetup(false);
 $("#freekick-start").onclick=()=>{
   const number=id=>Number($(id).value);
   const config={distance:number("#freekick-distance"),angle:number("#freekick-angle"),taker:number("#freekick-taker"),wall:number("#freekick-wall")};
-  practiceSetup.hidden=true;void launch(9,config);
+  menuAudio.sound("confirm");practiceSetup.hidden=true;void launch(9,config);
 };
 const replayMark=$("#football-replay-mark");
 const status = $("#engine-status"), outcome = $("#drill-outcome"), result = $("#drill-result");
@@ -405,16 +408,16 @@ function frame(now) {
   if(master.isOpen){
     if(edges.circle){if(!matchUI.pointer.dismiss())$("#master-back").click();return;}
     const direction=menuDirection(now,moving);
-    if(direction){menuAudio.sound("select");master.navigate(direction,matchUI.pointer);}
+    if(direction){const horizontal=Math.abs(moving.x)>Math.abs(moving.y);if(!horizontal||!choiceFor(document.activeElement))menuAudio.sound("select");master.navigate(direction,matchUI.pointer,horizontal);}
     if(edges.cross)master.accept(matchUI.pointer);
     return;
   }
   if(matchUI.isOpen){
     if(edges.circle){if(!matchUI.pointer.dismiss())closeMatchSetup();return;}
     const direction=menuDirection(now,moving);
-    if(direction){menuAudio.sound("select");matchUI.navigate(direction,Math.abs(moving.x)>Math.abs(moving.y));}
+    if(direction){const horizontal=Math.abs(moving.x)>Math.abs(moving.y);if(!horizontal||!choiceFor(document.activeElement))menuAudio.sound("select");matchUI.navigate(direction,horizontal);}
     if(edges.options)matchUI.advance();
-    else if(edges.cross){menuAudio.sound("confirm");matchUI.accept();}
+    else if(edges.cross)matchUI.accept();
     return;
   }
   if(inSetup){
@@ -580,7 +583,7 @@ for(const [i,card] of cards.entries()){
   card.addEventListener("click",()=>openCard(i));
 }
 for(const id of ["#lab-return","#setup-lab-return"]) $(id).addEventListener("click",event=>{event.preventDefault();mapExit();});
-$("#match-setup").addEventListener("change",()=>menuAudio.sound("select"));
+$("#match-speed").addEventListener("input",()=>menuAudio.sound("adjust"));
 $("#drill-return").addEventListener("click",menu);
 $("#drill-reset").addEventListener("click",startDrill);
 $("#result-reset").addEventListener("click",startDrill);
@@ -617,14 +620,14 @@ window.addEventListener("keydown",event=>{
     if(code==="Escape"||code===K.circle){event.preventDefault();if(!matchUI.pointer.dismiss())$("#master-back").click();return;}
     if(code===K.cross){event.preventDefault();if(!event.repeat)master.accept(matchUI.pointer);return;}
     const dir=navigation[code];
-    if(dir){event.preventDefault();master.navigate(dir==="up"||dir==="left"?-1:1,matchUI.pointer);}
+    if(dir){event.preventDefault();master.navigate(dir==="up"||dir==="left"?-1:1,matchUI.pointer,dir==="left"||dir==="right");}
     return;
   }
   if(matchUI.isOpen){
     if(code==="Escape"){event.preventDefault();if(!matchUI.pointer.dismiss())closeMatchSetup();return;}
     if(code===K.cross){event.preventDefault();if(!event.repeat)matchUI.accept();return;}
     const dir=navigation[code];
-    if(dir){event.preventDefault();menuAudio.sound("select");matchUI.navigate(dir==="up"||dir==="left"?-1:1,dir==="left"||dir==="right");}
+    if(dir){event.preventDefault();const horizontal=dir==="left"||dir==="right";if(!horizontal||!choiceFor(document.activeElement))menuAudio.sound("select");matchUI.navigate(dir==="up"||dir==="left"?-1:1,horizontal);}
     return;
   }
   if(isMatch(mode)&&matchUI.finished()&&(code===K.cross||code==="Escape")){
@@ -745,7 +748,7 @@ function openPause(){
   if(isMatch(mode))matchUI.pause(true);
   if(!started){menu();return;}
   matchUI.pointer.reset();
-  paused=true;pausePanel.hidden=false;pauseFormation.hidden=!isMatch(mode);
+  paused=true;menuAudio.setEffectsActive?.(true);menuAudio.sound("confirm");pausePanel.hidden=false;pauseFormation.hidden=!isMatch(mode);
   document.body.dataset.paused="";
   engine._football_lab_input(0,0,0);engine._football_lab_setpiece_input?.(0,0);
   engine._football_lab_cancel_kick_charge?.();
@@ -755,6 +758,7 @@ function openPause(){
 }
 function closePause(){
   matchUI.pointer.reset();
+  if(paused)menuAudio.setEffectsActive?.(false);
   paused=false;pausePanel.hidden=true;delete document.body.dataset.paused;
 }
 function resumePlay(){
@@ -833,21 +837,19 @@ function focusSetting(i){
   const next=(i+controls.length)%controls.length;
   if(next!==settingIndex)menuAudio.sound("select");
   settingIndex=next;
-  paintSettings();controls[settingIndex].focus({preventScroll:true});
+  paintSettings();choiceFocus(controls[settingIndex]).focus({preventScroll:true});
 }
 function changeSetting(direction){
   const field=settingControls()[settingIndex];
   if(field.tagName!=="SELECT")return;
-  const next=clamp(field.selectedIndex+direction,0,field.options.length-1);
-  if(next!==field.selectedIndex)menuAudio.sound("select");
-  field.selectedIndex=next;
+  if(stepChoice(field,direction))choiceFocus(field)?.focus({preventScroll:true});
 }
 function openSetup(){
   inSetup=true;setup.hidden=false;list.hidden=true;
   $("#setup-title").textContent=names.get(3);
   fillSelect(home,1,10,preferences.home);fillSelect(away,0,10,preferences.away);
   difficulty.value=String(preferences.difficulty);
-  focusSetting(0);
+  syncFootballChoices(setup);focusSetting(0);
 }
 function closeSetup(){
   menuAudio.sound("back");
@@ -861,11 +863,21 @@ function confirmSetup(){
   preferences={home:Number(home.value),away:Number(away.value),difficulty:Number(difficulty.value)};
   void launch(3,preferences);
 }
-[home,away,difficulty,$("#setup-next")].forEach(field=>field.addEventListener("focus",()=>{
-  settingIndex=settingControls().indexOf(field);paintSettings();
-}));
-setup.addEventListener("change",()=>menuAudio.sound("select"));
+setup.addEventListener("focusin",event=>{
+  const field=choiceFor(event.target)??event.target;
+  const index=settingControls().indexOf(field);
+  if(index>=0){settingIndex=index;paintSettings();}
+});
 $("#setup-next").addEventListener("click",confirmSetup);
 $("#setup-return").addEventListener("click",closeSetup);
 
+installFootballChoices($("#football"),kind=>menuAudio.sound(kind));
+$("#football").addEventListener("click",event=>{
+  const b=event.target.closest?.("button");
+  if(!b||b.closest("[data-inline-choice]")||!b.closest("#match-setup,#master-league,#freekick-setup,#drill-setup,#pause-menu"))return;
+  const id=b.id;
+  const type=b.matches("#master-confirm-sell,.ml-action-danger,.is-destructive,[data-action=destructive]")?"destructive":/back|return|exit|resume/.test(id)?"back":
+    b.matches(".match-shirt,[data-slot],.local-team-choice,[data-ground],.ml-tabs button")?"select":"confirm";
+  menuAudio.sound(type);
+},true);
 requestAnimationFrame(frame);
