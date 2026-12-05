@@ -1,13 +1,17 @@
 #include "../football_lab_cards.h"
+#include "../football_lab_decisions.h"
 #include <assert.h>
 
 int main(void){
     // Identical football geometry, with and without a specialist.
-    assert(!lab_card_long_chance(0,304,38,.22f,.06f,60,.75f,.49f,.95f));
-    assert(lab_card_long_chance(LAB_CARD_LONG_SHOT,304,38,.22f,.06f,60,.75f,.49f,.95f));
-    assert(!lab_card_long_chance(LAB_CARD_LONG_SHOT,304,16,.22f,.06f,60,.75f,.49f,.95f));
-    assert(!lab_card_long_chance(LAB_CARD_LONG_SHOT,410,38,.22f,.06f,60,.75f,.49f,.95f));
-    assert(!lab_card_long_chance(LAB_CARD_LONG_SHOT,304,38,.22f,.24f,60,.75f,.49f,.95f));
+    const struct lab_style_profile identity=lab_style_profile(LAB_ZIDANE);
+    const float normal=lab_attacking_range(identity,85,80,0,0,1);
+    const float special=lab_attacking_range(identity,85,80,!!(LAB_CARD_LONG_SHOT),0,1);
+    assert(!lab_attacking_shot(304,normal,38,.22f,.06f,60,.75f,.49f,.95f));
+    assert(lab_attacking_shot(304,special,38,.22f,.06f,60,.75f,.49f,.95f));
+    assert(!lab_attacking_shot(304,special,16,.22f,.06f,60,.75f,.49f,.95f));
+    assert(!lab_attacking_shot(410,special,38,.22f,.06f,60,.75f,.49f,.95f));
+    assert(!lab_attacking_shot(304,special,38,.22f,.24f,60,.75f,.49f,.95f));
     assert(lab_card_long_force(LAB_CARD_LONG_SHOT,300)>1.12f);
     assert(lab_card_long_force(LAB_CARD_LONG_SHOT,170)==1.f);
 

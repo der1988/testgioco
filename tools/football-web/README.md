@@ -59,7 +59,13 @@ Lo Stadio riusa il motore del gioco originale:
   In difesa i centrali coprono il corridoio e raccolgono gli inserimenti,
   mentre i terzini stringono. In possesso un centrocampista offre lo
   scarico diagonale e un attaccante alterna la profondità all'appoggio.
-  L'IA avversaria cerca un passaggio libero quando viene pressata.
+  Con il pallone l'IA avanza se ha campo, valuta le corsie per superare
+  un difensore e cerca un compagno in profondità. Il tiro da fuori
+  dipende da potenza, tecnica, carte e dalla visuale: la scelta cerca
+  una corsia aperta nella porta, senza tirare contro la linea difensiva.
+  Lo stile decide come avanzare: più combinazioni corte per il tiki-taka,
+  più ricerca della profondità per un contropiede. Lo scarico arretrato
+  richiede pressione e un appoggio che liberi davvero il possesso.
   I falli e le riprese restano attivi, senza uno sprite dell'arbitro.
 - **Local Grounds** è il 5 contro 5 con dieci nazionali, su cemento con
   muri, sintetico con reti o erba irregolare. Rombo 1-2-1, quadrato 2-2,
@@ -129,6 +135,9 @@ secondo del tempo selezionato. Il 18 riproduce una caduta nativa e il
 rallentamento di due giocatori prima di una punizione. Il 19 confronta
 due corporature agli estremi con gli stessi attributi tecnici. Il 20
 confronta il comportamento del motore con e senza le sette carte.
+Gli scenari 80–88 confrontano progressione, dribbling, tiro da fuori,
+passaggio e scarico sotto pressione, anche cambiando direzione d'attacco.
+Gli scenari 89–90 lasciano proseguire una conduzione e un tiro reali.
 
 Il test deterministico di orientamento e tattica non richiede Raylib:
 

@@ -396,130 +396,175 @@ int lab_match_press(struct game_state *g,struct entity *p){
     const float anticipation=(cards_of(p)&LAB_CARD_ANTICIPATE)&&b.z<.48f ? 18.f:0.f;
     return dist<(base*identity.press+counterpress+anticipation)*lab_level_press(difficulty);
 }
-static float open_carry_lane(struct game_state *g,v2 from,v2 dir){
+static float carry_lane(struct game_state *g,const v2 defenders[SLOTS],v2 from,v2 dir,float length){
     const Rectangle f=g->vars.pitch.field;
-    const v2 end=Vector2Add(from,Vector2Scale(dir,57));
-    if(end.x<f.x+16||end.x>f.x+f.width-16||end.y<f.y+14||end.y>f.y+f.height-14)return 0;
-    float clearance=75.f;
-    for(int k=1;k<slots();k++){
-        const v2 relative=Vector2Subtract(m.players[TS_HOME][k]->transform.position,from);
-        const float u=Clamp(Vector2DotProduct(relative,dir),12,57);
-        if(Vector2DotProduct(relative,dir)<-6)continue;
-        clearance=fminf(clearance,Vector2Length(Vector2Subtract(relative,Vector2Scale(dir,u))));
+    const float x=dir.x>=0?f.x+f.width-11-from.x:f.x+11-from.x;
+    const float y=dir.y>=0?f.y+f.height-10-from.y:f.y+10-from.y;
+    if(fabsf(dir.x)>.01f)length=fminf(length,x/dir.x);
+    if(fabsf(dir.y)>.01f)length=fminf(length,y/dir.y);
+    if(length<15)return 0;
+    float clearance=fminf(74.f,length+12.f);
+    for(int k=0;k<slots();k++){
+        const v2 relative=Vector2Subtract(defenders[k],from);
+        const float u=Vector2DotProduct(relative,dir);
+        if(u<-5.f||u>length+48.f)continue;
+        clearance=fminf(clearance,Vector2Length(Vector2Subtract(relative,
+            Vector2Scale(dir,Clamp(u,10,length)))));
     }
     return clearance;
 }
-// The away carrier can settle the ball, carry into space, or recycle it.
+static float shot_lane_to(const v2 defenders[SLOTS],v2 start,v2 goal){
+    const v2 line=Vector2Subtract(goal,start);
+    const float len=fmaxf(1,Vector2LengthSqr(line));
+    float room=100.f;
+    for(int k=1;k<slots();k++){
+        const v2 d=Vector2Subtract(defenders[k],start);
+        const float u=Vector2DotProduct(d,line)/len;
+        if(u>.02f&&u<.95f)
+            room=fminf(room,Vector2Length(Vector2Subtract(d,Vector2Scale(line,u))));
+    }
+    return room;
+}
+// Only the competitive CPU carrier uses this. All sides threaten goal,
+// while team identity and actual player strengths decide how they get there.
 int lab_match_on_ball(struct game_state *g,struct entity *p,v2 goal,struct player_ai_decision *out){
     if(!active(g)||m.phase!=RUN||p->player.team_side!=TS_AWAY||entity_player_is_goalie(p))return 0;
-    const int i=slot(p), iq=profile[TS_AWAY][i].iq;
+    const int i=slot(p), shape=formation[TS_AWAY];
+    const struct match_profile *player=&profile[TS_AWAY][i];
     const unsigned cards=cards_of(p);
-    const float energy=m.stamina[TS_AWAY][i];
-    const int shape=formation[TS_AWAY];
+    const float energy=m.stamina[TS_AWAY][i], counter=breakaway(g,TS_AWAY);
     const struct lab_style_profile identity=ground_mode?lab_five_identity(styles[TS_AWAY],shape):lab_style_profile(styles[TS_AWAY]);
-    const float counter=breakaway(g,TS_AWAY);
     const v2 here=p->transform.position;
     const struct lab_pos src=attack_space(g,TS_AWAY,here);
-    const v2 toward=Vector2Subtract(goal,here);
-    const float distance=Vector2Length(toward);
-    const float age=(float)(g->time-g->vars.ball.entity->ball.first_player_possession_time);
-    float pressure=260, shot_lane=120;
-    v2 nearest=here;
-    for(int k=1;k<slots();k++){
-        const v2 opp=m.players[TS_HOME][k]->transform.position;
-        const float gap=Vector2Distance(here,opp);
-        if(gap<pressure){pressure=gap;nearest=opp;}
-        const float u=Vector2DotProduct(Vector2Subtract(opp,here),toward)/fmaxf(1,Vector2LengthSqr(toward));
-        if(u>.02f&&u<.95f)
-            shot_lane=fminf(shot_lane,Vector2Distance(opp,Vector2Add(here,Vector2Scale(toward,u))));
+    const v2 toward=Vector2Subtract(goal,here), forward=Vector2Normalize(toward);
+    const float distance=Vector2Length(toward), offset=fabsf(src.x-.5f);
+    const struct entity *ball=g->vars.ball.entity;
+    const float age=(float)(g->time-ball->ball.first_player_possession_time);
+    const v2 velocity=p->physics.velocity;
+    const v2 facing=Vector2LengthSqr(velocity)>100?Vector2Normalize(velocity):ORIENTATION_VECTORS[p->sprite.orientation];
+    float pressure=260.f;
+    v2 nearest=here, defenders[SLOTS];
+    for(int k=0;k<slots();k++){
+        const struct entity *opp=m.players[TS_HOME][k];
+        defenders[k]=opp->transform.position;
+        const float gap=Vector2Distance(here,defenders[k]);
+        if(gap<pressure){pressure=gap;nearest=defenders[k];}
     }
-    const v2 facing=Vector2LengthSqr(p->physics.velocity)>16?p->physics.velocity:ORIENTATION_VECTORS[p->sprite.orientation];
-    const float ready=lab_style_scan(identity,difficulty,iq,pressure,counter);
-    const float angle=fabsf(Vector2Angle(facing,toward));
-    const float offset=fabsf(src.x-.5f);
-    const float shot_range=(difficulty==0?.93f:difficulty==2?1.03f:1.f)*(ground_mode?.88f:1.f);
-    if(age>=ready&&lab_take_shot(distance/shot_range,shot_lane,fabsf(Vector2Angle(facing,toward)),
-                                fabsf(src.x-.5f),pressure,age))
-        return 0; // clear chance: native shot, with its normal strength and accuracy
-
+    const float ready=lab_style_scan(identity,difficulty,player->iq,pressure,counter);
+    const float range=lab_attacking_range(identity,player->shot,player->technique,
+        !!(cards&LAB_CARD_LONG_SHOT),ground_mode,difficulty);
     out->state=PAS_SET_STEERING;
-    if(lab_card_long_chance(cards,distance,shot_lane,angle,offset,pressure,age,ready,energy)){
-        const struct entity *keeper=m.players[TS_HOME][0];
-        const float keeper_x=keeper->transform.position.x-goal.x;
-        const float side=fabsf(keeper_x)>3?(keeper_x>0?-1.f:1.f):(here.x>goal.x?-1.f:1.f);
-        const v2 target={goal.x+side*g->vars.pitch.goal_width*.30f,goal.y};
-        out->action=PAAD_SHOOT;
-        out->power=Clamp(.74f+profile[TS_AWAY][i].shot*.0021f,.79f,.95f);
-        out->steering=Vector2Normalize(Vector2Subtract(target,g->vars.ball.entity->transform.position));
-        return 1;
-    }
-    const v2 forward=Vector2Normalize(toward);
-    if((cards&LAB_CARD_DRIBBLE)&&Vector2DotProduct(Vector2Subtract(nearest,here),forward)>2.f){
-        const v2 left=Vector2Rotate(forward,-.72f),right=Vector2Rotate(forward,.72f);
-        const float l=open_carry_lane(g,here,left),r=open_carry_lane(g,here,right);
-        if(lab_card_dribble_chance(cards,age,pressure,fmaxf(l,r),energy)){
-            out->steering=Vector2Scale(l>=r?left:right,.80f+.075f*identity.runs*counter);
+    out->action=PAAD_NO_ACTION;
+    if(distance<range+18.f){
+        // Compare both sides of the goal against defenders and keeper.
+        v2 target=goal;
+        float best=-1e9f, lane=0;
+        for(int k=-1;k<=1;k++){
+            const v2 aim={goal.x+k*g->vars.pitch.goal_width*.28f,goal.y};
+            const float clear=shot_lane_to(defenders,ball->transform.position,aim);
+            const float grade=fminf(clear,55.f)*.72f+
+                fminf(47.f,fabsf(aim.x-defenders[0].x))*(distance<120?.75f:.51f)-(k==0?1.f:0);
+            if(grade>best){best=grade;lane=clear;target=aim;}
+        }
+        const float angle=fabsf(Vector2Angle(facing,Vector2Subtract(target,here)));
+        if(lab_attacking_shot(distance,range,lane,angle,offset,pressure,age,ready,energy)){
+            out->action=PAAD_SHOOT;
+            // Native charge starts overhitting the ball above 80%; a
+            // controlled strike stays below that threshold.
+            out->power=Clamp(.47f+distance*(ground_mode?.00165f:.00120f)+player->shot*.0017f,.59f,.80f);
+            out->steering=Vector2Scale(Vector2Normalize(Vector2Subtract(target,ball->transform.position)),
+                .49f+.13f*timed(distance/range));
             return 1;
         }
     }
+
+    const float length=ground_mode?52.f:72.f;
+    const float can_dribble=lab_unit((player->technique-57)*.022f+((cards&LAB_CARD_DRIBBLE)?.43f:0));
+    const float wing=src.x>.5f?1.f:-1.f;
+    const float depth=fminf(.982f,src.z+(ground_mode?.13f:.085f));
+    const float width=Clamp(src.x+wing*identity.channel*.15f,.12f,.88f);
+    const v2 channel=Vector2Normalize(Vector2Subtract(world(g,TS_AWAY,(struct lab_pos){width,depth}),here));
+    const v2 preferred=src.z>.73f?forward:Vector2Normalize(Vector2Lerp(forward,channel,.36f));
+    const float straight_room=carry_lane(g,defenders,here,forward,length);
+    float carry_room=straight_room, best_carry=-1e9f;
+    v2 move=forward;
+    static const float options[]={0,-.32f,.32f,-.65f,.65f,-.91f,.91f};
+    const int lanes=pressure<105.f?7:3;
+    for(int k=0;k<lanes;k++){
+        const v2 route=Vector2Rotate(preferred,options[k]);
+        const float space=carry_lane(g,defenders,here,route,length);
+        const float progress=Vector2DotProduct(route,forward);
+        const float value=fminf(space,59.f)*(1.f+can_dribble*.17f)+progress*37.f+
+            fmaxf(0,Vector2DotProduct(route,facing))*3.f-fabsf(options[k])*4.f;
+        if(value>best_carry){best_carry=value;carry_room=space;move=route;}
+    }
+    const int take_on=pressure>19.f&&pressure<105.f&&energy>.25f&&carry_room>21.f&&
+        carry_room>straight_room+7.f&&Vector2DotProduct(Vector2Subtract(nearest,here),forward)>1.f&&
+        age>.16f&&(can_dribble>.52f||lab_card_dribble_chance(cards,age,pressure,carry_room,energy));
     const float release=ready*((cards&LAB_CARD_PLAYMAKER)?.87f:1.f)+
-        (((cards&LAB_CARD_HOLD)&&pressure<47)? .16f:0.f);
+        (((cards&LAB_CARD_HOLD)&&pressure<40.f)?.11f:0.f);
     if(age>=release){
-        float best=(pressure<55?39:age>2.65f?48:78)-identity.triangles*8-counter*identity.runs*10;
+        // The safe open carry has real value, so a safe pass is not
+        // automatically a better choice. A threatening runner can beat it.
+        float best=(carry_room>33.f?112.f+fminf(carry_room,65.f)*.48f:54.f+carry_room*.78f)
+            +take_on*(12.f+can_dribble*17.f)-identity.triangles*11.f
+            -counter*identity.runs*9.f-(pressure<48.f?17.f:0.f);
         struct entity *pick=NULL;
         for(int j=1;j<slots();j++){
             struct entity *other=m.players[TS_AWAY][j];
             if(j==i||other->player.state_machine.current_state!=PS_NORMAL)continue;
-            const v2 diff=Vector2Subtract(other->transform.position,here);
-            const float len=Vector2Length(diff);
-            if(len<47-identity.triangles*15.f||len>identity.range)continue;
-            const struct lab_pos pos=attack_space(g,TS_AWAY,other->transform.position);
-            float open=93, lane=88;
+            const v2 dest=other->transform.position, diff=Vector2Subtract(dest,here);
+            const float len2=Vector2LengthSqr(diff);
+            const float low=40.f-identity.triangles*12.f;
+            if(len2<low*low||len2>identity.range*identity.range)continue;
+            const float len=sqrtf(len2);
+            const struct lab_pos pos=attack_space(g,TS_AWAY,dest);
+            const float advance=pos.z-src.z, lateral=fabsf(pos.x-src.x);
+            if(advance<-.035f&&(pressure>=56.f||carry_room>=34.f))continue;
+            float open2=93.f*93.f,lane2=88.f*88.f;
             for(int k=1;k<slots();k++){
-                const v2 opp=m.players[TS_HOME][k]->transform.position;
-                open=fminf(open,Vector2Distance(opp,other->transform.position));
-                const float u=Vector2DotProduct(Vector2Subtract(opp,here),diff)/(len*len);
-                if(u>.02f&&u<.98f)lane=fminf(lane,Vector2Distance(opp,Vector2Add(here,Vector2Scale(diff,u))));
+                const v2 d=Vector2Subtract(defenders[k],here);
+                open2=fminf(open2,Vector2LengthSqr(Vector2Subtract(defenders[k],dest)));
+                const float u=Vector2DotProduct(d,diff)/len2;
+                if(u>.025f&&u<.975f)
+                    lane2=fminf(lane2,Vector2LengthSqr(Vector2Subtract(d,Vector2Scale(diff,u))));
             }
-            if(lane<(difficulty==2?21:24)||open<(difficulty==0?35:29))continue;
-            const float advance=pos.z-src.z;
-            // Under pressure, a clear sideways or backward outlet beats forcing the ball.
-            if(advance<-.06f&&pressure>78&&src.z<.83f&&age<2.65f&&identity.triangles<.7f)continue;
+            const float open=sqrtf(open2), lane=sqrtf(lane2);
+            const float lane_min=difficulty==2?18.f:21.f;
+            if(lane<lane_min||open<(difficulty==0?32:25)||
+               !lab_attacking_retreat(advance,pressure,carry_room,open,lateral))continue;
             const int support=j==m.support[TS_AWAY]||j==m.support2[TS_AWAY];
             const int playmaker=role_at(TS_AWAY,j).role==LAB_AM;
             float score=lab_style_pass_rating(identity,difficulty,lane,open,advance,
-                fabsf(pos.x-src.x),len,support,pressure,counter,playmaker);
+                lateral,len,support,pressure,counter,playmaker)+
+                lab_attacking_pass_utility(advance,lateral,age,pressure,carry_room,identity);
             if(cards&LAB_CARD_PLAYMAKER)score+=5.f+lane*.036f+fmaxf(0,advance)*18.f;
             if((cards_of(other)&LAB_CARD_RUN)&&j==m.runner[TS_AWAY]&&advance>.065f)score+=12.f;
             if((cards_of(other)&LAB_CARD_HOLD)&&len<146&&pressure<60)score+=7.f;
             if(ground_mode&&shape==LAB_FIVE_PIVOT&&j==4&&lane>28&&advance>.045f)score+=12.f;
             if(ground_mode&&shape==LAB_FIVE_ROTATION&&support)score+=6.f;
-            const struct entity *ball=g->vars.ball.entity;
-            if(other->header.id==ball->ball.last_play_entity_id&&pressure>43)
-                score-=18*identity.triangles; // don't bounce every ball straight back to its sender
+            if(other->header.id==ball->ball.last_play_entity_id&&advance<.025f&&pressure>32)
+                score-=29.f; // don't give it straight back as the default next touch
             if(score>best){best=score;pick=other;}
         }
         if(pick){
             out->action=PAAD_PASS;
             out->target_entity_id=pick->header.id;
-            out->power=.11f+.27f*timed(Vector2Distance(here,pick->transform.position)/270.f)+
-                .040f*identity.runs*counter;
+            out->power=.13f+.27f*timed(Vector2Distance(here,pick->transform.position)/270.f)+
+                .045f*identity.runs*counter;
             out->steering=Vector2Normalize(Vector2Subtract(pick->transform.position,here));
             return 1;
         }
     }
 
-    const float wing=src.x>.5f?1.f:-1.f;
-    const float center=src.z>.70f?.5f:Clamp(src.x+wing*identity.channel*.21f,.16f,.84f);
-    const v2 space=world(g,TS_AWAY,(struct lab_pos){center,fminf(.96f,src.z+.115f)});
-    v2 move=Vector2Normalize(Vector2Subtract(space,here));
-    if(pressure<82){
-        const v2 avoid=Vector2Normalize(Vector2Subtract(here,nearest));
-        move=Vector2Normalize(Vector2Add(move,Vector2Scale(avoid,.86f*(1-pressure/100.f))));
+    if(carry_room<19.f&&pressure<46.f){
+        const v2 shield=Vector2Normalize(Vector2Subtract(here,nearest));
+        move=Vector2Normalize(Vector2Lerp(move,shield,(cards&LAB_CARD_HOLD)?.64f:.43f));
     }
-    float pace=age<ready ? (pressure<36?.59f:.39f) : (pressure>104?.73f:.58f);
-    if((cards&LAB_CARD_HOLD)&&pressure<47){pace*=.81f;move=Vector2Normalize(Vector2Lerp(move,Vector2Normalize(Vector2Subtract(here,nearest)),.29f));}
-    out->steering=Vector2Scale(move,timed(pace+.22f*identity.runs*counter-.09f*identity.triangles));
+    const float pace=carry_room>43.f?.85f:take_on?.77f:carry_room>24.f?.64f:.46f;
+    const float first=age<ready*.60f?.10f:0.f;
+    out->steering=Vector2Scale(move,timed(pace-first+.13f*identity.runs*counter+
+        player->technique*.00055f-(1.f-energy)*.14f));
     return 1;
 }
 float lab_match_shot(struct game_state *g, entity_id_t id){
@@ -1751,9 +1796,101 @@ EMSCRIPTEN_KEEPALIVE int football_lab_match_qa_framing(int which){
     return (int)roundf(500+1000*(pos.y-g->vars.camera_entity->transform.position.y)*
         g->virtual_camera.zoom/g->config.virtual_screen_height);
 }
+static struct entity *qa_attack_carrier;
+static float qa_attack_direction, qa_attack_start;
+static struct player_ai_decision qa_attack_decision;
+EMSCRIPTEN_KEEPALIVE int football_lab_match_qa_attack(int field){
+    if(!qa_attack_carrier||!m.qa_game)return -1;
+    const struct game_state *g=m.qa_game;
+    if(field==0)return qa_attack_decision.action==PAAD_SHOOT?2:qa_attack_decision.action==PAAD_PASS?1:0;
+    if(field==1)return (int)roundf(100*qa_attack_decision.steering.y*qa_attack_direction);
+    if(field==2)return (int)roundf(100*fabsf(qa_attack_decision.steering.x));
+    if(field==3)return (int)roundf((qa_attack_carrier->transform.position.y-qa_attack_start)*qa_attack_direction);
+    if(field==4){
+        const struct entity *b=g->vars.ball.entity;
+        return b->ball.last_play_entity_id==qa_attack_carrier->header.id?
+            (b->ball.last_play_type==BPT_SHOT?2:b->ball.last_play_type==BPT_PASS?1:0):0;
+    }
+    if(field==5&&qa_attack_decision.action==PAAD_PASS){
+        const struct entity *out=find(m.qa_game,qa_attack_decision.target_entity_id);
+        return out?(int)roundf((out->transform.position.y-qa_attack_start)*qa_attack_direction):0;
+    }
+    return -1;
+}
+static void qa_attacking_scene(struct game_state *g,int scene,int live){
+    const int away=TS_AWAY, home=TS_HOME;
+    struct entity *p=m.players[away][slots()-1];
+    struct match_profile *profile_at=&profile[away][slots()-1];
+    const struct match_profile restore=*profile_at;
+    const enum pitch_side home_end=g->vars.teams[home].play_context.pitch_side;
+    const enum pitch_side away_end=g->vars.teams[away].play_context.pitch_side;
+    if(scene==7||scene==8){
+        // Exercise the same forward/shot choices after swapping ends.
+        g->vars.teams[home].play_context.pitch_side=away_end;
+        g->vars.teams[away].play_context.pitch_side=home_end;
+        scene=scene==7?0:2;
+    }
+    const v2 goal=g->vars.pitch.goal[g->vars.teams[home].play_context.pitch_side].center;
+    const float dir=attack_south(g,away)?1.f:-1.f;
+    float distance=g->vars.pitch.field.height*.51f;
+    if(scene>=2&&scene<=4)distance=ground_mode?201.f:295.f;
+    const v2 here={goal.x,goal.y-dir*distance};
+    for(int t=0;t<2;t++)for(int j=0;j<slots();j++){
+        struct entity *e=m.players[t][j];
+        const float side=j%2?1.f:-1.f;
+        const v2 place=t==home?(j?(v2){here.x+side*(145+j*5),here.y+dir*(18+j*5)}:
+            (v2){goal.x-57,goal.y-dir*20.f}):(v2){here.x+side*(159+j*12),here.y-dir*(101+j*5)};
+        set_pos(e,place);
+        if(j)e->player.state_machine.current_state=PS_NORMAL;
+    }
+    set_pos(p,here);p->sprite.orientation=dir>0?SO_DOWN:SO_UP;
+    p->physics.velocity=(v2){0,dir*22.f};
+    profile_at->cards=0;
+    profile_at->shot=73;profile_at->technique=75;profile_at->iq=86;
+    if(scene==1){
+        profile_at->technique=94;profile_at->cards=LAB_CARD_DRIBBLE;
+        set_pos(m.players[home][1],(v2){here.x+4.f,here.y+dir*46.f});
+    }
+    if(scene==2||scene==4){
+        profile_at->shot=97;profile_at->technique=91;profile_at->cards=LAB_CARD_LONG_SHOT;
+        if(scene==4)set_pos(m.players[home][1],(v2){here.x,here.y+dir*distance*.34f});
+    }else if(scene==3){
+        profile_at->shot=60;profile_at->technique=67;
+    }
+    if(scene==0)set_pos(m.players[away][1],(v2){here.x+31,here.y-dir*(ground_mode?48:76)});
+    if(scene==5){
+        set_pos(m.players[home][1],(v2){here.x,here.y+dir*37});
+        set_pos(m.players[home][2],(v2){here.x-22,here.y+dir*33});
+        set_pos(m.players[away][1],(v2){here.x+(ground_mode?68:79),here.y+dir*(ground_mode?75:94)});
+    }
+    if(scene==6){
+        set_pos(m.players[home][1],(v2){here.x,here.y+dir*18});
+        set_pos(m.players[home][2],(v2){here.x+18,here.y+dir*17});
+        set_pos(m.players[home][3],(v2){here.x-18,here.y+dir*17});
+        set_pos(m.players[away][1],(v2){here.x+38,here.y-dir*(ground_mode?47:66)});
+    }
+    apply_profile(g,away,slots()-1);
+    ball_at(g,(v2){here.x,here.y+dir*9.f},4);
+    g->vars.ball.entity->ball.first_player_possession_time=g->time-1.15f;
+    m.phase=RUN;m.clock_live=1;m.taker=NULL;
+    m.possession=away;m.shape_ready=0;m.regained[away]=g->time-10;
+    qa_attack_carrier=p;
+    qa_attack_decision=(struct player_ai_decision){0};
+    qa_attack_direction=dir;qa_attack_start=here.y;
+    lab_match_on_ball(g,p,goal,&qa_attack_decision);
+    if(!live){
+        g->vars.teams[home].play_context.pitch_side=home_end;
+        g->vars.teams[away].play_context.pitch_side=away_end;
+        *profile_at=restore;
+        apply_profile(g,away,slots()-1);
+        m.phase=FULL;m.clock_live=0;
+    }
+}
 void lab_match_qa(struct game_state *g, int code){
     m.qa_game=g;
     if(!active(g))return;
+    if(code>=80&&code<=88){qa_attacking_scene(g,code-80,0);return;}
+    if(code==89||code==90){qa_attacking_scene(g,code==89?0:2,1);return;}
     if(code==76||code==77){
         const int north=attack_south(g,TS_HOME)?PSI_NORTH:PSI_SOUTH;
         const int away=1-north;

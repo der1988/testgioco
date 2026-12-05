@@ -11,11 +11,6 @@ enum lab_skill_card {
 static inline float lab_card_long_force(unsigned cards,float distance){
     return cards&LAB_CARD_LONG_SHOT ? 1.f+.14f*lab_unit((distance-190.f)/115.f):1.f;
 }
-static inline int lab_card_long_chance(unsigned cards,float distance,float lane,float angle,
-                                       float offset,float pressure,float age,float scan,float stamina){
-    return (cards&LAB_CARD_LONG_SHOT)&&distance>=225&&distance<=370&&lane>24&&angle<.53f&&
-           offset<.195f&&pressure>30&&age>=fmaxf(.40f,scan*.93f)&&stamina>.27f;
-}
 static inline int lab_card_dribble_chance(unsigned cards,float age,float pressure,float room,float stamina){
     return (cards&LAB_CARD_DRIBBLE)&&age>=.18f&&age<1.78f&&pressure>22&&pressure<111&&room>18&&stamina>.29f;
 }
