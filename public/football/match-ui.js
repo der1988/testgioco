@@ -4,6 +4,7 @@ import { createMatchPointer } from "./match-pointer.js?v=squadre2";
 import { clubs as catalog, roles, formations, clubPlayer, bodyLabel } from "./match-rosters.js?v=fisico2";
 import { localNations, localKits, localPlayer } from "./local-rosters.js?v=traiettoria1";
 import { localGrounds, localFormations, localPlans } from "./local-grounds.js?v=traiettoria1";
+import { playerOverall, teamOverall } from "./match-overall.js?v=ovr1";
 import { skillHex, meanSkills } from "../skill-hex.js?v=esa1";
 import { createMatchAudio } from "./match-audio.js?v=amichevole2";
 
@@ -23,7 +24,7 @@ const rules=$("#match-rules"), duration=$("#match-duration");
 const radarCanvas=$("#match-pitch-radar"), liveStamina=$("#match-stamina"), meter=$("#match-stamina-meter");
 const cpuPanel=$("#match-cpu-panel"), cpuName=$("#match-cpu-player");
 const radar=createFieldRadar(radarCanvas), pointer=createMatchPointer($("#match-pointer"),$("#match-pointer-options"),$("#football"));
-const teamPick=$("#match-team-pick"), nextTeam=$("#match-team-next"), formationStep=$("#match-formation-step"), eleven=$("#match-eleven"), otherSide=$("#match-other-side");
+const teamPick=$("#match-team-pick"), nextTeam=$("#match-team-next"), formationStep=$("#match-formation-step"), eleven=$("#match-eleven");
 const localBoard=$("#match-local-team-board"), localGrid=$("#match-local-team-grid"), localPreview=$("#match-local-team-preview");
 const localFlag=$("#local-preview-flag"), localName=$("#local-preview-name"), localState=$("#local-preview-state"), localPlayers=$("#local-preview-players");
 const footballHexLabels=roles.map((name,i)=>({name,short:["VEL","FOR","TIR","DIF","TEC","INT"][i]}));
@@ -33,7 +34,7 @@ localPreview.querySelector("header").append(localOverview);
 const ratingInk=color=>"#"+color.slice(1).match(/../g).map(ch=>
   Math.round(parseInt(ch,16)*.59+255*.41).toString(16).padStart(2,"0")).join("");
 let seenLocalPreview=null, localPointerCard=null;
-const groundPick=$("#match-ground-pick"), groundGrid=$("#match-ground-grid"), groundNext=$("#match-ground-next");
+const groundPick=$("#match-ground-pick"), groundGrid=$("#match-ground-grid");
 const patternNote=$("#match-pattern-note");
 const grouping=[0,2,3,5,1,4,6,7,8,9];
 const regularPlans=[...tactic.options].map(opt=>[opt.textContent,""]);
@@ -46,7 +47,7 @@ const slotCount=()=>elevens[0].length;
 const lastSlot=()=>slotCount()-1;
 
 let setupStep="home";
-const teamSelects=[$("#match-home-club"),$("#match-away-club")], speed=$("#match-speed");
+const speed=$("#match-speed");
 const fullName=c=>localMatch?c.label:c.label+" "+c.edition;
 const clubs=[catalog[0],catalog[1]];
 const shortName=c=>c.code??c.label.slice(0,3).toUpperCase();
@@ -112,15 +113,10 @@ function pitchDraw(){
   }).join("");
   eleven.innerHTML=elevens[team].map((id,i)=>{
     const p=clubs[team].roster[id], fitness=staminaFor(i);
-    return '<button type="button" aria-pressed="'+(i===slot)+'" data-slot="'+i+'"><b>'+p.number+'</b><span>'+p.name+'</span><small>'+p.role+(editing?" · "+fitness+"%":"")+'</small></button>';
+    return '<button type="button" aria-pressed="'+(i===slot)+'" data-slot="'+i+'"><b>'+p.number+'</b><span>'+p.name+'</span><small>'+p.role+(editing?" · "+fitness+"%":"")+'</small>'+overallChip(playerOverall(p),'formation-player-overall',false)+'</button>';
   }).join("");
   if(selected!==undefined)focus?.querySelector('[data-slot="'+selected+'"]')?.focus({preventScroll:true});
-  const rival=1-team, c=clubs[rival], mini=otherSide.querySelector(".match-mini-pitch");
-  otherSide.querySelector("figcaption").innerHTML=crest(c)+'<span>'+fullName(c)+'</span><b>'+shapeOf(rival).name+'</b>';
-  const {points:other}=formationTokens(rival);
-  mini.style.setProperty("--team",c.color);
-  mini.setAttribute("aria-label","Disposizione di "+fullName(c));
-  mini.innerHTML='<i class="match-mini-lines"></i>'+other.map(([x,y])=>'<i class="match-mini-marker" style="left:'+y*100+'%;top:'+x*100+'%"></i>').join("");
+
 }
 
 function scoutCards(p){
@@ -131,7 +127,7 @@ function scoutCards(p){
 }
 function scoutDraw(){
   const club=clubs[team], p=club.roster[elevens[team][slot]];
-  scout.innerHTML='<div class="match-scout-name"><div><span class="kicker">'+p.role+' · SCOUTING</span><h3>'+p.name+'</h3></div><b style="color:'+club.color+'">'+p.number+'</b></div>'+
+  scout.innerHTML='<div class="match-scout-name"><div><span class="kicker">'+p.role+' · SCOUTING</span><h3>'+p.name+'</h3></div>'+overallChip(playerOverall(p),'formation-scout-overall')+'</div>'+
     '<p class="match-ratings-note">Fisico · '+bodyLabel(p.body)+'</p>'+svgRadar(p,club.color)+'<dl>'+roles.map((name,i)=>'<div><dt>'+name+'</dt><dd>'+p.ratings[i]+'</dd></div>').join("")+'</dl>'+scoutCards(p);
   const selected=elevens[team][slot];
   const pending=editing&&live[slot]!==selected;
@@ -147,7 +143,7 @@ function scoutDraw(){
       const usedElsewhere=elevens[team].some((id,j)=>i===id&&j!==slot);
       const fits=(p.role==="POR")===(slot===0);
       if(!active&&!chosen&&(!takeExtra||!fits||benchUsed[i]||usedElsewhere))return [];
-      return ['<option value="'+i+'"'+(chosen?' selected':'')+'>'+p.role+' · '+p.name+(active?' (in campo)':' (entra)')+'</option>'];
+      return ['<option value="'+i+'"'+(chosen?' selected':'')+'>'+p.role+' · ' +p.name+' · OVR '+playerOverall(p)+(active?' (in campo)':' (entra)')+'</option>'];
     });
     roster.innerHTML=options.join("");
     roster.disabled=options.length<2;
@@ -157,91 +153,92 @@ function scoutDraw(){
   roster.disabled=false;
   roster.innerHTML=club.roster.map((p,i)=>{
     const onField=elevens[team].includes(i), fits=(p.role==="POR")===(slot===0);
-    return fits?'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+p.role+' · '+p.name+(i!==selected?(onField?' (scambia)':' (panchina)'):'')+'</option>':"";
+    return fits?'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+p.role+' · ' +p.name+' · OVR '+playerOverall(p)+(i!==selected?(onField?' (scambia)':' (panchina)'):'')+'</option>':"";
   }).join("");
 }
 const activePickSide=()=>setupStep==="away"?1:0;
 const localCard=target=>target?.closest?.(".local-team-choice");
-function previewNation(index){
-  if(!localMatch||localBoard.hidden||teamPick.hidden)return;
-  const c=localNations[index];
+const starterPlayers=(c,indices=c.starters)=>indices.map(id=>c.roster[id]);
+function overallChip(value,cls="",withLabel=true){
+  return '<span class="football-overall '+cls+'" aria-label="Overall '+value+' su 100">'+
+    (withLabel?'<small aria-hidden="true">OVR</small>':'')+'<b aria-hidden="true">'+value+'</b></span>';
+}
+function previewTeam(index){
+  if(localBoard.hidden||teamPick.hidden)return;
+  const c=listOf()[index];
   if(!c)return;
   const side=activePickSide(), confirmed=c===clubs[side], lineup=confirmed?elevens[side]:c.starters;
-  const key=c.code+":"+confirmed+":"+lineup.join(",");
+  const key=index+":"+confirmed+":"+lineup.join(",");
   if(key===seenLocalPreview)return;
   seenLocalPreview=key;
   for(const button of localGrid.children)button.toggleAttribute("data-previewed",Number(button.dataset.club)===index);
   localPreview.style.setProperty("--nation",c.color);
-  localFlag.src=c.badge;
-  fill(localName,c.label);
+  localFlag.src=crestURL(c);
+  fill(localName,fullName(c));
   fill(localState,confirmed?(side===0?"LA TUA SQUADRA":"AVVERSARIA"):"ANTEPRIMA");
   localState.toggleAttribute("data-confirmed",confirmed);
   const label={POR:"POR",DC:"DIF",CC:"CEN",ATT:"ATT"};
-  const players=lineup.map(id=>c.roster[id]), color=ratingInk(c.color);
+  const players=starterPlayers(c,lineup), color=ratingInk(c.color);
   const average=meanSkills(players.map(p=>p.ratings));
-  localOverview.innerHTML='<span>MEDIA SQUADRA</span>'+skillHex(average,{
-    color,labels:footballHexLabels,title:"Media titolari "+c.label,compact:true
+  localOverview.innerHTML=overallChip(teamOverall(players),'rating-team-overall')+skillHex(average,{
+    color,labels:footballHexLabels,title:"Media titolari "+fullName(c),compact:true
   });
   localPlayers.replaceChildren(...players.map(p=>{
     const item=document.createElement("li"), name=document.createElement("strong");
-    item.innerHTML='<div class="local-player-hex"><b aria-hidden="true">'+String(p.number).padStart(2,"0")+'</b>'+
-      skillHex(p.ratings,{color,labels:footballHexLabels,title:"Valori di "+p.name,compact:true})+
-      '</div><span class="local-position">'+(label[p.role]??p.role)+'</span>';
+    const role='<span class="local-position">'+(label[p.role]??p.role)+'</span>';
+    const value=overallChip(playerOverall(p),'rating-player-overall',localMatch);
+    if(localMatch){
+      item.innerHTML='<div class="local-player-hex"><b aria-hidden="true">'+String(p.number).padStart(2,"0")+'</b>'+
+        skillHex(p.ratings,{color,labels:footballHexLabels,title:"Valori di "+p.name,compact:true})+
+        '</div><div class="preview-player-meta">'+role+value+'</div>';
+    }else{
+      item.innerHTML='<b class="preview-shirt-number" aria-hidden="true">'+p.number+'</b>'+role+value;
+    }
     name.textContent=p.name;
     item.append(name);
     return item;
   }));
 }
-function paintLocalPicker(){
-  const side=activePickSide();
+function paintPickers(){
+  const side=activePickSide(), pool=listOf();
   for(const button of localGrid.children) {
-    const c=localNations[Number(button.dataset.club)];
-    button.setAttribute("aria-pressed",String(c===clubs[side]));
-    button.disabled=Boolean(side===1&&c===clubs[0]);
+    const c=pool[Number(button.dataset.club)];
+    const chosen=c===clubs[side];
+    button.setAttribute("aria-pressed",String(chosen));
+    button.disabled=Boolean(localMatch&&side===1&&c===clubs[0]);
+    const overall=teamOverall(starterPlayers(c,chosen?elevens[side]:c.starters));
+    fill(button.querySelector(".football-overall b"),String(overall));
+    button.querySelector(".football-overall").setAttribute("aria-label","Overall "+overall+" su 100");
+    button.setAttribute("aria-label",fullName(c)+", Overall "+overall);
   }
-  localGrid.setAttribute("aria-label",side===1?"Scegli la nazionale avversaria":"Scegli la tua nazionale");
+  localGrid.setAttribute("aria-label",side===1?"Scegli la squadra avversaria":"Scegli la tua squadra");
   const target=localPointerCard??localCard(document.activeElement);
-  previewNation(target&&!target.disabled?Number(target.dataset.club):localNations.indexOf(clubs[side]));
+  previewTeam(target&&!target.disabled?Number(target.dataset.club):pool.indexOf(clubs[side]));
 }
-localGrid.innerHTML=localNations.map((c,i)=>'<button type="button" class="local-team-choice" data-club="'+i+'" style="--nation:'+c.color+'">'+
-  '<small aria-hidden="true">'+c.code+'</small><img alt="" src="'+c.badge+'"><strong>'+c.label+'</strong><i aria-hidden="true">✓</i></button>').join("");
 localGrid.addEventListener("pointerover",e=>{
   if(e.pointerType!=="mouse")return;
   const button=localCard(e.target);
-  if(button&&!button.disabled)previewNation(Number(button.dataset.club));
+  if(button&&!button.disabled)previewTeam(Number(button.dataset.club));
 });
 localGrid.addEventListener("pointerleave",e=>{
-  if(e.pointerType==="mouse")paintLocalPicker();
+  if(e.pointerType==="mouse")paintPickers();
 });
 localGrid.addEventListener("focusin",e=>{
   const button=localCard(e.target);
-  if(button&&!button.disabled)previewNation(Number(button.dataset.club));
+  if(button&&!button.disabled)previewTeam(Number(button.dataset.club));
 });
 localGrid.addEventListener("click",e=>{
   const button=localCard(e.target);
   if(button&&!button.disabled)commitClub(activePickSide(),Number(button.dataset.club));
 });
-// The right-stick cursor sets a visual hover class without touching keyboard
-// focus. Observe that class to give it the same roster preview as mouse hover.
+// Right-stick hover animates the cursor without moving keyboard focus.
 new MutationObserver(()=>{
   const button=localGrid.querySelector(".is-pointer-over:not(:disabled)");
   if(button===localPointerCard)return;
   localPointerCard=button;
-  paintLocalPicker();
+  paintPickers();
 }).observe(localGrid,{attributes:true,attributeFilter:["class"],subtree:true});
 
-function paintPickers(){
-  if(localMatch){paintLocalPicker();return;}
-  for(const [side,host] of [...teamPick.querySelectorAll(".team-picker")].entries()){
-    const c=clubs[side];
-    host.querySelector(".team-picker-selected").innerHTML=crest(c)+'<div><strong>'+fullName(c)+'</strong><small>'+c.coach+' · '+c.styleLabel+'</small></div>';
-    for(const button of host.querySelectorAll("[data-club]")){
-      button.setAttribute("aria-pressed",String(Number(button.dataset.club)===Number(teamSelects[side].value)));
-      button.disabled=localMatch&&side===1&&Number(button.dataset.club)===Number(teamSelects[0].value);
-    }
-    for(const option of teamSelects[side].options)option.disabled=localMatch&&side===1&&option.value===teamSelects[0].value;
-  }
-}
 function redraw(){
   if(!teamPick.hidden)paintPickers();
   Array.from(teams.children).forEach((el,i)=>{
@@ -250,6 +247,7 @@ function redraw(){
     const img=el.querySelector("img");img.src=crestURL(c);
     fill(el.querySelector("strong"),name);
     fill(el.querySelector("small"),(i===0?"TU":"CPU")+" · "+c.coach+(c.styleLabel?" · "+c.styleLabel:""));
+    el.querySelector(".football-overall").outerHTML=overallChip(teamOverall(starterPlayers(c,elevens[i])),"formation-team-overall");
   });
   formation.value=String(shapes[team]);
   fill($("#match-style-note"),clubs[team].styleNote??"");
@@ -261,15 +259,17 @@ function redraw(){
   pitchDraw();scoutDraw();
 }
 teams.innerHTML=clubs.map((c,i)=>'<button type="button" class="match-club" data-team="'+i+'" aria-pressed="false">'+crest(c)+
-  '<span><strong></strong><small></small></span></button>').join("");
+  '<span class="formation-team-name"><strong></strong><small></small></span>'+overallChip(0,"formation-team-overall")+'</button>').join("");
 function mountPickers(){
   const pool=listOf(), order=localMatch?pool.map((_,i)=>i):grouping;
-  teamSelects.forEach((select,side)=>{
-    const host=teamPick.querySelector('[data-picker="'+side+'"] .team-picker-grid');
-    host.innerHTML=order.map(i=>{const c=pool[i];return '<button type="button" data-club="'+i+'" aria-label="'+fullName(c)+'">'+crest(c)+'<span>'+c.label+'</span><small>'+(localMatch?c.code:c.edition)+'</small></button>';}).join("");
-    select.innerHTML=order.map(i=>'<option value="'+i+'">'+fullName(pool[i])+(localMatch?"":" · "+pool[i].coach)+'</option>').join("");
-    select.value=String(pool.indexOf(clubs[side]));
-  });
+  localGrid.innerHTML=order.map(i=>{
+    const c=pool[i];
+    return '<button type="button" class="local-team-choice" data-club="'+i+'" style="--nation:'+c.color+'">'+
+      '<small aria-hidden="true">'+(localMatch?c.code:c.edition)+'</small>'+crest(c)+'<strong>'+c.label+'</strong>'+
+      overallChip(teamOverall(starterPlayers(c)),"team-card-overall")+'<i aria-hidden="true">✓</i></button>';
+  }).join("");
+  fill($("#team-pick-label"),localMatch?"SELEZIONE NAZIONALI":"SELEZIONE CLUB");
+  fill($("#team-preview-lineup"),localMatch?"QUINTETTO TITOLARE":"UNDICI TITOLARI");
 }
 function setMode(local){
   if(local===localMatch)return;
@@ -292,24 +292,13 @@ function setMode(local){
   fill($("#formation-board-label"),localMatch?"5 TITOLARI · CAMPO TATTICO":"11 TITOLARI · CAMPO TATTICO");
   mountPickers();
 }
-teamSelects.forEach((select,side)=>{
-  const host=teamPick.querySelector('[data-picker="'+side+'"] .team-picker-grid');
-  host.addEventListener("click",event=>{
-    const button=event.target.closest("[data-club]");
-    if(!button||button.disabled)return;
-    select.value=button.dataset.club;select.dispatchEvent(new Event("change",{bubbles:true}));
-  });
-  select.addEventListener("change",()=>commitClub(side,Number(select.value)));
-});
 function commitClub(side,index){
   if(editing)return;
   const pool=listOf(), c=pool[index];
   if(!c||localMatch&&side===1&&c===clubs[0])return;
-  teamSelects[side].value=String(index);
   if(c!==clubs[side]){
     if(localMatch&&side===0&&c===clubs[1]){
       clubs[1]=clubs[0];elevens[1]=[...clubs[1].starters];shapes[1]=clubs[1].formation;
-      teamSelects[1].value=String(pool.indexOf(clubs[1]));
     }
     clubs[side]=c;elevens[side]=[...c.starters];shapes[side]=c.formation;team=side;slot=lastSlot();
   }
@@ -328,11 +317,11 @@ function paintGround(){
 groundGrid.innerHTML=localGrounds.map(g=>'<button type="button" data-ground="'+g.id+'" data-surface="'+g.kind+'"><i class="ground-preview" aria-hidden="true"><i></i></i><small>'+g.tag+'</small><strong lang="en">'+g.name+'</strong><span>'+g.note+'</span></button>').join("");
 groundGrid.addEventListener("click",ev=>{
   const id=Number(ev.target.closest("[data-ground]")?.dataset.ground);
-  if(!id)return;
-  ground=localGrounds.find(g=>g.id===id);
-  paintGround();
+  const picked=localGrounds.find(g=>g.id===id);
+  if(!picked||setupStep!=="ground")return;
+  ground=picked;
+  stage("home");
 });
-groundNext.addEventListener("click",()=>stage("home"));
 speedLabel();
 function mountTactics(){
   formation.innerHTML=(localMatch?localFormations:formations).map((f,i)=>'<option value="'+i+'">'+f.name+'</option>').join("");
@@ -378,7 +367,6 @@ function open(inGame=false, local=false){
     slot=i>=0&&i<slotCount()?i:lastSlot();
     document.body.dataset.matchEdit="";
     teams.children[1].hidden=true;
-    teamSelects.forEach(select=>select.disabled=true);
     difficulty.disabled=duration.disabled=true;rules.hidden=true;
   }
   fill($("#match-start"),inGame?"✓ CONFERMA":"▶ ENTRA IN CAMPO");
@@ -392,13 +380,9 @@ function stage(which){
   groundPick.hidden=!onGround;
   teamPick.hidden=!choosing;
   formationStep.hidden=which!=="formation";
-  const legacy=teamPick.querySelector(".match-fixture-step");
-  legacy.hidden=localMatch;
-  localBoard.hidden=!choosing||!localMatch;
+  localBoard.hidden=!choosing;
   localPointerCard=null;
   seenLocalPreview=null;
-  for(const picker of legacy.querySelectorAll(".team-picker"))
-    picker.hidden=!choosing||localMatch||Number(picker.dataset.picker)!==Number(away);
   const title=onGround?"Scegli il campo":away?"Squadra avversaria":choosing?"La tua squadra":"Formazioni";
   fill($("#match-setup-title"),title);
   const stages=localMatch?["ground","home","away","formation"]:["home","away","formation"];
@@ -411,8 +395,7 @@ function stage(which){
   window.scrollTo(0,0);
   if(editing)eleven.querySelector('[data-slot="'+slot+'"]').focus({preventScroll:true});
   else if(onGround)groundGrid.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
-  else if(choosing)(localMatch?localGrid.querySelector('[aria-pressed="true"]')
-    :teamPick.querySelector('[data-picker="'+Number(away)+'"] [aria-pressed="true"]'))?.focus({preventScroll:true});
+  else if(choosing)localGrid.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
   else teams.children[0].focus({preventScroll:true});
 }
 function enterFormation(){
@@ -439,16 +422,15 @@ function close(apply=false){
     ({elevens,shapes,team,slot}=saved);
     if(!apply){speed.value=saved.pace;speedLabel();}
     tactic.value=saved.plan;saved=null;
-    teamSelects.forEach(select=>select.disabled=false);
     difficulty.disabled=duration.disabled=false;rules.hidden=false;
     editing=false;live=null;teams.children[1].hidden=false;
     delete document.body.dataset.matchEdit;
   }
 }
 function options(){
-  const controls=!groundPick.hidden?[...groundGrid.querySelectorAll("button"),groundNext]:teamPick.hidden
+  const controls=!groundPick.hidden?[...groundGrid.querySelectorAll("button")]:teamPick.hidden
     ?[...teams.children,difficulty,duration,formation,tactic,speed,...eleven.querySelectorAll("button"),roster,$("#match-start")]
-    :[...(localMatch?localGrid.querySelectorAll("button"):teamPick.querySelectorAll(".team-picker-grid button,select")),nextTeam];
+    :[...localGrid.querySelectorAll("button"),nextTeam];
   return [$("#match-back"),...controls].filter(el=>el?.getClientRects().length&&!el.disabled);
 }
 function navigate(delta,change){
@@ -460,11 +442,18 @@ function navigate(delta,change){
     speed.value=String((speedTenths()+delta)/10);speedLabel();return;
   }
   if(change&&focused.tagName==="SELECT"){
-    if(teamSelects.includes(focused)){pointer.open(focused);return;}
     focused.selectedIndex=(focused.selectedIndex+delta+focused.options.length)%focused.options.length;
     focused.dispatchEvent(new Event("change",{bubbles:true}));return;
   }
-  const grid=focused.closest(".team-picker-grid,.match-ground-grid,.local-team-grid");
+  if(!teamPick.hidden&&localGrid.contains(focused)&&!change){
+    const cards=[...localGrid.children];
+    const columnCount=getComputedStyle(localGrid).gridTemplateColumns.split(" ").length;
+    const candidate=cards[cards.indexOf(focused)+delta*columnCount];
+    const fallback=delta<0?$("#match-back"):nextTeam;
+    (candidate?.disabled?fallback:(candidate??fallback)).focus({preventScroll:true});
+    return;
+  }
+  const grid=focused.closest(".match-ground-grid");
   const increment=!change&&grid?getComputedStyle(grid).gridTemplateColumns.split(" ").length:1;
   els[(Math.max(0,i)+delta*increment+els.length)%els.length]?.focus({preventScroll:false});
 }
@@ -475,7 +464,12 @@ function accept(){
   if(el.tagName==="BUTTON")el.click();
 }
 function advance(){
-  (!groundPick.hidden?groundNext:teamPick.hidden?$("#match-start"):nextTeam).click();
+  if(!groundPick.hidden){
+    const focused=document.activeElement?.closest("#match-ground-grid button");
+    (focused??groundGrid.querySelector('[aria-pressed="true"]'))?.click();
+    return;
+  }
+  (teamPick.hidden?$("#match-start"):nextTeam).click();
 }
 
 function configure(engine){

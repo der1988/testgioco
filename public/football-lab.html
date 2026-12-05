@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./football/section.css?v=replay1">
   <link rel="stylesheet" href="./football/match.css?v=effetto2">
   <link rel="stylesheet" href="./football/front-menu.css?v=provincia1">
-  <link rel="stylesheet" href="./football/setup-menu.css?v=formazione3">
+  <link rel="stylesheet" href="./football/setup-menu.css?v=squadre1">
 </head>
 <body>
   <main id="football" class="shell">
@@ -74,34 +74,19 @@
         <button id="match-back" class="pixel-button" type="button">← STADIO</button>
       </div>
       <div id="match-ground-pick" hidden>
-        <p class="match-step-note">Scegli il campo. La superficie cambia il modo in cui corrono giocatori e pallone.</p>
+        <p class="match-step-note">Scegli il campo per passare alle squadre. Ogni superficie cambia il movimento di giocatori e pallone.</p>
         <div id="match-ground-grid" class="match-ground-grid" role="group" aria-label="Tipo di campo"></div>
         <footer class="match-prep-footer">
           <small class="match-pointer-hint">Controller: levetta destra sposta la freccia · × clicca</small>
-          <button type="button" id="match-ground-next" class="pixel-button prominent">SQUADRE ▶</button>
         </footer>
       </div>
       <div id="match-team-pick" class="match-team-pick">
         <p class="match-step-note" id="match-step-note">Scegli la tua squadra per continuare.</p>
-        <div class="match-fixture match-fixture-step">
-          <div class="team-picker" data-picker="0">
-            <h3>La tua squadra</h3>
-            <div class="team-picker-selected"></div>
-            <div class="team-picker-grid" role="group" aria-label="Scegli la tua squadra"></div>
-            <label class="picker-fallback"><span>Elenco</span><select id="match-home-club"></select></label>
-          </div>
-          <div class="team-picker" data-picker="1" hidden>
-            <h3>Avversaria</h3>
-            <div class="team-picker-selected"></div>
-            <div class="team-picker-grid" role="group" aria-label="Scegli la squadra avversaria"></div>
-            <label class="picker-fallback"><span>Elenco</span><select id="match-away-club"></select></label>
-          </div>
-        </div>
         <div id="match-local-team-board" class="local-team-board" hidden>
-          <div class="local-team-strip"><strong>SELEZIONE NAZIONALI</strong><small>LEGGENDE · CINQUE CONTRO CINQUE</small></div>
+          <div class="local-team-strip"><strong id="team-pick-label">SELEZIONE SQUADRE</strong><small>OVR · VALORI DI GIOCO</small></div>
           <div id="match-local-team-grid" class="local-team-grid" role="group" aria-label="Nazionali"></div>
           <section id="match-local-team-preview" class="local-team-preview" aria-labelledby="local-preview-name">
-            <header><img id="local-preview-flag" alt=""><div><p>QUINTETTO TITOLARE</p><h3 id="local-preview-name"></h3></div><b id="local-preview-state"></b></header>
+            <header><img id="local-preview-flag" alt=""><div><p id="team-preview-lineup">TITOLARI</p><h3 id="local-preview-name"></h3></div><b id="local-preview-state"></b></header>
             <ol id="local-preview-players" class="local-preview-players"></ol>
           </section>
         </div>
@@ -146,9 +131,6 @@
             <h3 id="formation-dossier-label">GIOCATORE SELEZIONATO</h3>
             <div id="match-scout"></div>
             <label class="match-roster-label"><span id="match-roster-label">Cambia giocatore</span> <select id="match-roster"></select></label>
-            <figure id="match-other-side" class="match-other-side">
-              <figcaption></figcaption><div class="match-mini-pitch" role="img"></div>
-            </figure>
           </section>
         </div>
         <footer class="match-prep-footer">
@@ -298,6 +280,6 @@
     <div id="match-pointer-options" class="match-pointer-options" role="group" aria-label="Opzioni" hidden></div>
   </main>
 
-  <script type="module" src="./football/section.js?v=formazione1"></script>
+  <script type="module" src="./football/section.js?v=squadre1"></script>
 </body>
 </html>
