@@ -1095,15 +1095,17 @@ static int frame_close_free_kick(const struct game_state *g,int side,v2 ball,v2 
     // composition mirrors vertically: the open space still faces the goal.
     const float forward=goal.y<taker.y?-1.f:1.f;
     const float width=g->config.virtual_screen_width,height=g->config.virtual_screen_height;
+    const float distance=fabsf(goal.y-taker.y);
     const float goal_padding=ground_mode?30.f:42.f;
-    // At 70% screen height, 58% of the frame remains for the distance to
-    // the goal after reserving 12% of the far edge. Zoom out only if needed.
-    *zoom=fminf(*zoom,height*.58f/(fabsf(goal.y-taker.y)+goal_padding));
     const float x=goal.x*.42f+taker.x*.58f;
     const float half_x=fmaxf(fabsf(taker.x-x)+30.f,
                              fabsf(goal.x-x)+(ground_mode?54.f:70.f));
-    *zoom=fminf(*zoom,width*.48f/half_x);
-    *target=(v2){x,taker.y+forward*height*.20f/(*zoom)};
+    // Keep sprites near their in-play size. Reveal space by panning toward
+    // goal rather than pulling too far out when both subjects do not fit.
+    const float fit=fminf(height*.65f/(distance+goal_padding),width*.48f/half_x);
+    *zoom=Clamp(fit,*zoom*.92f,*zoom);
+    const float lead=Clamp(distance*(*zoom)/height-.43f,.20f,.26f);
+    *target=(v2){x,taker.y+forward*height*lead/(*zoom)};
     return forward>0;
 }
 static void restart(struct game_state *g,int kind,int side,v2 pos) {
